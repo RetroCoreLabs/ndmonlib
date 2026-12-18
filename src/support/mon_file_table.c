@@ -979,6 +979,7 @@ int mon_file_create_private(const char* user, const char* name, const char* type
         return MON_FILE_CREATE_STOP;
     }
     host = host_create_private(path);
+    int oir = 0;
     if (host != 0) {
         if (host == EEXIST) return MON_FILE_CREATE_EXISTS;
         snprintf(why, why_max, "the host file could not be made in the folder of user %s (errno %d)",
@@ -988,11 +989,11 @@ int mon_file_create_private(const char* user, const char* name, const char* type
     if (mon_rights_new_file(path, user, rwhy, sizeof rwhy) != 0 ||
         mon_rights_set(path, MON_RIGHTS_WORD(0, 0, 0x1F), rwhy, sizeof rwhy) != 0 ||
         file_dates_new(path, rwhy, sizeof rwhy) != 0 ||
-        object_index_at_create(path, rwhy, sizeof rwhy) != 0) {
+        (oir = object_index_at_create(path, rwhy, sizeof rwhy)) != 0) {
         mon_hf_remove(path);
         (void)mon_xat_remove(path);
         snprintf(why, why_max, "%.180s", rwhy);
-        return MON_FILE_CREATE_STOP;
+        return oir == MON_FILE_CREATE_TOO_MANY ? MON_FILE_CREATE_TOO_MANY : MON_FILE_CREATE_STOP;
     }
     return 0;
 }
@@ -1605,6 +1606,24 @@ static int object_index_at_create(const char* host_path, char* why, size_t why_m
         snprintf(why, why_max, "CreateFile: no FILE number for (%s)%s: " MON_CONFIG_USER_FILE
                  " could not be read or written", owner, name_type);
         return -1;
+    }
+    /* The number must lie in one of the user's object blocks (256 entries each). Lowest free first, so a
+     * number past them means every entry of every block is used: the file is not made (lane 2, the 257th
+     * file of SYSTEM with one block: ATTEMPT TO CREATE TOO MANY FILES, nothing made). */
+    {
+        unsigned blocks = 0;
+        if (!mon_config_get_object_blocks(owner, &blocks)) {
+            snprintf(why, why_max, "CreateFile: (%s): its " MON_CONFIG_OBJECT_BLOCKS_KEY " in " MON_CONFIG_USER_FILE
+                     " is not 1 to 16", owner);
+            (void)mon_config_forget_object_index(owner, name_type);
+            return -1;
+        }
+        if (oi >= blocks * MON_CONFIG_OBJECT_BLOCK_FILES) {
+            (void)mon_config_forget_object_index(owner, name_type);
+            snprintf(why, why_max, "CreateFile: every entry of the %u object block(s) of %s is used: 077B ATTEMPT TO "
+                     "CREATE TOO MANY FILES, measured for the CREATE-FILE command only", blocks, owner);
+            return MON_FILE_CREATE_TOO_MANY;
+        }
     }
     return 0;
 }
@@ -2665,10 +2684,13 @@ int mon_file_create_empty(const char* host_path, bool replace_scratch, char* why
         snprintf(why, why_max, "CreateFile: %s", rwhy);
         return MON_FILE_CREATE_STOP;
     }
-    if (object_index_at_create(host_path, why, why_max) != 0) {
-        mon_hf_remove(host_path);
-        (void)mon_xat_remove(host_path);
-        return MON_FILE_CREATE_STOP;
+    {
+        const int oir = object_index_at_create(host_path, why, why_max);
+        if (oir != 0) {
+            mon_hf_remove(host_path);
+            (void)mon_xat_remove(host_path);
+            return oir == MON_FILE_CREATE_TOO_MANY ? MON_FILE_CREATE_TOO_MANY : MON_FILE_CREATE_STOP;
+        }
     }
     return 0;
 }
@@ -5740,7 +5762,8 @@ static int closed_entry_open(const char* user, const char* name_type, int check_
      * was not captured. */
     if (!may_be_open && file_is_open(path))
         return delete_stop(why, why_max, "the walk entry of a file that is open: not measured");
-    if (!mon_config_get_object_index(owner, name_type, &di, &ui, &oi) || ui > 255u || oi > 255u)
+    if (!mon_config_get_object_index(owner, name_type, &di, &ui, &oi) || ui > 255u ||
+        oi >= MON_CONFIG_OBJECT_BLOCKS_MAX * MON_CONFIG_OBJECT_BLOCK_FILES)
         return delete_stop(why, why_max, "the walk entry: no object index");
     if (mon_rights_of_file(path, &word, text, sizeof text, why, why_max) != 0) return -1;
     r = mon_xat_get_u32(path, MON_XAT_FILE_TYPE_FLAGS_KEY, &flags, text, sizeof text);
@@ -5793,7 +5816,10 @@ static int closed_entry_open(const char* user, const char* name_type, int check_
      * docs/measurements/domain-load-object-entry-2026-12-09.md). What the bit means to SINTRAN III is
      * not known. */
     if (mon_file_held_by_nd500(path)) header |= 1u;
-    index = (uint16_t)((ui << 8) | oi);
+    /* Words 11, 12 and 17 hold the user and the entry within its object block; the block is in bits 15-12 of
+     * word 14 (lane 2, probe MONOB: 400B of SYSTEM gave 000000B there and 010000B in word 14; NDInsight
+     * OBJECT-ENTRY-CARVE-BYTES-32-35-2026-07-30.md). */
+    index = (uint16_t)((ui << 8) | (oi & 0377u));
     memset(out, 0, 64);
     write_be16(&out[0], header);
     /* Name and type end with an apostrophe when shorter than their field (16 and 4 bytes), as
@@ -5805,7 +5831,7 @@ static int closed_entry_open(const char* user, const char* name_type, int check_
     write_be16(&out[22], index);
     write_be16(&out[24], index);
     write_be16(&out[26], (uint16_t)word);
-    write_be16(&out[28], (uint16_t)flags);
+    write_be16(&out[28], (uint16_t)(flags | ((oi >> 8) << 12)));
     /* device 0 (30); bytes 32-33 0 as on 905 of the 910 disc entries (0004h and 0005h on five,
      * not known why); current opens 0 (36) */
     write_be16(&out[34], index);
@@ -5840,6 +5866,16 @@ static int closed_entry_open(const char* user, const char* name_type, int check_
  * MON_ERR_OBJECT_ENTRY_NOT_USED for no user at the index, a user with no folder, or no file at the
  * index; MON_FILE_DELETE_STOP with why set when the object numbers cannot be read. call names the
  * call in a stop. */
+/* Whether object_index (block * 400B + entry) lies in an object block the user at user_index of directory 0 has
+ * (USERS.JSON "ndfs.object_blocks", 1 when absent). 0 for another directory, no user there, or a bad count. */
+static int object_index_in_blocks(unsigned dir_index, unsigned user_index, unsigned object_index) {
+    char uname[SINTRAN_MAX_USER + 1];
+    unsigned blocks = 0;
+    if (dir_index != 0u || mon_config_get_user_name(0u, user_index, uname, sizeof uname) != MON_USER_NAME_FOUND) return 0;
+    if (!mon_config_get_object_blocks(uname, &blocks)) return 0;
+    return (object_index >> 8) < blocks;
+}
+
 static int file_at_index(unsigned user_index, unsigned object_index, char owner[SINTRAN_MAX_USER + 1],
                          char found[100], const char* call, char* why, size_t why_max) {
     char name[SINTRAN_MAX_USER + 1];
@@ -5921,7 +5957,12 @@ int mon_file_object_entry_at(unsigned dir_index, unsigned user_index, unsigned o
     if (r) return r;
     if (strcmp(me_upper, "SYSTEM") != 0)
         return delete_stop(why, why_max, "215B from a user other than SYSTEM: not measured");
-    if (object_index > 0377u) return MON_ERR_OBJECT_INDEX_TOO_LARGE;
+    /* Past 0377B the index is block * 400B + entry (lane 2, probe MONOB, nd-lang
+     * docs/measurements/user-file-limit-2026-12-18.md: SYSTEM with 2 blocks, 400B its first file of block 1, 777B
+     * 247B, 1000B and 7777B 305B): 305B for a block the user was not given. A user index with no user was not
+     * measured past 0377B: 305B as before (MONWH j: 400B of SYSTEM with one block). */
+    if (object_index > 0377u && !object_index_in_blocks(dir_index, user_index, object_index))
+        return MON_ERR_OBJECT_INDEX_TOO_LARGE;
     if (dir_index == 1u) return MON_ERR_OBJECT_ENTRY_NOT_USED;
     if (dir_index != 0u) return delete_stop(why, why_max, "215B of a directory index above 1: not measured");
     r = file_at_index(user_index, object_index, owner, found, "215B", why, why_max);
@@ -5979,7 +6020,11 @@ int mon_file_name_at(unsigned dir_index, unsigned user_index, unsigned object_in
     if (r) return r;
     if (strcmp(me_upper, "SYSTEM") != 0)
         return delete_stop(why, why_max, "273B from a user other than SYSTEM: not measured");
-    if (object_index > 0377u) return MON_ERR_OBJECT_INDEX_TOO_LARGE;
+    /* 305B past the user's object blocks, as 215B (MONOB); measured for 273B with one block only (MONRL 400B). */
+    if (object_index > 0377u && !object_index_in_blocks(dir_index, user_index, object_index))
+        return MON_ERR_OBJECT_INDEX_TOO_LARGE;
+    if (object_index > 0377u)
+        return delete_stop(why, why_max, "273B of an object index past the user's first object block: not measured");
     if (dir_index == 1u) return MON_ERR_DIRECTORY_NOT_ENTERED;
     if (dir_index != 0u) return delete_stop(why, why_max, "273B of a directory index above 1: not measured");
     r = file_at_index(user_index, object_index, owner, found, "273B", why, why_max);

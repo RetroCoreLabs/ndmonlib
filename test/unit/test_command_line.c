@@ -3616,6 +3616,87 @@ static void binary_program(void)
 #undef PRE
 }
 
+
+/* Object blocks (nd-lang docs/measurements/user-file-limit-2026-12-18.md, lane 2 runs OBL1 and OBL2 as SYSTEM):
+ * a user starts with one object block of 256 file entries (USER-STATISTICS: MAXIMUM NUMBER OF FILES : 256); the
+ * 257th CREATE-FILE printed ATTEMPT TO CREATE TOO MANY FILES (077B) and made nothing; GIVE-OBJECT-BLOCKS user,1
+ * printed nothing and raised the limit to 512; the next file took entry 0 of block 1 (object index 400B). 215B
+ * (probe MONOB) then gave for X = 400B that file, with only the entry (0) in its index words 11, 12 and 17 and the
+ * block (1) in bits 15-12 of word 14; 247B for 777B (a free entry of a block the user has); 305B for 1000B and
+ * 7777B (blocks not given). */
+static void count_index(void *arg, const char *name_type, unsigned object_index)
+{
+    (void)name_type;
+    (void)object_index;
+    (*(unsigned *)arg)++;
+}
+
+static void object_blocks(void)
+{
+    char line[64], why[300];
+    uint8_t e[64];
+    unsigned di = 9, ui = 99, oi = 0, blocks = 0;
+    int all = 1;
+    check(mon_session_set_user(NULL, "SYSTEM") == MON_PASSWORD_OK, "SYSTEM");
+    check(mon_config_set_unreserved_pages(1000) == 1, "the directory: 1000 pages unreserved");
+    told("CREATE-USER OBLK", NULL, NULL, "");
+    told("GIVE-USER-SPACE OBLK,10", NULL, NULL, "");
+    check(mon_config_get_object_blocks("OBLK", &blocks) == 1 && blocks == 1u,
+          "a new user has 1 object block (CREATE-USER; SYSTEM and RONNY on the base pack: 1)");
+    check(mon_config_get_object_blocks("LANE2", &blocks) == 1 && blocks == 1u, "a user with no count in USERS.JSON: 1");
+    check(mon_session_set_user(NULL, "OBLK") == MON_PASSWORD_OK, "OBLK");
+    for (int i = 0; i < 256; i++)
+    {
+        (void)snprintf(line, sizeof line, "CREATE-FILE F%03d:DATA,0", i);
+        if (type(line, NULL, NULL, NULL) != MON_COMMAND_DONE || s_out[0] != '\0')
+        {
+            printf("got [%s] %s for %s\n", s_out, s_step.why, line);
+            all = 0;
+            break;
+        }
+    }
+    check(all, "256 files in the one object block: each made, nothing printed (OBL1 F001-F161)");
+    told("CREATE-FILE F256:DATA,0", NULL, NULL, NL "ATTEMPT TO CREATE TOO MANY FILES" NL);
+    check(!there("OBLK/F256.DATA"), "the 257th file was not made");
+    {
+        unsigned held = 0;
+        check(mon_config_object_index_table("OBLK", count_index, &held) == 1 && held == 256u,
+              "the 257th file holds no object index: 256 in USERS.JSON");
+    }
+    check(mon_session_set_user(NULL, "SYSTEM") == MON_PASSWORD_OK, "SYSTEM");
+    check(mon_config_get_user_index("OBLK", &di, &ui) && di == 0u, "OBLK's user index");
+    check(mon_file_object_entry_at(0, ui, 0400u, e, why, sizeof why) == MON_ERR_OBJECT_INDEX_TOO_LARGE,
+          "215B 400B of a user with one block: 305B (MONWH j)");
+    told("GIVE-OBJECT-BLOCKS OBLK,1", NULL, NULL, "");
+    check(mon_config_get_object_blocks("OBLK", &blocks) == 1 && blocks == 2u, "OBLK has 2 object blocks");
+    check(mon_session_set_user(NULL, "OBLK") == MON_PASSWORD_OK, "OBLK");
+    told("CREATE-FILE F256:DATA,0", NULL, NULL, "");
+    check(mon_config_get_object_index("OBLK", "F256:DATA", &di, &ui, &oi) && oi == 0400u,
+          "the file after the give takes entry 0 of block 1: object index 400B");
+    check(mon_session_set_user(NULL, "SYSTEM") == MON_PASSWORD_OK, "SYSTEM");
+    {
+        uint8_t a[64];
+        const int ra = mon_file_object_entry_at(0, ui, 0377u, a, why, sizeof why);
+        const int rb = mon_file_object_entry_at(0, ui, 0400u, e, why, sizeof why);
+        const unsigned w11 = (unsigned)((e[22] << 8) | e[23]), w12 = (unsigned)((e[24] << 8) | e[25]);
+        const unsigned w17 = (unsigned)((e[34] << 8) | e[35]);
+        const unsigned w14 = (unsigned)((e[28] << 8) | e[29]), a14 = (unsigned)((a[28] << 8) | a[29]);
+        if (rb != 0) printf("215B 400B: %d %s\n", rb, why);
+        check(ra == 0 && rb == 0 && memcmp(&e[2], "F256'", 5) == 0, "215B 400B: the first file of block 1 (MONOB b)");
+        check(w11 == (ui << 8) && w12 == (ui << 8) && w17 == (ui << 8),
+              "215B 400B: words 11, 12, 17 hold the user and entry 0, not the block (MONOB b)");
+        check((w14 >> 12) == 1u && (w14 & 07777u) == (a14 & 07777u) && (a14 >> 12) == 0u,
+              "215B 400B: the block (1) in bits 15-12 of word 14; a block-0 file has 0 there (MONOB a, b)");
+    }
+    check(mon_file_object_entry_at(0, ui, 0777u, e, why, sizeof why) == MON_ERR_OBJECT_ENTRY_NOT_USED,
+          "215B 777B: a free entry of a given block, 247B (MONOB e)");
+    check(mon_file_object_entry_at(0, ui, 01000u, e, why, sizeof why) == MON_ERR_OBJECT_INDEX_TOO_LARGE,
+          "215B 1000B: a block not given, 305B (MONOB f)");
+    check(mon_file_object_entry_at(0, ui, 07777u, e, why, sizeof why) == MON_ERR_OBJECT_INDEX_TOO_LARGE,
+          "215B 7777B: 305B (MONOB g)");
+    check(mon_session_set_user(NULL, "LANE2") == MON_PASSWORD_OK, "LANE2 again");
+}
+
 int main(void)
 {
     setup();
@@ -3658,6 +3739,7 @@ int main(void)
     binary_commands();
     binary_short_block();
     binary_program();
+    object_blocks();
     mon_file_table_set_console(NULL);
     (void)nftw(s_root, rm_entry, 16, FTW_DEPTH | FTW_PHYS);
     printf("command_line: %d failed\n", s_failed);

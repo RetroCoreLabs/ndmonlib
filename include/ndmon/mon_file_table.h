@@ -540,6 +540,10 @@ int mon_file_indexes(int file_number, unsigned* dir_index, unsigned* user_index,
  * there is made again empty and gets no side file. 0; MON_FILE_CREATE_EXISTS when the file is
  * there; MON_FILE_CREATE_STOP with why set when it or its side file could not be written. */
 #define MON_FILE_CREATE_EXISTS (-62)
+/* The owner's object blocks are all full (lane 2: the 257th file of a user with one block; nd-lang
+ * docs/measurements/user-file-limit-2026-12-18.md): the CREATE-FILE command prints 077B ATTEMPT TO CREATE TOO MANY
+ * FILES. why holds the reason for the callers where that answer was not measured (they stop by name). */
+#define MON_FILE_CREATE_TOO_MANY (-64)
 #define MON_FILE_CREATE_STOP   (-1)
 int mon_file_create_empty(const char* host_path, bool replace_scratch, char* why, size_t why_max);
 /* The host side of the dump files (mon_dump.h), kept in this file layer.

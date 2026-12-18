@@ -355,6 +355,9 @@ static int run_create_file(const Fields* f, const char* text, char* why, size_t 
     r = mon_file_create_pages(path, false, (uint32_t)count.value, mwhy, sizeof mwhy);
     if (r == 0) return MON_COMMAND_DONE;
     if (r == MON_FILE_CREATE_EXISTS) return refuse(MON_ERR_FILE_ALREADY_EXISTS);
+    /* every entry of the user's object blocks used: lane 2, the 257th file of SYSTEM with one block (nd-lang
+     * docs/measurements/user-file-limit-2026-12-18.md) */
+    if (r == MON_FILE_CREATE_TOO_MANY) return refuse(077);
     if (r == MON_ERR_NO_MORE_PAGES) return refuse(MON_ERR_NO_MORE_PAGES); /* 99999 pages */
     if (r == MON_ERR_NO_CONTIGUOUS_SPACE) return refuse(MON_ERR_NO_CONTIGUOUS_SPACE); /* -3 (V35) */
     return no(why, why_max, mwhy);
@@ -1628,6 +1631,30 @@ static int run_give_user_space(const Fields* f, const char* text, char* why, siz
     if (unreserved - n < 2) return refuse(0160);
     if (mon_config_move_user_space(name, n, why, why_max) != 0) return MON_COMMAND_NOT_SUPPORTED;
     return MON_COMMAND_DONE;   /* the number is added to the user's reserve */
+}
+
+/* GIVE-OBJECT-BLOCKS <user>,<blocks>: lane 2 as SYSTEM (nd-lang docs/measurements/user-file-limit-2026-12-18.md):
+ * GIVE-OBJECT-BLOCKS SYSTEM,1 printed nothing, USER-STATISTICS then gave MAXIMUM NUMBER OF FILES : 512 and the next
+ * file took object index 400B. The manual (ND-60.128.5 p. 152): 1-15 more blocks, decimal, 16 at most, SYSTEM only
+ * on a hard disk. Not measured, so stops by name: its questions, a user other than SYSTEM giving, a directory name,
+ * an abbreviated or unknown user name, a count outside 1-15 or past 16 blocks. */
+static int run_give_object_blocks(const Fields* f, const char* text, char* why, size_t why_max) {
+    long n = 0;
+    unsigned have = 0;
+    (void)text;
+    if (strcmp(mon_session()->user, "SYSTEM") != 0) return no(why, why_max, "GIVE-OBJECT-BLOCKS by a user other than SYSTEM");
+    if (f->n < 2 || !field(f, 0)[0] || !field(f, 1)[0])
+        return no(why, why_max, "GIVE-OBJECT-BLOCKS without both parameters (its questions)");
+    if (strchr(field(f, 0), ':')) return no(why, why_max, "GIVE-OBJECT-BLOCKS with a directory name");
+    if (!mon_config_get_user_index(field(f, 0), NULL, NULL))
+        return no(why, why_max, "GIVE-OBJECT-BLOCKS of a name that is not a user's whole name");
+    if (!decimal(field(f, 1), &n) || n < 1 || n > 15)
+        return no(why, why_max, "GIVE-OBJECT-BLOCKS of a count that is not 1 to 15");
+    if (!mon_config_get_object_blocks(field(f, 0), &have))
+        return no(why, why_max, "GIVE-OBJECT-BLOCKS: the user's " MON_CONFIG_OBJECT_BLOCKS_KEY " is not 1 to 16");
+    if (have + (unsigned)n > MON_CONFIG_OBJECT_BLOCKS_MAX) return no(why, why_max, "GIVE-OBJECT-BLOCKS past 16 object blocks");
+    if (mon_config_give_object_blocks(field(f, 0), (unsigned)n, why, why_max) != 0) return MON_COMMAND_NOT_SUPPORTED;
+    return MON_COMMAND_DONE;
 }
 
 /* Measured once: TAKE-USER-SPACE LANE2,100 as SYSTEM gave the pages back to the directory and
@@ -3887,6 +3914,7 @@ static const Row rows[] = {
     {"GIVE-USER-SPACE", PROMPT, NULL, run_give_user_space, {"USER NAME: ", "NUMBER OF PAGES: "}, true, false,
      system_only, JOB_NOT_MEASURED, false},
     {"TAKE-USER-SPACE", PROMPT, NULL, run_take_user_space, {NULL}, false, false, NULL, JOB_NOT_MEASURED, false},
+    {"GIVE-OBJECT-BLOCKS", PROMPT, NULL, run_give_object_blocks, {NULL}, false, false, NULL, JOB_NOT_MEASURED, false},
     {"DELETE-USER", PROMPT, NULL, run_delete_user, {"USER NAME: "}, false, false, system_only, JOB_NOT_MEASURED, false},
     {"CREATE-FRIEND", PROMPT, NULL, run_create_friend, {"FRIEND NAME: "}, true, false, NULL, JOB_NOT_MEASURED, true},
     {"DELETE-FRIEND", PROMPT, NULL, run_delete_friend, {"FRIEND NAME: "}, true, false, NULL, JOB_NOT_MEASURED, true},

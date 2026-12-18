@@ -50,6 +50,7 @@ monitor call needs it and its values have been measured.
 | Key | Where | What |
 |-----|-------|------|
 | `ndfs.pages_reserved` | user | Bytes 28-31 of the user entry: the user's page quota. A whole number 0 to 2147483647. |
+| `ndfs.object_blocks` | user | The user's object blocks, 1 to 16: each holds the entries of 256 files. Absent: 1, as CREATE-USER gives on a real pack. A new file past blocks * 256 is refused (CREATE-FILE: ATTEMPT TO CREATE TOO MANY FILES); 215B gives 305B for an index in a block not given. GIVE-OBJECT-BLOCKS raises it. Measured on lane 2: nd-lang docs/measurements/user-file-limit-2026-12-18.md. |
 | `ndfs.pages_used` | user | Bytes 32-35: the pages the user's files hold. The same range. Written by ndmonlib. |
 
 The key names are RetroIO's for the same fields (`NdfsPropertyBagKeys.PagesReserved`,
@@ -227,4 +228,5 @@ file or in the file's `.xat` side file; what it keeps in memory is kept in memor
 | SET-FILE-ACCESS | yes | the file's `.xat` (`rights`) |
 | SET-DEFAULT-FILE-ACCESS | yes | `ndfs.default_file_access` (read by every new file; the command itself is not built) |
 | GIVE-USER-SPACE, TAKE-USER-SPACE | yes | `ndfs.pages_reserved` |
+| GIVE-OBJECT-BLOCKS | yes | `ndfs.object_blocks` |
 | SET-TERMINAL-TYPE of another terminal | no (0 again) | memory only |

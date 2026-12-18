@@ -165,13 +165,16 @@ calling:
 emulation:
   status: partial
   ndmonlib_handler: src/handlers/mon_215B_GetObjectEntry.c
-  last_updated: '2026-12-17'
+  last_updated: '2026-12-18'
   note: >-
     ND-100 entry, caller SYSTEM: the 64-byte entry of a closed file is the one the COSMOS file
     server sends in its directory walk (one routine in the file layer, mon_file_object_entry_at and
     mon_file_walk_entry), also of a file SYSTEM has no access to, but for the file pointer's low 16
     bits: on SINTRAN they are the file's place on the disc, which a host file does not have; 0 is
-    given (ndmonlib BUGS M108). 305B for an object index above 377B; 247B for no file at the index,
+    given (ndmonlib BUGS M108). The object index is block * 400B + entry (probe MONOB, 2026-12-18): 305B
+    for an index in an object block the user was not given (USERS.JSON ndfs.object_blocks, 1 when
+    absent); the entry's words 11, 12 and 17 hold the user and the entry within the block, bits 15-12 of
+    word 14 the block. 247B for no file at the index,
     no user at the index and directory 1. A file open once by the caller's terminal with access 1 or 2
     (probe MPEG, 2026-12-17): the closed entry with header bit 0, bit 14 when the open may write, current
     opens 1, and the bytes from before the open. A caller other than SYSTEM, a directory above 1, a file
@@ -194,3 +197,8 @@ changes:
     old: 'a file that is open stops by name'
     new: 'nd-lang probe MPEG: the entry of a file open with access 1 or 2 measured and built'
     why: 'UE-RENAME-A01 and UEER-RENAME-D00 stopped at 215B of a file an earlier program left open (test-system round 19)'
+  - date: '2026-12-18'
+    field: emulation
+    old: '305B for an object index above 377B'
+    new: '305B past the user''s object blocks; a file in block 1 and up gives its entry with the block in word 14 bits 15-12 (nd-lang probe MONOB, docs/measurements/user-file-limit-2026-12-18.md)'
+    why: 'the UE installer reads SYSTEM''s file entries with 215B; a user with more than 256 files has more than one object block on a real pack, and 400B gave 305B only because SYSTEM then had one'

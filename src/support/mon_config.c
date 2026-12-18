@@ -662,6 +662,62 @@ done:
     return ok;
 }
 
+/* "ndfs.object_blocks" of a user entry: 1 and the count when absent (1) or a whole number 1 to 16; 0 else. */
+static int entry_object_blocks(const cJSON* entry, unsigned* blocks) {
+    const cJSON* item = cJSON_GetObjectItemCaseSensitive(entry, MON_CONFIG_OBJECT_BLOCKS_KEY);
+    double v;
+    if (!item) {
+        *blocks = 1u;
+        return 1;
+    }
+    if (!cJSON_IsNumber(item)) return 0;
+    v = item->valuedouble;
+    if (v < 1.0 || v > (double)MON_CONFIG_OBJECT_BLOCKS_MAX || v != (double)(unsigned)v) return 0;
+    *blocks = (unsigned)v;
+    return 1;
+}
+
+int mon_config_get_object_blocks(const char* user, unsigned* blocks) {
+    cJSON* root = load_user_file();
+    const cJSON* entry = find_user(root, user);
+    unsigned b = 0;
+    const int ok = entry && blocks && entry_object_blocks(entry, &b);
+    if (ok) *blocks = b;
+    cJSON_Delete(root);
+    return ok;
+}
+
+int mon_config_give_object_blocks(const char* user, unsigned n, char* why, size_t why_max) {
+    cJSON* root = load_user_file();
+    cJSON* entry = find_user(root, user);
+    cJSON* item;
+    unsigned have = 0;
+    int result = -1;
+    if (!entry || !entry_object_blocks(entry, &have)) {
+        snprintf(why, why_max, "the user is not in " MON_CONFIG_USER_FILE " or its " MON_CONFIG_OBJECT_BLOCKS_KEY
+                               " is not 1 to 16");
+        goto done;
+    }
+    if (have + n > MON_CONFIG_OBJECT_BLOCKS_MAX) {
+        snprintf(why, why_max, "more than 16 object blocks");
+        goto done;
+    }
+    item = cJSON_GetObjectItemCaseSensitive(entry, MON_CONFIG_OBJECT_BLOCKS_KEY);
+    if (item) cJSON_SetNumberValue(item, (double)(have + n));
+    else if (!cJSON_AddNumberToObject(entry, MON_CONFIG_OBJECT_BLOCKS_KEY, (double)(have + n))) {
+        snprintf(why, why_max, "out of memory");
+        goto done;
+    }
+    if (!save_user_file(root)) {
+        snprintf(why, why_max, MON_CONFIG_USER_FILE " could not be written");
+        goto done;
+    }
+    result = 0;
+done:
+    cJSON_Delete(root);
+    return result;
+}
+
 int mon_config_get_pages_reserved(const char* user, int64_t* pages) {
     cJSON* root = load_user_file();
     const cJSON* entry = find_user(root, user);

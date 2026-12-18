@@ -166,6 +166,22 @@ int mon_config_create_user(const char* name, char* why, size_t why_max);
 int mon_config_get_unreserved_pages(int64_t* pages);
 int mon_config_set_unreserved_pages(int64_t pages);
 
+/**
+ * Object blocks: each holds the object entries of 256 files; a user starts with one and SYSTEM may give
+ * it up to 15 more with GIVE-OBJECT-BLOCKS (16 at most, 4096 files: ND-60.128.5 p. 152). Measured on lane 2
+ * (nd-lang docs/measurements/user-file-limit-2026-12-18.md): the 257th file of a user with one block gave
+ * 077B ATTEMPT TO CREATE TOO MANY FILES; after GIVE-OBJECT-BLOCKS user,1 the limit was 512 and the next
+ * file took object index 400B (block 1, entry 0). The count is the user's "ndfs.object_blocks" in
+ * USERS.JSON; a user without it has 1, as CREATE-USER gives (SYSTEM and RONNY on the base pack: 1).
+ */
+#define MON_CONFIG_OBJECT_BLOCKS_KEY "ndfs.object_blocks"
+#define MON_CONFIG_OBJECT_BLOCK_FILES 256u
+#define MON_CONFIG_OBJECT_BLOCKS_MAX 16u
+/** The user's object blocks: 1 and the count (1 to 16), 0 for no such user or a count that is not 1 to 16. */
+int mon_config_get_object_blocks(const char* user, unsigned* blocks);
+/** The user's object blocks grow by n (the caller has checked 1 to 16 after). 0 when written; -1 with why. */
+int mon_config_give_object_blocks(const char* user, unsigned n, char* why, size_t why_max);
+
 /** A user's reserved pages ("ndfs.pages_reserved"): 1 and the count, 0 when not known. */
 int mon_config_get_pages_reserved(const char* user, int64_t* pages);
 
