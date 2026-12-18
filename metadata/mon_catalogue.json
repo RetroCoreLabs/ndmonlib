@@ -7,8 +7,8 @@
   "not_started": 26,
   "state": {
    "validated": 19,
-   "in progress": 119,
-   "stub": 105,
+   "in progress": 120,
+   "stub": 104,
    "not started": 26
   },
   "with_variants": 4,
@@ -17,7 +17,7 @@
   "cpu": {
    "nd100": {
     "calls_with_form": 124,
-    "calls_running": 120,
+    "calls_running": 121,
     "variant_rows": 59,
     "built": 54,
     "stops": 5,
@@ -26,7 +26,7 @@
    },
    "nd500": {
     "calls_with_form": 243,
-    "calls_running": 138,
+    "calls_running": 139,
     "variant_rows": 13,
     "built": 10,
     "stops": 3,
@@ -35,7 +35,7 @@
    },
    "snx": {
     "calls_with_form": 243,
-    "calls_running": 138,
+    "calls_running": 139,
     "variant_rows": 13,
     "built": 10,
     "stops": 3,
@@ -13313,10 +13313,10 @@
    "yaml": "metadata/calls/201B_HDLCfunction.yaml",
    "registry": {
     "registered": true,
-    "status": "NOT_IMPLEMENTED",
+    "status": "IN_PROGRESS",
     "handler": "mon_201B_HDLCfunction"
    },
-   "state": "stub",
+   "state": "in progress",
    "handler_file": "src/handlers/mon_201B_HDLCfunction.c",
    "stop_sites": 1,
    "forms": {

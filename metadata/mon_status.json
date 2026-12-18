@@ -5,10 +5,10 @@
   "total": 243,
   "counts": {
     "VALIDATED": 19,
-    "IN_PROGRESS": 119,
-    "NOT_IMPLEMENTED": 105
+    "IN_PROGRESS": 120,
+    "NOT_IMPLEMENTED": 104
   },
-  "mismatch_count": 1,
+  "mismatch_count": 0,
   "handlers": [
     {
       "octal": "0B",
@@ -2076,17 +2076,17 @@
       "decimal": 129,
       "short_name": "MHDLC",
       "long_name": "HDLCfunction",
-      "status": "NOT_IMPLEMENTED",
-      "registry_status": "NOT_IMPLEMENTED",
+      "status": "IN_PROGRESS",
+      "registry_status": "IN_PROGRESS",
       "param_count": null,
       "handler": "mon_201B_HDLCfunction",
       "source_file": "src/handlers/mon_201B_HDLCfunction.c",
-      "loc": 33,
+      "loc": 34,
       "has_stub_marker": true,
       "is_stub_body": false,
       "has_evidence": false,
       "notes": [
-        "MISMATCH: registered NOT_IMPLEMENTED but handler has real code (33 code lines) - dispatcher skips it, so the code never runs"
+        "stale 'AUTO-GENERATED STUB' header comment (handler is implemented; comment can be removed)"
       ],
       "description": "Performs various HDLC functions. A HDLC is a high-level data link to another computer. You may send"
     },

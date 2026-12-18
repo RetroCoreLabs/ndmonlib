@@ -14,8 +14,8 @@ Status is taken from the authoritative registration table in `src/core/mon_regis
 | Status | Count | Share |
 |--------|-------|-------|
 | Validated | 19 | 7.8% |
-| In progress | 119 | 49.0% |
-| Stub | 105 | 43.2% |
+| In progress | 120 | 49.4% |
+| Stub | 104 | 42.8% |
 | **Total** | **243** | 100% |
 
 Status values:
@@ -32,14 +32,6 @@ Table columns:
 - **Code lines** - number of lines in the handler's `.c` file that are neither blank nor comment lines. It includes `#include` lines, declarations and braces, so it is only a rough size: the stubs have 5 to 15, and it says nothing about whether the code is correct.
 - **Handler** - the C function; its source is `src/handlers/<Handler>.c`.
 - **Notes** - problems the generator found by comparing the registered status with the handler source.
-
-## Mismatches (need attention)
-
-Handlers whose registered status disagrees with their source (e.g. real code still registered as a stub, so the dispatcher never runs it):
-
-| MON | Name | Status | Code lines | Handler | Notes |
-|-----|------|--------|------------|---------|-------|
-| `201B` | HDLCfunction (MHDLC) | Stub | 33 | `mon_201B_HDLCfunction` | MISMATCH: registered NOT_IMPLEMENTED but handler has real code (33 code lines) - dispatcher skips it, so the code never runs |
 
 ## Validated - 19
 
@@ -65,7 +57,7 @@ Handlers whose registered status disagrees with their source (e.g. real code sti
 | `320B` | UELogin (UELOG) | Validated | 13 | `mon_320B_UELogin` |  |
 | `503B` | InputString (DVINST) | Validated | 320 | `mon_503B_InputString` |  |
 
-## In progress - 119
+## In progress - 120
 
 | MON | Name | Status | Code lines | Handler | Notes |
 |-----|------|--------|------------|---------|-------|
@@ -128,6 +120,7 @@ Handlers whose registered status disagrees with their source (e.g. real code sti
 | `162B` | OutString (OUTST) | In progress | 104 | `mon_162B_OutString` |  |
 | `167B` | AttachSegment (REENT) | In progress | 27 | `mon_167B_AttachSegment` |  |
 | `200B` | XMSGFunction (XMSG) | In progress | 939 | `mon_200B_XMSGFunction` |  |
+| `201B` | HDLCfunction (MHDLC) | In progress | 34 | `mon_201B_HDLCfunction` | stale 'AUTO-GENERATED STUB' header comment (handler is implemented; comment can be removed) |
 | `206B` | TerminationHandling (EDTRM) | In progress | 26 | `mon_206B_TerminationHandling` |  |
 | `212B` | ReentrantSegment (SREEN) | In progress | 15 | `mon_212B_ReentrantSegment` |  |
 | `213B` | GetDirUserIndexes (MUIDI) | In progress | 66 | `mon_213B_GetDirUserIndexes` |  |
@@ -189,7 +182,7 @@ Handlers whose registered status disagrees with their source (e.g. real code sti
 | `512B` | XMSGCallA (A5XMSG) | In progress | 6 | `mon_512B_XMSGCallA` |  |
 | `513B` | XMSGCallB (B5XMSG) | In progress | 6 | `mon_513B_XMSGCallB` |  |
 
-## Stub - 105
+## Stub - 104
 
 | MON | Name | Status | Code lines | Handler | Notes |
 |-----|------|--------|------------|---------|-------|
@@ -242,7 +235,6 @@ Handlers whose registered status disagrees with their source (e.g. real code sti
 | `175B` | UserDef5 (US5) | Stub | 5 | `mon_175B_UserDef5` |  |
 | `176B` | UserDef6 (US6) | Stub | 5 | `mon_176B_UserDef6` |  |
 | `177B` | UserDef7 (US7) | Stub | 5 | `mon_177B_UserDef7` |  |
-| `201B` | HDLCfunction (MHDLC) | Stub | 33 | `mon_201B_HDLCfunction` | MISMATCH: registered NOT_IMPLEMENTED but handler has real code (33 code lines) - dispatcher skips it, so the code never runs |
 | `207B` | GetErrorInfo (RERRP) | Stub | 5 | `mon_207B_GetErrorInfo` |  |
 | `216B` | SetObjectEntry (DWOBJ) | Stub | 10 | `mon_216B_SetObjectEntry` |  |
 | `222B` | GetAddressArea (GBSIZ) | Stub | 5 | `mon_222B_GetAddressArea` |  |

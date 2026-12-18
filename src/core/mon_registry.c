@@ -1087,7 +1087,7 @@ void mon_register_all_handlers(void) {
         "Performs various HDLC functions. A HDLC is a high-level data link to another computer. You may send ",  /* Description */
         "[I] Func (INTEGER): Function code: 0=send DCB to driver, 1=receive DCB from driver\\n[I] DevNo (INTEGER): Logical device number. Different LDNs for input and output part.\\n[IO] Buffer (ARRAY): Address of driver control block buffer.\\n[IO] USize (INTEGER): Size of the used part of the driver control block in bytes.\\n[I] MSize (INTEGER): For SEND: max DCB size in bytes. For RECEIVE: wait flag (1=wait, 0=continue).\\n[O] Status (INTEGER): HDLC error code returned in W1: 1=LDN not reserved, 2=illegal LDN, 3=no DCB in queue, 4=no buffer, 5=illegal DCB size, 6=illegal LDN for this call, 7=max size < used size, 10=illegal function, 11=fatal error.",  /* Parameter details */
         mon_201B_HDLCfunction,  /* Handler */
-        MON_STATUS_NOT_IMPLEMENTED,    /* Status */
+        MON_STATUS_IN_PROGRESS,    /* Status */
         6             /* Param count */
     );
     mon_register_ex(
