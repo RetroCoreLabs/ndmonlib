@@ -1258,6 +1258,11 @@ int mon_xrout_serve(MonXmsg *k, const char **why)
             return (st == MON_XMSG_NOT_BUILT) ? st : MON_XMSG_NOT_BUILT;
         }
         const int done = serve_one(k, why);
-        if (done != 1) return (done == MON_XMSG_NOT_BUILT) ? done : MON_XMSG_NOT_BUILT;
+        if (done != 1) {
+            /* a stop always says why: a reason the kernel gave (mon_xmsg_why) when XROUT's own is empty */
+            if ((*why == NULL || (*why)[0] == '\0') && mon_xmsg_why(k)[0] != '\0') *why = mon_xmsg_why(k);
+            if (*why == NULL || (*why)[0] == '\0') *why = "XROUT: a letter it could not serve, for a reason not recorded";
+            return (done == MON_XMSG_NOT_BUILT) ? done : MON_XMSG_NOT_BUILT;
+        }
     }
 }

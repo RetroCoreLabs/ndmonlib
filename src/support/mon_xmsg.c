@@ -2011,7 +2011,16 @@ int mon_xmsg_route_deliver(MonXmsg *k, uint16_t port_index, uint16_t random)
         /* A letter by name to the port an RT program armed with XFGST+XFWAK while it waits in 135B:
          * the 135B comes back (nd-lang probes XWRT, XWSN on lane 2). The arming goes with it, as for
          * a background program (MXGX). Any other wake-up of an RT program by a routed letter: not measured. */
-        if (p->wake_by != MON_XF_GST || mon_rt_restart_waiting((unsigned)p->owner) != 0) return MON_XMSG_NOT_BUILT;
+        if (p->wake_by != MON_XF_GST) {
+            (void)snprintf(k->why, sizeof k->why,
+                           "XROUT: a letter by name to a port the RT program at %06oB armed with %s + XFWAK: what it "
+                           "does to the program (in HOLD, 104B, or running) is not measured",
+                           (unsigned)p->owner, p->wake_by == 13u ? "XFRCV" : p->wake_by == 32u ? "XFRRH" : "XFPST");
+            return MON_XMSG_NOT_BUILT;
+        }
+        if (mon_rt_restart_waiting((unsigned)p->owner) != 0)
+            return not_built(k, "XROUT: a letter by name to a port an RT program armed with XFGST + XFWAK while it does "
+                                "not wait in 135B: not measured");
         clear_general(k, p->owner);
     }
     const uint16_t m = t->current;

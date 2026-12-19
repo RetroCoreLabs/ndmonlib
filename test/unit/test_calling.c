@@ -3282,6 +3282,65 @@ static void test_200B_tadadm_rt(void)
  * XSNAM *XFWR (XRSOK), XFGST 040017B A 0: T 0, A 0, D 0 (as loaded), X 0; 135B: LIST-RT-DESCRIPTION
  * then showed PASSIVE ... RTWT. The background program XWSN sent an XSLET to *XFWR (XFSND 2014B, not
  * returned); XWRT went on after its 135B, and XFGST 17B A 0 gave T 1, A P1, D 2 (XMROU), X 1. */
+/* UE-FUNC-C START's letter to the User Environment's profile server (sintranx, 2026-12-19): RT UEXPS holds *UEXPM
+ * (XSNAM, answered XRSOK), then UE-FUNC-C sends this 34-byte XSLET, secure, with XFSND 023014B A 0 (the form of
+ * NOTIS-DS-NO-D04, MONXE): -1 *UEXPM, 8 two bytes, -9 eight bytes, -10 to -13 empty. An XSLET to a held name goes to
+ * the holder's port as sent (nd-lang xmsg-xroute-letter-2026-12-04.md); before this test XROUT gave up on it with no
+ * reason at all. */
+static void test_xslet_uexpm(void)
+{
+    printf("== XSLET to *UEXPM with parameters 8, -9 .. -13 (UE-FUNC-C START) ==\n");
+    mon_xmsg_system_set_number(100u);
+    mon_xmsg_system_start();
+    MonXmsg *k = mon_xmsg_system();
+    const MonXmsgTask srv = 3u, cli = 4u;
+    uint16_t sp = 0, cp = 0, msg = 0;
+    uint32_t w = 0;
+    const char *why = "";
+    static const uint8_t xsnam[12] = {0, 0102, 0, 010, 0377, 6, '*', 'U', 'E', 'X', 'P', 'M'};
+    check(mon_xmsg_open(k, srv, &sp) == 1 && mon_xmsg_get(k, srv, 024u, &msg) == 1
+              && mon_xmsg_write(k, srv, 0u, xsnam, 12u, 0, &w) == 1 && mon_xmsg_send_xrout(k, srv, 0u, sp) == 1
+              && mon_xrout_serve(k, &why) == 1,
+          "UEXPM: XSNAM *UEXPM served");
+    static const uint8_t xslet[34] = {0, 0101, 0, 036, 0377, 6, '*', 'U', 'E', 'X', 'P', 'M', 010, 2, 03, 037,
+                                      0367, 010, 010, 0, 0, 0144, 0, 0, 047, 0365, 0366, 0, 0365, 0, 0364, 0, 0363, 0};
+    why = "";
+    const int got = mon_xmsg_open(k, cli, &cp) == 1 && mon_xmsg_get(k, cli, 042u, &msg) == 1
+                    && mon_xmsg_write(k, cli, 0u, xslet, 34u, 0, &w) == 1
+                    && mon_xmsg_send_xrout(k, cli, MON_XF_OPT_SEC, cp) == 1;
+    const int served = got ? mon_xrout_serve(k, &why) : 0;
+    if (served != 1) printf("   XROUT gave %d, why '%s', xmsg why '%s'\n", served, why, mon_xmsg_why(k));
+    check(got && served == 1, "UEXPM: the XSLET to the held *UEXPM is served (delivered to its port)");
+    mon_xmsg_task_end(k, cli);
+    mon_xmsg_task_end(k, srv);
+    /* The same letter while the holder is an RT program that armed its port with XFRCV + XFWAK (040015B, port 0 =
+     * its default) and now waits in HOLD, as RT UEXPS does: what SINTRAN does with it is not measured, so XROUT stops,
+     * and says why (before, the stop text was empty). */
+    {
+        const MonXmsgTask rts = MON_RT_TABLE_BASE;
+        why = "";
+        check(mon_xmsg_open(k, rts, &sp) == 1 && mon_xmsg_get(k, rts, 024u, &msg) == 1
+                  && mon_xmsg_write(k, rts, 0u, xsnam, 12u, 0, &w) == 1 && mon_xmsg_send_xrout(k, rts, 0u, sp) == 1
+                  && mon_xrout_serve(k, &why) == 1,
+              "UEXPM: XSNAM *UEXPM served for an RT program");
+        MonXmsgReceived r;
+        (void)mon_xmsg_receive(k, rts, MON_XF_OPT_WAK, 0u, &r);
+        check(mon_xmsg_empty_port_wake(k, rts, 0u, 13u, MON_XF_OPT_WAK) == 0, "UEXPM: XFRCV + XFWAK arms the RT port");
+        why = "";
+        const int sent = mon_xmsg_open(k, cli, &cp) == 1 && mon_xmsg_get(k, cli, 042u, &msg) == 1
+                         && mon_xmsg_write(k, cli, 0u, xslet, 34u, 0, &w) == 1
+                         && mon_xmsg_send_xrout(k, cli, MON_XF_OPT_SEC, cp) == 1;
+        const int st = sent ? mon_xrout_serve(k, &why) : 1;
+        const char *text = (why && why[0]) ? why : mon_xmsg_why(k);
+        printf("   XROUT gave %d: '%s'\n", st, text);
+        check(sent && st != 1 && strstr(text, "XFRCV") != NULL && strstr(text, "not measured") != NULL,
+              "UEXPM: a letter by name to an RT program's port armed by XFRCV+XFWAK stops, naming the case");
+        mon_xmsg_task_end(k, cli);
+        mon_xmsg_task_end(k, rts);
+    }
+    mon_xmsg_system_stop();
+}
+
 static void test_200B_xfgst_wake_rt(void)
 {
     MonContext ctx; MonNd100 c;
@@ -4747,6 +4806,7 @@ int main(void)
     test_200B_remote_door();
     test_200B_tadadm_rt();
     test_200B_xfgst_wake_rt();
+    test_xslet_uexpm();
     test_200B_background_wake();
     test_200B_xfgst_wake();
     test_200B_route_answer_wake();
