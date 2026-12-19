@@ -23,6 +23,7 @@
 #include "mon_file_table.h"
 #include "mon_login.h"
 #include "mon_session.h"
+#include "mon_batch.h"
 #include "mon_device_records.h"
 #include "mon_terminal_input.h"
 #include "mon_terminal_state.h"
@@ -1007,6 +1008,24 @@ static void rt_programs(void)
     call(&r, 1, "", 0, 0);
     check(s_ctx.halt_requested && strstr(s_ctx.halt_reason, "RT program") != NULL,
           "1B of device 0 from an RT program stops by name (not measured)");
+
+    /* Device 2, the error device (nd-lang probe DEV2E, docs/measurements/rt-device2-lane2-2026-12-19.md): with the
+     * error device 1 (GET-ERROR-DEVICE gave 1 before any SET-ERROR-DEVICE, and again after SET-ERROR-DEVICE 1), E
+     * and F written on the console, skip return, A kept. Another error device from an RT program: not measured. */
+    s_n = 0;
+    call(&r, 2, "", 0105, 2);
+    check(!s_ctx.halt_requested && answered(1, 0105) && s_n == 1 && told("E"),
+          "2B to device 2 from an RT program, error device not set: the console, skip, A kept (DEV2E)");
+    mon_error_device_set(1u);
+    s_n = 0;
+    call(&r, 2, "", 0106, 2);
+    check(!s_ctx.halt_requested && answered(1, 0106) && s_n == 1 && told("F"),
+          "2B to device 2 from an RT program after SET-ERROR-DEVICE 1: the console (DEV2E)");
+    mon_error_device_set(037u);
+    call(&r, 2, "", 0107, 2);
+    check(s_ctx.halt_requested && strstr(s_ctx.halt_reason, "37") != NULL,
+          "2B to device 2 from an RT program with error device 37: stops by name, the device named (not measured)");
+    mon_system()->error_device_set = false;
 
     con->logged_in = con_logged_in;
     (void)mon_session_serve(before);
@@ -2172,6 +2191,26 @@ static void second_start_without_console(void)
     mon_config_set_auto_scratch_64(was);
 }
 
+/* ---- The start of ndmonlib for a host that runs programs (MON_HOST_START): the sequence nd100x's
+ * nd100x_ndmon_enable made itself until 2026-12-19 (nd-lang docs/ndmon-to-ndmonlib-2026-12-19.md step C) ---- */
+static void host_start(void)
+{
+    char why[200] = "";
+    static ConsoleIO con;
+    check(mon_host_start(sizeof(MonSystem) + 2u, sizeof(MonSession), sizeof(MonProgram), s_root, "GUEST", &con, why,
+                         sizeof why) == -1 &&
+              why[0] != '\0',
+          "a host built with another MonSystem: -1, the record named");
+    why[0] = '\0';
+    check(MON_HOST_START(s_root, "GUEST", &con, why, sizeof why) == 0, "the host starts ndmonlib");
+    check(strcmp(mon_config_get_current_user(), "GUEST") == 0, "the user given is the current user");
+    check(strcmp(mon_config_get_sintran_root(), s_root) == 0, "the root given is the SINTRAN root");
+    check(mon_file_table_get_console() == &con, "the console given is the console");
+    check(MON_HOST_START(NULL, NULL, NULL, why, sizeof why) == 0 && strcmp(mon_config_get_current_user(), "SYSTEM") == 0 &&
+              mon_file_table_get_console() == NULL && strcmp(mon_config_get_sintran_root(), s_root) == 0,
+          "no user: SYSTEM; no console: none; no root: the root stays");
+}
+
 int main(void)
 {
     (void)snprintf(s_root, sizeof s_root, "/tmp/ndmon_sessions_XXXXXX");
@@ -2221,6 +2260,7 @@ int main(void)
     device_records();
     shutdown_closes_files();
     second_start_without_console();
+    host_start();
     char cmd[128];
     (void)snprintf(cmd, sizeof cmd, "rm -rf %s", s_root);
     if (system(cmd) != 0)

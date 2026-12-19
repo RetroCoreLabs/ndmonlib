@@ -728,6 +728,20 @@ int mon_layout_check(size_t system_size, size_t session_size, size_t program_siz
 #define MON_LAYOUT_CHECK(why, why_max) \
     mon_layout_check(sizeof(MonSystem), sizeof(MonSession), sizeof(MonProgram), (why), (why_max))
 
+/* The start of ndmonlib for a host that runs programs on it (the nd100x shell, nd-lang
+ * docs/ndmon-to-ndmonlib-2026-12-19.md step C): the SINTRAN root (when root is given and not empty; else it
+ * stays), the current user (user, or SYSTEM), the layout check (as MON_LAYOUT_CHECK, with the host's own
+ * sizes), mon_init, the file table emptied, the terminal-type file looked for again under the root and
+ * user, console as the console (NULL: none), and the summary of 70B commands at the process's end
+ * (mon_command_summary, registered once). The root and the user come first: mon_init opens the terminal's
+ * scratch file under the root. 0, or -1 with why when the layout differs; nothing is started then. Use
+ * MON_HOST_START, which gives the sizes as the host was built. */
+int mon_host_start(size_t system_size, size_t session_size, size_t program_size, const char* root, const char* user,
+                   ConsoleIO* console, char* why, size_t why_max);
+#define MON_HOST_START(root, user, console, why, why_max)                                                    \
+    mon_host_start(sizeof(MonSystem), sizeof(MonSession), sizeof(MonProgram), (root), (user), (console), (why), \
+                   (why_max))
+
 /* The emulated SINTRAN III. */
 MonSystem* mon_system(void);
 

@@ -5,8 +5,13 @@
 #include "mon_tad.h"
 #include "mon.h"
 #include "mon_clock.h"
+#include "mon_command.h"        /* mon_command_summary (mon_host_start) */
+#include "mon_config.h"
+#include "mon_file_table.h"
+#include "mon_terminal_types.h" /* mon_vtm_invalidate */
 
 #include <stdio.h>
+#include <stdlib.h>
 #include <string.h>
 #include <time.h>
 
@@ -225,6 +230,23 @@ int mon_layout_check(size_t system_size, size_t session_size, size_t program_siz
         }
     }
     if (why != NULL && why_max > 0u) why[0] = '\0';
+    return 0;
+}
+
+int mon_host_start(size_t system_size, size_t session_size, size_t program_size, const char* root, const char* user,
+                   ConsoleIO* console, char* why, size_t why_max) {
+    if (root && root[0]) mon_config_set_sintran_root(root);
+    mon_config_set_current_user((user && user[0]) ? user : "SYSTEM");
+    if (mon_layout_check(system_size, session_size, program_size, why, why_max) != 0) return -1;
+    mon_init();
+    mon_file_table_init();
+    mon_vtm_invalidate();   /* the VTM file is looked for under this root and user */
+    mon_file_table_set_console(console);
+    static bool s_summary_registered = false;
+    if (!s_summary_registered) {
+        s_summary_registered = true;
+        atexit(mon_command_summary);
+    }
     return 0;
 }
 
