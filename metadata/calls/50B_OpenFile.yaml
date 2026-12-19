@@ -152,7 +152,13 @@ emulation:
   status: verified
   nd500x_handler: nd500x/src/libmon/handlers/mon_50B_OpenFile.c
   supporting_code: nd500x/src/libmon/mon_file_table.c
-  last_updated: '2026-12-18'
+  last_updated: '2026-12-19'
+  object_blocks_full: >-
+    A new name in quotes when every entry of the user's object blocks is used gives 077B ATTEMPT TO CREATE TOO MANY
+    FILES at P+1 and makes nothing, for access codes 0 to 5 and 11B and for a :PROG (BRF-LINKER's PROGRAM-FILE
+    "NAME", which then prints ATTEMPT TO CREATE TOO MANY FILES); a quoted name that is there still gives 076B, an
+    unquoted name not there 056B (nd-lang probe MFULL, lane 2, docs/measurements/50b-create-block-full-2026-12-19.md).
+    From an ND-500 program not measured: stops by name.
   directory_not_entered: >-
     A name "(DIR:USER)..." whose directory is not entered gives 026B DIRECTORY NOT ENTERED at P+1, for
     access codes 0, 1, 2 and 3, a real or unknown user, and a new name in quotes (nd-lang probe MNDIR,
@@ -576,3 +582,8 @@ changes:
     old: 'a directory not entered stopped by name (056B before ndmonlib 4b7732e)'
     new: '026B at P+1 for every access code and for a new name in quotes (nd-lang probe MNDIR)'
     why: 'test-system rounds 27 and 28: IN-CONV-XX-A03, IN-LINK-XX-B01 and IN-NLL-XX-H02 stopped at 50B of (211229:F)IN-:INIT and the like'
+  - date: '2026-12-19'
+    field: emulation
+    old: 'a new name in quotes with the object block full stopped by name (077B measured for CREATE-FILE only)'
+    new: '077B at P+1 from an ND-100 program, nothing made (nd-lang probe MFULL)'
+    why: 'nd-lang oracle: BRF-LINKER-C01 PROGRAM-FILE "NAME" on a SYSTEM whose one object block was full stopped in sintranx'

@@ -3279,6 +3279,77 @@ static void test_nd100_50B_directory_not_entered(void) {
     }
 }
 
+/* 50B of a new name in quotes when every entry of the user's one object block is used (nd-lang probe MFULL on lane 2,
+ * run MFUL1, as SYSTEM with 256 files; docs/measurements/50b-create-block-full-2026-12-19.md): 077B ATTEMPT TO CREATE
+ * TOO MANY FILES at P+1 for access codes 0, 1, 2, 3, 4, 5 and 11B and for a :PROG with code 2 (BRF-LINKER's
+ * PROGRAM-FILE "NAME"; the linker printed ATTEMPT TO CREATE TOO MANY FILES), nothing made; an existing file still
+ * opens, the same name in quotes gives 076B, a name not there without quotes 056B. */
+static void test_nd100_50B_block_full(void) {
+    MonContext ctx; MonNd100 c;
+    char path[1024], saved[8192], user_before[64];
+    size_t saved_len = 0;
+    FILE* f;
+    printf("== 50B quoted create with the object block full, ND-100 form (MFULL) ==\n");
+    MonSession* console = mon_session();
+    const bool console_in = console->logged_in;
+    console->logged_in = true;
+    snprintf(user_before, sizeof user_before, "%s", mon_config_get_current_user());
+    snprintf(path, sizeof path, "%s/" MON_CONFIG_USER_FILE, root);
+    f = fopen(path, "rb");
+    if (f) { saved_len = fread(saved, 1, sizeof saved, f); fclose(f); }
+    f = fopen(path, "w");
+    if (!f) { check(0, "the list can be made"); return; }
+    fprintf(f, "{ \"users\": [ { \"name\": \"SYSTEM\", \"directory_index\": 0, \"user_index\": 0 },"
+               " { \"name\": \"FULLU\", \"directory_index\": 0, \"user_index\": 11 } ] }");
+    fclose(f);
+    snprintf(path, sizeof path, "%s/FULLU", root); mkdir(path, 0700);
+    mon_config_set_current_user("FULLU");
+    int made = 1;
+    char why[600];
+    for (int i = 0; i < 256 && made; i++) {
+        snprintf(path, sizeof path, "%s/FULLU/F%03d.DATA", root, i);
+        made = mon_file_create_empty(path, false, why, sizeof why) == 0;
+    }
+    check(made, "FULLU: 256 files, its one object block full");
+    snprintf(path, sizeof path, "%s/FULLU/F256.DATA", root);
+    check(mon_file_create_empty(path, false, why, sizeof why) == MON_FILE_CREATE_TOO_MANY, "the 257th: too many");
+    static const struct { const char* name; const char* type; uint16_t access; const char* row; const char* host; } rows[8] = {
+        {"\"NQA\"'", "DATA'", 0, "a", "NQA.DATA"}, {"\"NQB\"'", "DATA'", 1, "b", "NQB.DATA"},
+        {"\"NQC\"'", "DATA'", 2, "c", "NQC.DATA"}, {"\"NQD\"'", "DATA'", 3, "d", "NQD.DATA"},
+        {"\"NQE\"'", "DATA'", 4, "e", "NQE.DATA"}, {"\"NQF\"'", "DATA'", 5, "f", "NQF.DATA"},
+        {"\"NQG\"'", "DATA'", 011, "g", "NQG.DATA"}, {"\"PNQH\"'", "PROG'", 2, "h", "PNQH.PROG"}};
+    for (int k = 0; k < 8; k++) {
+        const MonResult r = nd100_open(&ctx, &c, rows[k].name, rows[k].type, rows[k].access);
+        char what[160];
+        struct stat st;
+        snprintf(path, sizeof path, "%s/FULLU/%s", root, rows[k].host);
+        snprintf(what, sizeof what, "ND-100 50B %s access %o, block full: 077B at P+1, nothing made (MFULL %s)",
+                 rows[k].name, (unsigned)rows[k].access, rows[k].row);
+        check(r == MON_ERROR && !ctx.halt_requested && c.skip == 0 && c.a == 077 && stat(path, &st) != 0, what);
+    }
+    {
+        MonResult r = nd100_open(&ctx, &c, "NOSUCHQ'", "DATA'", 2);
+        check(r == MON_ERROR && !ctx.halt_requested && c.a == 056, "block full, NOSUCHQ:DATA not there: 056B (MFULL i)");
+        r = nd100_open(&ctx, &c, "\"F000\"'", "DATA'", 2);
+        check(r == MON_ERROR && !ctx.halt_requested && c.a == 076, "block full, \"F000\" there: 076B (MFULL k)");
+        r = nd100_open(&ctx, &c, "F000'", "DATA'", 1);
+        check(r == MON_SUCCESS && c.skip == 1, "block full, F000:DATA there: opened (MFULL j)");
+        if (r == MON_SUCCESS) (void)mon_file_close((int)c.a);
+    }
+    for (int i = 0; i < 256; i++) {
+        snprintf(path, sizeof path, "%s/FULLU/F%03d.DATA", root, i);
+        unlink(path);
+        (void)mon_xat_remove(path);
+    }
+    snprintf(path, sizeof path, "%s/FULLU", root); rmdir(path);
+    mon_config_set_current_user(user_before);
+    snprintf(path, sizeof path, "%s/" MON_CONFIG_USER_FILE, root);
+    f = fopen(path, "wb");
+    if (f) { if (saved_len) fwrite(saved, 1, saved_len, f); fclose(f); }
+    if (!saved_len) unlink(path);
+    console->logged_in = console_in;
+}
+
 /* 273B GetFileName from the ND-100: T directory and user index, A the object index, X the buffer. */
 static MonResult nd100_273(MonContext* ctx, MonNd100* c, uint16_t t, uint16_t a) {
     memset(m50_mem, 0377, sizeof m50_mem);
@@ -10438,20 +10509,37 @@ static void test_nd100_143B_16B_kinds(void) {
     } else {
         check(false, "a MODE job begins on MEXJ:MODE");
     }
-    /* A batch job (output MEXJ:MODE here): 16B of devices 0 and 1 is 240B; 143B stops by name, as the batch
-     * input has no file number here (MEXA batch: A 1, D 102B, T 101B). */
+    /* A MODE job with a file as output: A 2, T the mode file, D the output file (MEXA, MODE MJOB:MODE,MOUT:SYMB,:
+     * 2 102B 101B 0). */
+    make_file("MEXO.SYMB", 1);
+    const int ono = mon_file_open("MEXO", "SYMB", 1);
+    check(ono >= 0100, "MEXO:SYMB opens");
+    if (fno >= 0100 && ono >= 0100 && mon_mode_begin(fno, ono, why, sizeof why) == 0) {
+        const MonResult r = nd100_call4(&ctx, &c, 0143, 0, 0111111, 0122222, 0133333);
+        snprintf(msg, sizeof msg, "ND-100 143B in a MODE job with a file as output: A 2, T %o, D %o (got A %o D %o "
+                 "T %o X %o; MEXA)", (unsigned)fno, (unsigned)ono, c.a, c.d, c.t, c.x);
+        check(r == MON_SUCCESS && c.a == 2 && c.t == (uint16_t)fno && c.d == (uint16_t)ono && c.x == own, msg);
+        mon_mode_escape();
+    } else {
+        check(false, "a MODE job begins on MEXJ:MODE with MEXO:SYMB as output");
+    }
+    /* A batch job, input file fno, output file ono: 16B of devices 0 and 1 is 240B; 143B A 1, T the input, D the
+     * output (MEXA batch: 1 102B 101B 0). */
     static uint8_t btext[] = "@ENTER SYSTEM,,,\r@PMEXA\r";
-    if (fno >= 0100 && mon_mode_begin_batch(btext, sizeof btext - 1u, 17u, fno) == 0) {
+    if (fno >= 0100 && ono >= 0100 && mon_mode_begin_batch(btext, sizeof btext - 1u, 17u, fno, ono) == 0) {
         check(nd100_call4(&ctx, &c, 016, 0, 0, 0, 0) == MON_ERROR && c.skip == 0 && c.a == 0240,
               "ND-100 16B of device 0 in a batch job: 240B at P+1 (MEXA batch)");
         check(nd100_call4(&ctx, &c, 016, 0, 0, 1, 0) == MON_ERROR && c.skip == 0 && c.a == 0240,
               "ND-100 16B of device 1 in a batch job: 240B at P+1 (MEXA batch)");
-        check(nd100_call4(&ctx, &c, 0143, 0, 0111111, 0122222, 0133333) == MON_ERROR && ctx.halt_requested,
-              "ND-100 143B in a batch job: stops by name (the input file's number is not kept)");
+        const MonResult r = nd100_call4(&ctx, &c, 0143, 0, 0111111, 0122222, 0133333);
+        snprintf(msg, sizeof msg, "ND-100 143B in a batch job: A 1, T the input %o, D the output %o (got A %o D %o "
+                 "T %o X %o; MEXA batch)", (unsigned)fno, (unsigned)ono, c.a, c.d, c.t, c.x);
+        check(r == MON_SUCCESS && c.a == 1 && c.t == (uint16_t)fno && c.d == (uint16_t)ono && c.x == own, msg);
         mon_mode_escape();
     } else {
         check(false, "a batch job begins");
     }
+    if (ono >= 0100) mon_file_close(ono);
     if (fno >= 0100) mon_file_close(fno);
     s->mode_job_started = false;
     uf = fopen(upath, "wb");
@@ -10828,6 +10916,7 @@ int main(void) {
     test_nd100_batch4();
     test_nd100_215B();
     test_nd100_50B_directory_not_entered();
+    test_nd100_50B_block_full();
     test_nd100_273B();
     test_nd100_220B();
     test_nd100_220B_rt_and_codes();

@@ -2308,15 +2308,18 @@ static int file_open(const char* filename, const char* filetype, uint8_t access_
             /* The new file gets the creator's default file access, as G50RQ:DATA did under
              * SINTRAN III (nd-lang probe G50R case 18, read back with ndtool --stat). */
             char why[1200];
+            int oir = 0;
             if (mon_rights_new_file(host_path, mon_config_get_current_user(), why, sizeof why) != 0 ||
                 file_dates_new(host_path, why, sizeof why) != 0 ||
-                object_index_at_create(host_path, why, sizeof why) != 0) {
+                (oir = object_index_at_create(host_path, why, sizeof why)) != 0) {
                 mon_log(MON_LOG_WARN, "MON OPEN: %s", why);
                 snprintf(s_open_why, sizeof s_open_why, "the new file %s: %s", host_path, why);
                 mon_hf_close(fp);
                 mon_hf_remove(host_path);
                 (void)mon_xat_remove(host_path);
-                return MON_OPEN_SIDE_FILE_BAD;
+                /* every entry of the owner's object blocks used: nothing made, the caller answers 077B
+                 * (nd-lang probe MFULL, lane 2) */
+                return oir == MON_FILE_CREATE_TOO_MANY ? MON_FILE_CREATE_TOO_MANY : MON_OPEN_SIDE_FILE_BAD;
             }
         }
     } else if (!fp && is_scratch && allows_write) {

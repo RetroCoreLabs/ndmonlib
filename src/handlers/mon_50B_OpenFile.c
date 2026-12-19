@@ -251,6 +251,17 @@ MonResult mon_work_50B_OpenFile(MonContext* ctx, MonArgs_50B* a) {
             case MON_OPEN_NOT_PLAIN:
                 mon_request_halt(ctx, "OpenFile (50B): the host file is a FIFO, a socket or a device, not a plain file");
                 return MON_ERROR;
+            case MON_FILE_CREATE_TOO_MANY:                                       /* a new name in quotes, every object entry used */
+                /* 077B ATTEMPT TO CREATE TOO MANY FILES at P+1 for access codes 0-5 and 11B, nothing made (nd-lang
+                 * probe MFULL on lane 2, docs/measurements/50b-create-block-full-2026-12-19.md). Measured from an
+                 * ND-100 program only. */
+                if (!ctx->caller_nd100) {
+                    mon_request_halt(ctx, "OpenFile (50B): a new file when every entry of the user's object blocks is "
+                                          "used; measured from an ND-100 program only (077B)");
+                    return MON_ERROR;
+                }
+                mon_set_error(ctx, 077);
+                break;
             case MON_OPEN_NAME_REFUSED:                                          /* mon_translate_path refused the name */
             {
                 /* "(DIR:USER)" with a directory not entered: 026B at P+1 for every access code, also a new name in
