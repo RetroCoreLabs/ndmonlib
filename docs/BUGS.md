@@ -296,7 +296,7 @@ the terminal. This is MODE 102555B as carved (it plugs the two files into the pr
   input or output file that does not open with no job (not measured); the ND-500 door.
 - **Not measured:** what the program reads on its file 1 after the MODE (by the carve, the job file: RIFIL).
 
-## M153 - 245B GetNameEntry: the empty entries and the indexes past the table built; index 0 waits for the owner (open, 2026-12-14)
+## M153 - 245B GetNameEntry: the empty entries, the indexes past the table and the main pack's entry built (closed, 2026-12-19)
 
 INST-BASY-I05 (SYSTEM) stopped at 245B with T 0 (test system round 15). Measured on lane 2 as SYSTEM (nd-lang probes
 MB9B, MB9C, MB9D, docs/measurements/monb9-2026-12-14.md section 3), T the name index, X a 14-word buffer, A D T X as
@@ -307,6 +307,15 @@ DISC-75MB-1 (capacity 110121B pages, sector size 1000B, flags 2001B, transfer ro
 Still stops by name: index 0 and 100000B (what sintranx's disc answers is the owner's decision, nd-lang
 test-system-layout question 22), 23B and every index not measured, the odd high indexes (what SINTRAN reads there was
 not found), and the ND-500 form (not measured).
+
+Closed 2026-12-19 for index 0 and 100000B. The owner decided that the main pack is set per SINTRAN root: sintranx
+reads the drive, unit and pack name from the root's SINTRANX/settings/PACK.json (sintranx BUGS S112) and its host
+gives them as directory 0 of the directory entry call (device, unit). 245B reads that through mon_hf_dir_entry(0):
+on DISC-75MB-1 unit 0, the drive lane 2 measured, it skips with lane 2's entry, the same words for both indexes. A
+main pack on another drive or unit, or a host that names no drive (the built-in), stops by name, because no other
+drive's entry was measured. Test test_nd100_245B: the two lane-2 checks failed against the handler before the change.
+Still stops by name, and these are not this entry's question any more: 23B and every index not measured, the odd high
+indexes, the ND-500 form.
 
 ## M152 - 206B TerminationHandling: built for an ND-100 background and RT program and for an ND-500 program (closed, 2026-12-14)
 

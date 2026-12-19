@@ -33,6 +33,8 @@
 #include "mon_batch.h"
 #include "ndmon/mon_clock.h"
 #include "mon_terminal_input.h"
+#include "mon_host_files.h"
+#include "mon_host_services.h"
 #include "ndmon/mon_command_line.h"
 #include <ftw.h>
 #include <pthread.h>
@@ -10786,11 +10788,52 @@ static void test_nd100_206B_rt(void) {
  * 70000B: P+1, A 174B, the buffer not written. Index 0 (INST-BASY-I05's call) and 100000B gave lane 2's disc entry
  * DISC-75MB-1: what sintranx's pack answers is the owner's decision, so it stops by name (BUGS M153), as do 23B,
  * the unmeasured indexes and 10000B, 20000B, 77776B, 77777B, 177777B (skip with words that are not a name entry). */
+/* The main directory as a host gives it for 245B's index 0: on gnaen_device, unit gnaen_unit. */
+static char gnaen_device[32];
+static int gnaen_unit;
+static int gnaen_dir_count(void* ctx) { (void)ctx; return 1; }
+static int gnaen_dir_entry(void* ctx, int i, MonDirectoryInfo* out) {
+    (void)ctx;
+    if (i != 0) return -1;
+    memset(out, 0, sizeof *out);
+    snprintf(out->name, sizeof out->name, "%s", "PACK-ONE");
+    snprintf(out->device, sizeof out->device, "%s", gnaen_device);
+    out->unit = gnaen_unit;
+    out->is_main = out->is_default = true;
+    return 0;
+}
+
+/* 245B name index t with the main directory on device/unit: 1 and the 14 words when it skipped, 0 when it stopped
+ * by name, -1 for anything else. */
+static int gnaen_call(uint16_t t, const char* device, int unit, uint16_t words[14]) {
+    static MonDirectoryHost fake;
+    const MonHostServices old = *mon_host_services();
+    MonHostServices h = old;
+    fake = *mon_host_files_builtin();
+    fake.dir_count = gnaen_dir_count;
+    fake.dir_entry = gnaen_dir_entry;
+    snprintf(gnaen_device, sizeof gnaen_device, "%s", device);
+    gnaen_unit = unit;
+    h.directories = &fake;
+    mon_host_services_set(&h);
+    MonContext ctx;
+    MonNd100 c;
+    for (int w = 0; w < 14; w++) m50_mem[0200 + w] = 052525;
+    memset(&c, 0, sizeof c); c.read_word = m50_read; c.write_word = m50_write; c.skip = -1;
+    c.a = 011; c.d = 022; c.t = t; c.x = 0200;
+    memset(&ctx, 0, sizeof ctx); ctx.mon_number = 0245;
+    (void)mon_nd100_dispatch(&ctx, &c);
+    mon_host_services_set(&old);
+    for (int w = 0; w < 14; w++) words[w] = m50_mem[0200 + w];
+    if (ctx.halt_requested) return 0;
+    return (c.skip == 1 && c.a == 011 && c.d == 022 && c.t == t && c.x == 0200) ? 1 : -1;
+}
+
 static void test_nd100_245B(void) {
     static const uint16_t zero_idx[] = { 1, 2, 3, 4, 010, 011, 020, 021, 022 };
     static const uint16_t bad_idx[] = { 024, 030, 034, 036, 037, 040, 077, 0100, 0177, 0400, 01000, 04000,
                                         040000, 060000, 070000 };
-    static const uint16_t stop_idx[] = { 0, 023, 025, 010000, 020000, 077776, 077777, 0100000, 0177777 };
+    static const uint16_t stop_idx[] = { 023, 025, 010000, 020000, 077776, 077777, 0177777 };
     MonContext ctx;
     MonNd100 c;
     for (size_t k = 0; k < sizeof zero_idx / sizeof zero_idx[0]; k++) {
@@ -10819,8 +10862,22 @@ static void test_nd100_245B(void) {
         c.a = 011; c.d = 022; c.t = stop_idx[k]; c.x = 0200;
         memset(&ctx, 0, sizeof ctx); ctx.mon_number = 0245;
         (void)mon_nd100_dispatch(&ctx, &c);
-        check(ctx.halt_requested, "MB9B/MB9D: ND-100 245B name index 0, 23B, unmeasured or odd: stops by name (BUGS M153)");
+        check(ctx.halt_requested, "MB9B/MB9D: ND-100 245B name index 23B, unmeasured or odd: stops by name");
     }
+    /* Index 0 and 100000B: the main directory's drive (the host's directory 0, which sintranx takes from the root's
+     * PACK.json, ndmonlib BUGS M153). On lane 2's DISC-75MB-1 unit 0: its entry as MB9B gave it. */
+    static const uint16_t lane2[14] = { 042111, 051503, 026467, 032515, 041055, 030447, 0, 0, 0, 0110121, 01000,
+                                        02001, 030346, 0515 };
+    uint16_t got[14];
+    check(gnaen_call(0, "DISC-75MB-1", 0, got) == 1 && memcmp(got, lane2, sizeof lane2) == 0,
+          "MB9B: ND-100 245B name index 0, main pack DISC-75MB-1 unit 0: skip with lane 2's entry");
+    check(gnaen_call(0100000, "DISC-75MB-1", 0, got) == 1 && memcmp(got, lane2, sizeof lane2) == 0,
+          "MB9B: ND-100 245B name index 100000B: the words of index 0");
+    /* Another drive or unit, or a host that names no drive (the built-in): not measured, stops by name. */
+    check(gnaen_call(0, "DISC-75MB-2", 0, got) == 0 && got[0] == 052525,
+          "ND-100 245B name index 0 on another drive: stops by name, buffer not written");
+    check(gnaen_call(0, "DISC-75MB-1", 1, got) == 0, "ND-100 245B name index 0 on unit 1: stops by name");
+    check(gnaen_call(0, "", 0, got) == 0, "ND-100 245B name index 0, no drive named: stops by name");
 }
 
 int main(void) {

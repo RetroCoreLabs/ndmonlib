@@ -19,8 +19,9 @@
  *   - 1B to 22B: skip, 14 words of 0 (no device at that index on lane 2).
  *   - 24B to 37B, 40B, 77B, 100B, 177B, 400B, 1000B, 4000B, 40000B, 60000B, 70000B: P+1, A 174B, the buffer not
  *     written.
- *   - 0 and 100000B: skip with lane 2's disc entry DISC-75MB-1. What sintranx's pack (PACK-ONE, name index 0
- *     in 243B) answers here is the owner's decision: it stops by name (BUGS M153). INST-BASY-I05 calls it.
+ *   - 0 and 100000B: skip with lane 2's disc entry DISC-75MB-1. Built for a main directory the host puts on
+ *     DISC-75MB-1 unit 0 (sintranx: the root's PACK.json, BUGS M153); another drive stops by name. INST-BASY-I05
+ *     calls it.
  *   - 10000B, 20000B, 77776B, 77777B, 177777B: skip with words that are not a name entry (77777B and 177777B
  *     the same words). What SINTRAN reads there was not found: stops by name (BUGS M153).
  *   - 23B and every index not listed: not measured, stops by name.
@@ -30,6 +31,7 @@
 
 #include "mon.h"
 #include "mon_calling_gen.h"
+#include "mon_host_files.h"
 #include <stdio.h>
 #include <string.h>
 
@@ -58,11 +60,29 @@ MonResult mon_work_245B_GetNameEntry(MonContext* ctx, MonArgs_245B* a) {
             return MON_ERROR;
         }
     }
-    /* Both stops are ndmonlib BUGS M153: index 0 and 100000B gave lane 2's own disc entry (DISC-75MB-1); the rest
-     * were not measured or gave words that are not a name entry */
+    /* Index 0 and 100000B: the main directory's drive. The host names it (directory 0 of the host's directory
+     * entry: sintranx takes it from the root's SINTRANX/settings/PACK.json, the owner's decision 2026-12-19, BUGS
+     * M153). Only lane 2's own drive was measured: DISC-75MB-1 unit 0 gave its entry (MB9B), the same words for
+     * both indexes. Another drive or unit, or a host that names none (the built-in), stops by name. */
     if (index == 0u || index == 0100000u) {
-        snprintf(why, sizeof why, "GetNameEntry (245B) name index %oB: the device entry of the disc is not decided",
-                 (unsigned)index);
+        MonDirectoryInfo main_dir;
+        memset(&main_dir, 0, sizeof main_dir);
+        if (mon_hf_dir_entry(0, &main_dir) == 0 && strcmp(main_dir.device, "DISC-75MB-1") == 0 &&
+            main_dir.unit == 0) {
+            /* name DISC-75MB-1' (16 bytes), capacity 110121B pages, sector size 1000B, flags 2001B, transfer
+             * routine 030346B, semaphore LDN 515B: lane 2's words as read */
+            static const uint16_t lane2[14] = { 042111, 051503, 026467, 032515, 041055, 030447, 0, 0, 0, 0110121,
+                                                01000, 02001, 030346, 0515 };
+            for (int w = 0; w < 14; w++) {
+                a->NameTableEntry[2 * w] = (uint8_t)(lane2[w] >> 8);
+                a->NameTableEntry[2 * w + 1] = (uint8_t)(lane2[w] & 0377u);
+            }
+            a->NameTableEntry_len = sizeof a->NameTableEntry;
+            return MON_SUCCESS;
+        }
+        snprintf(why, sizeof why, "GetNameEntry (245B) name index %oB: the entry of the main pack's drive %s unit "
+                 "%d was not measured on SINTRAN III (only DISC-75MB-1 unit 0)", (unsigned)index,
+                 main_dir.device[0] ? main_dir.device : "(none named)", main_dir.unit);
     } else {
         snprintf(why, sizeof why, "GetNameEntry (245B) name index %oB was not measured on SINTRAN III",
                  (unsigned)index);
