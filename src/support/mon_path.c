@@ -10,6 +10,7 @@
 #include "mon_config.h"
 #include "mon_log.h"
 #include "mon_host_files.h"
+#include "mon_file_table.h"
 
 #include <string.h>
 #include <stdio.h>
@@ -555,6 +556,10 @@ static int check_name(const char* spec, SintranFileName* out, bool take_dir, cha
 
     if (*p == '(') {
         p++;
+        /* "(:USER)": the default directory, as "(USER)" (COPY-FILE ... (:SYSTEM)... and (:SY)HELLO:C
+         * printed nothing on lane 2: nd-lang docs/measurements/round19-lane2-2026-12-13.md section 3,
+         * docs/measurements/short-names-lane2-2026-12-19.md) */
+        if (take_dir && p < end && *p == ':') p++;
         r = name_part(&p, end, "):", out->user, SINTRAN_MAX_USER, "user name", why, why_max);
         if (r) return r;
         if (p < end && *p == ':') {
@@ -588,6 +593,92 @@ static int check_name(const char* spec, SintranFileName* out, bool take_dir, cha
         }
         if (v == 0) return stop(why, why_max, "version 0 (not measured)");
         out->version = v;
+    }
+    return 0;
+}
+
+/* One user of an entered directory with a folder of its own: its users are the folders there (the
+ * layout mon_translate_path builds, "<host_root>/<USER>/<NAME>.<TYPE>"). COMPS as for the main
+ * directory's users (mon_user_match_shortened): an exact name wins, one shortening is that user,
+ * two are 045B. 0 and the folder name; 045B; 046B for none; -1 with why when the folder cannot be
+ * read. */
+static int folder_user(const char* host_root, const char* want, char* user, size_t size, char* why,
+                       size_t why_max) {
+    MonHostName* names = NULL;
+    size_t count = 0, i;
+    unsigned fits = 0;
+    char fit[sizeof(MonHostName)] = "";
+    if (mon_hf_names(host_root, &names, &count) < 0) {
+        snprintf(why, why_max, "the folder of an entered directory cannot be read");
+        return -1;
+    }
+    for (i = 0; i < count; i++) {
+        char at[sizeof(MonHostName) + 1u];
+        MonHostStat st;
+        int r;
+        if (names[i][0] == '.') continue;
+        snprintf(at, sizeof at, "%s%c%s", host_root, PATH_SEP, names[i]);
+        if (mon_hf_stat(at, &st) != 0 || !st.is_dir) continue;
+        r = mon_sintran_comps(want, names[i]);
+        if (r == 0) continue;
+        snprintf(fit, sizeof fit, "%s", names[i]);
+        if (r == 2) {
+            fits = 1;
+            break;
+        }
+        fits++;
+    }
+    mon_hf_names_free(names);
+    if (fits > 1u) return 045;
+    if (fits == 0u) return 046;
+    if (strlen(fit) >= size) {
+        snprintf(why, why_max, "a user folder name this long");
+        return -1;
+    }
+    snprintf(user, size, "%s", fit);
+    return 0;
+}
+
+int mon_name_owner(SintranFileName* fn, char* why, size_t why_max) {
+    MonDirectoryInfo d;
+    char user[sizeof fn->user];
+    const int dir_named = fn->dir[0] != '\0';
+    int r;
+    memset(&d, 0, sizeof d);
+    if (dir_named) {
+        r = mon_directory_find(fn->dir, &d);
+        if (r == 026 || r == 027) return r;
+        if (r != 0) {
+            snprintf(why, why_max, "the host's list of entered directories cannot be read");
+            return -1;
+        }
+    }
+    if (fn->user[0] != '\0') {
+        if (dir_named && d.host_root[0] != '\0') {
+            r = folder_user(d.host_root, fn->user, user, sizeof user, why, why_max);
+        } else {
+            char uwhy[200];
+            r = mon_user_match_shortened(fn->user, strlen(fn->user), user, sizeof user, uwhy, sizeof uwhy);
+            /* No such user: 046B NO SUCH USER NAME after a directory ((PACK-ONE:NOSUCH)), 047B NO SUCH
+             * USER NAME IN MAIN DIRECTORY without one ((SYSTEM-X), (U-T)) */
+            if (r == 047 && dir_named) r = 046;
+            if (r < 0) snprintf(why, why_max, "%s", uwhy);
+        }
+        if (r != 0) return r;
+        snprintf(fn->user, sizeof fn->user, "%s", user);
+    }
+    /* The main directory is the one the file layer takes when no directory is named */
+    if (dir_named) {
+        if (d.host_root[0] == '\0') fn->dir[0] = '\0';
+        else {
+            const size_t n = strlen(d.name);
+            if (n >= sizeof fn->dir) {
+                snprintf(why, why_max, "an entered directory name longer than %u characters",
+                         (unsigned)sizeof fn->dir - 1u);
+                return -1;
+            }
+            memcpy(fn->dir, d.name, n + 1u);
+        }
     }
     return 0;
 }

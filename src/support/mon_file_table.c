@@ -846,16 +846,21 @@ static int find_existing(const char* spec, int other_user_error, const char* def
                          size_t why_max) {
     const char* me = mon_config_get_current_user();
     char text[160];
-    char sintran[64];
+    char sintran[128];
     char host_path[512];
     char resolved[512];
     size_t k;
     int r;
 
     if (why && why_max) why[0] = '\0';
-    r = mon_check_sintran_name(spec, fn, why, why_max);
+    r = mon_check_sintran_name_dir(spec, fn, why, why_max);
     if (r == MON_NAME_NOT_MEASURED) return MON_FILE_DELETE_STOP;
     if (r) return r; /* 021B ILLEGAL CHARACTER IN PARAMETER, cases 27 and 28 */
+    /* "(DIR:USER)": the directory and the user, whole or short, found as SINTRAN III finds them
+     * (mon_name_owner): 026B, 027B, 045B, 046B or 047B; fn->user and fn->dir the whole names after */
+    r = mon_name_owner(fn, why, why_max);
+    if (r < 0) return MON_FILE_DELETE_STOP;
+    if (r) return r;
 
     /* The user: the one named, else the one logged in. Either must be in the root's user
      * list (mon_config_get_user_index); a named user that is not gives 047B (case 23). */
@@ -868,7 +873,7 @@ static int find_existing(const char* spec, int other_user_error, const char* def
                  "SINTRAN root", me_upper);
         return delete_stop(why, why_max, text);
     }
-    if (fn->user[0] && !mon_config_get_user_index(fn->user, NULL, NULL))
+    if (!fn->dir[0] && fn->user[0] && !mon_config_get_user_index(fn->user, NULL, NULL))
         return MON_ERR_NO_SUCH_USER_MAIN;
     if (other_user_error && fn->user[0] && strcmp(fn->user, me_upper) != 0)
         return other_user_error;
@@ -883,7 +888,10 @@ static int find_existing(const char* spec, int other_user_error, const char* def
     /* The host file: the name as given, else the one abbreviation that fits (cases 18, 21),
      * in the user's own folder. The name check above lets no '.', '/' or '\' through, so
      * the path stays in that folder. */
-    snprintf(sintran, sizeof sintran, "(%s)%s", fn->user[0] ? fn->user : me_upper, fn->name);
+    if (fn->dir[0])
+        snprintf(sintran, sizeof sintran, "(%s:%s)%s", fn->dir, fn->user[0] ? fn->user : me_upper, fn->name);
+    else
+        snprintf(sintran, sizeof sintran, "(%s)%s", fn->user[0] ? fn->user : me_upper, fn->name);
     if (mon_translate_path(sintran, fn->type, host_path, sizeof host_path) != 0)
         return delete_stop(why, why_max, "the file name does not fit a host path");
     if (!mon_hf_exists(host_path)) {
@@ -4938,26 +4946,16 @@ static int current_user_upper(char* me_upper, char* why, size_t why_max) {
 }
 
 int mon_file_user_resolve(const char* given, char* user, size_t size, char* why, size_t why_max) {
-    char name[64], up[64], found[64];
-    size_t i, k, fits = 0;
-    if (!given || !given[0] || strlen(given) >= sizeof up) return MON_ERR_NO_SUCH_USER_MAIN;
-    for (k = 0; given[k]; k++) up[k] = (char)toupper((unsigned char)given[k]);
-    up[k] = '\0';
-    found[0] = '\0';
-    for (i = 0; mon_config_get_user_at(i, name, sizeof name); i++) {
-        int r;
-        for (k = 0; name[k]; k++) name[k] = (char)toupper((unsigned char)name[k]);
-        r = sintran_comps(up, name);
-        if (r == SINTRAN_EXACT_MATCH) { snprintf(found, sizeof found, "%s", name); fits = 1; break; }
-        if (r == SINTRAN_PREFIX_MATCH) { if (fits++ == 0) snprintf(found, sizeof found, "%s", name); }
-    }
-    if (i == 0 && !mon_config_get_user_at(0, name, sizeof name))
-        return delete_stop(why, why_max, "the SINTRAN root has no readable " MON_CONFIG_USER_FILE);
-    if (fits == 0) return MON_ERR_NO_SUCH_USER_MAIN; /* (NOUSER) and (NOUSER)X, r3 */
-    if (fits > 1) return delete_stop(why, why_max, "a shortened user name that fits more than "
-                                     "one user (not measured)");
-    if (strlen(found) >= size) return delete_stop(why, why_max, "a user name this long");
-    strcpy(user, found); /* (UTIL) listed UTILITY's files, r3 */
+    char uwhy[200];
+    int r;
+    if (!given || !given[0]) return MON_ERR_NO_SUCH_USER_MAIN;
+    /* The one user lookup (mon_user_match_shortened: COMPS, an exact name wins, a start of one user is
+     * that user; (UTIL) listed UTILITY's files, r3) */
+    r = mon_user_match_shortened(given, strlen(given), user, size, uwhy, sizeof uwhy);
+    if (r == 047) return MON_ERR_NO_SUCH_USER_MAIN; /* (NOUSER) and (NOUSER)X, r3 */
+    if (r == 045) return delete_stop(why, why_max, "a shortened user name that fits more than "
+                                     "one user (not measured here)");
+    if (r != 0) return delete_stop(why, why_max, uwhy);
     return 0;
 }
 
@@ -5090,16 +5088,33 @@ static int copy_destination(const char* spec, int dest_new, const char* me_upper
          * of the NEW files; NEW1:DATA,ABCXYZ wrote over NEW1:DATA; r3). */
         r = find_existing(spec, 0, "SYMB", &fn, me2, path, path_max, why, why_max);
         if (r) return r;
-        if (fn.user[0] && strcmp(fn.user, me_upper) != 0)
-            return delete_stop(why, why_max, "COPY-FILE to another user's file that is there "
+        if (fn.dir[0])
+            return delete_stop(why, why_max, "COPY-FILE to a file of another directory than the main one "
                                "(not measured)");
+        if (fn.user[0] && strcmp(fn.user, me_upper) != 0) {
+            /* (RO)TE, RONNY's TEST:SYMB, as SYSTEM: NOT WRITE ACCESS (lane 2, nd-lang
+             * docs/measurements/short-names-lane2-2026-12-19.md). With write access: not measured. */
+            unsigned tier;
+            char rwhy[200];
+            if (mon_rights_for_user(path, me_upper, &tier, rwhy, sizeof rwhy) != 0)
+                return delete_stop(why, why_max, rwhy);
+            if (!(tier & MON_RIGHT_W)) return MON_ERR_NOT_WRITE_ACCESS;
+            return delete_stop(why, why_max, "COPY-FILE to another user's file that is there, with "
+                               "write access (not measured)");
+        }
         return 0;
     }
-    r = mon_check_sintran_name(spec, &fn, why, why_max);
+    r = mon_check_sintran_name_dir(spec, &fn, why, why_max);
     if (r == MON_NAME_NOT_MEASURED) return MON_FILE_DELETE_STOP;
     if (r) return r;
-    if (fn.user[0] && !mon_config_get_user_index(fn.user, NULL, NULL))
-        return MON_ERR_NO_SUCH_USER_MAIN;               /* "(NOUSER)X:DATA", r3 */
+    /* The user, whole or short ("(PACK-ONE:RO)Q11:DATA" was RONNY's: NOT DIRECTORY ACCESS; "(S)Q19:DATA":
+     * AMBIGUOUS USER NAME; lane 2, short-names-lane2-2026-12-19.md) */
+    r = mon_name_owner(&fn, why, why_max);
+    if (r < 0) return MON_FILE_DELETE_STOP;
+    if (r) return r;                                    /* "(NOUSER)X:DATA": 047B, r3 */
+    if (fn.dir[0])
+        return delete_stop(why, why_max, "COPY-FILE to a new file in another directory than the main one "
+                           "(not measured)");
     if (fn.user[0] && strcmp(fn.user, me_upper) != 0)
         return MON_ERR_NOT_DIRECTORY_ACCESS;            /* "(SYSTEM)NEW5:DATA", r2 */
     if (fn.version > 1u) return delete_stop(why, why_max, "COPY-FILE to a new file with a "

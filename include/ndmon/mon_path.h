@@ -197,6 +197,22 @@ int mon_check_sintran_name(const char* spec, SintranFileName* out, char* why, si
  * in that directory (nd-lang docs/entered-directories-2026-12-18.md section 4.1). */
 int mon_check_sintran_name_dir(const char* spec, SintranFileName* out, char* why, size_t why_max);
 
+/* The directory and user of a name checked by mon_check_sintran_name_dir, found as SINTRAN III finds
+ * them: the one name lookup every command uses (COPY-FILE, and every command that looks an existing
+ * file up through the file table). Lane 2, SYSTEM, COPY-FILE (nd-lang
+ * docs/measurements/short-names-lane2-2026-12-19.md): a directory is an entered one, whole or short
+ * (PACK, P-O for PACK-ONE: mon_directory_find); a user is compared with COMPS (041552, mon_sintran_comps)
+ * against the users of that directory: an exact name wins, a start of one user's name is that user (UT,
+ * SY, RO, D-U for DOMAIN-USER), a start of two is 045B AMBIGUOUS USER NAME (S for SYSTEM and SCRATCH, R
+ * for RONNY and RT), none is 046B NO SUCH USER NAME after a directory and 047B NO SUCH USER NAME IN MAIN
+ * DIRECTORY without one (SYSTEM-X, U-T). The users of the main directory are the root's user list
+ * (mon_user_match_shortened); those of an entered directory with a folder of its own are the folders
+ * there. 0 with fn->user the whole user name and fn->dir the whole directory name, or "" for the main
+ * directory (the one the file layer takes when none is named); 026B or 027B for the directory, 045B,
+ * 046B or 047B for the user; -1 with why when the host cannot tell. A name with no user is left as it is
+ * (the caller's default user). */
+int mon_name_owner(SintranFileName* fn, char* why, size_t why_max);
+
 /* fopen for a plain host file (or a directory, as fopen gives it): a FIFO, a socket or a device is not
  * opened, and the open never waits. NULL: not opened; mon_host_not_plain says whether that was why. */
 FILE* mon_host_open(const char* path, const char* mode);

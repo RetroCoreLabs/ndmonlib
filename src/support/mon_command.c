@@ -210,6 +210,9 @@ int mon_command_delete_file(const char* params, char* why, size_t why_max) {
         case MON_ERR_NO_SUCH_FILE_NAME:      /* 15, 20 */
         case MON_ERR_AMBIGUOUS_FILE_NAME:    /* 18 */
         case MON_ERR_NO_SUCH_FILE_VERSION:   /* 25 */
+        case MON_ERR_DIRECTORY_NOT_ENTERED:  /* (PACK-T:SYSTEM)X:DATA, and below (R)X:DATA and */
+        case 045:                            /* (PACK-ONE:NOSUCH)X:DATA (lane 2, SYSTEM: nd-lang */
+        case 046:                            /* docs/measurements/short-names-lane2-2026-12-19.md) */
         case MON_ERR_FILE_ALREADY_OPEN:      /* FILE ALREADY OPEN, lane 2 at the @ prompt (nd-lang
                                               * docs/measurements/moncall-54b-nd100-2026-12-09.md) */
             mon_print_error_text((uint32_t)r);
@@ -1157,7 +1160,7 @@ int mon_command_list_files_to(const char* params, MonCommandLines* lines, char* 
     params = names_in_capitals(params, caps, sizeof caps);
     if (!params) return not_measured(why, why_max, "a parameter text this long");
     char f[4][96];
-    char user[64], name[64], type[16], given_user[64];
+    char user[64], name[64], type[16], given_user[64], given_dir[64];
     const char* p;
     size_t k;
     int n = split_fields(params, f, 4);
@@ -1192,6 +1195,7 @@ int mon_command_list_files_to(const char* params, MonCommandLines* lines, char* 
         return list_refuse(lines, MON_ERR_ILLEGAL_CHARACTER);
     }
     given_user[0] = name[0] = type[0] = '\0';
+    given_dir[0] = '\0';
     if (*p == '(') {
         p++;
         for (k = 0; is_name_char(*p); p++) {
@@ -1199,6 +1203,18 @@ int mon_command_list_files_to(const char* params, MonCommandLines* lines, char* 
             given_user[k++] = *p;
         }
         given_user[k] = '\0';
+        if (*p == ':') {
+            /* "(DIR:USER)": (P:D-U)CONV listed DOMAIN-USER's CONVERT-DOM-A03:DOM (lane 2, nd-lang
+             * docs/measurements/short-names-lane2-2026-12-19.md section 2) */
+            if (k >= sizeof given_dir) return not_measured(why, why_max, "a directory name this long");
+            memcpy(given_dir, given_user, k + 1u);
+            p++;
+            for (k = 0; is_name_char(*p); p++) {
+                if (k + 1 >= sizeof given_user) return not_measured(why, why_max, "a user name this long");
+                given_user[k++] = *p;
+            }
+            given_user[k] = '\0';
+        }
         if (*p != ')' || k == 0) return not_measured(why, why_max, "LIST-FILES with a user part "
                                                     "other than (A-Z, 0-9, -)");
         p++;
@@ -1236,11 +1252,23 @@ int mon_command_list_files_to(const char* params, MonCommandLines* lines, char* 
                                 "-, :, ; and brackets in the file name");
 
     if (given_user[0]) {
-        r = mon_file_user_resolve(given_user, user, sizeof user, why, why_max);
-        if (r == MON_FILE_DELETE_STOP) return MON_COMMAND_NOT_SUPPORTED;
-        if (r) {                         /* (NOUSER)X and (NOUSER) (r3) */
-            return list_refuse(lines, (uint32_t)r);
-        }
+        /* The directory and user, whole or short, as every command finds them (mon_name_owner): (UT)LIN and
+         * (P:D-U)CONV listed, (S)HELLO AMBIGUOUS USER NAME, (PACK-T:SYSTEM)HELLO DIRECTORY NOT ENTERED (lane 2,
+         * short-names-lane2-2026-12-19.md section 2); (NOUSER)X and (NOUSER) NO SUCH USER NAME IN MAIN
+         * DIRECTORY (r3) */
+        SintranFileName owner;
+        memset(&owner, 0, sizeof owner);
+        if (strlen(given_user) >= sizeof owner.user || strlen(given_dir) >= sizeof owner.dir)
+            return not_measured(why, why_max, "a user or directory name this long");
+        for (k = 0; given_user[k]; k++) owner.user[k] = (char)toupper((unsigned char)given_user[k]);
+        for (k = 0; given_dir[k]; k++) owner.dir[k] = (char)toupper((unsigned char)given_dir[k]);
+        r = mon_name_owner(&owner, why, why_max);
+        if (r < 0) return MON_COMMAND_NOT_SUPPORTED;
+        if (r) return list_refuse(lines, (uint32_t)r);
+        if (owner.dir[0])
+            return not_measured(why, why_max, "LIST-FILES of another directory than the main one (not measured)");
+        if (strlen(owner.user) >= sizeof user) return not_measured(why, why_max, "a user name this long");
+        memcpy(user, owner.user, strlen(owner.user) + 1u);
     } else {
         const char* me = mon_config_get_current_user();
         if (!me || !me[0]) return not_measured(why, why_max, "no logged-in user is set");
@@ -1285,44 +1313,6 @@ int mon_command_copy_file(const char* params, char* why, size_t why_max) {
     if (n == 1 || f[1][0] == '\0') return ask(why, why_max, "SOURCE FILE: ");
     if (f[0][0] == '\0') return not_measured(why, why_max, "COPY-FILE with an empty destination");
     return mon_command_copy_file_given(f[0], f[1], why, why_max);
-}
-
-/* A directory part in a COPY-FILE name, "(DIRECTORY:USER)NAME:TYPE" as INSTALL-WP-100-L gives it
- * ((10079L-1:FL-USER)XCOM:PROG). Lane 2, SYSTEM, at the @ prompt (nd-lang command file CPD1,
- * docs/measurements/round19-lane2-2026-12-13.md section 3): "(PACK-ONE:SYSTEM)LIBRARY-MARKS:SYMB" as the source
- * and "(PACK-ONE:SYSTEM)MOZM:DATA" in quotes as the destination were copied and printed nothing; (:SYSTEM) printed
- * nothing; (NOSUCH:SYSTEM) printed the name and DIRECTORY NOT ENTERED (026B); (PACK-ONE:NOSUCH) the name and NO SUCH
- * USER NAME (046B), where (PACK-ONE), the user PACK-ONE, gave NO SUCH USER NAME IN MAIN DIRECTORY (047B). The file
- * layer has one directory, PACK-ONE (mon_host_files.c), so "(PACK-ONE:USER)" and "(:USER)" are "(USER)". out gets
- * the name with the directory taken off (in quotes kept); 0, the error number for the name, or -1 for no user or a
- * result that does not fit out (never cut short). A name with no
- * directory part is copied as it is. */
-static int copy_name_without_directory(const char* in, char* out, size_t out_max) {
-    const size_t q = in[0] == '"' ? 1u : 0u;
-    const char* open = in + q;
-    const char* close;
-    const char* colon;
-    if (*open != '(' || (close = strchr(open, ')')) == NULL ||
-        (colon = memchr(open, ':', (size_t)(close - open))) == NULL) {
-        /* A name that does not fit out is refused (-1), never cut short */
-        return snprintf(out, out_max, "%s", in) < (int)out_max ? 0 : -1;
-    }
-    const size_t dlen = (size_t)(colon - open - 1);
-    if (dlen != 0u && !(dlen == 8u && strncmp(open + 1, "PACK-ONE", 8u) == 0)) return MON_ERR_DIRECTORY_NOT_ENTERED;
-    char user[64];
-    const size_t ulen = (size_t)(close - colon - 1);
-    if (ulen == 0u || ulen >= sizeof user) return -1;
-    memcpy(user, colon + 1, ulen);
-    user[ulen] = '\0';
-    {
-        char at[128];
-        size_t i = 0;
-        int found = 0;
-        for (; mon_config_get_user_at(i, at, sizeof at); i++)
-            if (strcasecmp(at, user) == 0) found = 1;
-        if (!found) return 046; /* NO SUCH USER NAME */
-    }
-    return snprintf(out, out_max, "%.*s(%s)%s", (int)q, in, user, close + 1) < (int)out_max ? 0 : -1;
 }
 
 int mon_command_copy_file_given(const char* dest_text, const char* src_text, char* why, size_t why_max) {
@@ -1379,29 +1369,6 @@ int mon_command_copy_file_given(const char* dest_text, const char* src_text, cha
         snprintf(both, sizeof both, "%s,%s", f[0], f[1]);
         return remote_files(MON_COMMAND_REMOTE_COPY, both, NULL, why, why_max);
     }
-    {
-        /* (DIRECTORY:USER) parts (copy_name_without_directory); only one bad name was measured at a time, and
-         * only names not in quotes */
-        char nd[2][sizeof f[0]];
-        int bad[2];
-        for (int s = 0; s < 2; s++) {
-            bad[s] = copy_name_without_directory(f[s], nd[s], sizeof nd[s]);
-            if (bad[s] < 0)
-                return not_measured(why, why_max, "COPY-FILE with a (DIRECTORY:USER) part with no user, "
-                                    "or a user or name "
-                                    "this long");
-        }
-        if (bad[0] && bad[1])
-            return not_measured(why, why_max, "COPY-FILE with a wrong (DIRECTORY:USER) part in both names");
-        for (int s = 0; s < 2; s++) {
-            if (!bad[s]) continue;
-            if (f[s][0] == '"')
-                return not_measured(why, why_max, "COPY-FILE with a wrong (DIRECTORY:USER) part in quotes");
-            say_named(f[s], (uint32_t)bad[s]);
-            return MON_COMMAND_DONE;
-        }
-        memcpy(f, nd, sizeof nd);
-    }
     len = strlen(f[0]);
     if (f[0][0] == '"') {
         /* "NAME" in quotes: a new file (r2, r3) */
@@ -1424,11 +1391,17 @@ int mon_command_copy_file_given(const char* dest_text, const char* src_text, cha
     if (r == 0) return MON_COMMAND_DONE; /* nothing printed (r2, r3) */
     if (r == MON_FILE_DELETE_STOP) return MON_COMMAND_NOT_SUPPORTED;
     /* The refusals measured, each printed with the name as typed (r2, r3) */
+    /* The (DIRECTORY:USER) part, whole or short (mon_name_owner; lane 2, SYSTEM: nd-lang
+     * docs/measurements/round19-lane2-2026-12-13.md section 3 and short-names-lane2-2026-12-19.md): 026B
+     * DIRECTORY NOT ENTERED ((NOSUCH:SYSTEM), (PACK-T:SYSTEM)), 045B AMBIGUOUS USER NAME ((S), (R), both
+     * sides), 046B NO SUCH USER NAME ((PACK-ONE:NOSUCH)), 047B ((SYSTEM-X), (PACK-ONE) the user PACK-ONE);
+     * 106B NOT WRITE ACCESS for another user's destination that is there ((RO)TE). */
+    const int owner_error = r == MON_ERR_DIRECTORY_NOT_ENTERED || r == 045 || r == 046;
     if ((side == 1 && (r == MON_ERR_NO_SUCH_FILE_NAME || r == MON_ERR_FILE_ALREADY_EXISTS ||
                        r == MON_ERR_NOT_DIRECTORY_ACCESS || r == MON_ERR_NO_SUCH_USER_MAIN ||
-                       r == MON_ERR_AMBIGUOUS_FILE_NAME)) ||
+                       r == MON_ERR_AMBIGUOUS_FILE_NAME || r == MON_ERR_NOT_WRITE_ACCESS || owner_error)) ||
         (side == 2 && (r == MON_ERR_NO_SUCH_FILE_NAME || r == MON_ERR_NOT_READ_ACCESS ||
-                       r == MON_ERR_NO_SUCH_USER_MAIN || r == MON_ERR_AMBIGUOUS_FILE_NAME))) {
+                       r == MON_ERR_NO_SUCH_USER_MAIN || r == MON_ERR_AMBIGUOUS_FILE_NAME || owner_error))) {
         /* AMBIGUOUS FILE NAME: COPY-FILE C6 ,A and C7,, printed "" (an empty source, every file fits) and COPY-FILE ,A
          * the same for the empty destination (lane 2, nd-lang docs/measurements/command-params-lane2-2026-12-09.md) */
         say_named(side == 1 ? dest : f[1], (uint32_t)r);

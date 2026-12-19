@@ -117,6 +117,7 @@ static void setup(void) {
     fputs("{ \"users\": [\n"
           " { \"name\": \"SYSTEM\", \"directory_index\": 0, \"user_index\": 0 },\n"
           " { \"name\": \"UTILITY\", \"directory_index\": 0, \"user_index\": 2 },\n"
+          " { \"name\": \"RT\", \"directory_index\": 0, \"user_index\": 5 },\n"
           " { \"name\": \"RONNY\", \"directory_index\": 0, \"user_index\": 7 },\n"
           " { \"name\": \"LANE2\", \"directory_index\": 0, \"user_index\": 9 },\n"
           " { \"name\": \"NUMB\", \"directory_index\": 0, \"user_index\": 11 }\n"
@@ -125,6 +126,7 @@ static void setup(void) {
     snprintf(path, sizeof path, "%s/SYSTEM", root); mkdir(path, 0700);
     snprintf(path, sizeof path, "%s/UTILITY", root); mkdir(path, 0700);
     snprintf(path, sizeof path, "%s/RONNY", root); mkdir(path, 0700);
+    snprintf(path, sizeof path, "%s/RT", root); mkdir(path, 0700);
     snprintf(path, sizeof path, "%s/LANE2", root); mkdir(path, 0700);
     snprintf(path, sizeof path, "%s/NUMB", root); mkdir(path, 0700);
     mon_config_set_sintran_root(root);
@@ -348,6 +350,118 @@ static void test_copy_file(void) {
     expect_text(mon_command_copy_file, "DIR1:DATA,(PACK-ONE)DIR2:DATA", MON_COMMAND_DONE,
                 "\r\n\"(PACK-ONE)DIR2:DATA\"\r\nNO SUCH USER NAME IN MAIN DIRECTORY\r\n",
                 "CPD1: (PACK-ONE) alone is the user PACK-ONE, 047B");
+}
+
+/* Two entered directories: PACK-ONE, the main one, and a floppy 210518C02-EN-01D whose users are the
+ * folders of FLOPPY under the root (as a host gives a mounted disc image a folder of its own). */
+static char g_floppy_root[208];
+static int two_dir_count(void* ctx) {
+    (void)ctx;
+    return 2;
+}
+static int two_dir_entry(void* ctx, int i, MonDirectoryInfo* d) {
+    if (i == 0) return mon_host_files_builtin()->dir_entry(ctx, 0, d);
+    if (i != 1) return -1;
+    memset(d, 0, sizeof *d);
+    (void)snprintf(d->name, sizeof d->name, "%s", "210518C02-EN-01D");
+    d->index = 1;
+    (void)snprintf(d->host_root, sizeof d->host_root, "%.200s", g_floppy_root);
+    return 0;
+}
+
+/* Short directory, user and file names in COPY-FILE: lane 2, SYSTEM at the @ prompt (nd-lang
+ * docs/measurements/short-names-lane2-2026-12-19.md, the users SYSTEM, FLOPPY-USER, UTILITY, BPUN-FILES,
+ * SCRATCH, RT, DOMAIN-USER, RONNY, TEST). Here as LANE2 with this root's users (R is the start of RONNY and
+ * RT) and as SYSTEM for the floppy. */
+static void test_copy_short_names(void) {
+    char why[300], buf[64];
+    printf("== COPY-FILE with short directory, user and file names ==\n");
+    expect_text(mon_command_copy_file, "\"SN1:DATA\",(PACK-ONE:SY)HELLO:C", MON_COMMAND_DONE, "",
+                "(PACK-ONE:SY)HELLO:C (lane 2: (PACK-ONE:UT)...): a short user is the user");
+    content("LANE2", "SN1.DATA", buf, sizeof buf);
+    check(strcmp(buf, "main(){}\r\n") == 0, "SN1:DATA holds SYSTEM's HELLO:C");
+    expect_text(mon_command_copy_file, "\"SN2:DATA\",(PACK:SYSTEM)HEL:C", MON_COMMAND_DONE, "",
+                "(PACK:SYSTEM)HEL:C: a short directory and a short file name");
+    expect_text(mon_command_copy_file, "\"SN3:DATA\",(P-O:SY)HELLO:C", MON_COMMAND_DONE, "",
+                "(P-O:SY): a short directory with '-'");
+    expect_text(mon_command_copy_file, "\"SN4:DATA\",(:SY)HELLO:C", MON_COMMAND_DONE, "",
+                "(:SY): no directory, a short user");
+    expect_text(mon_command_copy_file, "\"SN5:DATA\",(R)TEST:SYMB", MON_COMMAND_DONE,
+                "\r\n\"(R)TEST:SYMB\"\r\nAMBIGUOUS USER NAME\r\n", "(R): RONNY and RT, AMBIGUOUS USER NAME");
+    expect_text(mon_command_copy_file, "\"(R)SN6:DATA\",ONLY:DATA", MON_COMMAND_DONE,
+                "\r\n\"(R)SN6:DATA\"\r\nAMBIGUOUS USER NAME\r\n", "\"(R)SN6:DATA\": the same for a new destination (lane 2: \"(S)Q19:DATA\")");
+    expect_text(mon_command_copy_file, "\"SN7:DATA\",(RO)TEST", MON_COMMAND_DONE,
+                "\r\n\"(RO)TEST\"\r\nNOT READ ACCESS\r\n", "(RO)TEST is RONNY's TEST:SYMB: NOT READ ACCESS");
+    expect_text(mon_command_copy_file, "\"SN8:DATA\",(PACK-T:SYSTEM)HELLO:C", MON_COMMAND_DONE,
+                "\r\n\"(PACK-T:SYSTEM)HELLO:C\"\r\nDIRECTORY NOT ENTERED\r\n", "(PACK-T:...): DIRECTORY NOT ENTERED");
+    expect_text(mon_command_copy_file, "\"SN9:DATA\",(PACK-ONE-X:SYSTEM)HELLO:C", MON_COMMAND_DONE,
+                "\r\n\"(PACK-ONE-X:SYSTEM)HELLO:C\"\r\nDIRECTORY NOT ENTERED\r\n",
+                "(PACK-ONE-X:...): longer than the name, DIRECTORY NOT ENTERED");
+    expect_text(mon_command_copy_file, "\"SN10:DATA\",(SYSTEM-X)HELLO:C", MON_COMMAND_DONE,
+                "\r\n\"(SYSTEM-X)HELLO:C\"\r\nNO SUCH USER NAME IN MAIN DIRECTORY\r\n", "(SYSTEM-X): 047B");
+    expect_text(mon_command_copy_file, "\"SN11:DATA\",(U-T)LINK", MON_COMMAND_DONE,
+                "\r\n\"(U-T)LINK\"\r\nNO SUCH USER NAME IN MAIN DIRECTORY\r\n", "(U-T): no fit for UTILITY, 047B");
+    expect_text(mon_command_copy_file, "\"(PACK-ONE:RO)SN12:DATA\",ONLY:DATA", MON_COMMAND_DONE,
+                "\r\n\"(PACK-ONE:RO)SN12:DATA\"\r\nNOT DIRECTORY ACCESS\r\n",
+                "a new file of RONNY named short: NOT DIRECTORY ACCESS");
+    expect_text(mon_command_copy_file, "(RO)TE,ONLY:DATA", MON_COMMAND_DONE,
+                "\r\n\"(RO)TE\"\r\nNOT WRITE ACCESS\r\n", "(RO)TE, RONNY's TEST:SYMB as destination: NOT WRITE ACCESS");
+    content("RONNY", "TEST.SYMB", buf, sizeof buf);
+    check(strcmp(buf, "secret") == 0, "RONNY's TEST:SYMB is unchanged");
+    for (int k = 1; k <= 4; k++) {
+        char name[16];
+        (void)snprintf(name, sizeof name, "SN%d.DATA", k);
+        check(exists("LANE2", name), name);
+    }
+    check(!exists("LANE2", "SN5.DATA") && !exists("LANE2", "SN7.DATA") && !exists("LANE2", "SN8.DATA"),
+          "nothing made on a refusal");
+    /* LIST-FILES with the same names (section 2 of the page): whole names listed, the same refusals */
+    expect_text(mon_command_list_files, "(UT)LIN,TERMINAL", MON_COMMAND_DONE,
+                "FILE 2 : (PACK-ONE:UTILITY)LINKAGE-LOAD-H02:UTIL;1\r\n", "LIST-FILES (UT)LIN,TERMINAL");
+    expect_text(mon_command_list_files, "(P:UT)LIN,TERMINAL", MON_COMMAND_DONE,
+                "FILE 2 : (PACK-ONE:UTILITY)LINKAGE-LOAD-H02:UTIL;1\r\n", "LIST-FILES (P:UT)LIN,TERMINAL (lane 2: (P:D-U)CONV)");
+    expect_text(mon_command_list_files, "(R)TEST,TERMINAL", MON_COMMAND_DONE, "\r\nAMBIGUOUS USER NAME\r\n",
+                "LIST-FILES (R)TEST,TERMINAL: AMBIGUOUS USER NAME (lane 2: (S)HELLO)");
+    expect_text(mon_command_list_files, "(PACK-T:SYSTEM)HELLO,TERMINAL", MON_COMMAND_DONE,
+                "\r\nDIRECTORY NOT ENTERED\r\n", "LIST-FILES (PACK-T:SYSTEM)HELLO,TERMINAL");
+
+    /* Lane B's S115 (sintranx BUGS): COPY-FILE UE-INSTALL-C:PROG (210518:FL-US)UE-INSTALL:PROG with the
+     * floppy entered as a directory, a short directory, a short user and a short file name. That form on an
+     * entered floppy was not measured here; its parts were, on PACK-ONE (above). */
+    {
+        static MonDirectoryHost two;
+        MonHostServices hs = {0};
+        char path[512];
+        FILE* f;
+        (void)snprintf(g_floppy_root, sizeof g_floppy_root, "%.190s/FLOPPY", root);
+        mkdir(g_floppy_root, 0700);
+        (void)snprintf(path, sizeof path, "%s/FLOPPY-USER", g_floppy_root);
+        mkdir(path, 0700);
+        (void)snprintf(path, sizeof path, "%s/FLOPPY-USER/UE-INSTALL-C01.PROG", g_floppy_root);
+        f = fopen(path, "wb");
+        if (f) {
+            fputs("prog", f);
+            fclose(f);
+        }
+        two = *mon_host_files_builtin();
+        two.dir_count = two_dir_count;
+        two.dir_entry = two_dir_entry;
+        hs.directories = &two;
+        mon_host_services_set(&hs);
+        mon_config_set_current_user("SYSTEM");
+        expect_text(mon_command_copy_file, "\"UE-INSTALL-C:PROG\",(210518:FL-US)UE-INSTALL:PROG", MON_COMMAND_DONE,
+                    "", "(210518:FL-US)UE-INSTALL:PROG from the entered floppy");
+        content("SYSTEM", "UE-INSTALL-C.PROG", buf, sizeof buf);
+        check(strcmp(buf, "prog") == 0, "SYSTEM's UE-INSTALL-C:PROG holds the floppy's bytes");
+        expect_text(mon_command_copy_file, "\"UE2:PROG\",(210518:FL-X)UE-INSTALL:PROG", MON_COMMAND_DONE,
+                    "\r\n\"(210518:FL-X)UE-INSTALL:PROG\"\r\nNO SUCH USER NAME\r\n",
+                    "a user the floppy does not have: NO SUCH USER NAME");
+        expect_text(mon_command_copy_file, "\"UE3:PROG\",(2:FLOPPY-USER)UE-INSTALL:PROG", MON_COMMAND_DONE,
+                    "", "2 is the start of 210518C02-EN-01D only");
+        mon_config_set_current_user("LANE2");
+        mon_host_services_set(NULL);
+    }
+    (void)why;
 }
 
 static int program(const char* line, char* path, size_t n, char* why, size_t wn) {
@@ -1504,6 +1618,7 @@ int main(void) {
     test_file_numbers();
     test_file_numbers_seventh();
     test_copy_file();
+    test_copy_short_names();
     test_program_names();
     test_program_load_counts();
     test_domain_load_counts();

@@ -1100,14 +1100,25 @@ static int user_match(const char* text, size_t len, char* name, size_t size, cha
         text += sizeof dir - 1u;
         len -= sizeof dir - 1u;
     }
-    for (; mon_config_get_user_at(i, at, sizeof at); i++) {
-        if (strlen(at) >= len && strncasecmp(at, text, len) == 0) {
-            fits++;
-            snprintf(fit, sizeof fit, "%s", at);
-            if (strlen(at) == len) {
-                fits = 1;
-                break;
-            }
+    /* COMPS (041552, mon_sintran_comps), as SINTRAN III compares a user name: a start of the name, and
+     * '-' skips to the next '-' of the stored name (D-U fitted DOMAIN-USER, U-T did not fit UTILITY:
+     * COPY-FILE on lane 2, nd-lang docs/measurements/short-names-lane2-2026-12-19.md). Both in capitals. */
+    char want[128];
+    if (len >= sizeof want) {
+        snprintf(why, why_max, "a user name this long");
+        return -1;
+    }
+    for (i = 0; i < len; i++) want[i] = (char)toupper((unsigned char)text[i]);
+    want[len] = '\0';
+    for (i = 0; mon_config_get_user_at(i, at, sizeof at); i++) {
+        for (size_t k = 0; at[k]; k++) at[k] = (char)toupper((unsigned char)at[k]);
+        const int r = mon_sintran_comps(want, at);
+        if (r == 0) continue;
+        fits++;
+        snprintf(fit, sizeof fit, "%s", at);
+        if (r == 2) {
+            fits = 1;
+            break;
         }
     }
     if (i == 0 && fits == 0) {
@@ -1116,7 +1127,7 @@ static int user_match(const char* text, size_t len, char* name, size_t size, cha
     }
     if (len == 0 || fits > 1) return 045;
     if (fits == 0) return 047;
-    if (strlen(fit) != len && !shortened) {
+    if (strcmp(fit, want) != 0 && !shortened) {
         snprintf(why, why_max, "a shortened user name that fits one user");
         return -1;
     }

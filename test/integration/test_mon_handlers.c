@@ -8365,7 +8365,12 @@ static void test_delete_file_70B_54B_as_sintran(void) {
 
     /* not measured: stopped by name, nothing deleted */
     expect_70B_stopped("DELETE-FILE M70-*:DATA'", "70B DELETE-FILE with '*': stopped");
-    expect_70B_stopped("DELETE-FILE (PACK-ONE:TESTUSER)M70-K:DATA'", "70B DELETE-FILE (DIR:USER): stopped");
+    /* (DIR:USER) names, looked up as every command looks a name up (mon_name_owner): lane 2, SYSTEM, nd-lang
+     * docs/measurements/short-names-lane2-2026-12-19.md section 2 ((PACK-T:SYSTEM)X:DATA, (PACK-ONE:NOSUCH)X:DATA) */
+    expect_70B_delete("DELETE-FILE (PACK-T:TESTUSER)M70-K:DATA'", "\r\nDIRECTORY NOT ENTERED\r\n",
+                      "70B DELETE-FILE (PACK-T:USER): DIRECTORY NOT ENTERED");
+    expect_70B_delete("DELETE-FILE (PACK-ONE:NOSUCH)M70-K:DATA'", "\r\nNO SUCH USER NAME\r\n",
+                      "70B DELETE-FILE (PACK-ONE:NOSUCH): NO SUCH USER NAME");
     expect_70B_stopped("DELETE-FILE M70-K:DATA;X'", "70B DELETE-FILE with a version not a number: stopped");
     expect_70B_stopped("DELETE-FILE M70-K-NAME-TOO-LONG1:DATA'", "70B DELETE-FILE name of 17 characters: stopped");
     expect_70B_stopped("DELETE-FILE'", "70B DELETE-FILE without a name: stopped");
