@@ -16,6 +16,7 @@
  */
 
 #include "mon_session.h"
+#include "mon_batch.h"
 #include "mon.h"
 #include "mon_terminal_state.h"
 #include "mon_log.h"
@@ -69,11 +70,23 @@ MonResult mon_work_2B_OutByte(MonContext* ctx, MonArgs_2B* a) {
      * return, A kept, with the console logged in (nd-lang probes DEV1A and DEV1B, lane 2 run 3,
      * rt-loading-lane2-2026-12-05.md section 4) and with nobody logged in on it (probe DEV1L, after
      * LOGOUT on the console: test-content-lane2-2026-12-17.md section 12); the host's ConsoleIO of the
-     * RT session carries it to the console, through the path below. Device 2 from an RT program was
-     * not measured. */
+     * RT session carries it to the console, through the path below.
+     * Device 2, the error device, from an RT program (nd-lang probe DEV2E, docs/measurements/
+     * rt-device2-lane2-2026-12-19.md): with the error device 1 (GET-ERROR-DEVICE gave 1 before any
+     * SET-ERROR-DEVICE, and after SET-ERROR-DEVICE 1) the byte went to the console, skip return, A kept:
+     * written here as device 1 is. Another error device (SET-ERROR-DEVICE 37, as UE-FUNC-C gives) was not
+     * measured and stops by name. */
     if (mon_session()->rt_program != NULL && device_no == 2u) {
-        mon_request_halt(ctx, "OutByte (2B) of device 2 from an RT program: not measured");
-        return MON_ERROR;
+        uint16_t err = 1u;
+        (void)mon_error_device_get(&err);   /* not set: 1, as GET-ERROR-DEVICE answered */
+        if (err != 1u) {
+            static char why[120];
+            snprintf(why, sizeof why,
+                     "OutByte (2B) of device 2 from an RT program with error device %oB: not measured", (unsigned)err);
+            mon_request_halt(ctx, why);
+            return MON_ERROR;
+        }
+        device_no = 1u;
     }
 
     /* Character devices 3-77B (appendix B): a device the program has not reserved is

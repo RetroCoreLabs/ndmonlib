@@ -338,3 +338,8 @@ changes:
     old: 'with nobody logged in on the console, device 1 from an RT program stopped by name'
     new: 'with nobody logged in on the console device 1 from an RT program is written on the console too, skip return, A kept; device 2 still stops by name'
     why: 'probe DEV1L on lane 2 (RT, then LOGOUT on the console; nd-lang docs/measurements/test-content-lane2-2026-12-17.md section 12); ndmonlib BUGS M161'
+  - date: '2026-12-19'
+    field: emulation (an RT program)
+    old: 'device 2 from an RT program stopped by name'
+    new: 'device 2 (the error device) from an RT program with the error device 1 (not set, or SET-ERROR-DEVICE 1) is written on the console, skip return, A kept; with another error device it stops by name (lane 2 with error device 37: skip return, A kept, the bytes not on the console)'
+    why: 'probe DEV2E on lane 2 (nd-lang docs/measurements/rt-device2-lane2-2026-12-19.md); RT UEXPS of the User Environment stopped there in sintranx'
