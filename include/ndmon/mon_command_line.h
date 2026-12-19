@@ -37,7 +37,9 @@
 
 #include <stdbool.h>
 #include <stddef.h>
+#include <stdio.h>   /* FILE (mon_command_line) */
 #include "mon_command.h"
+#include "mon_file_table.h" /* ConsoleIO (mon_command_line) */
 
 #ifdef __cplusplus
 extern "C" {
@@ -121,6 +123,24 @@ int mon_command_begin(const char* line, const char* const* own, size_t own_count
 /* The answer to the question asked: DONE, ASK, CHECK or NOT_SUPPORTED. An answer is cut like the
  * line itself, so it may hold more than one parameter ("ABC,TERMINAL" at FILE NAME:). */
 int mon_command_answer(const char* answer, MonCommandStep* step);
+
+/* A host's question to its user: print prompt (and the answer as it is typed, unless secret), return the
+ * line in memory from malloc (mon_command_line wipes and frees it), or NULL when no line can come. */
+typedef char* (*MonCommandAsk)(const char* prompt, bool secret, void* ctx);
+
+/*
+ * One typed line carried out as a host's shell does it (nd-lang docs/ndmon-to-ndmonlib-2026-12-19.md
+ * step D; the loop nd100x's and nd500x's shells each had): mon_command_begin with the host's own commands,
+ * each password worked out, each question asked - in a MODE job the job's next line answers it
+ * (mon_mode_question writes the prompt and the echo), else ask(prompt, secret, ctx). While the command runs
+ * the console is the MODE job's, or console; the console before is put back between questions and at the
+ * end. When no answer comes the question is dropped (mon_command_cancel), step->command is NULL and the
+ * result is MON_COMMAND_DONE; in a MODE job out gets "<command>: not carried out (the MODE file ended
+ * before the answer; not measured)". out is flushed before each question and at the end. Returns the last
+ * step's result, as mon_command_begin and mon_command_answer give them.
+ */
+int mon_command_line(const char* line, const char* const* own, size_t own_count, ConsoleIO* console,
+                     MonCommandAsk ask, void* ctx, FILE* out, MonCommandStep* step);
 
 /* The end of a MON_COMMAND_WAIT: escaped is true when an ESCAPE typed on the terminal ended the
  * wait before its time. Prints what SINTRAN III prints after the wait and returns MON_COMMAND_DONE,

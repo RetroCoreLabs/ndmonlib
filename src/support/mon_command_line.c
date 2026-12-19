@@ -4485,3 +4485,41 @@ int mon_command_answer(const char* answer, MonCommandStep* step) {
         return end(no(step->why, sizeof step->why, "more or longer parameters than were measured"));
     return go_on(p, step);
 }
+
+int mon_command_line(const char* line, const char* const* own, size_t own_count, ConsoleIO* console,
+                     MonCommandAsk ask, void* ctx, FILE* out, MonCommandStep* step) {
+    ConsoleIO* const before = mon_file_table_get_console();
+    /* In a MODE job the command writes to the job's console (its terminal or output file) */
+    ConsoleIO* const cmd_console = mon_mode_running() ? mon_mode_console() : console;
+    mon_file_table_set_console(cmd_console);
+    int r = mon_command_begin(line, own, own_count, step);
+    while (r == MON_COMMAND_ASK || r == MON_COMMAND_CHECK) {
+        if (r == MON_COMMAND_CHECK) {
+            mon_command_password_work(step->job);
+            r = mon_command_answer(NULL, step);
+            continue;
+        }
+        mon_file_table_set_console(before);
+        (void)fflush(out);
+        /* In a MODE job the answer is the job's next line (mon_mode_question writes the prompt and the echo;
+         * lane 2: HELP DATCL took OUTPUT FILE: from the next line) */
+        char* const answer = mon_mode_running() ? mon_mode_question(step->prompt) : ask(step->prompt, step->secret, ctx);
+        mon_file_table_set_console(cmd_console);
+        if (!answer) {
+            if (mon_mode_running()) {
+                fprintf(out, "%s: not carried out (the MODE file ended before the answer; not measured)\n",
+                        step->command ? step->command : "the command");
+            }
+            mon_command_cancel();   /* the input has ended */
+            step->command = NULL;
+            r = MON_COMMAND_DONE;
+            break;
+        }
+        r = mon_command_answer(answer, step);
+        mon_password_wipe(answer, strlen(answer));
+        free(answer);
+    }
+    mon_file_table_set_console(before);
+    (void)fflush(out);
+    return r;
+}

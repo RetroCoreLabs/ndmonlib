@@ -3697,6 +3697,82 @@ static void object_blocks(void)
     check(mon_session_set_user(NULL, "LANE2") == MON_PASSWORD_OK, "LANE2 again");
 }
 
+/* ---- mon_command_line: one typed line with its questions, as a host's shell carries it out (the loop
+ * nd100x's command_steps and nd500x's run_command_line each had; nd-lang docs/ndmon-to-ndmonlib-2026-12-19.md
+ * step D). The host's ask prints the prompt and the echo itself. ---- */
+static const char *s_answers[3];
+static int s_answer_n;
+static char *line_ask(const char *prompt, bool secret, void *ctx)
+{
+    (void)ctx;
+    for (const char *p = prompt; *p; p++)
+    {
+        put(NULL, *p);
+    }
+    const char *a = s_answer_n < 3 ? s_answers[s_answer_n] : NULL;
+    if (a == NULL)
+    {
+        return NULL;
+    }
+    s_answer_n++;
+    for (const char *p = a; *p && !secret; p++)
+    {
+        put(NULL, *p);
+    }
+    put(NULL, '\r');
+    put(NULL, '\n');
+    return strdup(a);
+}
+
+static void command_line_loop(void)
+{
+    MonCommandStep step;
+    ConsoleIO *const before = mon_file_table_get_console();
+    /* the same line and answers through type() (this file's own loop) and through mon_command_line */
+    static const char *const lines[][3] = {{"CREATE-FILE", "MCL1:DATA", "0"}, {"DELETE-FILE", "MCL1:DATA", NULL}};
+    for (size_t k = 0; k < sizeof lines / sizeof lines[0]; k++)
+    {
+        const int r1 = type(lines[k][0], lines[k][1], lines[k][2], NULL);
+        char want[sizeof s_out];
+        (void)snprintf(want, sizeof want, "%s", s_out);
+        if (k == 0)
+        {
+            (void)type("DELETE-FILE", "MCL1:DATA", NULL, NULL); /* the file away again for the second way */
+        }
+        s_n = 0;
+        s_out[0] = '\0';
+        s_answers[0] = lines[k][1];
+        s_answers[1] = lines[k][2];
+        s_answers[2] = NULL;
+        s_answer_n = 0;
+        if (k == 1)
+        {
+            (void)type("CREATE-FILE", "MCL1:DATA", "0", NULL);
+            s_n = 0;
+            s_out[0] = '\0';
+        }
+        const int r = mon_command_line(lines[k][0], own, OWN, &s_io, line_ask, NULL, stdout, &step);
+        char what[160];
+        (void)snprintf(what, sizeof what, "mon_command_line: %s with its answers, as this file's own loop gives it",
+                       lines[k][0]);
+        if (r != r1 || strcmp(s_out, want) != 0)
+        {
+            printf("got %d [%s]\nwant %d [%s]\n", r, s_out, r1, want);
+        }
+        check(r == r1 && strcmp(s_out, want) == 0 && want[0] != '\0', what);
+    }
+    check(mon_file_table_get_console() == before, "mon_command_line: the console before is put back");
+    s_n = 0;
+    s_out[0] = '\0';
+    s_answers[0] = NULL;
+    s_answer_n = 0;
+    int r = mon_command_line("CREATE-FILE", own, OWN, &s_io, line_ask, NULL, stdout, &step);
+    check(r == MON_COMMAND_DONE && step.command == NULL && mon_command_answer("X", &step) == MON_COMMAND_NOT_SUPPORTED,
+          "mon_command_line: no answer (the input ended): the question is dropped, DONE, no command");
+    r = mon_command_line("EXIT", own, OWN, &s_io, line_ask, NULL, stdout, &step);
+    check(r == MON_COMMAND_HOST && step.own_index == 1u, "mon_command_line: the host's own command");
+}
+
 int main(void)
 {
     setup();
@@ -3721,6 +3797,7 @@ int main(void)
     mode_per_session();
     mode_program();
     sessions();
+    command_line_loop();
     command_class();
     segments();
     dump_program_no_segment_name();
