@@ -125,6 +125,11 @@ int mon_clock_hold_call(struct MonContext* ctx, int64_t ms, const char* reason);
  * MonContext.wait_result MON_WAIT_WOKEN and wait_left_ms the time still to wait, looks at what was
  * typed (an ESCAPE is a user break) and otherwise waits for the rest. A console without
  * wait_for_input_until, a console that is a script, or no run library: mon_clock_hold_call. */
+/* As mon_clock_hold_call, for an RT program: the wait also ends when *cut is set and the waits are woken (RT of the
+ * program while it holds, nd-lang probe RTWT). 1 when the wait is asked for (the call is made again), 0 when the time
+ * is up. With no run library making waits: the plain hold (nothing can cut it then). */
+int mon_clock_hold_call_cut(struct MonContext* ctx, int64_t ms, const volatile int* cut, const char* reason);
+
 int mon_clock_hold_call_typed(struct MonContext* ctx, int64_t ms, const char* reason);
 
 /* The same wait, ended early as soon as early() answers 1. early is looked at on the thread that

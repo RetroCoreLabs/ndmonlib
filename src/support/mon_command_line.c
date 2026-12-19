@@ -39,6 +39,7 @@
 
 #include "mon_binary.h"
 #include "mon_host_files.h"
+#include "mon_wait.h"
 
 #define MAX_FIELDS 8
 #define FIELD_MAX 96
@@ -2463,7 +2464,19 @@ static int rt_start(MonRtProgram* p, char* why, size_t why_max) {
     const MonRtHost* h = &mon_system()->rt.host;
     if (!h->start)
         return no(why, why_max, "RT of a loaded RT program: this system does not run RT programs");
-    if (p->running) return no(why, why_max, "RT of an RT program that runs (not measured)");
+    if (p->running) {
+        /* RT of a program that waits in HOLD (104B): nd-lang probe RTWT on lane 2 (docs/measurements/
+         * rt-of-waiting-rt-lane2-2026-12-19.md): no message, the wait ends at once, the program goes on after its 104B,
+         * not started again. The cut is seen by the 104B the wake makes look again (mon_104B_SuspendProgram.c). */
+        if (p->hold) {
+            p->hold_cut = 1;
+            mon_wait_wake();
+            return 0;
+        }
+        if (p->rtwt) return no(why, why_max, "RT of an RT program that waits in 135B RTWT (not measured)");
+        return no(why, why_max, "RT of an RT program that runs and is not in HOLD, as one waiting for XMSG or input "
+                                "(not measured)");
+    }
     if (p->rt_off) return no(why, why_max, "RT of an RT program after RTOFF (not measured)");
     const MonRtSegment* s = mon_rt_segment(p->initial.segment1);
     if (p->initial.segment2 != 0u) {

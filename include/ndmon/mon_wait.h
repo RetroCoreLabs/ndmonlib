@@ -20,6 +20,12 @@
  * then mon_wait_wake). A flag set with no wake is seen only at the end of the time. */
 MonWaitResult mon_wait_time(void* context, uint64_t ticket, int64_t timeout_ms);
 
+/* A wait for time to pass that RT of the waiting RT program ends (104B from an RT program, mon_clock_hold_call_cut):
+ * context the served session's hold_cut_wait (MonSession.hold_cut_wait). MON_WAIT_WOKEN when the cut flag is set and
+ * the waits are woken (mon_wait_wake), MON_WAIT_TIMEOUT after timeout_ms, MON_WAIT_ABORTED when the stop flag is set
+ * and the waits are woken. Touches no SINTRAN state. */
+MonWaitResult mon_wait_time_or_cut(void* context, uint64_t ticket, int64_t timeout_ms);
+
 /* For the host: ends every mon_wait_time made at this moment early, so that each looks at its stop
  * flag again. Any thread may call it. */
 void mon_wait_wake(void);

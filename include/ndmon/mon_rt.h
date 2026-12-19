@@ -99,6 +99,13 @@ typedef struct MonRtProgram {
     int rtwt_woken;            /* a letter reached a port it armed with XFGST+XFWAK while it waited in 135B:
                                 * the 135B comes back (nd-lang probes XWRT, XWSN on lane 2,
                                 * xmsg-200b-plan-2026-12-18.md section 6; mon_rt_restart_waiting) */
+    int hold;                  /* 1 while it waits in MON 104B (HOLD): SINTRAN has it in the time queue (LIST-RT-DESCRIPTION
+                                * IN TIME QUEUE, TIME LEFT; nd-lang probe RTWT, rt-of-waiting-rt-lane2-2026-12-19.md). ndmonlib
+                                * has no time queue yet (nd-lang time-manager-host-time-2026-12-19.md, option B): the wait is the
+                                * program thread's own host-time wait, and this flag stands for its place in the queue. */
+    int hold_cut;              /* RT of it while it holds: the wait ends at once and its 104B comes back (RTWT: no message,
+                                * not started again). SINTRAN takes it out of the time queue (FTIMQ) and RTENT puts it in
+                                * the execution queue; here the 104B made again sees this and returns. */
     int rt_off;                /* 1 after RTOFF (MON 137B) until RTON (MON 136B): its start is not allowed
                                 * (ND-60.128.5 @RTOFF). LIST-RT-DESCRIPTION shows RTOFF in the seventh column of
                                 * the state line (lane 2, COSPO; nd-lang operator-available-schedule-2026-12-09.md) */

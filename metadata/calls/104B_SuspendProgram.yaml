@@ -217,3 +217,8 @@ changes:
     old: 'a count of 0 or below with unit type 0 or above 4 stopped by name'
     new: 'ND-100: a count of 0 with unit type 0, 5 or 177777B comes back at once at P+1, A D T X as loaded, 0 basic time units gone; a negative count with a bad unit type still stops by name: (177777B,0) and (177777B,5) gave no @ within 40 s and 90 s and the console showed only @ after the ESCAPE (ndmonlib BUGS M142)'
     why: 'Measured on lane 2 with nd-lang probes MQXA to MQXE (tools/image/nd100-probes, one case per program), nd-lang docs/measurements/moncall-104b-67b-monb1-2026-12-14.md. 12 PICDISP programs stopped here (round 11 of docs/measurements/test-system-layout-2026-12-13.md).'
+  - date: '2026-12-19'
+    field: emulation (an RT program)
+    old: 'RT of an RT program waiting in 104B stopped by name (RT of an RT program that runs, not measured)'
+    new: 'RT of an RT program that waits in 104B ends the wait at once: the 104B comes back at P+1, no message, the program is not started again; RT during a 135B wait or any other wait still stops by name'
+    why: 'probe RTWT on lane 2 (nd-lang docs/measurements/rt-of-waiting-rt-lane2-2026-12-19.md); UE-FUNC-C START gives RT UEXPS while UEXPS holds'

@@ -14,6 +14,7 @@
  * The error CODES ndmonlib gives differ from SINTRAN's in those error cases; that is written in
  * ndmonlib docs/BUGS.md (M10) and not asserted here as if it were right.
  */
+#include "mon_wait.h"
 #include "vectors/xfabr_lane2.h"   /* libxmsg extras/tests: the blocks XMSG-COMMAND M read on lane 2 */
 #include "mon.h"
 #include "mon_calling_gen.h"
@@ -3345,6 +3346,30 @@ static void test_200B_xfgst_wake_rt(void)
           "XWSN A to D: the XSLET to *XFWR delivered");
     check(cw.wait && cw.wait(cw.context, cw.ticket, -1) == MON_WAIT_WOKEN, "the 135B wait: woken by the letter");
     check(woken_calls == 0 && rtp->repeat == 0, "the RT program goes on after its 135B: no REPEAT, no start again");
+    /* 104B HOLD from the RT program, then RT of it (nd-lang probe RTWT, rt-of-waiting-rt-lane2-2026-12-19.md): the
+     * wait is cut, the 104B made again comes back at once, P+1 */
+    {
+        static const uint16_t hold30[2] = {0400, 0401};
+        nd100_mem[0300] = hold30[0]; nd100_mem[0301] = hold30[1];
+        nd100_mem[0400] = 036u; nd100_mem[0401] = 2u;
+        MonContext hc; memset(&hc, 0, sizeof hc);
+        hc.mon_number = 0104; hc.waits_made = 1; hc.run_stop = &stop;
+        nd100_init(&c); c.a = 0300;
+        check(mon_nd100_dispatch(&hc, &c) == MON_SUCCESS && hc.wait_requested && rtp->hold == 1 && !hc.halt_requested,
+              "RTWT: 104B of 30 seconds from the RT program waits, marked HOLD");
+        const MonCallWait hw = hc.call_wait;
+        check(hw.wait && hw.wait(hw.context, hw.ticket, 0) == MON_WAIT_TIMEOUT, "RTWT: the HOLD wait, nothing cut it yet");
+        rtp->hold_cut = 1;   /* what RT of it does (test_rt_loader), with mon_wait_wake */
+        mon_wait_wake();
+        check(hw.wait(hw.context, hw.ticket, 30000) == MON_WAIT_WOKEN, "RTWT: the HOLD wait ends at once when RT cuts it");
+        memset(&hc, 0, sizeof hc);
+        hc.mon_number = 0104; hc.waits_made = 1; hc.run_stop = &stop;
+        hc.wait_retry = 1; hc.wait_result = MON_WAIT_WOKEN; hc.wait_left_ms = 25000;
+        nd100_init(&c); c.a = 0300;
+        check(mon_nd100_dispatch(&hc, &c) == MON_SUCCESS && !hc.wait_requested && !hc.halt_requested && c.skip == 0
+                  && rtp->hold == 0 && rtp->hold_cut == 0,
+              "RTWT: 104B made again after RT: back at once, P+1, HOLD over");
+    }
     nd100_init(&c);
     memset(&ctx, 0, sizeof ctx);
     ctx.mon_number = 0135;

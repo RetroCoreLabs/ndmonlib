@@ -479,5 +479,7 @@ void mon_rt_ended(MonRtProgram* p, const uint16_t regs[8]) {
     p->repeat = 0;
     p->rtwt = 0;
     p->rtwt_woken = 0;
+    p->hold = 0;
+    p->hold_cut = 0;
     p->state = MON_RT_PASSIVE;
 }

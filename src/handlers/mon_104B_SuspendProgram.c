@@ -43,6 +43,8 @@
 #include "mon_calling_gen.h"
 #include "mon_session.h"
 #include "mon_terminal_state.h"
+#include "mon_wait.h"
+#include "mon_rt.h"
 
 /* The ND-500 entry the registry calls: the generated one (CALLG SuspendProgram, 2, TimeUnits,
  * UnitType). The ND-100 entry (A the list; back at P+1 with the registers as loaded) is
@@ -112,6 +114,15 @@ MonResult mon_work_104B_SuspendProgram(MonContext* ctx, MonArgs_104B* a) {
         mon_request_halt(ctx, "104B SuspendProgram: a negative count or a unit type above 4 is not measured");
         return MON_ERROR;
     }
+    MonRtProgram* const rtp = mon_session() ? mon_session()->rt_program : NULL;
+    if (rtp && ctx->wait_retry && rtp->hold_cut) {
+        /* RT of this program while it waited (nd-lang probe RTWT, rt-of-waiting-rt-lane2-2026-12-19.md): the wait ends
+         * at once, back at P+1 (E written at once after the 104B) */
+        rtp->hold = 0;
+        rtp->hold_cut = 0;
+        mon_set_success(ctx);
+        return MON_SUCCESS;
+    }
     uint8_t* const flag = restart_flag();
     if (flag && !ctx->wait_retry) {
         if (*flag == 2u) {
@@ -153,7 +164,14 @@ MonResult mon_work_104B_SuspendProgram(MonContext* ctx, MonArgs_104B* a) {
         mon_end_program_user_break(ctx);   /* the program's files closed (lane 2, probe MPEH) */
         return MON_ERROR;
     }
-    if (mon_clock_hold_call_typed(ctx, ms, "104B SuspendProgram")) return MON_SUCCESS;   /* waits, made again */
+    /* An RT program (no terminal of its own) waits so that RT of it can end the wait (RTWT); a terminal's program waits
+     * so that a typed byte can. */
+    if (rtp ? mon_clock_hold_call_cut(ctx, ms, &rtp->hold_cut, "104B SuspendProgram")
+            : mon_clock_hold_call_typed(ctx, ms, "104B SuspendProgram")) {   /* waits, made again */
+        if (rtp) rtp->hold = 1;
+        return MON_SUCCESS;
+    }
+    if (rtp) rtp->hold = 0;
     if (flag && *flag != 0u) {
         mon_request_halt(ctx, "104B SuspendProgram: an XMSG message reached the program's woken port while "
                               "it waited: not measured");

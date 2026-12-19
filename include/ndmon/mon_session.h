@@ -360,6 +360,12 @@ typedef struct MonSession {
         const ConsoleIO*    console;
         size_t              seen;
     } hold_wait;
+    /* An RT program's 104B wait (mon_clock_hold_call_cut): the run's stop flag and the program's hold_cut, which RT of it
+     * sets (MonRtProgram.hold_cut; nd-lang probe RTWT). */
+    struct MonHoldCutWait {
+        const volatile int* stop;
+        const volatile int* cut;
+    } hold_cut_wait;
     /* The host's program thread does the input waits (mon_console_wait_begin), so that the
      * thread that owns the SINTRAN state never waits for a key: a read of a whole line from a
      * typed console (503B, 511B) then waits, not committed, until the line is there, in place

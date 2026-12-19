@@ -395,6 +395,21 @@ static void rt_host(void) {
           "RT copies INITIAL to ACTUAL");
     check(p->running == 1, "TPROG runs");
     at("RT TPROG", MON_COMMAND_NOT_SUPPORTED, "");   /* RT of a running program: not measured */
+    /* RT of it while it waits in HOLD (104B): nd-lang probe RTWT on lane 2
+     * (docs/measurements/rt-of-waiting-rt-lane2-2026-12-19.md): no message (CR LF), the wait ends at once, the program
+     * goes on after its 104B, it is not started again (LAST STARTED from the first RT). */
+    {
+        const int starts_before = host_starts;
+        p->hold = 1;
+        at("RT TPROG", MON_COMMAND_DONE, NL);
+        check(p->hold_cut == 1 && p->running == 1 && host_starts == starts_before,
+              "RTWT: RT of a program in HOLD ends its wait and does not start it again");
+        p->hold = 0;
+        p->hold_cut = 0;
+        p->rtwt = 1;
+        at("RT TPROG", MON_COMMAND_NOT_SUPPORTED, "");   /* RT while it waits in 135B: not measured */
+        p->rtwt = 0;
+    }
     at("ABORT TPROG", MON_COMMAND_DONE, NL);
     check(host_aborts == 1, "ABORT asks the host to end it");
     {

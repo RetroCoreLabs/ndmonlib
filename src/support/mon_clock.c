@@ -353,6 +353,18 @@ int mon_clock_hold_call(MonContext* ctx, int64_t ms, const char* reason) {
     return 1;
 }
 
+int mon_clock_hold_call_cut(MonContext* ctx, int64_t ms, const volatile int* cut, const char* reason) {
+    if (!ctx->waits_made) return mon_clock_hold_call(ctx, ms, reason);
+    const int64_t left = !ctx->wait_retry ? ms : ctx->wait_result == MON_WAIT_TIMEOUT ? 0 : ctx->wait_left_ms;
+    if (left <= 0) return 0;
+    MonSession* s = mon_session();
+    s->hold_cut_wait.stop = ctx->run_stop;
+    s->hold_cut_wait.cut = cut;
+    const MonCallWait w = {mon_wait_time_or_cut, (void*)&s->hold_cut_wait, 0, reason, left};
+    mon_request_wait(ctx, &w);
+    return 1;
+}
+
 int mon_clock_hold_call_typed(MonContext* ctx, int64_t ms, const char* reason) {
     MonSession* s = mon_session();
     const ConsoleIO* con = s ? s->console : NULL;
@@ -462,6 +474,20 @@ int mon_wait_for(int (*state)(void* ctx), void* ctx, int64_t timeout_ms) {
     (void)pthread_mutex_unlock(&s_wake_lock);
 #endif
     return r;
+}
+
+/* 1 the run stops, 2 the wait is cut, 0 neither: looked at with the wake's lock held (mon_wait_for) */
+static int hold_cut_state(void* context) {
+    const struct MonHoldCutWait* hw = (const struct MonHoldCutWait*)context;
+    if (hw->stop && __atomic_load_n(hw->stop, __ATOMIC_ACQUIRE)) return 1;
+    if (hw->cut && __atomic_load_n(hw->cut, __ATOMIC_ACQUIRE)) return 2;
+    return 0;
+}
+
+MonWaitResult mon_wait_time_or_cut(void* context, uint64_t ticket, int64_t timeout_ms) {
+    (void)ticket;
+    const int r = mon_wait_for(hold_cut_state, context, timeout_ms);
+    return r == 1 ? MON_WAIT_ABORTED : r == 2 ? MON_WAIT_WOKEN : MON_WAIT_TIMEOUT;
 }
 
 MonWaitResult mon_wait_time_or_typed(void* context, uint64_t ticket, int64_t timeout_ms) {
