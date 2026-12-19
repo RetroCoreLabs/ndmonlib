@@ -21,6 +21,7 @@
 #include <stdbool.h>
 #include <stddef.h>
 #include <stdint.h>
+#include <stdio.h>
 
 #ifdef __cplusplus
 extern "C" {
@@ -129,6 +130,12 @@ int  mon_hf_size(MonHostFile* f, uint64_t* out);
 int  mon_hf_truncate(MonHostFile* f, uint64_t size);
 int  mon_hf_flush(MonHostFile* f);
 int  mon_hf_close(MonHostFile* f);
+/* A file to read, as a stdio stream, opened the way ndmonlib opens files (sintranx BUGS S113): with the
+ * host's own entry its bytes are read whole through mon_hf_open / mon_hf_pread into a stream of their own
+ * (a program on an entered disc image has no host folder); with the built-in, mon_host_open (a FIFO, a
+ * socket or a device is not opened). NULL: not opened, *why the reason. The program loaders of nd100x
+ * and nd500x open their files with it. */
+FILE* mon_hf_open_read_stream(const char* path, const char** why);
 /* ENTER-DIRECTORY and RELEASE-DIRECTORY through the entry, as its functions answer. */
 int  mon_hf_enter_dir(const char* name, const char* device, int unit, MonDirectoryInfo* out);
 int  mon_hf_release_dir(int index);

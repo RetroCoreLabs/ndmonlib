@@ -412,3 +412,68 @@ int mon_hf_release_dir(int index)
     const MonDirectoryHost* h = mon_host_files();
     return h->release_dir ? h->release_dir(h->ctx, index) : missing("release_dir", NULL);
 }
+
+/* A file's bytes through the host's entry into a stream of its own (mon_hf_open_read_stream). */
+static FILE* read_stream_from_host(const char* path, const char** why)
+{
+    MonHostFile* hf = NULL;
+    if (mon_hf_open(path, "rb", &hf) != 0)
+    {
+        *why = "the host has no such file (its file entry did not open it)";
+        return NULL;
+    }
+    uint64_t size = 0;
+    if (mon_hf_size(hf, &size) != 0 || size == 0 || size > (64u << 20))
+    {
+        (void)mon_hf_close(hf);
+        *why = size > (64u << 20) ? "the file is larger than 64 MB" : "the file is empty, or the host gave no size";
+        return NULL;
+    }
+#ifdef _WIN32
+    FILE* f = tmpfile(); /* deleted when closed */
+#else
+    /* One byte more than the file: glibc puts a NUL after the last byte written, and with no room for it
+     * the NUL takes the last byte's place. The stream ends at the last byte written. */
+    FILE* f = fmemopen(NULL, (size_t)size + 1u, "w+b");
+#endif
+    if (f == NULL)
+    {
+        (void)mon_hf_close(hf);
+        *why = strerror(errno);
+        return NULL;
+    }
+    unsigned char buf[4096];
+    uint64_t pos = 0;
+    while (pos < size)
+    {
+        const size_t want = (size - pos) < sizeof buf ? (size_t)(size - pos) : sizeof buf;
+        const long got = mon_hf_pread(hf, pos, buf, want);
+        if (got <= 0 || fwrite(buf, 1, (size_t)got, f) != (size_t)got)
+        {
+            (void)mon_hf_close(hf);
+            fclose(f);
+            *why = "the host did not give every byte of the file";
+            return NULL;
+        }
+        pos += (uint64_t)got;
+    }
+    (void)mon_hf_close(hf);
+    rewind(f);
+    return f;
+}
+
+FILE* mon_hf_open_read_stream(const char* path, const char** why)
+{
+    if (mon_host_files() != &s_builtin)
+    {
+        return read_stream_from_host(path, why);
+    }
+    errno = 0;
+    FILE* f = mon_host_open(path, "rb");
+    if (f == NULL)
+    {
+        const int open_errno = errno; /* before mon_host_not_plain's stat */
+        *why = mon_host_not_plain(path) ? "not a plain file" : strerror(open_errno);
+    }
+    return f;
+}

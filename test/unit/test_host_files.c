@@ -3,6 +3,7 @@
  * docs/plan-host-services.md section 3). A fake host answers for a SINTRAN root that is not on the
  * disc at all: the lookup, the folder making, the listing and the removing must all reach it.
  */
+#include <stdint.h>
 #include <stdio.h>
 #include <stdlib.h>
 #include <string.h>
@@ -106,6 +107,81 @@ static int made(const char* path)
     return 0;
 }
 
+/* ---- mon_hf_open_read_stream: a file read whole through the host's own file entry (sintranx BUGS S113:
+ * a program on an entered disc image is served only through mon_hf_open / mon_hf_pread) ---- */
+static const char k_stream_path[] = "/no-such-host-folder/DISC/USER/PROG.PROG";
+static unsigned char s_stream[3000];
+static int s_stream_opens;
+static int s_stream_closed;
+static int s_stream_handle;
+static int stream_open(void* ctx, const char* path, const char* mode, MonHostFile** out)
+{
+    (void)ctx;
+    s_stream_opens++;
+    if (strcmp(path, k_stream_path) != 0 || strcmp(mode, "rb") != 0) return -1;
+    *out = (MonHostFile*)&s_stream_handle;
+    return 0;
+}
+static long stream_pread(void* ctx, MonHostFile* f, uint64_t pos, void* buf, size_t n)
+{
+    (void)ctx;
+    (void)f;
+    if (pos >= sizeof s_stream) return 0;
+    if (n > sizeof s_stream - pos) n = (size_t)(sizeof s_stream - pos);
+    if (n > 700u) n = 700u; /* a host may give fewer bytes than asked */
+    memcpy(buf, s_stream + pos, n);
+    return (long)n;
+}
+static int stream_size(void* ctx, MonHostFile* f, uint64_t* out)
+{
+    (void)ctx;
+    (void)f;
+    *out = sizeof s_stream;
+    return 0;
+}
+static int stream_close(void* ctx, MonHostFile* f)
+{
+    (void)ctx;
+    (void)f;
+    s_stream_closed++;
+    return 0;
+}
+
+static void read_stream(void)
+{
+    MonDirectoryHost host;
+    MonHostServices h = {0};
+    const char* why = NULL;
+    memset(&host, 0, sizeof host);
+    host.open = stream_open;
+    host.pread = stream_pread;
+    host.size = stream_size;
+    host.close = stream_close;
+    for (size_t i = 0; i < sizeof s_stream; i++) s_stream[i] = (unsigned char)(i * 7u + 3u);
+    h.directories = &host;
+    mon_host_services_set(&h);
+    FILE* f = mon_hf_open_read_stream(k_stream_path, &why);
+    check(f != NULL && s_stream_opens == 1, "a file only the host's entry has: opened through its open");
+    if (f)
+    {
+        unsigned char got[sizeof s_stream + 1];
+        const size_t n = fread(got, 1, sizeof got, f);
+        check(n == sizeof s_stream && memcmp(got, s_stream, sizeof s_stream) == 0,
+              "every byte as the host gave it (the last one too), then the end");
+        check(fseek(f, 100, SEEK_SET) == 0 && fgetc(f) == s_stream[100], "read again from a place");
+        fclose(f);
+    }
+    check(s_stream_closed == 1, "the host's file closed");
+    why = NULL;
+    f = mon_hf_open_read_stream("/no-such-host-folder/DISC/USER/OTHER.PROG", &why);
+    check(f == NULL && why != NULL && why[0] != '\0', "a name the host does not have: NULL with a reason");
+    mon_host_services_set(NULL);
+    why = NULL;
+    f = mon_hf_open_read_stream("/no-such-host-folder/X.PROG", &why);
+    check(f == NULL && why != NULL && strstr(why, "No such file") != NULL,
+          "the built-in: a plain open, its error text");
+}
+
 int main(void)
 {
     static const MonDirectoryHost fake = {NULL,          fake_stat,   fake_list,  fake_make_dir,
@@ -163,6 +239,8 @@ int main(void)
         (void)snprintf(deep, sizeof deep, "%s/ndmon-ensure-dir-test", t);
         (void)mon_remove_empty_directory(deep);
     }
+
+    read_stream();
 
     printf("host_files: %d of %d checks passed\n", s_checks - s_failed, s_checks);
     return s_failed ? 1 : 0;
