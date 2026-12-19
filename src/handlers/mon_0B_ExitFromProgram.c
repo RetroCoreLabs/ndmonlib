@@ -75,6 +75,21 @@ void mon_nd100_escape_registers(const uint16_t pxtadlsb[8]) {
     rt->registers.left = true;
 }
 
+int mon_nd100_error24(MonNd100Error24 kind, uint16_t at, char* text, size_t text_max) {
+    const char* what = kind == MON_ND100_ERROR24_PRIVILEGED ? "PRIVILEGED INSTRUCTION"
+                       : kind == MON_ND100_ERROR24_ILLEGAL  ? "ILLEGAL INSTRUCTION"
+                                                            : NULL;
+    if (what == NULL) return -1;
+    snprintf(text, text_max, "\n  ERROR 24 AT%7o; %s\n", (unsigned)at, what);
+    mon_last_error_error24(at);
+    return 0;
+}
+
+void mon_nd100_program_end(const uint16_t pxtadlsb[8]) {
+    if (pxtadlsb != NULL) mon_nd100_escape_registers(pxtadlsb);
+    mon_terminal_program_end();
+}
+
 int mon_nd100_start_registers(uint16_t xtadlb[6]) {
     const MonRtDescription* rt = mon_session_rt(mon_session());
     if (!rt || !rt->registers.left) return 0;

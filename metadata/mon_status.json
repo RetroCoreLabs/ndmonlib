@@ -20,7 +20,7 @@
       "param_count": null,
       "handler": "mon_0B_ExitFromProgram",
       "source_file": "src/handlers/mon_0B_ExitFromProgram.c",
-      "loc": 44,
+      "loc": 57,
       "has_stub_marker": false,
       "is_stub_body": false,
       "has_evidence": false,

@@ -374,5 +374,31 @@ int mon_nd100_start_registers(uint16_t xtadlb[6]);
  * lane 2 with probe REGSW (BUGS M99). */
 void mon_nd100_escape_registers(const uint16_t pxtadlsb[8]);
 
+/* How SINTRAN III ends an ND-100 program that ran a privileged or an illegal instruction (its level 14
+ * routine; the host's CPU stopped there instead of trapping). */
+typedef enum MonNd100Error24 {
+    MON_ND100_ERROR24_PRIVILEGED = 1,
+    MON_ND100_ERROR24_ILLEGAL = 2
+} MonNd100Error24;
+
+/*
+ * The ERROR 24 end of the current session's ND-100 program: text gets the line SINTRAN III prints on the
+ * user's terminal, "\n  ERROR 24 AT" at in octal in 7 places "; PRIVILEGED INSTRUCTION\n" (or ILLEGAL
+ * INSTRUCTION), line ends as "\n" for the host to send as it sends every line; at is the address the
+ * line prints, the one after the instruction. The end is noted for the next program's 321B function 7
+ * (mon_last_error_error24). Measured on lane 2: privileged, 100-ERRCOR-2339B's IOX at 004555B printed
+ * "ERROR 24 AT   4556" (2026-12-09); illegal, 140177B, 141100B and 142501B (2026-12-02). Moved here from
+ * nd100x's run library (nd-lang docs/ndmon-to-ndmonlib-2026-12-19.md). 0, or -1 for a kind not listed.
+ */
+int mon_nd100_error24(MonNd100Error24 kind, uint16_t at, char* text, size_t text_max);
+
+/*
+ * The end of the current session's ND-100 program, however it ended (MON 0B, a stop, an ERROR line,
+ * ESCAPE), as the host's run of it finishes: pxtadlsb, when not NULL, are the registers ESCAPE stopped
+ * the program with (mon_nd100_escape_registers); then the terminal's echo and break strategies go back
+ * (mon_terminal_program_end). Moved here from nd100x's run library, in the same order.
+ */
+void mon_nd100_program_end(const uint16_t pxtadlsb[8]);
+
 
 #endif /* MON_H */

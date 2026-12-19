@@ -37,7 +37,7 @@ Table columns:
 
 | MON | Name | Status | Code lines | Handler | Notes |
 |-----|------|--------|------------|---------|-------|
-| `0B` | ExitFromProgram (LEAVE) | Validated | 44 | `mon_0B_ExitFromProgram` |  |
+| `0B` | ExitFromProgram (LEAVE) | Validated | 57 | `mon_0B_ExitFromProgram` |  |
 | `4B` | SetBreak (BRKM) | Validated | 38 | `mon_4B_SetBreak` |  |
 | `11B` | GetBasicTime (TIME) | Validated | 16 | `mon_11B_GetBasicTime` |  |
 | `12B` | SetCommandBuffer (SETCM) | Validated | 37 | `mon_12B_SetCommandBuffer` |  |

@@ -1168,6 +1168,49 @@ static void program_end_terminal(void)
     s_n = 0;
 }
 
+/* ---- The end of an ND-100 program as SINTRAN III does it, for a host that runs the program
+ * (mon_nd100_error24, mon_nd100_program_end): the texts and the notes nd100x's run library made itself
+ * until 2026-12-19 (nd-lang docs/ndmon-to-ndmonlib-2026-12-19.md step A) ---- */
+static void nd100_program_end_calls(void)
+{
+    MonSession s;
+    MonSession *before = mon_session();
+    mon_session_init(&s);
+    s.console = &s_io;
+    (void)mon_session_serve(&s);
+    char text[120];
+    /* lane 2, 2026-12-09: 100-ERRCOR-2339B, IOX at 004555B: "  ERROR 24 AT   4556; PRIVILEGED INSTRUCTION" */
+    check(mon_nd100_error24(MON_ND100_ERROR24_PRIVILEGED, 04556u, text, sizeof text) == 0 &&
+              strcmp(text, "\n  ERROR 24 AT   4556; PRIVILEGED INSTRUCTION\n") == 0,
+          "ERROR 24 privileged: the line with the address after the instruction");
+    check(s.last_error.code == 031064u && s.last_error.rerpr == 04556u,
+          "ERROR 24 privileged: 321B function 7 gets \"24\" and the address (MONVA to MONVD)");
+    /* lane 2, 2026-12-02: 140177B and others: "  ERROR 24 AT ...; ILLEGAL INSTRUCTION" */
+    check(mon_nd100_error24(MON_ND100_ERROR24_ILLEGAL, 0100u, text, sizeof text) == 0 &&
+              strcmp(text, "\n  ERROR 24 AT    100; ILLEGAL INSTRUCTION\n") == 0 && s.last_error.rerpr == 0100u,
+          "ERROR 24 illegal: the line and the note");
+    check(mon_nd100_error24((MonNd100Error24)9, 0100u, text, sizeof text) == -1, "ERROR 24 of no known kind: -1");
+
+    /* every end puts the echo strategy back; an ESCAPE end also keeps the registers for the next program */
+    (void)mon_session_serve(before);
+    call(&s, 3, "", 0177777u, 1);
+    (void)mon_session_serve(&s);
+    check(!mon_should_echo_char(1, 'Q'), "3B -1: Q is not echoed in the program");
+    const uint16_t regs[8] = {0100u, 1u, 2u, 3u, 4u, 5u, 6u, 7u};
+    mon_nd100_program_end(regs);
+    check(mon_should_echo_char(1, 'Q'), "after an ESCAPE end: Q is echoed again");
+    uint16_t start[6] = {0};
+    check(mon_nd100_start_registers(start) == 1 && start[0] == 1u && start[5] == 7u,
+          "after an ESCAPE end: the next program starts with X T A D L B of the stopped one (REGSW)");
+    (void)mon_session_serve(before);
+    call(&s, 3, "", 0177777u, 1);
+    (void)mon_session_serve(&s);
+    mon_nd100_program_end(NULL);
+    check(mon_should_echo_char(1, 'Q'), "after a normal end: Q is echoed again");
+    (void)mon_session_serve(before);
+    s_n = 0;
+}
+
 /* ---- ESCAPE while 1B waits: a user break, not a stop (terminal-settings-program-end-2026-12-07.md
  * case 4: USER BREAK AT and the address of the MON 1) ---- */
 static const char *s_keys;
@@ -2153,6 +2196,7 @@ int main(void)
     user_calls();
     user_entry();
     program_end_terminal();
+    nd100_program_end_calls();
     escape_break();
     echo_apart();
     count_break();
