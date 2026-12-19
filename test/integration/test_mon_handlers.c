@@ -10509,20 +10509,37 @@ static void test_nd100_143B_16B_kinds(void) {
     } else {
         check(false, "a MODE job begins on MEXJ:MODE");
     }
-    /* A batch job (output MEXJ:MODE here): 16B of devices 0 and 1 is 240B; 143B stops by name, as the batch
-     * input has no file number here (MEXA batch: A 1, D 102B, T 101B). */
+    /* A MODE job with a file as output: A 2, T the mode file, D the output file (MEXA, MODE MJOB:MODE,MOUT:SYMB,:
+     * 2 102B 101B 0). */
+    make_file("MEXO.SYMB", 1);
+    const int ono = mon_file_open("MEXO", "SYMB", 1);
+    check(ono >= 0100, "MEXO:SYMB opens");
+    if (fno >= 0100 && ono >= 0100 && mon_mode_begin(fno, ono, why, sizeof why) == 0) {
+        const MonResult r = nd100_call4(&ctx, &c, 0143, 0, 0111111, 0122222, 0133333);
+        snprintf(msg, sizeof msg, "ND-100 143B in a MODE job with a file as output: A 2, T %o, D %o (got A %o D %o "
+                 "T %o X %o; MEXA)", (unsigned)fno, (unsigned)ono, c.a, c.d, c.t, c.x);
+        check(r == MON_SUCCESS && c.a == 2 && c.t == (uint16_t)fno && c.d == (uint16_t)ono && c.x == own, msg);
+        mon_mode_escape();
+    } else {
+        check(false, "a MODE job begins on MEXJ:MODE with MEXO:SYMB as output");
+    }
+    /* A batch job, input file fno, output file ono: 16B of devices 0 and 1 is 240B; 143B A 1, T the input, D the
+     * output (MEXA batch: 1 102B 101B 0). */
     static uint8_t btext[] = "@ENTER SYSTEM,,,\r@PMEXA\r";
-    if (fno >= 0100 && mon_mode_begin_batch(btext, sizeof btext - 1u, 17u, fno) == 0) {
+    if (fno >= 0100 && ono >= 0100 && mon_mode_begin_batch(btext, sizeof btext - 1u, 17u, fno, ono) == 0) {
         check(nd100_call4(&ctx, &c, 016, 0, 0, 0, 0) == MON_ERROR && c.skip == 0 && c.a == 0240,
               "ND-100 16B of device 0 in a batch job: 240B at P+1 (MEXA batch)");
         check(nd100_call4(&ctx, &c, 016, 0, 0, 1, 0) == MON_ERROR && c.skip == 0 && c.a == 0240,
               "ND-100 16B of device 1 in a batch job: 240B at P+1 (MEXA batch)");
-        check(nd100_call4(&ctx, &c, 0143, 0, 0111111, 0122222, 0133333) == MON_ERROR && ctx.halt_requested,
-              "ND-100 143B in a batch job: stops by name (the input file's number is not kept)");
+        const MonResult r = nd100_call4(&ctx, &c, 0143, 0, 0111111, 0122222, 0133333);
+        snprintf(msg, sizeof msg, "ND-100 143B in a batch job: A 1, T the input %o, D the output %o (got A %o D %o "
+                 "T %o X %o; MEXA batch)", (unsigned)fno, (unsigned)ono, c.a, c.d, c.t, c.x);
+        check(r == MON_SUCCESS && c.a == 1 && c.t == (uint16_t)fno && c.d == (uint16_t)ono && c.x == own, msg);
         mon_mode_escape();
     } else {
         check(false, "a batch job begins");
     }
+    if (ono >= 0100) mon_file_close(ono);
     if (fno >= 0100) mon_file_close(fno);
     s->mode_job_started = false;
     uf = fopen(upath, "wb");
