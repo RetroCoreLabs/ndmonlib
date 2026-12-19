@@ -2486,6 +2486,21 @@ static void test_nd100_151B(void) {
     put_name151("STSIN'");
     check(nd100_regs(&ctx, &c, 0151, 0300, 044) == MON_SUCCESS && !ctx.halt_requested && c.skip == 0 &&
               c.a == 012117, "ND-100 151B STSIN': P+1, A 012117B (nd-lang probe RTA151, 2026-12-18)");
+    /* The rest of SINTRAN's generated RT programs, from the L07 carve (mon_rt_table.h; RTERR, TIMRT,
+     * XROUT and BCH01 at the addresses lane 2's LIST-RT-PROGRAMS printed, NDInsight
+     * .../L-VSX-500/inputs/list-rt-programs.txt) */
+    put_name151("RTERR'");
+    check(nd100_regs(&ctx, &c, 0151, 0300, 044) == MON_SUCCESS && !ctx.halt_requested && c.a == 012145,
+          "ND-100 151B RTERR': A 012145B (the carved RT table)");
+    put_name151("TIMRT'");
+    check(nd100_regs(&ctx, &c, 0151, 0300, 044) == MON_SUCCESS && c.a == 012221, "ND-100 151B TIMRT': A 012221B");
+    put_name151("XROUT'");
+    check(nd100_regs(&ctx, &c, 0151, 0300, 044) == MON_SUCCESS && c.a == 014411, "ND-100 151B XROUT': A 014411B");
+    put_name151("BCH01'");
+    check(nd100_regs(&ctx, &c, 0151, 0300, 044) == MON_SUCCESS && c.a == 030505, "ND-100 151B BCH01': A 030505B");
+    put_name151("XFTRAD'");
+    check(nd100_regs(&ctx, &c, 0151, 0300, 044) == MON_SUCCESS && c.a == 0177777,
+          "ND-100 151B XFTRAD': an RT LOADER program of the carved pack, not loaded here: A 177777B");
     put_name151("NOSUCH'");
     check(nd100_regs(&ctx, &c, 0151, 0300, 044) == MON_SUCCESS && !ctx.halt_requested && c.skip == 0 &&
               c.a == 0177777, "ND-100 151B NOSUCH': P+1, A 177777B (MONMC F)");

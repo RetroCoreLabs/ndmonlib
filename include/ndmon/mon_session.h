@@ -115,8 +115,6 @@ typedef struct MonRtRegisterBlock {
     uint16_t w[MON_RT_REGISTER_WORDS];
 } MonRtRegisterBlock;
 
-/* How many of SINTRAN III's own RT programs MonSystem.sintran_rt can hold */
-#define MON_SINTRAN_RT_MAX 8
 
 typedef struct MonRtDescription {
     uint16_t           terminal;  /* the terminal whose background RT program it is; 0: given to none yet */
@@ -607,14 +605,15 @@ typedef struct MonSystem {
     MonRtDescription background_rt[MON_BACKGROUND_MAX];
     size_t           background_rt_count;
 
-    /* SINTRAN III's own RT programs (not the background programs, not the RT LOADER's), one at a time
-     * as each is measured on lane 2 (owner decision 2026-12-18, nd-lang test-system-layout question 2).
-     * DUMMY: 151B gave 012071B (nd-lang probe MONMC A); LIST-RT-DESCRIPTION DUMMY showed ACTIVE, segments
-     * 0 and 0, NPIT 10B, APIT 7B, ring 2, priority 0, START ADDRESS 40441B, P 040442B, the rest 0
-     * (nd-lang tools/image/lane2-commands/RTDUMMY.cmds, 2026-12-18). STSIN: 151B gave 012117B (nd-lang
-     * probe RTA151). Their words in w[] are not kept: 27B of them is not measured. */
-    MonRtDescription sintran_rt[MON_SINTRAN_RT_MAX];
-    size_t           sintran_rt_count;
+    /* SINTRAN III's own RT programs (not the background programs, not the RT LOADER's) are in
+     * mon_rt_table (mon_rt_table.h): every generated program at its carved address, its words as
+     * carved (owner decision 2026-12-19, replacing the one-at-a-time list of 2026-12-18). Measured on
+     * lane 2: DUMMY: 151B gave 012071B (nd-lang probe MONMC A); LIST-RT-DESCRIPTION DUMMY showed ACTIVE,
+     * segments 0 and 0, NPIT 10B, APIT 7B, ring 2, priority 0, START ADDRESS 40441B, P 040442B, the rest
+     * 0 (nd-lang tools/image/lane2-commands/RTDUMMY.cmds, 2026-12-18); DUMMY is also RT index 0
+     * (XMSG_RT_INDEX_0 in mon_200B_XMSGFunction.c). STSIN: 151B gave 012117B (nd-lang probe RTA151);
+     * LIST-RT-DESCRIPTION STSIN showed BACKGROUND PROGRAM, PASSIVE, segments 27B and 5B, START ADDRESS
+     * 6101B, its X and T 012117B. */
 
     /* The terminal each background program is given to, by nn - 1 (0: none yet). A terminal keeps
      * its program, also after the log-out (measured; mon_session_set_terminal). */

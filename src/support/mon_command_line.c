@@ -21,6 +21,7 @@
 #include "ndmon/mon_password.h"
 #include "ndmon/mon_path.h"
 #include "ndmon/mon_mode.h"
+#include "mon_rt_table.h"
 #include "mon_rt.h"
 #include "mon_rt_loader.h"
 #include "mon_s3cp.h"
@@ -2551,9 +2552,8 @@ static int rt_from_program(const char* params, char* why, size_t why_max) {
         return no(why, why_max, "RT through 70B of an RT program given by its address (not measured)");
     MonRtProgram* p = mon_rt_find(name);
     if (!p) {
-        for (size_t i = 0; i < mon_system()->sintran_rt_count; i++)
-            if (strcmp(mon_system()->sintran_rt[i].name, name) == 0)
-                return no(why, why_max, "RT through 70B of SINTRAN's own RT program (what it does when started is not measured)");
+        if (mon_rt_table_find(name))
+            return no(why, why_max, "RT through 70B of SINTRAN's own RT program (what it does when started is not measured)");
         for (size_t i = 0; mon_rt_at(i); i++)
             if (strncmp(mon_rt_at(i)->name, name, strlen(name)) == 0)
                 return no(why, why_max, "RT through 70B of the start of an RT program name (not measured)");

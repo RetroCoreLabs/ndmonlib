@@ -162,6 +162,17 @@ add_executable(test_sessions
 target_link_libraries(test_sessions PRIVATE mon)
 add_test(NAME sessions COMMAND test_sessions)
 
+# SINTRAN III's RT description table from the L07 carve (mon_rt_table.h)
+add_executable(test_rt_table
+    unit/test_rt_table.c
+)
+target_link_libraries(test_rt_table PRIVATE mon)
+add_test(NAME rt_table COMMAND test_rt_table)
+if(Python3_FOUND)
+    add_test(NAME rt_table_check COMMAND ${Python3_EXECUTABLE} ${PROJECT_SOURCE_DIR}/tools/gen_rt_table.py --check)
+    set_tests_properties(rt_table_check PROPERTIES SKIP_RETURN_CODE 2)
+endif()
+
 # RTSLI, the ND-100 time slicer (mon_slicer.h)
 add_executable(test_slicer
     unit/test_slicer.c

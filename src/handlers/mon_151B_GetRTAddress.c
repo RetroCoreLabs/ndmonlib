@@ -17,10 +17,12 @@
  * before) 015123B; PACT0', NOSUCH', dummy' (small letters) and the seven letters DUMMYXY with no
  * apostrophe 177777B.
  * Here the names looked up are the RT programs this system has: the terminals' background programs
- * (MonSystem.background_rt), SINTRAN III's own RT programs measured so far (MonSystem.sintran_rt:
- * DUMMY 012071B, STSIN 012117B, nd-lang probes MONMC and RTA151) and the RT LOADER's programs (mon_rt.h, ndmonlib's own table, not SINTRAN's
- * addresses). A name none of them has gives 177777B as on lane 2; DMASRV and the rest of SINTRAN's
- * own RT programs are not built yet (one at a time, owner decision 2026-12-18). An empty name
+ * (MonSystem.background_rt), SINTRAN III's own generated RT programs at their carved addresses
+ * (mon_rt_table.h, owner decision 2026-12-19: DUMMY 012071B and STSIN 012117B as nd-lang probes MONMC
+ * and RTA151 measured) and the RT LOADER's programs (mon_rt.h, ndmonlib's own table, not SINTRAN's
+ * addresses). A name none of them has gives 177777B as on lane 2. DMASRV is not one of them: on the
+ * lane-2 pack it is an RT LOADER program (its RT file lists it after the generated part), so here it
+ * gives 177777B until something RT-loads it. An empty name
  * and a byte outside 041B-176B were not measured and stop by name (BUGS M117).
  *
  * ND-500: the registry entry stops by name (no ND-500 form measured from this library).
@@ -28,6 +30,7 @@
 
 #include "mon.h"
 #include "mon_calling_gen.h"
+#include "mon_rt_table.h"
 #include "mon_rt.h"
 #include "mon_session.h"
 
@@ -69,8 +72,9 @@ MonResult mon_work_151B_GetRTAddress(MonContext* ctx, MonArgs_151B* a) {
             break;
         }
     }
-    for (size_t i = 0; addr == 0177777u && i < sys->sintran_rt_count; i++) {
-        if (strcmp(sys->sintran_rt[i].name, name) == 0) addr = sys->sintran_rt[i].address;
+    if (addr == 0177777u) {
+        const MonRtTablePlace* t = mon_rt_table_find(name);
+        if (t) addr = mon_rt_table_address((size_t)(t - mon_rt_table));
     }
     if (addr == 0177777u) {
         const MonRtProgram* p = mon_rt_find(name);
