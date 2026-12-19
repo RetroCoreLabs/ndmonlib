@@ -362,7 +362,12 @@ static void numbers(void)
     int in = 0, out = 0;
     const int kind = mon_mode_job_files(&in, &out);
     printf("BJ7: kind %d, input %o, output %o\n", kind, (unsigned)in, (unsigned)out);
-    check(kind == 1 && in >= FILE_NUMBER_MIN && out == in + 1, "BJ7: a batch job, its input open, the output the next number");
+    /* lane 2 (nd-lang execution-info-kinds-lane2-2026-12-19.md section 7): @LIST-OPEN-FILES in the job gave 100B
+     * (SCRATCH)SCRATCH35:DATA, 101B the batch-input file, 102B the output file; batch process 2 had SCRATCH36 */
+    check(kind == 1 && in == 0101 && out == 0102, "BJ7: a batch job, input 101B, output 102B");
+    OpenFileEntry *scr = mon_file_table_get(0100);
+    check(scr != NULL && scr->in_use && strstr(scr->host_path, "SCRATCH35") != NULL,
+          "BJ7: 100B is batch process 1's scratch file SCRATCH35");
     if (r == 1)
     {
         char line[256];

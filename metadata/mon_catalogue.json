@@ -10374,7 +10374,7 @@
    "bugs": [
     {
      "id": "M169",
-     "title": "143B ExecutionInfo in batch and MODE jobs: built; the file numbers of a batch session (2026-12-19)",
+     "title": "143B ExecutionInfo in batch and MODE jobs; the file numbers of a batch job: FIXED (2026-12-19)",
      "state": "not stated"
     }
    ],

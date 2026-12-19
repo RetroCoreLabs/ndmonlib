@@ -289,6 +289,23 @@ static int take_entry(BatchProcess* p, char* why, size_t why_max) {
     memmove(&p->queue[0], &p->queue[1], (p->count - 1u) * sizeof p->queue[0]);
     p->count--;
     snprintf(p->output, sizeof p->output, "%s", e.output);
+    /* The batch process's own scratch file is open as 100B before the batch-input file (101B) and the output file
+     * (102B): @LIST-OPEN-FILES in a job on lane 2 gave 100B (SCRATCH)SCRATCH35:DATA for batch process 1 and
+     * SCRATCH36 for process 2, whichever ran first (nd-lang execution-info-kinds-lane2-2026-12-19.md section 7;
+     * BUGS.md M169). Why the numbers start at 35 is not known (measured for processes 1 and 2 only). */
+    const unsigned n = (unsigned)(p - s_proc) + 1u;
+    MonSession* ses = mon_session();
+    OpenFileEntry* scr = mon_file_table_get(FILE_NUMBER_MIN);
+    if (!scr || !scr->in_use) {
+        snprintf(ses->scratch_file, sizeof ses->scratch_file, "(SCRATCH)SCRATCH%02u", 34u + n);
+        const int sf = mon_open_terminal_scratch_file();
+        if (sf != FILE_NUMBER_MIN) {
+            if (sf >= FILE_NUMBER_MIN) (void)mon_file_close(sf);
+            snprintf(why, why_max, "the scratch file %s of batch process %u does not open as 100B (%d)",
+                     ses->scratch_file, n, sf);
+            return -1;
+        }
+    }
     const int f = mon_file_open(e.input, "SYMB", ACCESS_SEQ_READ);
     if (f < FILE_NUMBER_MIN) {
         snprintf(why, why_max, "the batch-input file %s does not open (%d): the batch process's error message on "
