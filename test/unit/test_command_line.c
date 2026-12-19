@@ -3773,6 +3773,76 @@ static void command_line_loop(void)
     check(r == MON_COMMAND_HOST && step.own_index == 1u, "mon_command_line: the host's own command");
 }
 
+/* ---- mon_mode_shell_next: the lines of the MODE jobs one at a time, as a shell with a flat loop takes them
+ * (nd100x's job loop; nd-lang docs/ndmon-to-ndmonlib-2026-12-19.md step D). The same jobs give the same
+ * output files as job_line, which runs a job inside a job by calling itself. ---- */
+static void slurp(const char *rel, char *out, size_t max)
+{
+    char path[256];
+    size_t n = 0;
+    (void)snprintf(path, sizeof path, "%s/%s", s_root, rel);
+    FILE *f = fopen(path, "rb");
+    if (f != NULL)
+    {
+        n = fread(out, 1, max - 1u, f);
+        (void)fclose(f);
+    }
+    out[n] = '\0';
+}
+
+static int flat_line(const char *line)
+{
+    int r = mon_command_begin(line, own, OWN, &s_step);
+    while (r == MON_COMMAND_ASK && mon_mode_running())
+    {
+        char *answer = mon_mode_question(s_step.prompt);
+        if (answer == NULL)
+        {
+            mon_command_cancel();
+            return MON_COMMAND_NOT_SUPPORTED;
+        }
+        r = mon_command_answer(answer, &s_step);
+        free(answer);
+    }
+    return r;
+}
+
+static void mode_shell_next(void)
+{
+    static const char *const jobs[][3] = {
+        {"MMN", "SNR", "SNF"}, /* a job inside a job */
+        {"MMB", "SBR", "SBF"}, /* a MODE in the job that is refused: the job is aborted */
+        {"MMA", "SAR", "SAF"}, /* an illegal command: aborted */
+    };
+    for (size_t i = 0; i < sizeof jobs / sizeof jobs[0]; i++)
+    {
+        char line[128], ref[2048], got[2048], name[64];
+        (void)snprintf(line, sizeof line, "MODE %s,\"%s\"", jobs[i][0], jobs[i][1]);
+        (void)job_line(line); /* the reference; what reaches the terminal is not compared here */
+        ConsoleIO *const before = mon_file_table_get_console();
+        (void)snprintf(line, sizeof line, "MODE %s,\"%s\"", jobs[i][0], jobs[i][2]);
+        int r = flat_line(line);
+        char next[256];
+        int lines = 0;
+        while (r == MON_COMMAND_MODE && mon_mode_shell_next(next, sizeof next, before, stdout) == 1)
+        {
+            lines++;
+            (void)flat_line(next);
+        }
+        (void)snprintf(name, sizeof name, "LANE2/%s.SYMB", jobs[i][1]);
+        slurp(name, ref, sizeof ref);
+        (void)snprintf(name, sizeof name, "LANE2/%s.SYMB", jobs[i][2]);
+        slurp(name, got, sizeof got);
+        (void)snprintf(line, sizeof line, "mon_mode_shell_next: MODE %s gives the output job_line gives", jobs[i][0]);
+        if (strcmp(ref, got) != 0)
+        {
+            printf("want [%s]\ngot  [%s]\n", ref, got);
+        }
+        check(r == MON_COMMAND_MODE && lines > 0 && ref[0] != '\0' && strcmp(ref, got) == 0 && !mon_mode_running(), line);
+        check(mon_file_table_get_console() == before, "mon_mode_shell_next: the console after the last job is the one given");
+    }
+}
+
 int main(void)
 {
     setup();
@@ -3792,6 +3862,7 @@ int main(void)
     list_files_empty_output();
     output_files();
     mode_jobs();
+    mode_shell_next();
     mode_vectors();
     mode_program_end_keeps_job_file();
     mode_per_session();

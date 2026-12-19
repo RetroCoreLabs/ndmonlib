@@ -123,6 +123,14 @@ int mon_mode_job_files(int* input, int* output);
  * NULL only when there is no memory for the session's job state. */
 ConsoleIO* mon_mode_console(void);
 
+/* The next line of the MODE jobs running, as a shell with a flat loop takes them one at a time (nd100x;
+ * nd-lang docs/ndmon-to-ndmonlib-2026-12-19.md step D): the console is the running job's while its line is
+ * read; a job inside a job is taken first and the outer one goes on after it ends; a job that stops on a
+ * form not measured gets "MODE: not carried out (<why>)" on out and ends. 1 and line: carry it out as
+ * typed at the @ (a MODE in it begins a job, taken here next). 0: no job left, and the console is
+ * console_after (NULL: left as it is). */
+int mon_mode_shell_next(char* line, size_t max, ConsoleIO* console_after, FILE* out);
+
 /* A batch job (B-103 = 1; mon_batch.h runs it): the batch-input file's bytes from `pos` (after the @ENTER line) are
  * the job's lines, read as a MODE job's are; two ESC end the job. input_file is the batch-input file's number, open
  * while the job runs (143B gives it as the job's input: nd-lang execution-info-kinds-lane2-2026-12-19.md). The

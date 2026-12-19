@@ -682,3 +682,27 @@ void mon_mode_illegal_command(void) {
     MonModeState* m = running();
     if (m) illegal_command(m);
 }
+
+int mon_mode_shell_next(char* line, size_t max, ConsoleIO* console_after, FILE* out)
+{
+    char why[300];
+    while (mon_mode_running())
+    {
+        mon_file_table_set_console(mon_mode_console());
+        const MonModeNext k = mon_mode_next(line, max, why, sizeof why);
+        if (k == MON_MODE_RUN)
+        {
+            return 1;
+        }
+        if (k == MON_MODE_STOP)
+        {
+            fprintf(out, "MODE: not carried out (%s)\n", why);
+        }
+        mon_mode_end(); /* this job; a MODE that started it from its own job goes on */
+    }
+    if (console_after != NULL)
+    {
+        mon_file_table_set_console(console_after);
+    }
+    return 0;
+}
