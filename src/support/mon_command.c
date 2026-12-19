@@ -1294,7 +1294,8 @@ int mon_command_copy_file(const char* params, char* why, size_t why_max) {
  * nothing; (NOSUCH:SYSTEM) printed the name and DIRECTORY NOT ENTERED (026B); (PACK-ONE:NOSUCH) the name and NO SUCH
  * USER NAME (046B), where (PACK-ONE), the user PACK-ONE, gave NO SUCH USER NAME IN MAIN DIRECTORY (047B). The file
  * layer has one directory, PACK-ONE (mon_host_files.c), so "(PACK-ONE:USER)" and "(:USER)" are "(USER)". out gets
- * the name with the directory taken off (in quotes kept); 0, or the error number for the name. A name with no
+ * the name with the directory taken off (in quotes kept); 0, the error number for the name, or -1 for no user or a
+ * result that does not fit out (never cut short). A name with no
  * directory part is copied as it is. */
 static int copy_name_without_directory(const char* in, char* out, size_t out_max) {
     const size_t q = in[0] == '"' ? 1u : 0u;
@@ -1303,8 +1304,8 @@ static int copy_name_without_directory(const char* in, char* out, size_t out_max
     const char* colon;
     if (*open != '(' || (close = strchr(open, ')')) == NULL ||
         (colon = memchr(open, ':', (size_t)(close - open))) == NULL) {
-        snprintf(out, out_max, "%s", in);
-        return 0;
+        /* A name that does not fit out is refused (-1), never cut short */
+        return snprintf(out, out_max, "%s", in) < (int)out_max ? 0 : -1;
     }
     const size_t dlen = (size_t)(colon - open - 1);
     if (dlen != 0u && !(dlen == 8u && strncmp(open + 1, "PACK-ONE", 8u) == 0)) return MON_ERR_DIRECTORY_NOT_ENTERED;
@@ -1321,8 +1322,7 @@ static int copy_name_without_directory(const char* in, char* out, size_t out_max
             if (strcasecmp(at, user) == 0) found = 1;
         if (!found) return 046; /* NO SUCH USER NAME */
     }
-    snprintf(out, out_max, "%.*s(%s)%s", (int)q, in, user, close + 1);
-    return 0;
+    return snprintf(out, out_max, "%.*s(%s)%s", (int)q, in, user, close + 1) < (int)out_max ? 0 : -1;
 }
 
 int mon_command_copy_file_given(const char* dest_text, const char* src_text, char* why, size_t why_max) {
@@ -1387,7 +1387,8 @@ int mon_command_copy_file_given(const char* dest_text, const char* src_text, cha
         for (int s = 0; s < 2; s++) {
             bad[s] = copy_name_without_directory(f[s], nd[s], sizeof nd[s]);
             if (bad[s] < 0)
-                return not_measured(why, why_max, "COPY-FILE with a (DIRECTORY:USER) part with no user or a user "
+                return not_measured(why, why_max, "COPY-FILE with a (DIRECTORY:USER) part with no user, "
+                                    "or a user or name "
                                     "this long");
         }
         if (bad[0] && bad[1])
