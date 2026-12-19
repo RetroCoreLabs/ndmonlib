@@ -1467,6 +1467,46 @@ static int run_get_terminal_type(const Fields* f, const char* text, char* why, s
     return MON_COMMAND_DONE;
 }
 
+/* SET-TERMINAL-TYPE and GET-TERMINAL-TYPE through 70B from an ND-100 program, the own terminal (nd-lang probe MSTT,
+ * lane 2, SYSTEM on terminal 1, docs/measurements/set-terminal-type-70b-lane2-2026-12-19.md; the UE installer gives
+ * 'SET-TERMINAL-TYPE,,53', sintranx BUGS S116). params begin with the separator after the name. Measured:
+ *   SET ',,53' set 53 and ',,0' set 0, ' ,,7' set 0 (the type is the empty field between the commas, as at the
+ *   prompt: set-terminal-type-forms-2026-12-09.md); nothing printed, back at P+1;
+ *   GET ',' printed CR LF and "TERMINAL TYPE:      53", no CR LF after it.
+ * Not measured, so stopped by name: a terminal number, another form of the line, a type that is not decimal. */
+static int set_terminal_type_from_program(const char* params, char* why, size_t why_max) {
+    Fields f;
+    long type = 0;
+    const char* p = params ? params : "";
+    memset(&f, 0, sizeof f);
+    if (*p != ',' && *p != ' ')
+        return no(why, why_max, "SET-TERMINAL-TYPE from a program with no separator after the name (not measured)");
+    p++;
+    if (cut(p, &f) != 0 || f.n < 2 || f.n > 3 || f.f[0][0] != '\0')
+        return no(why, why_max, "SET-TERMINAL-TYPE from a program with a terminal number, or another form than "
+                                "',,TYPE' and ' ,,TYPE' (not measured)");
+    if (f.f[1][0] && !decimal(f.f[1], &type))
+        return no(why, why_max, "SET-TERMINAL-TYPE from a program with a type that is not a decimal number "
+                                "(not measured)");
+    if (type < -1 || type > 65536) return no(why, why_max, "a terminal type outside -1 to 65536");
+    mon_set_terminal_type(1u, (int32_t)(int16_t)(uint16_t)type);
+    return MON_COMMAND_DONE;
+}
+
+static int get_terminal_type_from_program(const char* params, char* why, size_t why_max) {
+    MonSession* t;
+    char line[64];
+    long type;
+    if (!params || strcmp(params, ",") != 0)
+        return no(why, why_max, "GET-TERMINAL-TYPE from a program in another form than 'GET-TERMINAL-TYPE,' "
+                                "(not measured)");
+    if (terminal_of("", &t) != 0 || !t) return no(why, why_max, "the own terminal is not found");
+    type = (int16_t)mon_terminal_type_free(t->terminal_no);
+    snprintf(line, sizeof line, "\r\nTERMINAL TYPE:  %c%5ld", type < 0 ? '-' : ' ', type < 0 ? -type : type);
+    mon_command_put_text(line);
+    return MON_COMMAND_DONE;
+}
+
 /* ---- LOAD-BINARY, PLACE-BINARY, GOTO-USER (mon_binary.c) ---- */
 
 static int run_load_binary(const Fields* f, const char* text, char* why, size_t why_max) {
@@ -4101,9 +4141,9 @@ static const Row rows[] = {
      JOB_NOT_MEASURED, true},
     {"SET-INITIAL-FRIEND-ACCESS", PROMPT, NULL, run_set_initial_friend_access,
      {"ACCESS (R,W,A,C,D IN COMBINATIONS OR N): "}, true, false, system_before_ask, JOB_NOT_MEASURED, true},
-    {"SET-TERMINAL-TYPE", PROMPT, NULL, run_set_terminal_type, {"TERMINAL NUMBER: ", "TERMINAL TYPE: "},
+    {"SET-TERMINAL-TYPE", PROMPT | MON_DOOR_70B_ND100, set_terminal_type_from_program, run_set_terminal_type, {"TERMINAL NUMBER: ", "TERMINAL TYPE: "},
      false, false, check_terminal, JOB_NOT_MEASURED, false},
-    {"GET-TERMINAL-TYPE", PROMPT, NULL, run_get_terminal_type, {"TERMINAL NUMBER: "}, false, false, NULL, JOB_NOT_MEASURED, false},
+    {"GET-TERMINAL-TYPE", PROMPT | MON_DOOR_70B_ND100, get_terminal_type_from_program, run_get_terminal_type, {"TERMINAL NUMBER: "}, false, false, NULL, JOB_NOT_MEASURED, false},
     {"GOTO-USER", PROMPT, NULL, run_goto_user, {"NUMBER (OCT): "}, false, false, NULL, JOB_NOT_MEASURED, false},
     {"LOAD-BINARY", PROMPT, NULL, run_load_binary, {"FILE NAME: "}, false, false, NULL, JOB_NOT_MEASURED, false},
     {"PLACE-BINARY", PROMPT, NULL, run_place_binary, {"FILE NAME: "}, false, false, NULL, JOB_NOT_MEASURED, false},

@@ -619,6 +619,31 @@ static void terminal(void)
     told("GET-TERMINAL-TYPE ,", NULL, NULL, NL "TERMINAL TYPE:     103" NL);
     told("SET-TERMINAL-TYPE ,,103", NULL, NULL, NL);
     told("GET-TERMINAL-TYPE ,", NULL, NULL, NL "TERMINAL TYPE:       0" NL);
+    {
+        /* From an ND-100 program, 70B (nd-lang probe MSTT, lane 2, SYSTEM on terminal 1,
+         * docs/measurements/set-terminal-type-70b-lane2-2026-12-19.md; sintranx BUGS S116, the UE installer's
+         * 'SET-TERMINAL-TYPE,,53'): SET prints nothing and sets the own terminal, ' ,,7' sets 0 as at the prompt;
+         * GET prints CR LF and the line with no CR LF after it. */
+        static const struct { const char* name; const char* params; const char* out; } prog[] = {
+            {"SET-TERMINAL-TYPE", ",,0", ""},
+            {"GET-TERMINAL-TYPE", ",", NL "TERMINAL TYPE:       0"},
+            {"SET-TERMINAL-TYPE", ",,53", ""},
+            {"GET-TERMINAL-TYPE", ",", NL "TERMINAL TYPE:      53"},
+            {"SET-TERMINAL-TYPE", " ,,7", ""},
+            {"GET-TERMINAL-TYPE", ",", NL "TERMINAL TYPE:       0"},
+        };
+        for (size_t q = 0; q < sizeof prog / sizeof prog[0]; q++) {
+            const MonCommandFn fn = mon_command_at_door(prog[q].name, MON_DOOR_70B_ND100);
+            char why[200] = "";
+            char msg[120];
+            s_n = 0;
+            s_out[0] = '\0';
+            const int r = fn ? fn(prog[q].params, why, sizeof why) : -99;
+            (void)snprintf(msg, sizeof msg, "MSTT, from a program: %s%s", prog[q].name, prog[q].params);
+            if (r != MON_COMMAND_DONE || strcmp(s_out, prog[q].out) != 0) printf("got %d [%s] %s\n", r, s_out, why);
+            check(r == MON_COMMAND_DONE && strcmp(s_out, prog[q].out) == 0, msg);
+        }
+    }
     told("SET-TERMINAL-TYPE,103", NULL, NULL, "ILLEGAL PARAMETER" NL);   /* 103 is the terminal number */
     told("SET-TERMINAL-TYPE 103", NULL, NULL, "ILLEGAL PARAMETER" NL);
     told("SET-TERMINAL-TYPE 1,103", NULL, NULL, NL);
