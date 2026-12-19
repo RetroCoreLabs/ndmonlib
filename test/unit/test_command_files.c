@@ -942,6 +942,49 @@ static void test_capitals(void) {
                   "MPBL 06: LINE-PRINTER (it asks for the text): not built, stops by name");
         }
     }
+    /* LIST-TERMINATION-HANDLING through 70B from an ND-100 program (nd-lang probe MSLT, lane 2, SYSTEM,
+     * docs/measurements/list-termination-70b-lane2-2026-12-20.md; sintranx BUGS S117, the UE installer's
+     * 'LIST-TERMINATION-HANDLING,B,(SYSTEM)TEMP-FILE-36D:TEMP'): no termination defined. To the terminal (B,TERMINAL,
+     * RT,TERMINAL, BACKGROUND,TERMINAL and B, with no file) CR LF CR LF NO TERMINATION DEFINED! CR LF; to a file the
+     * same 29 bytes with even parity and nothing printed; a file not there: CR LF NO SUCH FILE NAME CR LF. */
+    {
+        const MonCommandFn lt = mon_command_at_door("LIST-TERMINATION-HANDLING", MON_DOOR_70B_ND100);
+        static const char none[] = "\r\n\r\nNO TERMINATION DEFINED!\r\n";
+        check(lt != NULL, "LIST-TERMINATION-HANDLING has a 70B door");
+        check(mon_session_set_user(NULL, "SYSTEM") == MON_PASSWORD_OK, "MSLT: SYSTEM");
+        mon_config_set_current_user("SYSTEM");
+        if (lt) {
+            expect_text(lt, ",B,TERMINAL", MON_COMMAND_DONE, none, "MSLT 01: B,TERMINAL");
+            expect_text(lt, ",RT,TERMINAL", MON_COMMAND_DONE, none, "MSLT 06: RT,TERMINAL");
+            expect_text(lt, ",BACKGROUND,TERMINAL", MON_COMMAND_DONE, none, "MSLT 07: BACKGROUND,TERMINAL");
+            expect_text(lt, ",B,", MON_COMMAND_DONE, none, "MSLT 11: B, with no output file");
+            expect_text(lt, ",B,(SYSTEM)NOSUCH:DATA", MON_COMMAND_DONE, "\r\nNO SUCH FILE NAME\r\n",
+                        "MSLT 05: a file not there: NO SUCH FILE NAME");
+            expect_text(lt, ",B,\"MSLT1:DATA\"", MON_COMMAND_DONE, "", "MSLT 02: a new file: nothing printed");
+            file("SYSTEM", "TEMP-FILE-36D.TEMP", "OLD TEXT THAT IS LONGER THAN THE LIST IS, TO BE CUT");
+            expect_text(lt, ",B,(SYSTEM)TEMP-FILE-36D:TEMP", MON_COMMAND_DONE, "", "MSLT 04: the file there: nothing printed");
+            for (int q = 0; q < 2; q++) {
+                char host[512];
+                unsigned char u[80];
+                (void)snprintf(host, sizeof host, "%s/SYSTEM/%s", root, q ? "TEMP-FILE-36D.TEMP" : "MSLT1.DATA");
+                FILE* fp = fopen(host, "rb");
+                const size_t got = fp ? fread(u, 1, sizeof u, fp) : 0;
+                if (fp) fclose(fp);
+                /* a file the host keeps 7-bit (ndfs.parity set, as a new file is made) holds the bytes without the
+                 * parity bit; the guest reads them with it (mon_xat.h) */
+                char xwhy[200];
+                const int kept7 = mon_xat_get_bool(host, MON_XAT_PARITY_KEY, xwhy, sizeof xwhy) == 1;
+                int same = got == sizeof none - 1u;
+                for (size_t i = 0; same && i < got; i++)
+                    same = (u[i] & 0177) == (unsigned char)none[i] &&
+                           (kept7 ? (u[i] & 0200) == 0 : !(__builtin_parity(u[i] & 0377) & 1));
+                check(same, q ? "MSLT 04: TEMP-FILE-36D:TEMP holds the 29 bytes, even parity"
+                              : "MSLT 02: MSLT1:DATA holds the 29 bytes, even parity");
+            }
+        }
+        mon_config_set_current_user("LANE2");
+        check(mon_session_set_user(NULL, "LANE2") == MON_PASSWORD_OK, "MSLT: LANE2 again");
+    }
     /* LIST-DIRECTORIES-ENTERED through 70B from an ND-100 program (nd-lang probes MPBR case 02 and MPBT case 09,
      * lane 2, SYSTEM): no directory 210337 entered; the output file not there: NO SUCH FILE NAME; there: nothing
      * printed, and the file holds CR LF CR LF with even parity */

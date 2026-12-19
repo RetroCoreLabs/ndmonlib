@@ -677,6 +677,58 @@ static int termination_from_program(const char* params, char* why, size_t why_ma
     return MON_COMMAND_DONE;
 }
 
+/* LIST-TERMINATION-HANDLING <RT or BACKGROUND>,<output file> through 70B from an ND-100 program (the UE installer
+ * gives 'LIST-TERMINATION-HANDLING,B,(SYSTEM)TEMP-FILE-36D:TEMP', sintranx BUGS S117). Lane 2, SYSTEM, a background
+ * program (nd-lang probe MSLT, docs/measurements/list-termination-70b-lane2-2026-12-20.md), each back at P+1 with
+ * A D T X as loaded:
+ *   - B, BACKGROUND or RT with TERMINAL, or B with no output file: CR LF CR LF NO TERMINATION DEFINED! CR LF on the
+ *     terminal;
+ *   - B with a file ("MSLT1:DATA" new, MSLT1:DATA and (SYSTEM)TEMP-FILE-36D:TEMP there): nothing printed, the file
+ *     then held those 29 bytes with even parity;
+ *   - B with (SYSTEM)NOSUCH:DATA: CR LF NO SUCH FILE NAME CR LF.
+ * DEFINE-TERMINATION-HANDLING is not built here, so no termination is ever defined (as at the prompt, above). Not
+ * measured, so stopped by name: another user than SYSTEM, R or another abbreviation, a terminal number, other than
+ * two parameters. */
+static int list_termination_from_program(const char* params, char* why, size_t why_max) {
+    static char text[40];
+    static const char none[] = "\r\n\r\nNO TERMINATION DEFINED!\r\n";
+    Fields f;
+    char kind[FIELD_MAX], out[FIELD_MAX];
+    const char* p = params ? params : "";
+    if (strcmp(mon_session()->user, "SYSTEM") != 0)
+        return no(why, why_max, "LIST-TERMINATION-HANDLING through 70B by another user than SYSTEM: not measured");
+    if (*p != ',')
+        return no(why, why_max, "LIST-TERMINATION-HANDLING through 70B with no comma after the name: not measured");
+    p++;
+    memset(&f, 0, sizeof f);
+    if (cut(p, &f) != 0 || f.n != 2)
+        return no(why, why_max, "LIST-TERMINATION-HANDLING through 70B with other than RT or BACKGROUND and an output "
+                                "file: not measured");
+    upper(field(&f, 0), kind, sizeof kind);
+    upper(field(&f, 1), out, sizeof out);
+    if (strcmp(kind, "B") != 0 && strcmp(kind, "BACKGROUND") != 0 && strcmp(kind, "RT") != 0)
+        return no(why, why_max, "LIST-TERMINATION-HANDLING through 70B other than B, BACKGROUND or RT: not measured");
+    if (out[0] == '\0' || strcmp(out, "TERMINAL") == 0) {
+        if (out[0] == '\0' && strcmp(kind, "B") != 0)
+            return no(why, why_max, "LIST-TERMINATION-HANDLING through 70B with no output file after RT or BACKGROUND: "
+                                    "not measured");
+        mon_command_put_text(none);
+        return MON_COMMAND_DONE;
+    }
+    if (strcmp(kind, "B") != 0)
+        return no(why, why_max, "LIST-TERMINATION-HANDLING through 70B to a file after RT or BACKGROUND: not measured");
+    MonCommandLines lines;
+    memcpy(text, none, sizeof none);
+    memset(&lines, 0, sizeof lines);
+    lines.buf = text; /* output_write adds the parity bit in place */
+    lines.n = sizeof none - 1u;
+    lines.cap = sizeof text;
+    const int r = output_write(out, &lines, why, why_max);
+    if (r == 0) return MON_COMMAND_DONE;
+    if (r > 0) return refuse((uint32_t)r);
+    return MON_COMMAND_NOT_SUPPORTED;
+}
+
 /* SET-LOCAL-MODE (S3CP 116000B): A := 0, MON 316B (SLRMO, the remote file access switch), back; nothing of its
  * own is printed. Lane 2 (command files TSL2, TSL3): an empty line, as SET-LOCAL-MODE X; TERMINAL-STATUS was the
  * same before and after. SET-REMOTE-MODE (115776B, the other switch value) is not built and files on other
@@ -4216,6 +4268,8 @@ static const Row rows[] = {
     {"HOLD", PROMPT | MON_DOOR_70B_ND100, hold_from_program, run_hold, {"NO. OF UNITS: ", "TIME UNIT: "}, false, false, NULL, JOB_ASKS, false},
     {"PRLS", MON_DOOR_70B_ND100, prls_from_program, NULL, {NULL}, false, false, NULL, JOB_NOT_MEASURED, false},
     {"TERMINAL-STATUS", MON_DOOR_70B_ND100, terminal_status_from_program, NULL, {NULL}, false, false, NULL,
+     JOB_NOT_MEASURED, false},
+    {"LIST-TERMINATION-HANDLING", MON_DOOR_70B_ND100, list_termination_from_program, NULL, {NULL}, false, false, NULL,
      JOB_NOT_MEASURED, false},
     {"LIST-DIRECTORIES-ENTERED", MON_DOOR_70B_ND100, list_dirs_from_program, NULL, {NULL}, false, false, NULL,
      JOB_NOT_MEASURED, false},
