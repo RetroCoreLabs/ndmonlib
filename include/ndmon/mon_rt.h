@@ -265,6 +265,11 @@ void mon_rt_run_ended(MonRtProgram* p);
  * it is PASSIVE. On the thread that owns the SINTRAN records. */
 void mon_rt_ended(MonRtProgram* p, const uint16_t regs[8]);
 
+/* Ends the HOLD (104B) of the running RT program at address: 0 when it was in HOLD (its 104B comes back when the
+ * wait looks again: hold_cut set, mon_wait_wake), -1 when there is no such program or it is not in HOLD. Used by RT
+ * of it and by a letter by name to a port it armed with XFRCV + XFWAK (nd-lang probes RTWT and XWHO on lane 2). */
+int mon_rt_cut_hold(unsigned address);
+
 #ifdef __cplusplus
 }
 #endif

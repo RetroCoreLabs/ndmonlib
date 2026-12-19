@@ -3313,30 +3313,54 @@ static void test_xslet_uexpm(void)
     check(got && served == 1, "UEXPM: the XSLET to the held *UEXPM is served (delivered to its port)");
     mon_xmsg_task_end(k, cli);
     mon_xmsg_task_end(k, srv);
-    /* The same letter while the holder is an RT program that armed its port with XFRCV + XFWAK (040015B, port 0 =
-     * its default) and now waits in HOLD, as RT UEXPS does: what SINTRAN does with it is not measured, so XROUT stops,
-     * and says why (before, the stop text was empty). */
+    /* The same letter while the holder is an RT program that armed its port with XFRCV + XFWAK (040015B, nothing there)
+     * and waits in HOLD, as RT UEXPS does. nd-lang probe XWHO with XWSN on lane 2
+     * (docs/measurements/rt-hold-letter-lane2-2026-12-19.md): the HOLD ended at once, the letter waited in the port
+     * (XFGST 17B T 1, XFRCV T 2 with the letter as sent), no REPEAT, not started again. Running and not in HOLD: not
+     * measured, stopped with its reason (before, the stop text was empty). */
     {
-        const MonXmsgTask rts = MON_RT_TABLE_BASE;
+        mon_rt_forget();
+        MonRtProgram *rp = NULL;
+        char rwhy[128];
+        check(mon_rt_declare("XWHO", &rp, rwhy, sizeof rwhy) == 0, "XWHO: declared");
+        const MonXmsgTask rts = (MonXmsgTask)rp->address;
+        rp->running = 1;
         why = "";
         check(mon_xmsg_open(k, rts, &sp) == 1 && mon_xmsg_get(k, rts, 024u, &msg) == 1
                   && mon_xmsg_write(k, rts, 0u, xsnam, 12u, 0, &w) == 1 && mon_xmsg_send_xrout(k, rts, 0u, sp) == 1
                   && mon_xrout_serve(k, &why) == 1,
-              "UEXPM: XSNAM *UEXPM served for an RT program");
+              "XWHO: XSNAM *UEXPM served for an RT program");
         MonXmsgReceived r;
+        (void)mon_xmsg_receive(k, rts, 0u, sp, &r);   /* XROUT's answer taken */
+        (void)mon_xmsg_release(k, rts);
         (void)mon_xmsg_receive(k, rts, MON_XF_OPT_WAK, 0u, &r);
-        check(mon_xmsg_empty_port_wake(k, rts, 0u, 13u, MON_XF_OPT_WAK) == 0, "UEXPM: XFRCV + XFWAK arms the RT port");
+        check(mon_xmsg_empty_port_wake(k, rts, 0u, 13u, MON_XF_OPT_WAK) == 0, "XWHO H: XFRCV + XFWAK arms the RT port");
+        rp->hold = 1;   /* in HOLD, 104B */
         why = "";
-        const int sent = mon_xmsg_open(k, cli, &cp) == 1 && mon_xmsg_get(k, cli, 042u, &msg) == 1
-                         && mon_xmsg_write(k, cli, 0u, xslet, 34u, 0, &w) == 1
-                         && mon_xmsg_send_xrout(k, cli, MON_XF_OPT_SEC, cp) == 1;
-        const int st = sent ? mon_xrout_serve(k, &why) : 1;
-        const char *text = (why && why[0]) ? why : mon_xmsg_why(k);
-        printf("   XROUT gave %d: '%s'\n", st, text);
-        check(sent && st != 1 && strstr(text, "XFRCV") != NULL && strstr(text, "not measured") != NULL,
-              "UEXPM: a letter by name to an RT program's port armed by XFRCV+XFWAK stops, naming the case");
+        int sent = mon_xmsg_open(k, cli, &cp) == 1 && mon_xmsg_get(k, cli, 042u, &msg) == 1
+                   && mon_xmsg_write(k, cli, 0u, xslet, 34u, 0, &w) == 1
+                   && mon_xmsg_send_xrout(k, cli, MON_XF_OPT_SEC, cp) == 1;
+        int st = sent ? mon_xrout_serve(k, &why) : 0;
+        check(sent && st == 1 && rp->hold_cut == 1 && rp->repeat == 0,
+              "XWHO: the letter by name ends the HOLD at once (cut), no REPEAT");
+        check(mon_xmsg_receive(k, rts, 0u, sp, &r) == 2, "XWHO J: the letter waits in the port, XFRCV T 2");
+        (void)mon_xmsg_release(k, rts);
+        mon_xmsg_task_end(k, cli);
+        /* armed again, running, not in HOLD: not measured */
+        rp->hold = 0; rp->hold_cut = 0;
+        (void)mon_xmsg_receive(k, rts, MON_XF_OPT_WAK, 0u, &r);
+        (void)mon_xmsg_empty_port_wake(k, rts, 0u, 13u, MON_XF_OPT_WAK);
+        why = "";
+        sent = mon_xmsg_open(k, cli, &cp) == 1 && mon_xmsg_get(k, cli, 042u, &msg) == 1
+               && mon_xmsg_write(k, cli, 0u, xslet, 34u, 0, &w) == 1
+               && mon_xmsg_send_xrout(k, cli, MON_XF_OPT_SEC, cp) == 1;
+        st = sent ? mon_xrout_serve(k, &why) : 1;
+        printf("   XROUT gave %d: '%s'\n", st, why ? why : "");
+        check(sent && st != 1 && why && strstr(why, "XFRCV") != NULL && strstr(why, "not measured") != NULL,
+              "XWHO: a letter to an armed port of an RT program not in HOLD stops, naming the case");
         mon_xmsg_task_end(k, cli);
         mon_xmsg_task_end(k, rts);
+        mon_rt_forget();
     }
     mon_xmsg_system_stop();
 }

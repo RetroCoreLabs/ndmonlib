@@ -31,6 +31,7 @@
 #include "mon_host_files.h"
 #include "mon_path.h"         /* mon_ensure_directory */
 #include "mon_xat.h"          /* mon_json_load_file, mon_json_save_file */
+#include "mon_wait.h"
 
 #include <stdio.h>
 #include <stdlib.h>
@@ -449,6 +450,14 @@ int mon_rt_restart_waiting(unsigned address) {
     MonRtProgram* p = mon_rt_by_address(address);
     if (!p || !p->running || !p->rtwt) return -1;
     p->rtwt_woken = 1;
+    return 0;
+}
+
+int mon_rt_cut_hold(unsigned address) {
+    MonRtProgram* p = mon_rt_by_address(address);
+    if (!p || !p->running || !p->hold) return -1;
+    p->hold_cut = 1;
+    mon_wait_wake();
     return 0;
 }
 

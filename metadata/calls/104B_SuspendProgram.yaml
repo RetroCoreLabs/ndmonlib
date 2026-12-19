@@ -222,3 +222,8 @@ changes:
     old: 'RT of an RT program waiting in 104B stopped by name (RT of an RT program that runs, not measured)'
     new: 'RT of an RT program that waits in 104B ends the wait at once: the 104B comes back at P+1, no message, the program is not started again; RT during a 135B wait or any other wait still stops by name'
     why: 'probe RTWT on lane 2 (nd-lang docs/measurements/rt-of-waiting-rt-lane2-2026-12-19.md); UE-FUNC-C START gives RT UEXPS while UEXPS holds'
+  - date: '2026-12-19'
+    field: emulation (an RT program)
+    old: 'a letter by name to the port of an RT program in HOLD that armed it with XFRCV + XFWAK stopped by name, with an empty text'
+    new: 'the letter ends the HOLD at once: the 104B comes back at P+1, the letter waits in the port, no REPEAT, not started again; the same while it runs and is not in HOLD still stops, by name'
+    why: 'probes XWHO and XWSN on lane 2 (nd-lang docs/measurements/rt-hold-letter-lane2-2026-12-19.md); RT UEXPS of the User Environment waits so for UE-FUNC-C letters to *UEXPM'
