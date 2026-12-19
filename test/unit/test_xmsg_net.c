@@ -797,6 +797,177 @@ static void test_two_kernels(void)
     mon_xmsg_stop(kb);
 }
 
+/* ---- part 2b: two ndmonlib kernels on the ND Ethernet link (mon_xmsg_net_link_add_ndeth) ----
+ * The same exchange as part 2 with whole Ethernet frames in place of the HDLC byte stream: START-LINK
+ * from 100 opens the connection (libxmsg xmsg_link_ndeth: kind 0F to the peer system), a message each
+ * way, then the line is cut and comes back. What START-LINK does on a real SINTRAN Ethernet line is
+ * NOT VALIDATED (not measured on lane 2); here it is libxmsg's connection request. */
+typedef struct FramePipe {
+    uint8_t buf[1u << 17];
+    size_t len;                 /* frames as 2-byte length + bytes */
+    unsigned frames;
+} FramePipe;
+static FramePipe fab, fba;
+
+static int frame_pipe_send(void *ctx, const uint8_t *frame, size_t len)
+{
+    FramePipe *p = ctx;
+    if (p->len + 2u + len > sizeof p->buf) return -1;
+    p->buf[p->len] = (uint8_t)(len >> 8);
+    p->buf[p->len + 1u] = (uint8_t)len;
+    memcpy(p->buf + p->len + 2u, frame, len);
+    p->len += 2u + len;
+    p->frames++;
+    return (int)len;
+}
+
+static int frame_pipe_deliver(FramePipe *p, MonXmsgNet *to, uint32_t t, const char **why)
+{
+    static uint8_t tmp[sizeof fab.buf];
+    int st = 1;
+    const size_t n = p->len;
+    memcpy(tmp, p->buf, n);
+    p->len = 0;
+    for (size_t at = 0; at + 2u <= n;) {
+        const size_t fl = ((size_t)tmp[at] << 8) | tmp[at + 1u];
+        const int r = mon_xmsg_net_input_frame(to, LU, tmp + at + 2u, fl, t, why);
+        if (r != 1) st = r;
+        at += 2u + fl;
+    }
+    return st;
+}
+
+static void pump_eth(MonXmsgNet *na, MonXmsgNet *nb, uint32_t t, int *bad)
+{
+    const char *why = "";
+    for (int round = 0; round < 50 && (fab.len || fba.len); round++) {
+        if (fab.len && frame_pipe_deliver(&fab, nb, t, &why) != 1) *bad = 1;
+        if (fba.len && frame_pipe_deliver(&fba, na, t, &why) != 1) *bad = 1;
+    }
+    if (*bad) printf("net stop: %s\n", why);
+}
+
+static void pass_eth(MonXmsgNet *na, MonXmsgNet *nb, uint32_t *t, uint32_t ms, int *bad)
+{
+    const char *why = "";
+    const uint32_t end = *t + ms;
+    while (*t < end) {
+        *t += 50u;
+        if (mon_xmsg_net_tick(na, *t, &why) != 1 || mon_xmsg_net_tick(nb, *t, &why) != 1) *bad = 1;
+        pump_eth(na, nb, *t, bad);
+    }
+}
+
+static void test_two_kernels_ethernet(void)
+{
+    const char *why = "";
+    int bad = 0;
+    uint32_t t = 0;
+    MonXmsg *ka = mon_xmsg_start(100u, test_atim2);
+    MonXmsg *kb = mon_xmsg_start(901u, test_atim2);
+    MonXmsgNet *na = mon_xmsg_net_create(ka);
+    MonXmsgNet *nb = mon_xmsg_net_create(kb);
+    const MonXmsgFrameIo ioa = {&fab, frame_pipe_send};
+    const MonXmsgFrameIo iob = {&fba, frame_pipe_send};
+    memset(&fab, 0, sizeof fab);
+    memset(&fba, 0, sizeof fba);
+    CHECK(mon_xmsg_net_link_add_ndeth(na, LU, 0x2143u, 901u, &ioa) == 1);
+    CHECK(mon_xmsg_net_link_add_ndeth(nb, LU, 0x0212u, 100u, &iob) == 1);
+    /* Refused: a taken lu, link id 0, no send function, and the wrong kind of input for the link. */
+    CHECK(mon_xmsg_net_link_add_ndeth(na, LU, 0x2144u, 901u, &ioa) == 0);
+    CHECK(mon_xmsg_net_link_add_ndeth(na, LU + 1u, 0u, 901u, &ioa) == 0);
+    {
+        const MonXmsgFrameIo none = {&fab, NULL};
+        CHECK(mon_xmsg_net_link_add_ndeth(na, LU + 1u, 0x2145u, 901u, &none) == 0);
+        const uint8_t byte = 0x7E;
+        CHECK(mon_xmsg_net_input(na, LU, &byte, 1u, t, &why) == 0);
+    }
+    CHECK(fab.frames == 0u && fba.frames == 0u);   /* nothing is sent before START-LINK */
+
+    uint16_t pa = 0;
+    CHECK(mon_xmsg_open(ka, CLIENT, &pa) == 1);
+    const uint8_t lki[] = {0x01, 0x4C, 0x00, 0x0A, 0x01, 0x02, 0x02, 0xF0, 0x04, 0x04, 0x00, 0x00, 0xFF, 0xFF};
+    CHECK(letter(ka, CLIENT, pa, lki, sizeof lki, MON_XF_OPT_SEC, &why) == 1);
+    MonXmsgReceived r;
+    memset(&r, 0, sizeof r);
+    CHECK(mon_xmsg_receive(ka, CLIENT, 0u, pa, &r) == MON_XM_ROU);
+    CHECK(mon_xmsg_release(ka, CLIENT) == 1);
+    CHECK(fab.frames == 1u);                         /* the connection request */
+    pump_eth(na, nb, t, &bad);
+    pass_eth(na, nb, &t, 1000u, &bad);
+    CHECK(mon_xmsg_net_link_ready(na, LU) == 1);
+    CHECK(mon_xmsg_net_link_ready(nb, LU) == 1);
+
+    uint16_t pb = 0;
+    CHECK(mon_xmsg_open(kb, SERVER, &pb) == 1);
+    uint32_t mb = 0, ma = 0;
+    CHECK(mon_xmsg_p2m(kb, SERVER, pb, &mb) == 1);
+    CHECK(mon_xmsg_p2m(ka, CLIENT, pa, &ma) == 1);
+    CHECK(send_bytes(ka, CLIENT, pa, mb, MON_XF_OPT_SEC, "HELLO") == 1);
+    pump_eth(na, nb, t, &bad);
+    pass_eth(na, nb, &t, 200u, &bad);
+    memset(&r, 0, sizeof r);
+    CHECK(mon_xmsg_receive(kb, SERVER, 0u, pb, &r) == MON_XM_TNO);
+    CHECK(r.sender_magic == ma && r.length == 5u);
+    uint8_t got[16];
+    uint32_t nread = 0;
+    CHECK(mon_xmsg_read(kb, SERVER, got, sizeof got, 0, &nread) == 1 && nread == 5u && memcmp(got, "HELLO", 5u) == 0);
+    CHECK(mon_xmsg_release(kb, SERVER) == 1);
+    CHECK(send_bytes(kb, SERVER, pb, ma, 0u, "WORLD!") == 1);
+    pump_eth(na, nb, t, &bad);
+    pass_eth(na, nb, &t, 200u, &bad);
+    memset(&r, 0, sizeof r);
+    CHECK(mon_xmsg_receive(ka, CLIENT, 0u, pa, &r) == MON_XM_TNO);
+    CHECK(r.sender_magic == mb && r.length == 6u);
+    CHECK(mon_xmsg_read(ka, CLIENT, got, sizeof got, 0, &nread) == 1 && nread == 6u && memcmp(got, "WORLD!", 6u) == 0);
+    CHECK(mon_xmsg_release(ka, CLIENT) == 1);
+    /* A long message: two fragments, which the Ethernet link queues behind its window. */
+    {
+        static uint8_t big[900];
+        for (size_t i = 0; i < sizeof big; i++) big[i] = (uint8_t)i;
+        uint16_t msg = 0;
+        uint32_t written = 0;
+        CHECK(mon_xmsg_get(ka, CLIENT, sizeof big, &msg) == 1);
+        CHECK(mon_xmsg_write(ka, CLIENT, 0u, big, sizeof big, 0, &written) == 1);
+        CHECK(mon_xmsg_send(ka, CLIENT, 0u, mb, pa) == 1);
+        pump_eth(na, nb, t, &bad);
+        pass_eth(na, nb, &t, 300u, &bad);
+        memset(&r, 0, sizeof r);
+        CHECK(mon_xmsg_receive(kb, SERVER, 0u, pb, &r) == MON_XM_TNO);
+        CHECK(r.length == sizeof big);
+        static uint8_t back[sizeof big];
+        CHECK(mon_xmsg_read(kb, SERVER, back, sizeof back, 0, &nread) == 1 && nread == sizeof big &&
+              memcmp(back, big, sizeof big) == 0);
+        CHECK(mon_xmsg_release(kb, SERVER) == 1);
+    }
+    CHECK(bad == 0);
+
+    /* The line is cut, then back: the side that ran START-LINK opens the connection again. */
+    CHECK(mon_xmsg_net_link_lost(na, LU) == 1);
+    CHECK(mon_xmsg_net_link_lost(nb, LU) == 1);
+    CHECK(mon_xmsg_net_link_ready(na, LU) == 0);
+    fab.len = fba.len = 0;
+    CHECK(mon_xmsg_net_link_back(nb, LU, t) == 1);
+    CHECK(mon_xmsg_net_link_back(na, LU, t) == 1);
+    pump_eth(na, nb, t, &bad);
+    pass_eth(na, nb, &t, 1000u, &bad);
+    CHECK(mon_xmsg_net_link_ready(na, LU) == 1);
+    CHECK(mon_xmsg_net_link_ready(nb, LU) == 1);
+    CHECK(send_bytes(ka, CLIENT, pa, mb, MON_XF_OPT_SEC, "AGAIN") == 1);
+    pump_eth(na, nb, t, &bad);
+    pass_eth(na, nb, &t, 300u, &bad);
+    memset(&r, 0, sizeof r);
+    CHECK(mon_xmsg_receive(kb, SERVER, 0u, pb, &r) == MON_XM_TNO);
+    CHECK(mon_xmsg_read(kb, SERVER, got, sizeof got, 0, &nread) == 1 && nread == 5u && memcmp(got, "AGAIN", 5u) == 0);
+    CHECK(mon_xmsg_release(kb, SERVER) == 1);
+    CHECK(bad == 0);
+
+    mon_xmsg_net_destroy(na);
+    mon_xmsg_net_destroy(nb);
+    mon_xmsg_stop(ka);
+    mon_xmsg_stop(kb);
+}
+
 /* The host starts the link and names the other system itself (mon_xrout_start_link,
  * mon_xrout_define_remote), as SINTRAN's start-up commands do with XMSG-COMMAND START-LINK and
  * DEF-REMOTE: the same XROUT code as the letters, so the same refusals. */
@@ -2462,6 +2633,7 @@ int main(void)
 {
     test_against_capture_node();
     test_two_kernels();
+    test_two_kernels_ethernet();
     test_host_start();
     test_connect_to_remote();
     test_long_message();

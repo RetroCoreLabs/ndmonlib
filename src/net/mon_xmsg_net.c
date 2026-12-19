@@ -86,6 +86,8 @@ struct NetLink {
     uint16_t lu;
     MonXmsgNet *net;
     MonXmsgLinkIo io;
+    MonXmsgFrameIo fio;             /* the Ethernet link's transport (mon_xmsg_net_link_add_ndeth) */
+    XmsgLinkNdEth *eth;             /* the Ethernet link's storage (about 96 KiB), NULL on HDLC */
     XmsgNode node;
     NetSession session;
     int      started;               /* this side started the link (START-LINK, XSLKI) */
@@ -121,9 +123,11 @@ static NetLink *link_of(MonXmsgNet *n, uint16_t lu)
     return NULL;
 }
 
+/* The peer's node number, asked of the link (libxmsg link/xmsg_link.h): on HDLC the node number
+ * its UA carried (lapb_peer_node), on Ethernet the system the connection is with. */
 static int link_peer(const NetLink *l)
 {
-    return (int)lapb_peer_node(&l->node.lapb);
+    return (int)l->node.link.ops->peer_node(l->node.link.self);
 }
 
 /* ---- the node's callbacks ---- */
@@ -371,6 +375,9 @@ static uint32_t frames_of(const MonXmsgNetSend *s)
  * peer announces in its frame addresses (libxmsg lapb.c send_window). */
 static uint32_t send_window_of(const NetLink *l)
 {
+    /* The Ethernet link takes datagrams into a queue behind its window rather than refusing them
+     * (libxmsg xmsg_link_ndeth.c link_free_slots), so what can be committed at once is the queue. */
+    if (l->eth) return NDETH_MAX_QUEUED;
     const uint32_t ours = l->node.lapb.cfg.window;
     const uint32_t peers = l->node.lapb.peer_window;
     return peers < ours ? peers : ours;
@@ -596,44 +603,88 @@ void mon_xmsg_net_destroy(MonXmsgNet *n)
     if (!n) return;
     const MonXmsgNetOps *ops = mon_xmsg_net(n->k);
     if (ops && ops->ctx == n) mon_xmsg_set_net(n->k, NULL);
+    for (uint32_t i = 0; i < MON_XMSG_NET_LINKS; i++) free(n->links[i].eth);
     free(n);
+}
+
+/* A free entry of the table for lu, cleared; NULL when lu is taken or the table is full. */
+static NetLink *link_new(MonXmsgNet *n, uint16_t lu)
+{
+    if (link_of(n, lu)) return NULL;
+    NetLink *l = NULL;
+    for (uint32_t i = 0; i < MON_XMSG_NET_LINKS && !l; i++)
+        if (!n->links[i].used) l = &n->links[i];
+    if (!l) return NULL;
+    memset(l, 0, sizeof *l);
+    l->lu = lu;
+    l->net = n;
+    return l;
+}
+
+/* The node's set-up, the same on both kinds of link. */
+static void node_setup(NetLink *l, XmsgNodeConfig *cfg, XmsgPorts *ports, XmsgNodeCallbacks *cb)
+{
+    const uint16_t system = mon_xmsg_system_number_of(l->net->k);
+    xmsg_node_config_default(cfg, system);
+    cfg->own_system = system;
+    cfg->reject_closed_ports = true;
+    cfg->answer_routing = false;
+    cfg->answer_names = false;
+    memset(ports, 0, sizeof *ports);   /* no Flags1 store: counts start at 0, as in the MONYQ run */
+    ports->transport.ctx = l;
+    ports->transport.write = transport_write;
+    memset(cb, 0, sizeof *cb);
+    cb->ctx = l;
+    cb->link_state = on_link_state;
+    cb->peer_reach = on_peer_reach;
+    cb->on_letter = on_letter;
+    cb->unhandled = on_unhandled;
+    cb->port_open = on_port_open;
 }
 
 int mon_xmsg_net_link_add(MonXmsgNet *n, uint16_t lu, const MonXmsgLinkIo *io)
 {
-    if (!n || !io || !io->write || link_of(n, lu)) return 0;
-    NetLink *l = NULL;
-    for (uint32_t i = 0; i < MON_XMSG_NET_LINKS && !l; i++)
-        if (!n->links[i].used) l = &n->links[i];
+    if (!n || !io || !io->write) return 0;
+    NetLink *l = link_new(n, lu);
     if (!l) return 0;
-    memset(l, 0, sizeof *l);
-    l->used = 1;
-    l->lu = lu;
-    l->net = n;
     l->io = *io;
-    const uint16_t system = mon_xmsg_system_number_of(n->k);
     XmsgNodeConfig cfg;
-    xmsg_node_config_default(&cfg, system);
-    cfg.own_system = system;
-    cfg.reject_closed_ports = true;
-    cfg.answer_routing = false;
-    cfg.answer_names = false;
     XmsgPorts ports;
-    memset(&ports, 0, sizeof ports);   /* no Flags1 store: counts start at 0, as in the MONYQ run */
-    ports.transport.ctx = l;
-    ports.transport.write = transport_write;
     XmsgNodeCallbacks cb;
-    memset(&cb, 0, sizeof cb);
-    cb.ctx = l;
-    cb.link_state = on_link_state;
-    cb.peer_reach = on_peer_reach;
-    cb.on_letter = on_letter;
-    cb.unhandled = on_unhandled;
-    cb.port_open = on_port_open;
-    if (xmsg_node_init(&l->node, &cfg, &ports, &cb) != XMSG_OK) {
-        l->used = 0;
+    node_setup(l, &cfg, &ports, &cb);
+    if (xmsg_node_init(&l->node, &cfg, &ports, &cb) != XMSG_OK) return 0;
+    l->used = 1;
+    l->session.s.ops = &session_ops;
+    l->session.link = l;
+    return 1;
+}
+
+static int eth_send_frame(void *ctx, const uint8_t *frame, size_t len)
+{
+    NetLink *l = ctx;
+    return l->fio.send_frame(l->fio.ctx, frame, len);
+}
+
+int mon_xmsg_net_link_add_ndeth(MonXmsgNet *n, uint16_t lu, uint16_t local_link_id, uint16_t peer_system,
+                                const MonXmsgFrameIo *io)
+{
+    if (!n || !io || !io->send_frame || local_link_id == 0u) return 0;
+    NetLink *l = link_new(n, lu);
+    if (!l) return 0;
+    l->fio = *io;
+    l->eth = calloc(1, sizeof *l->eth);
+    if (!l->eth) return 0;
+    XmsgNodeConfig cfg;
+    XmsgPorts ports;
+    XmsgNodeCallbacks cb;
+    node_setup(l, &cfg, &ports, &cb);
+    const NdEthTransport t = {l, eth_send_frame};
+    if (xmsg_node_init_ndeth(&l->node, &cfg, &ports, &cb, l->eth, local_link_id, peer_system, &t) != XMSG_OK) {
+        free(l->eth);
+        l->eth = NULL;
         return 0;
     }
+    l->used = 1;
     l->session.s.ops = &session_ops;
     l->session.link = l;
     return 1;
@@ -653,9 +704,23 @@ int mon_xmsg_net_input(MonXmsgNet *n, uint16_t lu, const uint8_t *bytes, size_t 
 {
     if (!n) return 0;
     NetLink *l = link_of(n, lu);
-    if (!l) return 0;
+    if (!l || l->eth) return 0;
     n->now_ms = now_ms;
     if (!n->stopped) (void)xmsg_node_feed(&l->node, bytes, len, now_ms);
+    flush_waiting(n);
+    return result(n, why);
+}
+
+int mon_xmsg_net_input_frame(MonXmsgNet *n, uint16_t lu, const uint8_t *frame, size_t len, uint32_t now_ms,
+                             const char **why)
+{
+    if (!n || (!frame && len)) return 0;
+    NetLink *l = link_of(n, lu);
+    if (!l || !l->eth) return 0;
+    n->now_ms = now_ms;
+    /* A frame the link drops (for another system, broken) comes back as an error from libxmsg and
+     * is no error of the network: the link counts it. */
+    if (!n->stopped) (void)xmsg_node_feed_frame(&l->node, frame, len, now_ms);
     flush_waiting(n);
     return result(n, why);
 }

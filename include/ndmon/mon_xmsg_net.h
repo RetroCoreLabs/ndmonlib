@@ -58,8 +58,35 @@ void mon_xmsg_net_destroy(MonXmsgNet *n);
  * (MON_XMSG_NET_LINKS) is full. Nothing is sent until XSLKI starts it. */
 int mon_xmsg_net_link_add(MonXmsgNet *n, uint16_t lu, const MonXmsgLinkIo *io);
 
+/* The host's transport for one link on the ND Ethernet link: send_frame takes one whole Ethernet
+ * frame (destination MAC onward, no FCS) and gives its length, or a negative value when it could not
+ * be sent. */
+typedef struct MonXmsgFrameIo {
+    void *ctx;
+    int (*send_frame)(void *ctx, const uint8_t *frame, size_t len);
+} MonXmsgFrameIo;
+
+/* A link on logical unit lu on the ND Ethernet link (libxmsg xmsg_node_init_ndeth, the link layer
+ * SINTRAN and COSMOS use on Ethernet; a port of RetroIO NdLinkLayer) in place of LAPB over HDLC.
+ * Frames come in with mon_xmsg_net_input_frame. peer_system is the system the connection is
+ * opened to when XSLKI (START-LINK) starts the link or the line comes back; local_link_id is this
+ * side's link id, never 0. Everything above the link (XROUT, the reachability exchange, resends,
+ * link_lost / link_back) is the same as on HDLC. What SINTRAN's own START-LINK sends on an Ethernet
+ * line, and which link id it picks, are NOT VALIDATED (not measured on lane 2): here START-LINK sends
+ * libxmsg's connection request (kind 0F), as measured against a real SINTRAN K on a private hub
+ * (libxmsg link/README.md, 2026-12-19). 1, or 0 when lu is taken, local_link_id is 0, io is
+ * incomplete, the table (MON_XMSG_NET_LINKS) is full or memory ran out. */
+int mon_xmsg_net_link_add_ndeth(MonXmsgNet *n, uint16_t lu, uint16_t local_link_id, uint16_t peer_system,
+                                const MonXmsgFrameIo *io);
+
+/* One whole Ethernet frame the host read for the Ethernet link lu. 1, or MON_XMSG_NOT_BUILT and *why,
+ * or 0 for an unknown lu or a link that is not an Ethernet link. A frame the link drops (not for this
+ * system, broken) is not an error. */
+int mon_xmsg_net_input_frame(MonXmsgNet *n, uint16_t lu, const uint8_t *frame, size_t len, uint32_t now_ms,
+                             const char **why);
+
 /* Bytes the host read from the transport of link lu. 1, or MON_XMSG_NOT_BUILT and *why (a case
- * not measured came in), or 0 for an unknown lu. */
+ * not measured came in), or 0 for an unknown lu or an Ethernet link (mon_xmsg_net_input_frame). */
 int mon_xmsg_net_input(MonXmsgNet *n, uint16_t lu, const uint8_t *bytes, size_t len, uint32_t now_ms,
                        const char **why);
 /* Timers (LAPB retries, the settle time after link-up). Call at least every 100 ms. 1, or
