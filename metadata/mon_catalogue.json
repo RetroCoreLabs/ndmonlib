@@ -10896,8 +10896,8 @@
     {
      "id": "nd100_found",
      "cpu": "nd100",
-     "what": "A name of an RT program of this system (a terminal background program, one of SINTRAN's own measured so far - DUMMY 012071B, STSIN 012117B - or one the RT LOADER made): P+1, A its RT description address",
-     "built": "mon_work_151B_GetRTAddress (MonSystem.background_rt, MonSystem.sintran_rt, mon_rt_find)",
+     "what": "A name of an RT program of this system (a terminal background program, one of SINTRAN's own generated RT programs - DUMMY 012071B, STSIN 012117B, RTERR 012145B, TIMRT 012221B, XROUT 014411B, BCH01 030505B and the rest of the 198 the L07 carve names - or one the RT LOADER made): P+1, A its RT description address",
+     "built": "mon_work_151B_GetRTAddress (MonSystem.background_rt, mon_rt_table generated from the L07 carve by tools/gen_rt_table.py, mon_rt_find)",
      "stops": null,
      "measured": "nd-lang probe MONMC on lane 2, BAK01, DUMMY and MONMC (docs/measurements/moncall-151b-122b-343b-nd100-2026-12-11.md); probe RTA151, STSIN 012117B and DUMMY 012071B again (docs/measurements/sintran-rt-programs-lane2-2026-12-18.md)",
      "tested": null,
@@ -10909,7 +10909,7 @@
     {
      "id": "nd100_none",
      "cpu": "nd100",
-     "what": "A name no RT program of this system has: P+1, A 177777B (SINTRAN's own RT programs other than DUMMY and STSIN, such as DMASRV, are not built yet)",
+     "what": "A name no RT program of this system has: P+1, A 177777B. DMASRV (014773B on lane 2) is an RT LOADER program on the lane-2 pack, listed in its RT file after the generated part, so it gives 177777B here until something RT-loads it",
      "built": "mon_work_151B_GetRTAddress",
      "stops": null,
      "measured": "nd-lang probe MONMC on lane 2, PACT0, NOSUCH, dummy, DUMMYXY (docs/measurements/moncall-151b-122b-343b-nd100-2026-12-11.md)",
@@ -10970,6 +10970,11 @@
     },
     {
      "date": "2026-12-18",
+     "what": null,
+     "by": null
+    },
+    {
+     "date": "2026-12-19",
      "what": null,
      "by": null
     }
