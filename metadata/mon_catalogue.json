@@ -7634,7 +7634,7 @@
    },
    "state": "in progress",
    "handler_file": "src/handlers/mon_105B_StopRTProgram.c",
-   "stop_sites": 5,
+   "stop_sites": 4,
    "forms": {
     "nd100": {
      "has_form": true,
@@ -7705,11 +7705,16 @@
      "date": "2026-12-18",
      "what": null,
      "by": null
+    },
+    {
+     "date": "2026-12-19",
+     "what": null,
+     "by": null
     }
    ],
    "variant_summary": null,
    "validated_problems": [],
-   "complexity": 11
+   "complexity": 10
   },
   {
    "octal": "106B",

@@ -128,3 +128,8 @@ changes:
     old: 'RTProgram 0 from a background program of a user other than SYSTEM stops by name'
     new: 'the same ILLEGAL MONITOR CALL for every user (measured for SYSTEM and LANE2, nd-lang probe MOTHU row j)'
     why: 'test-system round 26: UE-PSERVER-C03 (USER-ENVIRONMENT) stopped at this call'
+  - date: '2026-12-19'
+    field: emulation (an RT program)
+    old: 'RTProgram 0 from an RT program stopped by name (not measured)'
+    new: 'RTProgram 0 from an RT program ends it at once, PASSIVE, as its own address does'
+    why: 'probe RTOF0 on lane 2 (nd-lang docs/measurements/rt-105b-zero-lane2-2026-12-19.md); RT UEXPS of the User Environment stopped there in sintranx'

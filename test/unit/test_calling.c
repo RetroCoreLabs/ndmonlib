@@ -3815,8 +3815,10 @@ static void test_105B_124B(void)
     const uint16_t zero[1] = {0};
     nd100_list(0300, zero, 1);
     nd100_init(&c); c.a = 0300;
-    check(run_nd100(&ctx, &c, 0105) != MON_SUCCESS && ctx.halt_requested && !ctx.program_ended,
-          "105B with RTProgram 0 stops by name (not measured)");
+    /* nd-lang probe RTOF0 on lane 2 (docs/measurements/rt-105b-zero-lane2-2026-12-19.md): 105B with RTProgram 0
+     * from an RT program ended it at once (nothing written after the call), PASSIVE, as its own address does */
+    check(run_nd100(&ctx, &c, 0105) == MON_SUCCESS && ctx.halt_requested && ctx.program_ended,
+          "RTOF0: 105B with RTProgram 0 from an RT program ends it at once");
     const uint16_t stop_self[1] = {(uint16_t)self->address};
     nd100_list(0300, stop_self, 1);
     nd100_init(&c); c.a = 0300;

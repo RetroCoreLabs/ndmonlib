@@ -15,7 +15,8 @@
  * docs/measurements/rt-152b-124b-105b-lane2-2026-12-06.md):
  *   - 105B of a passive RT program: back at P+1, A as loaded (nothing happens, as the manual says);
  *   - 105B of the calling program's own RT description address: the program ended at once, and
- *     LIST-RT-DESCRIPTION showed it PASSIVE.
+ *     LIST-RT-DESCRIPTION showed it PASSIVE;
+ *   - 105B with RTProgram 0 from an RT program: the same (nd-lang probe RTOF0, rt-105b-zero-lane2-2026-12-19.md).
  * TADADM (NDInsight carve 036-S3TAD, 113346B) calls it with a list of one address. Every other case
  * stops by name (ndmonlib docs/BUGS.md M78).
  *
@@ -51,12 +52,10 @@ MonResult mon_work_105B_StopRTProgram(MonContext* ctx, MonArgs_105B* a) {
                               "only RTProgram 0 was measured");
         return MON_ERROR;
     }
-    if (address == 0u) {
-        mon_request_halt(ctx, "StopRTProgram (105B) with RTProgram 0 (the calling program): not measured");
-        return MON_ERROR;
-    }
-    if (address == self->address) {
-        /* MONYK: 105B of its own address, the program ended at once (no line after it) */
+    if (address == 0u || address == self->address) {
+        /* MONYK: 105B of its own address, the program ended at once (no line after it). nd-lang probe RTOF0
+         * (docs/measurements/rt-105b-zero-lane2-2026-12-19.md): RTProgram 0 the same - nothing written after the
+         * call, PASSIVE, LIST-RT-DESCRIPTION's P the word after the MON and A as given. */
         mon_end_program(ctx, "StopRTProgram (MON 105B) of the calling RT program");
         mon_set_success(ctx);
         return MON_SUCCESS;
