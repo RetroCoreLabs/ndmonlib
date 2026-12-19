@@ -29,14 +29,6 @@ it, as lane 2 run TQ2 measured them. Not known, so not built:
 - **The state of a queued program that ran:** `mon_rt_ended` sets PASSIVE, which is wrong for an INTV program that
   is back in the queue. That belongs to the 104B step agreed with the core lane (mon_rt.c).
 
-## M170 - COPY-FILE from a missing file of a user with no pages: SINTRAN III says NO SPACE IN DEFAULT DIRECTORIES, ndmonlib NO SUCH FILE NAME (open, 2026-12-19)
-
-Lane 2, SYSTEM (nd-lang `docs/measurements/short-names-lane2-2026-12-19.md` section 1): `COPY-FILE "Q10:DATA"
-(FL-US)X`, X a file FLOPPY-USER (0 pages reserved) does not have, printed `"(FL-US)X"` and NO SPACE IN DEFAULT
-DIRECTORIES (073B); `(T)X` for TEST (200 pages) printed NO SUCH FILE NAME. ndmonlib answers NO SUCH FILE NAME for
-both. Why SINTRAN gives 073B for a source is not known (one row measured); find it in the COPY-FILE code of the L07
-carve or measure more users and files, then build it.
-
 ## M169 - 143B ExecutionInfo in batch and MODE jobs; the file numbers of a batch job: FIXED (2026-12-19)
 
 Measured on lane 2 (nd-lang probe MEXA and @LIST-OPEN-FILES in batch jobs,

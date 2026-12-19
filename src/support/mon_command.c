@@ -213,6 +213,7 @@ int mon_command_delete_file(const char* params, char* why, size_t why_max) {
         case MON_ERR_DIRECTORY_NOT_ENTERED:  /* (PACK-T:SYSTEM)X:DATA, and below (R)X:DATA and */
         case 045:                            /* (PACK-ONE:NOSUCH)X:DATA (lane 2, SYSTEM: nd-lang */
         case 046:                            /* docs/measurements/short-names-lane2-2026-12-19.md) */
+        case MON_ERR_NO_SPACE_DEFAULT_DIR:   /* (RT)X:DATA, a user with no pages (same page, section 5) */
         case MON_ERR_FILE_ALREADY_OPEN:      /* FILE ALREADY OPEN, lane 2 at the @ prompt (nd-lang
                                               * docs/measurements/moncall-54b-nd100-2026-12-09.md) */
             mon_print_error_text((uint32_t)r);
@@ -1283,6 +1284,12 @@ int mon_command_list_files_to(const char* params, MonCommandLines* lines, char* 
         free(list);
         return MON_COMMAND_NOT_SUPPORTED;
     }
+    /* No file of a user with no pages reserved: NO SPACE IN DEFAULT DIRECTORIES ((RT),TERMINAL and
+     * (FLOPPY-USER)X,TERMINAL on lane 2, short-names-lane2-2026-12-19.md section 5, BUGS M170) */
+    if (count == 0 && mon_config_user_has_no_pages(user)) {
+        free(list);
+        return list_refuse(lines, (uint32_t)MON_ERR_NO_SPACE_DEFAULT_DIR);
+    }
     /* One line a file, CR LF after each, nothing before the first and nothing when no file
      * fits (NOSUCH,TERMINAL and (RONNY),TERMINAL printed nothing; r3):
      *     FILE 0 : (PACK-ONE:LANE2)ABCDEF:DATA;1
@@ -1396,7 +1403,8 @@ int mon_command_copy_file_given(const char* dest_text, const char* src_text, cha
      * DIRECTORY NOT ENTERED ((NOSUCH:SYSTEM), (PACK-T:SYSTEM)), 045B AMBIGUOUS USER NAME ((S), (R), both
      * sides), 046B NO SUCH USER NAME ((PACK-ONE:NOSUCH)), 047B ((SYSTEM-X), (PACK-ONE) the user PACK-ONE);
      * 106B NOT WRITE ACCESS for another user's destination that is there ((RO)TE). */
-    const int owner_error = r == MON_ERR_DIRECTORY_NOT_ENTERED || r == 045 || r == 046;
+    const int owner_error = r == MON_ERR_DIRECTORY_NOT_ENTERED || r == 045 || r == 046 ||
+                            r == MON_ERR_NO_SPACE_DEFAULT_DIR; /* (RT)X, a user with no pages (section 5) */
     if ((side == 1 && (r == MON_ERR_NO_SUCH_FILE_NAME || r == MON_ERR_FILE_ALREADY_EXISTS ||
                        r == MON_ERR_NOT_DIRECTORY_ACCESS || r == MON_ERR_NO_SUCH_USER_MAIN ||
                        r == MON_ERR_AMBIGUOUS_FILE_NAME || r == MON_ERR_NOT_WRITE_ACCESS || owner_error)) ||

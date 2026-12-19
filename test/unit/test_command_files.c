@@ -117,7 +117,7 @@ static void setup(void) {
     fputs("{ \"users\": [\n"
           " { \"name\": \"SYSTEM\", \"directory_index\": 0, \"user_index\": 0 },\n"
           " { \"name\": \"UTILITY\", \"directory_index\": 0, \"user_index\": 2 },\n"
-          " { \"name\": \"RT\", \"directory_index\": 0, \"user_index\": 5 },\n"
+          " { \"name\": \"RT\", \"directory_index\": 0, \"user_index\": 5, \"ndfs.pages_reserved\": 0 },\n"
           " { \"name\": \"RONNY\", \"directory_index\": 0, \"user_index\": 7 },\n"
           " { \"name\": \"LANE2\", \"directory_index\": 0, \"user_index\": 9 },\n"
           " { \"name\": \"NUMB\", \"directory_index\": 0, \"user_index\": 11 }\n"
@@ -415,6 +415,19 @@ static void test_copy_short_names(void) {
     }
     check(!exists("LANE2", "SN5.DATA") && !exists("LANE2", "SN7.DATA") && !exists("LANE2", "SN8.DATA"),
           "nothing made on a refusal");
+    /* M170: a user with no pages reserved (FLOPPY-USER and RT on lane 2): a file of theirs that is not there is
+     * NO SPACE IN DEFAULT DIRECTORIES in COPY-FILE (source and destination), DELETE-FILE and LIST-FILES; after
+     * GIVE-USER-SPACE NO SUCH FILE NAME (nd-lang docs/measurements/short-names-lane2-2026-12-19.md section 5) */
+    expect_text(mon_command_copy_file, "\"SN13:DATA\",(RT)X", MON_COMMAND_DONE,
+                "\r\n\"(RT)X\"\r\nNO SPACE IN DEFAULT DIRECTORIES\r\n", "M170: (RT)X as the source");
+    expect_text(mon_command_copy_file, "(RT)X,ONLY:DATA", MON_COMMAND_DONE,
+                "\r\n\"(RT)X\"\r\nNO SPACE IN DEFAULT DIRECTORIES\r\n", "M170: (RT)X as the destination");
+    expect_text(mon_command_delete_file, "(RT)X:DATA", MON_COMMAND_DONE,
+                "\r\nNO SPACE IN DEFAULT DIRECTORIES\r\n", "M170: DELETE-FILE (RT)X:DATA");
+    expect_text(mon_command_list_files, "(RT),TERMINAL", MON_COMMAND_DONE,
+                "\r\nNO SPACE IN DEFAULT DIRECTORIES\r\n", "M170: LIST-FILES (RT),TERMINAL");
+    expect_text(mon_command_copy_file, "\"SN14:DATA\",(TE)X", MON_COMMAND_DONE,
+                "\r\n\"(TE)X\"\r\nNO SUCH USER NAME IN MAIN DIRECTORY\r\n", "no user TEST here: 047B");
     /* LIST-FILES with the same names (section 2 of the page): whole names listed, the same refusals */
     expect_text(mon_command_list_files, "(UT)LIN,TERMINAL", MON_COMMAND_DONE,
                 "FILE 2 : (PACK-ONE:UTILITY)LINKAGE-LOAD-H02:UTIL;1\r\n", "LIST-FILES (UT)LIN,TERMINAL");

@@ -875,8 +875,14 @@ static int find_existing(const char* spec, int other_user_error, const char* def
     }
     if (!fn->dir[0] && fn->user[0] && !mon_config_get_user_index(fn->user, NULL, NULL))
         return MON_ERR_NO_SUCH_USER_MAIN;
-    if (other_user_error && fn->user[0] && strcmp(fn->user, me_upper) != 0)
-        return other_user_error;
+    /* Another user's file: other_user_error before the lookup, except for a user with no pages reserved, whose
+     * missing file was 073B also in DELETE-FILE ((RT)X:DATA as SYSTEM, where (RONNY)TEST:SYMB gave 070B; nd-lang
+     * docs/measurements/short-names-lane2-2026-12-19.md section 5): that user's file is looked up first. */
+    int other_after = 0;
+    if (other_user_error && fn->user[0] && strcmp(fn->user, me_upper) != 0) {
+        if (fn->dir[0] || !mon_config_user_has_no_pages(fn->user)) return other_user_error;
+        other_after = 1;
+    }
 
     /* No type: 056B for DELETE-FILE, though M70-LB:DATA was there (case 20; the manual: "The
      * type must be specified (no default type)"); the caller's default type otherwise. */
@@ -909,10 +915,18 @@ static int find_existing(const char* spec, int other_user_error, const char* def
                     return delete_stop(why, why_max, "the name is not in the own user but "
                                        "fits a file of SYSTEM (not measured)");
             }
+            /* A user with no pages reserved: NO SPACE IN DEFAULT DIRECTORIES (073B), not 056B, for a file
+             * that is not there; FLOPPY-USER and RT on lane 2 in COPY-FILE (both names), DELETE-FILE and
+             * LIST-FILES, 056B again after GIVE-USER-SPACE (nd-lang
+             * docs/measurements/short-names-lane2-2026-12-19.md section 5, BUGS M170). A user with no pages
+             * that has a file was not measured. */
+            if (!fn->dir[0] && mon_config_user_has_no_pages(fn->user[0] ? fn->user : me_upper))
+                return MON_ERR_NO_SPACE_DEFAULT_DIR;
             return MON_ERR_NO_SUCH_FILE_NAME; /* case 15 */
         }
         snprintf(host_path, sizeof host_path, "%s", resolved);
     }
+    if (other_after) return other_user_error; /* the file is there: as for any other user (not measured) */
     /* The host keeps one version of a file: ;1 is it (case 26), ;2 gives 074B (case 25). */
     if (fn->version > 1u) return MON_ERR_NO_SUCH_FILE_VERSION;
     if (strlen(host_path) >= path_max)
