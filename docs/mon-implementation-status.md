@@ -62,7 +62,7 @@ Table columns:
 | MON | Name | Status | Code lines | Handler | Notes |
 |-----|------|--------|------------|---------|-------|
 | `1B` | InByte (INBT) | In progress | 269 | `mon_1B_InByte` |  |
-| `2B` | OutByte (OUTBT) | In progress | 118 | `mon_2B_OutByte` |  |
+| `2B` | OutByte (OUTBT) | In progress | 127 | `mon_2B_OutByte` |  |
 | `3B` | SetEcho (ECHOM) | In progress | 43 | `mon_3B_SetEcho` |  |
 | `5B` | ReadScratchFile (RDISK) | In progress | 14 | `mon_5B_ReadScratchFile` |  |
 | `6B` | WriteScratchFile (WDISK) | In progress | 21 | `mon_6B_WriteScratchFile` |  |

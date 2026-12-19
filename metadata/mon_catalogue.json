@@ -13,7 +13,7 @@
   },
   "with_variants": 4,
   "validated_mismatches": 0,
-  "open_bugs": 79,
+  "open_bugs": 78,
   "cpu": {
    "nd100": {
     "calls_with_form": 126,
@@ -834,6 +834,11 @@
     },
     {
      "date": "2026-12-17",
+     "what": null,
+     "by": null
+    },
+    {
+     "date": "2026-12-19",
      "what": null,
      "by": null
     }
@@ -16165,8 +16170,8 @@
    "bugs": [
     {
      "id": "M153",
-     "title": "245B GetNameEntry: the empty entries and the indexes past the table built; index 0 waits for the owner (open, 2026-12-14)",
-     "state": "open"
+     "title": "245B GetNameEntry: the empty entries, the indexes past the table and the main pack's entry built (closed, 2026-12-19)",
+     "state": "fixed"
     }
    ],
    "tests": [
