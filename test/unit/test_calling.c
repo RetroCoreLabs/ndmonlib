@@ -3601,6 +3601,20 @@ static void test_200B_background_wake(void)
           "MONZF 1: 267B comes back at once with A 177777B, D T X as loaded, and takes the flag");
     bw_take(&ctx, &c);
 
+    /* nd-lang probes XWTB with XWTS, and XWTM with XWRP (lane 2, docs/measurements/bg-hold-letter-lane2-2026-12-19.md
+     * and bg-hold-answer-lane2-2026-12-19.md): a background program armed its port with XFRCV+XFWAK and holds 30 s; a
+     * letter by name, or an XMTNO answer, reaching that port ends the HOLD at once and 104B comes back at P+1. The
+     * flag is set from a second thread 300 ms into a 3 s 104B, as mon_xmsg sets it on delivery. */
+    {
+        *flag = 0u;
+        pthread_t th;
+        check(pthread_create(&th, NULL, bw_flag_later, flag) == 0, "bg-hold: the second thread starts");
+        const int w = bw_wait(&ctx, &c);
+        (void)pthread_join(th, NULL);
+        check(w == 1 && *flag == 0u,
+              "bg-hold: a message to the armed port during 104B ends it at once (P+1) and takes the flag");
+    }
+
     /* nd-lang probe MONZG 1 (lane 2, docs/measurements/timeout-restart-flag-2026-12-08.md there, section
      * MONZG/MONZH): the message reaches the armed port while 267B already waits: back at P+1 at once, A 1
      * (RestartReason 1), D T X as loaded, the flag taken. The wait of 3 s must end well before its time. */

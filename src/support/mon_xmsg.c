@@ -4,6 +4,7 @@
  * Only the central SINTRAN thread calls this; it holds no locks and never waits. mon_xmsg_wait is
  * the one function run on a program's thread, and it reads only the event counter and a stop flag.
  */
+#include "mon_wait.h"
 #include "mon_xmsg.h"
 #include "mon_session.h"
 #include "mon_rt.h"   /* MonRtProgram.address: an RT program's task */
@@ -1461,6 +1462,7 @@ int mon_xmsg_net_deliver(MonXmsg *k, const MonXmsgNetSend *in)
         if (p->wake_by == MON_XF_GST) clear_general(k, p->owner);
         p->wake = 0;
         k->restart[p->owner - 1u] = 1u;
+        mon_wait_wake();   /* a 104B of that program waiting on its restart flag looks again */
         tb_ports_all(k);   /* the wake-up bit, after queued() */
     }
     return 1;
@@ -1717,6 +1719,7 @@ int mon_xmsg_send(MonXmsg *k, MonXmsgTask task, uint32_t options, uint32_t magic
         if (k->ports[to].wake_by == MON_XF_GST) clear_general(k, k->ports[to].owner);   /* MXGX I, M */
         k->ports[to].wake = 0;
         k->restart[k->ports[to].owner - 1u] = 1u;
+        mon_wait_wake();   /* a 104B of that program waiting on its restart flag looks again */
     }
 
     const uint16_t m = t->current;
@@ -1979,6 +1982,7 @@ int mon_xmsg_route_answer(MonXmsg *k)
         if (p->wake_by == MON_XF_GST) clear_general(k, p->owner);   /* one wake-up for all its ports (MXGX) */
         p->wake = 0;
         k->restart[p->owner - 1u] = 1u;
+        mon_wait_wake();   /* a 104B of that program waiting on its restart flag looks again */
         tb_ports_all(k);   /* the wake-up bit, after queued() */
     }
     return 1;

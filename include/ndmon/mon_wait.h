@@ -25,6 +25,10 @@ MonWaitResult mon_wait_time(void* context, uint64_t ticket, int64_t timeout_ms);
  * the waits are woken (mon_wait_wake), MON_WAIT_TIMEOUT after timeout_ms, MON_WAIT_ABORTED when the stop flag is set
  * and the waits are woken. Touches no SINTRAN state. */
 MonWaitResult mon_wait_time_or_cut(void* context, uint64_t ticket, int64_t timeout_ms);
+/* The wait of mon_clock_hold_call_typed_or_restart with no typed console: the time, the stop flag or the restart flag
+ * (MON_WAIT_WOKEN). context: MonSession.hold_restart_wait. */
+MonWaitResult mon_wait_time_or_restart(void* context, uint64_t ticket, int64_t timeout_ms);
+
 
 /* For the host: ends every mon_wait_time made at this moment early, so that each looks at its stop
  * flag again. Any thread may call it. */

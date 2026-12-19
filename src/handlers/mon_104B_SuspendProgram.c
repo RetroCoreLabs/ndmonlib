@@ -141,12 +141,14 @@ MonResult mon_work_104B_SuspendProgram(MonContext* ctx, MonArgs_104B* a) {
             return MON_SUCCESS;
         }
     }
-    /* A message to the woken port while the program waited: not measured (stopped when the wait
-     * is over, before the normal return). */
+    /* A message to the woken port while the program waited (a letter by name, or an XMTNO answer, to a port it
+     * armed with XFRCV+XFWAK): the HOLD ends at once, back at P+1, the flag taken. Lane 2: probes XWTB with XWTS and
+     * XWTM with XWRP (nd-lang docs/measurements/bg-hold-letter-lane2-2026-12-19.md, bg-hold-answer-lane2-2026-12-19.md). */
     if (flag && ctx->wait_retry && *flag != 0u) {
-        mon_request_halt(ctx, "104B SuspendProgram: an XMSG message reached the program's woken port while "
-                              "it waited: not measured");
-        return MON_ERROR;
+        *flag = 0u;
+        mon_session()->hold_wait.restart = NULL;
+        mon_set_success(ctx);
+        return MON_SUCCESS;
     }
     /* A byte typed during the wait wakes the program (mon_clock_hold_call_typed): the bytes go through
      * the terminal driver as they come in, and an ESCAPE among them ends the program at once with
@@ -167,15 +169,15 @@ MonResult mon_work_104B_SuspendProgram(MonContext* ctx, MonArgs_104B* a) {
     /* An RT program (no terminal of its own) waits so that RT of it can end the wait (RTWT); a terminal's program waits
      * so that a typed byte can. */
     if (rtp ? mon_clock_hold_call_cut(ctx, ms, &rtp->hold_cut, "104B SuspendProgram")
-            : mon_clock_hold_call_typed(ctx, ms, "104B SuspendProgram")) {   /* waits, made again */
+            : mon_clock_hold_call_typed_or_restart(ctx, ms, "104B SuspendProgram", flag)) {   /* waits, made again */
         if (rtp) rtp->hold = 1;
         return MON_SUCCESS;
     }
     if (rtp) rtp->hold = 0;
+    if (mon_session()) mon_session()->hold_wait.restart = NULL;
     if (flag && *flag != 0u) {
-        mon_request_halt(ctx, "104B SuspendProgram: an XMSG message reached the program's woken port while "
-                              "it waited: not measured");
-        return MON_ERROR;
+        /* the flag set during the wait (seen at the end of a slice, or of the time): as above, the HOLD ends, P+1 */
+        *flag = 0u;
     }
     mon_set_success(ctx);
     return MON_SUCCESS;

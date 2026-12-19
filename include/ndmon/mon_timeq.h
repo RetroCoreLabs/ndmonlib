@@ -84,6 +84,9 @@ int mon_timeq_tick(void);
 /* Ticks made since the system started (MTIME) */
 uint64_t mon_timeq_now(void);
 
+/* 1 when p is in the queue */
+int mon_timeq_queued(const MonRtProgram* p);
+
 /* Programs in the queue */
 size_t mon_timeq_count(void);
 

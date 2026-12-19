@@ -26,8 +26,10 @@ it, as lane 2 run TQ2 measured them. Not known, so not built:
   an illegal monitor call (TQ3); the rest, and the RT program form, are not measured.
 - **LIST-TIME-QUEUE:** SINTRAN also lists its own periodic programs (RTSLI, TIMRT, MTSERV, BOPCOM, PROMAN, NKNAME,
   BPTMP, NKSERV, XMFIDO); none of those runs in ndmonlib, so the list would differ. It still stops by name.
-- **The state of a queued program that ran:** `mon_rt_ended` sets PASSIVE, which is wrong for an INTV program that
-  is back in the queue. That belongs to the 104B step agreed with the core lane (mon_rt.c).
+- **HOLD (104B) in the queue:** a HOLD still waits on the host clock on the program's own thread; it is not a queue
+  entry, so LIST-TIME-QUEUE could not show it and the queue's tick does not end it. Only sintranx steps the queue
+  (`mon_slicer_tick`); nd100x's shell mode and nd500x run 104B too and have no tick, so a HOLD that only the queue
+  ends would never end there. Which way to go is a decision for the owner (open).
 
 ## M169 - 143B ExecutionInfo in batch and MODE jobs; the file numbers of a batch job: FIXED (2026-12-19)
 
@@ -2741,8 +2743,7 @@ there; test_calling test_200B_background_wake, test_rt_run_end_xmsg):
 
 Not measured, so stopped by name: any other no-option pair on an armed empty port (XFPST after
 XFRRH/XFRCV+XFWAK, XFRCV after XFRCV/XFPST+XFWAK, XFRRH after XFRRH+XFWAK), and XFWTF on an armed
-port; a message reaching the woken port while the program waits in 104B (stopped when the wait is
-over); a 104B of a later program when a program ended with the flag set; a returned or routed
+port; a 104B of a later program when a program ended with the flag set; a returned or routed
 message to a background program's woken port. Not measured and NOT stopped (no MON call to stop
 at): what the restart flag does to any call but 104B (XFRCV with XFWTF, 135B, terminal input
 waits); a message to an RT program's woken port when the bit is cleared (here it stays until the

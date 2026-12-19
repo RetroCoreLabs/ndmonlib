@@ -358,7 +358,16 @@ typedef struct MonSession {
         const volatile int* stop;
         const ConsoleIO*    console;
         size_t              seen;
+        /* a background program's restart flag (MonSystem.background_restart), NULL for none: set during the wait,
+         * it ends the wait (mon_clock_hold_call_typed_or_restart) */
+        const volatile uint8_t* restart;
     } hold_wait;
+    /* A background program's 104B wait with no typed console (mon_clock_hold_call_typed_or_restart): the run's stop
+     * flag and its restart flag; mon_xmsg wakes the waits when it sets the flag. */
+    struct MonHoldRestartWait {
+        const volatile int*     stop;
+        const volatile uint8_t* restart;
+    } hold_restart_wait;
     /* An RT program's 104B wait (mon_clock_hold_call_cut): the run's stop flag and the program's hold_cut, which RT of it
      * sets (MonRtProgram.hold_cut; nd-lang probe RTWT). */
     struct MonHoldCutWait {

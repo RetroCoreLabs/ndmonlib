@@ -7504,7 +7504,7 @@
    },
    "state": "in progress",
    "handler_file": "src/handlers/mon_104B_SuspendProgram.c",
-   "stop_sites": 8,
+   "stop_sites": 6,
    "forms": {
     "nd100": {
      "has_form": true,
@@ -7517,6 +7517,10 @@
       {
        "what": "From a background program whose restart flag is set (an XMSG message reached a port whose wake-up bit it set with XFRRH, XFRCV or XFPST and XFWAK), (5, 2): back at P+1 at once, 0 basic time units by 11B before and after (250 without the flag); the flag is then clear (a second 104B waits its time)",
        "evidence": "nd-lang probes MONYL, MONYM, MONYO, MONYP (background programs of SYSTEM) and MONYN (an RT program, run RTY4) on lane 2, 2026-12-06, docs/measurements/xmsg-background-wake-2026-12-06.md"
+      },
+      {
+       "what": "A background program in HOLD (30, 2) that armed its port with XFRCV+XFWAK, and a letter by name or an XMTNO answer reaches that port during the wait: the HOLD ends at once, back at P+1; a message already there before the HOLD does not end a later one (that HOLD ran its 30 s)",
+       "evidence": "nd-lang probes XWTB with XWTS and XWTM with XWRP on lane 2, 2026-12-19, docs/measurements/bg-hold-letter-lane2-2026-12-19.md and bg-hold-answer-lane2-2026-12-19.md"
       }
      ],
      "note": null
@@ -7560,6 +7564,7 @@
    ],
    "tests": [
     "test_hold_104B_as_sintran",
+    "test_hold_104B_restart_flag",
     "test_hold_104B_typed_escape",
     "test_hold_104B_waits_outside"
    ],
@@ -7614,11 +7619,16 @@
      "date": "2026-12-19",
      "what": null,
      "by": null
+    },
+    {
+     "date": "2026-12-19",
+     "what": null,
+     "by": null
     }
    ],
    "variant_summary": null,
    "validated_problems": [],
-   "complexity": 14
+   "complexity": 13
   },
   {
    "octal": "105B",

@@ -132,6 +132,15 @@ int mon_clock_hold_call_cut(struct MonContext* ctx, int64_t ms, const volatile i
 
 int mon_clock_hold_call_typed(struct MonContext* ctx, int64_t ms, const char* reason);
 
+/* As mon_clock_hold_call_typed, for a background program: the wait also ends when *restart (its restart flag,
+ * MonSystem.background_restart) is set, which mon_xmsg does when a message reaches a port the program armed with
+ * XFWAK. Lane 2: probes XWTB with XWTS and XWTM with XWRP (nd-lang docs/measurements/bg-hold-letter-lane2-2026-12-19.md,
+ * bg-hold-answer-lane2-2026-12-19.md): the HOLD ended at once. The flag is looked at between slices of at most
+ * MON_CLOCK_SLICE_MS (one 20 ms tick, as SINTRAN sees a wake-up on its next tick). 1 waiting (the call is made
+ * again), 0 the time is up or the flag is set (the caller looks at the flag). restart NULL: mon_clock_hold_call_typed. */
+int mon_clock_hold_call_typed_or_restart(struct MonContext* ctx, int64_t ms, const char* reason,
+                                         const volatile uint8_t* restart);
+
 /* The same wait, ended early as soon as early() answers 1. early is looked at on the thread that
  * makes the calls (it may look at SINTRAN state and the console), before the wait and between
  * slices of at most MON_CLOCK_SLICE_MS; under a run library each slice is a wait of the program's

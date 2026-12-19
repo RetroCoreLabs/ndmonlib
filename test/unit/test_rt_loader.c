@@ -467,9 +467,8 @@ static void time_queue(void) {
     }
     check(seen == 3 && at_tick[0] == 100 && at_tick[1] == 250 && at_tick[2] == 400,
           "INTV 3 s after SET 2 s: started at 100, 250 and 400 ticks");
-    check(mon_timeq_count() == 1u && mon_timeq_at(0) == p, "an INTV program goes back into the time queue after each start");
-    p->state = MON_RT_IN_TIME_QUEUE;   /* mon_rt_ended made it PASSIVE: who keeps the state of a queued program that ran is the
-                                        * core lane's 104B step (mon_rt.c), not this one */
+    check(mon_timeq_count() == 1u && mon_timeq_at(0) == p && p->state == MON_RT_IN_TIME_QUEUE,
+          "an INTV program goes back into the time queue after each start, and stays IN TIME QUEUE when its run ends");
     at("ABORT TPROG", MON_COMMAND_DONE, NL);
     check(mon_timeq_count() == 0u && p->state == MON_RT_PASSIVE, "ABORT takes TPROG out of the time queue");
     starts = host_starts;

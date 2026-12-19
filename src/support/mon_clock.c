@@ -365,6 +365,34 @@ int mon_clock_hold_call_cut(MonContext* ctx, int64_t ms, const volatile int* cut
     return 1;
 }
 
+/* The early end of mon_clock_hold_call_until for a background program without a typed console: its restart flag */
+static int restart_flag_now(void) {
+    const MonSession* s = mon_session();
+    return s && s->hold_wait.restart && __atomic_load_n(s->hold_wait.restart, __ATOMIC_ACQUIRE) != 0u;
+}
+
+int mon_clock_hold_call_typed_or_restart(MonContext* ctx, int64_t ms, const char* reason, const volatile uint8_t* restart) {
+    MonSession* s = mon_session();
+    if (!restart || !s) return mon_clock_hold_call_typed(ctx, ms, reason);
+    if (__atomic_load_n(restart, __ATOMIC_ACQUIRE) != 0u) return 0;
+    s->hold_wait.restart = restart;
+    const ConsoleIO* con = s->console;
+    if (!ctx->waits_made) {   /* no run library: slices slept here, the flag looked at between them */
+        const int r = mon_clock_hold_call_until(ctx, ms, reason, restart_flag_now);
+        return r == 1 ? 1 : 0;
+    }
+    if (con && con->wait_for_input_until && con->peek_waiting && con->is_typed && con->is_typed(con->context))
+        return mon_clock_hold_call_typed(ctx, ms, reason);
+    /* one wait of the whole time, ended by the wake mon_xmsg gives when it sets the flag */
+    const int64_t left = !ctx->wait_retry ? ms : ctx->wait_result == MON_WAIT_TIMEOUT ? 0 : ctx->wait_left_ms;
+    if (left <= 0) return 0;
+    s->hold_restart_wait.stop = ctx->run_stop;
+    s->hold_restart_wait.restart = restart;
+    const MonCallWait w = {mon_wait_time_or_restart, (void*)&s->hold_restart_wait, 0, reason, left};
+    mon_request_wait(ctx, &w);
+    return 1;
+}
+
 int mon_clock_hold_call_typed(MonContext* ctx, int64_t ms, const char* reason) {
     MonSession* s = mon_session();
     const ConsoleIO* con = s ? s->console : NULL;
@@ -490,6 +518,19 @@ MonWaitResult mon_wait_time_or_cut(void* context, uint64_t ticket, int64_t timeo
     return r == 1 ? MON_WAIT_ABORTED : r == 2 ? MON_WAIT_WOKEN : MON_WAIT_TIMEOUT;
 }
 
+static int hold_restart_state(void* context) {
+    const struct MonHoldRestartWait* hw = (const struct MonHoldRestartWait*)context;
+    if (hw->stop && __atomic_load_n(hw->stop, __ATOMIC_ACQUIRE)) return 1;
+    if (hw->restart && __atomic_load_n(hw->restart, __ATOMIC_ACQUIRE) != 0u) return 2;
+    return 0;
+}
+
+MonWaitResult mon_wait_time_or_restart(void* context, uint64_t ticket, int64_t timeout_ms) {
+    (void)ticket;
+    const int r = mon_wait_for(hold_restart_state, context, timeout_ms);
+    return r == 1 ? MON_WAIT_ABORTED : r == 2 ? MON_WAIT_WOKEN : MON_WAIT_TIMEOUT;
+}
+
 MonWaitResult mon_wait_time_or_typed(void* context, uint64_t ticket, int64_t timeout_ms) {
     const struct MonHoldWait* hw = (const struct MonHoldWait*)context;
     struct timespec t0, t1;
@@ -504,7 +545,10 @@ MonWaitResult mon_wait_time_or_typed(void* context, uint64_t ticket, int64_t tim
          * when a byte is typed; the host that sets the stop flag (mon_wait_stop) makes this wait
          * return too, as it is the host's own console. Back early with no byte: the flag and the
          * clock are looked at again. */
-        const int got = hw->console->wait_for_input_until(hw->console->context, hw->seen, timeout_ms - gone);
+        /* a background program's restart flag ends the wait too: looked at between slices of one tick */
+        if (hw->restart && __atomic_load_n(hw->restart, __ATOMIC_ACQUIRE) != 0u) return MON_WAIT_WOKEN;
+        const int64_t give = hw->restart && timeout_ms - gone > MON_CLOCK_SLICE_MS ? MON_CLOCK_SLICE_MS : timeout_ms - gone;
+        const int got = hw->console->wait_for_input_until(hw->console->context, hw->seen, give);
         if (got > 0) return MON_WAIT_WOKEN;   /* a byte typed: the call looks at it (an ESCAPE breaks) */
         if (got < 0) {                        /* no byte can come: the time only */
             return mon_wait_time((void*)hw->stop, ticket, timeout_ms - gone);

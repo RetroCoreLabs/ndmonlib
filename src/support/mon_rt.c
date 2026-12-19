@@ -21,6 +21,7 @@
  * SPDX-License-Identifier: MIT
  * Copyright (c) 2026 Ronny Hansen
  */
+#include "mon_timeq.h"
 #include "mon_rt.h"
 #include "mon_segments.h"
 #include "mon_session.h"
@@ -490,5 +491,6 @@ void mon_rt_ended(MonRtProgram* p, const uint16_t regs[8]) {
     p->rtwt_woken = 0;
     p->hold = 0;
     p->hold_cut = 0;
-    p->state = MON_RT_PASSIVE;
+    /* an INTV program is back in the time queue after its start: its run ending leaves it there (mon_timeq.h) */
+    p->state = mon_timeq_queued(p) ? MON_RT_IN_TIME_QUEUE : MON_RT_PASSIVE;
 }

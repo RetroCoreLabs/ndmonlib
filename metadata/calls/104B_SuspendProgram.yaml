@@ -152,6 +152,8 @@ calling:
         evidence: 'nd-lang tools/image/nd100-probes/MONQV.MAC, SINTRAN III VSX/500 L on nd100x (lane 2), one boot, ND100X_GUEST_MON_TRACE (nd-lang docs/measurements/nd100-compilers-shell-2026-11-30.md section 14)'
       - what: 'From a background program whose restart flag is set (an XMSG message reached a port whose wake-up bit it set with XFRRH, XFRCV or XFPST and XFWAK), (5, 2): back at P+1 at once, 0 basic time units by 11B before and after (250 without the flag); the flag is then clear (a second 104B waits its time)'
         evidence: 'nd-lang probes MONYL, MONYM, MONYO, MONYP (background programs of SYSTEM) and MONYN (an RT program, run RTY4) on lane 2, 2026-12-06, docs/measurements/xmsg-background-wake-2026-12-06.md'
+      - what: 'A background program in HOLD (30, 2) that armed its port with XFRCV+XFWAK, and a letter by name or an XMTNO answer reaches that port during the wait: the HOLD ends at once, back at P+1; a message already there before the HOLD does not end a later one (that HOLD ran its 30 s)'
+        evidence: 'nd-lang probes XWTB with XWTS and XWTM with XWRP on lane 2, 2026-12-19, docs/measurements/bg-hold-letter-lane2-2026-12-19.md and bg-hold-answer-lane2-2026-12-19.md'
     available: true
     list_reg: A
     params:
@@ -227,3 +229,8 @@ changes:
     old: 'a letter by name to the port of an RT program in HOLD that armed it with XFRCV + XFWAK stopped by name, with an empty text'
     new: 'the letter ends the HOLD at once: the 104B comes back at P+1, the letter waits in the port, no REPEAT, not started again; the same while it runs and is not in HOLD still stops, by name'
     why: 'probes XWHO and XWSN on lane 2 (nd-lang docs/measurements/rt-hold-letter-lane2-2026-12-19.md); RT UEXPS of the User Environment waits so for UE-FUNC-C letters to *UEXPM'
+  - date: '2026-12-19'
+    field: calling.nd100.measured, emulation (a background program)
+    old: 'a message reaching the woken port of a background program while it waits in 104B stopped by name'
+    new: 'the wait ends at once and the 104B comes back at P+1, the flag cleared; mon_xmsg wakes the waits when it sets the flag'
+    why: 'probes XWTB/XWTS and XWTM/XWRP on lane 2 (nd-lang docs/measurements/bg-hold-letter-lane2-2026-12-19.md, bg-hold-answer-lane2-2026-12-19.md); UE-FUNC-C waits so for UEXPS''s answer'

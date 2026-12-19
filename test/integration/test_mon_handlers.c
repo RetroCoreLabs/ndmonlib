@@ -5597,6 +5597,63 @@ static void test_hold_104B_as_sintran(void) {
     check(call_hold(&ctx, -1, 2) == MON_ERROR && ctx.halt_requested, "104B a negative count: not measured, stops by name");
 }
 
+/* The restart flag set from another thread 100 ms into a wait, and the waits woken, as mon_xmsg does when a message
+ * reaches a port the background program armed with XFWAK. */
+static void* set_restart_later(void* arg) {
+    const struct timespec d = {0, 100000000L};
+    (void)nanosleep(&d, NULL);
+    __atomic_store_n((uint8_t*)arg, (uint8_t)1u, __ATOMIC_RELEASE);
+    mon_wait_wake();
+    return NULL;
+}
+
+/* 104B of a background program under a run library, a message to its armed port during the wait: lane 2 probes XWTB
+ * with XWTS and XWTM with XWRP (nd-lang docs/measurements/bg-hold-letter-lane2-2026-12-19.md,
+ * bg-hold-answer-lane2-2026-12-19.md): the HOLD of 30 s ended at once, back at P+1. */
+static void test_hold_104B_restart_flag(void) {
+    static volatile int stop;
+    MonContext ctx;
+    MonWaitState st;
+    struct timespec t0, t1;
+    printf("== 104B of a background program: a message to its armed port ends the wait ==\n");
+    const MonSession* s = mon_session();
+    if (!s || s->rt_program || s->background_no < 1u || s->background_no > MON_BACKGROUND_MAX) {
+        check(0, "104B restart flag: the console session is a background program");
+        return;
+    }
+    uint8_t* const flag = &mon_system()->background_restart[s->background_no - 1u];
+    *flag = 0u;
+    memset(&st, 0, sizeof st);
+    st.makes_waits = 1;
+    st.stop = &stop;
+    stop = 0;
+    init_ctx(&ctx);
+    memset(mock_mem, 0, sizeof(mock_mem));
+    mock_write_word(NULL, 0x100, 100u);   /* 100 seconds */
+    mock_write_word(NULL, 0x104, 2u);
+    ctx.arg_count = 2;
+    ctx.arg_addresses[0] = 0x100;
+    ctx.arg_addresses[1] = 0x104;
+    ctx.mon_number = 68;
+    mon_wait_enter(&st, &ctx);
+    check(mon_dispatch(&ctx) == MON_SUCCESS && !ctx.halt_requested && mon_wait_note(&st, &ctx) == 1 && st.pending,
+          "104B restart flag: the wait is asked for");
+    if (!st.pending) return;
+    pthread_t th;
+    check(pthread_create(&th, NULL, set_restart_later, flag) == 0, "104B restart flag: the second thread starts");
+    clock_gettime(CLOCK_MONOTONIC, &t0);
+    const MonWaitResult r = mon_wait_make(&st);
+    clock_gettime(CLOCK_MONOTONIC, &t1);
+    (void)pthread_join(th, NULL);
+    const long ms = (long)((t1.tv_sec - t0.tv_sec) * 1000 + (t1.tv_nsec - t0.tv_nsec) / 1000000);
+    check(r == MON_WAIT_WOKEN && ms < 1000, "104B restart flag: the wait of 100 s ends at once");
+    ctx.wait_requested = 0;
+    mon_wait_enter(&st, &ctx);
+    check(mon_dispatch(&ctx) == MON_SUCCESS && !ctx.halt_requested && !ctx.wait_requested && !ctx.error_flag &&
+              *flag == 0u,
+          "104B restart flag: made again, the normal return (P+1), the flag taken");
+}
+
 /* 104B under a run library: the call does not hold the thread it is made on. It asks for a wait,
  * the library makes it on the program's thread, and the call is made again. The same answer. */
 static void test_hold_104B_waits_outside(void) {
@@ -10973,6 +11030,7 @@ int main(void) {
     test_open_twice_50B_as_sintran();
     test_hold_104B_as_sintran();
     test_hold_104B_waits_outside();
+    test_hold_104B_restart_flag();
     test_hold_until_whole_time();
     test_hold_104B_typed_escape();
     test_late_call_of_ended_session();

@@ -123,6 +123,12 @@ uint64_t mon_timeq_now(void) {
     return q()->now;
 }
 
+int mon_timeq_queued(const MonRtProgram* p) {
+    for (size_t i = 0; i < q()->used; i++)
+        if (q()->entries[i].p == p) return q()->entries[i].queued;
+    return 0;
+}
+
 size_t mon_timeq_count(void) {
     size_t n = 0;
     for (size_t i = 0; i < q()->used; i++) n += q()->entries[i].queued ? 1u : 0u;
