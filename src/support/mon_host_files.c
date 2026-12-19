@@ -429,13 +429,9 @@ static FILE* read_stream_from_host(const char* path, const char** why)
         *why = size > (64u << 20) ? "the file is larger than 64 MB" : "the file is empty, or the host gave no size";
         return NULL;
     }
-#ifdef _WIN32
-    FILE* f = tmpfile(); /* deleted when closed */
-#else
-    /* One byte more than the file: glibc puts a NUL after the last byte written, and with no room for it
-     * the NUL takes the last byte's place. The stream ends at the last byte written. */
-    FILE* f = fmemopen(NULL, (size_t)size + 1u, "w+b");
-#endif
+    /* A temporary file, deleted when closed. Not fmemopen: how a glibc memory stream ends (the NUL it puts
+     * after the last byte written) differs between versions, and nd100x CI lost the last byte with it. */
+    FILE* f = tmpfile();
     if (f == NULL)
     {
         (void)mon_hf_close(hf);
