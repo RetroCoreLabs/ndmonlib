@@ -442,6 +442,18 @@ static void test_host_edit(void) {
     host("LANE2", "E1.DATA", path, sizeof path);
     check(key(path, HOST_WRITTEN) == (uint32_t)mtime_of(path) && key(path, HOST_CREATED) >= (uint32_t)T_2026 &&
               key(path, HOST_CREATED) != 0xFFFFFFFFu, "a file SINTRAN made keeps the true PC time");
+    /* With the clock pinned, the PC time of the making is the pinned clock too, as its CREATED date is: one
+     * clock for both (owner's decision 2026-12-19, sintranx BUGS S111), so a disc that keeps the PC time as
+     * the created date gets the same date. */
+    {
+        char pinned[512];
+        at(9, 35, 24);
+        create(" E1P:DATA,0");
+        host("LANE2", "E1P.DATA", pinned, sizeof pinned);
+        check(key(pinned, HOST_CREATED) == (uint32_t)(DAY + 9 * 3600L + 35 * 60L + 24),
+              "pinned clock: the PC time of the making is the pinned instant");
+        mon_clock_clear_deterministic();
+    }
     check(touch("E1", 0), "open for write");
     check(mon_xat_set_u32(path, MON_XAT_LAST_WRITE_KEY, mark, why, sizeof why) == 0 && touch("E1", 1) &&
               key(path, MON_XAT_LAST_WRITE_KEY) == mark, "its own write is no edit");

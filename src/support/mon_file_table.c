@@ -4257,7 +4257,10 @@ static int file_dates_new(const char* host_path, char* why, size_t why_max) {
         mon_xat_set_u32(host_path, MON_XAT_LAST_WRITE_KEY, 0u, why, why_max) != 0)
         return -1;
     if (mon_xat_set_u32(host_path, MON_XAT_OPEN_COUNT_KEY, 0u, why, why_max) != 0 ||
-        mon_xat_set_time(host_path, MON_XAT_HOST_CREATED_KEY, (int64_t)time(NULL), why, why_max) != 0 ||
+        /* The PC time of the making from the same clock as CREATED: the pinned instant when the clock is
+         * pinned (owner's decision 2026-12-19, sintranx BUGS S111: a disc keeps no PC times, it turns this
+         * one into its created date, which must not be the real clock's while SINTRAN's dates are pinned) */
+        mon_xat_set_time(host_path, MON_XAT_HOST_CREATED_KEY, (int64_t)mon_clock_now(), why, why_max) != 0 ||
         mon_xat_set_time(host_path, MON_XAT_HOST_WRITTEN_KEY, 0, why, why_max) != 0)
         return -1;
     return mon_xat_host_kept(host_path, why, why_max);
