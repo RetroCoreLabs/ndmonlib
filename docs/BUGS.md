@@ -8,15 +8,17 @@ VSX/500 L on the nd100x emulator with its ND-5000 (both emulators, no real ND ha
 written up in nd-lang `docs/measurements/moncalls-lane2-2026-11-30.md` and
 `docs/measurements/moncalls-lane2-break-2026-11-30.md`.
 
-## M169 - 143B ExecutionInfo in a batch job, and a MODE job with a file as output (stop by name, 2026-12-19)
+## M169 - 143B ExecutionInfo in batch and MODE jobs: built; the file numbers of a batch session (2026-12-19)
 
-Measured on lane 2 (nd-lang probe MEXA, `docs/measurements/execution-info-kinds-lane2-2026-12-19.md`), D T X loaded
-111111B 122222B 133333B, user SYSTEM: a batch job got A 1, D 102B (its output file), T 101B (its input file), X 0, at
-P+1. ndmonlib keeps a batch job's input as bytes (mon_batch.c, mon_mode_begin_batch), not as an open file with a
-number, so the T SINTRAN III gives is not known here and 143B stops by name. Built: an RT program (A 3, D T X as
-loaded), a MODE job with the terminal as output (A 2, D the terminal, T the mode file, X the index). Not measured:
-a MODE job whose output is a file (it stops by name), an RT program started by another user than SYSTEM, and the
-ND-500 forms of all three kinds.
+Measured on lane 2 (nd-lang probe MEXA, `docs/measurements/execution-info-kinds-lane2-2026-12-19.md` sections 1 and
+4): T is the file the job reads its commands from and D the file its output goes to (the terminal's number for the
+terminal); A 2 in a MODE job at a terminal, 1 in a batch job and in a MODE inside it. Built: the batch-input file
+stays open while its text is kept (mon_batch.c in_file, closed by drop_text) and its number is the job's input.
+
+Open: on lane 2 the batch input was 101B and the output 102B, so 100B was taken in the batch session before them;
+in ndmonlib's batch session (test_batch BJ7) they are 100B and 101B. What holds 100B there (the terminal scratch
+file is the guess) is NOT VALIDATED, so the numbers a batch job's 143B gives differ by one from lane 2's. Not
+measured: the ND-500 forms, an RT program started by another user than SYSTEM.
 
 ## M168 - 60B N500M function 170B from an ND-100 program (built for the measured machine, 2026-12-18)
 

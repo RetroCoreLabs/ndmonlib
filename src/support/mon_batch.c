@@ -134,6 +134,8 @@ typedef struct BatchProcess {
     size_t pos;                       /* where the next job of the file begins */
     char output[MON_BATCH_NAME_MAX];  /* the output file of the entry being run */
     int out_file;                     /* open while a job runs */
+    int in_file;                      /* the batch-input file, open while its text is kept (143B gives its number:
+                                       * 101B on lane 2, before the output's 102B; nd-lang probe MEXA; BUGS.md M169) */
 } BatchProcess;
 
 /* The batch processes' queues and jobs. All on the SINTRAN thread, as MonSystem is. */
@@ -277,6 +279,8 @@ static void drop_text(BatchProcess* p) {
     free(p->text);
     p->text = NULL;
     p->len = 0;
+    if (p->in_file >= FILE_NUMBER_MIN) (void)mon_file_close(p->in_file);
+    p->in_file = 0;
 }
 
 /* The next entry's batch-input file, read whole. 0; -1 with *why. */
@@ -305,7 +309,7 @@ static int take_entry(BatchProcess* p, char* why, size_t why_max) {
         return -1;
     }
     p->len = size ? mon_file_host_read(fe, p->text, size) : 0u;
-    (void)mon_file_close(f);
+    p->in_file = f;   /* stays open, as on SINTRAN III: the job's input file (143B T), closed by drop_text */
     return 0;
 }
 
@@ -391,7 +395,7 @@ static int job_start(unsigned n, char* why, size_t why_max) {
         snprintf(why, why_max, "@ENTER %s: the user cannot be made the batch session's", f[0]);
         return -1;
     }
-    if (mon_mode_begin_batch(p->text, p->len, after, out) != 0) {
+    if (mon_mode_begin_batch(p->text, p->len, after, p->in_file, out) != 0) {
         (void)mon_file_close(out);
         drop_text(p);
         snprintf(why, why_max, "the batch job cannot begin (no memory, or a job runs)");

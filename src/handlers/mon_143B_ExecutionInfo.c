@@ -100,11 +100,10 @@ MonResult mon_work_143B_ExecutionInfo(MonContext* ctx, MonArgs_143B* a) {
      * 133333B; docs/measurements/execution-info-kinds-lane2-2026-12-19.md):
      *   - an RT program: A 3, and D T X as loaded (the ND-100 fetch reads them into a, and they go back
      *     unchanged; an ND-500 program is never an RT program);
-     *   - a MODE job with the terminal as output: A 2, D the terminal (1), T the mode file's number (101B),
-     *     X the index, as at the terminal;
-     *   - a batch job: A 1, D the output file (102B), T the input file (101B), X 0. ndmonlib keeps a batch
-     *     job's input as bytes, not as an open file with a number, so the T SINTRAN gives is not known here
-     *     and the call stops by name. A MODE job whose output is a file was not measured: it stops too (BUGS.md M169). */
+     *   - a MODE job at a terminal: A 2, T the mode file's number, D its output (the terminal's number, or the
+     *     output file's), X the index;
+     *   - a batch job: A 1, T the batch-input file (101B), D the output file (102B), X the index; a MODE inside
+     *     it: A 1 still, T and D that MODE's files (103B, 104B). */
     if (mon_session()->rt_program != NULL) {
         a->ExecutionMode = 3;
         mon_log(MON_LOG_INFO, MON_ID_143B ": OUT: mode=3 (RT program), D T X as loaded");
@@ -113,18 +112,14 @@ MonResult mon_work_143B_ExecutionInfo(MonContext* ctx, MonArgs_143B* a) {
     }
     int job_in = 0, job_out = 0;
     const int job = mon_mode_job_files(&job_in, &job_out);
-    if (job == 2) {
-        if (job_in < FILE_NUMBER_MIN || job_out != MON_MODE_JOB_TERMINAL) {
-            mon_request_halt(ctx, "ExecutionInfo (143B) in a MODE job whose input is not a file or whose output "
-                                  "is not the terminal: not measured");
-            return MON_ERROR;
-        }
-        exec_mode = 2;
-        input_dev = (uint32_t)job_in;
-    } else if (job != 0) {
-        mon_request_halt(ctx, "ExecutionInfo (143B) in a batch job: SINTRAN III gives the batch input file's "
-                              "number, which is not kept for a batch job here");
-        return MON_ERROR;
+    if (job != 0) {
+        /* 1 while a batch job runs, also inside a MODE it starts (B-103 stays 1); 2 in a MODE job at a terminal.
+         * T the file the commands come from, D the file the output goes to, the terminal's number for the
+         * terminal (MEXA: MODE at the terminal 2 1 101B / 2 102B 101B, batch 1 102B 101B, MODE in batch
+         * 1 104B 103B). */
+        exec_mode = job == 2 ? 2u : 1u;   /* B-103: 2 a MODE job, 1 and -1 a batch job */
+        input_dev = job_in == MON_MODE_JOB_TERMINAL ? input_dev : (uint32_t)job_in;
+        output_dev = job_out == MON_MODE_JOB_TERMINAL ? output_dev : (uint32_t)job_out;
     }
 
     a->ExecutionMode = exec_mode;

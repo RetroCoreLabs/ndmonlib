@@ -114,11 +114,9 @@ int mon_mode_depth(void);
 bool mon_mode_running(void);
 
 /* What kind of job runs in the session being served, as B-103 BCHFL holds it: 0 none, 2 a MODE job, 1 a batch
- * job; with its RIFIL and ROFIL: an open file number, MON_MODE_JOB_TERMINAL for the own terminal, or
- * MON_MODE_JOB_BATCH_INPUT for a batch job's input, which is no file number here (mon_batch.c holds its bytes).
- * input and output may be NULL. For 143B ExecutionInfo. */
+ * job; with its RIFIL and ROFIL: an open file number (a batch job's input: the batch-input file's number), or
+ * MON_MODE_JOB_TERMINAL for the own terminal. input and output may be NULL. For 143B ExecutionInfo. */
 #define MON_MODE_JOB_TERMINAL 0
-#define MON_MODE_JOB_BATCH_INPUT (-5)
 int mon_mode_job_files(int* input, int* output);
 
 /* The console of the job (file 1 of its programs): reads RIFIL's next bytes, writes to ROFIL.
@@ -126,9 +124,11 @@ int mon_mode_job_files(int* input, int* output);
 ConsoleIO* mon_mode_console(void);
 
 /* A batch job (B-103 = 1; mon_batch.h runs it): the batch-input file's bytes from `pos` (after the @ENTER line) are
- * the job's lines, read as a MODE job's are; two ESC end the job. The bytes and the open output file stay the
- * caller's: nothing here frees or closes them. -1 when a job runs already, no memory or no output file. */
-int mon_mode_begin_batch(uint8_t* text, size_t len, size_t pos, int output_file);
+ * the job's lines, read as a MODE job's are; two ESC end the job. input_file is the batch-input file's number, open
+ * while the job runs (143B gives it as the job's input: nd-lang execution-info-kinds-lane2-2026-12-19.md). The
+ * bytes and the two open files stay the caller's: nothing here frees or closes them. -1 when a job runs already, no
+ * memory, or no input or output file. */
+int mon_mode_begin_batch(uint8_t* text, size_t len, size_t pos, int input_file, int output_file);
 
 /* Where the batch job's reading has got to in its batch-input file (after its two ESC when it ended there). */
 size_t mon_mode_batch_pos(void);

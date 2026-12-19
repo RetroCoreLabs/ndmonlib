@@ -72,7 +72,7 @@
    {
     "octal": "50B",
     "name": "OpenFile",
-    "score": 22
+    "score": 23
    },
    {
     "octal": "60B",
@@ -4388,7 +4388,7 @@
    },
    "state": "in progress",
    "handler_file": "src/handlers/mon_50B_OpenFile.c",
-   "stop_sites": 13,
+   "stop_sites": 14,
    "forms": {
     "nd100": {
      "has_form": true,
@@ -4450,6 +4450,7 @@
    "tests": [
     "test_m23_50B_221B_as_sintran",
     "test_nd100_50B",
+    "test_nd100_50B_block_full",
     "test_nd100_50B_directory_not_entered",
     "test_open_twice_50B_as_sintran"
    ],
@@ -4544,11 +4545,16 @@
      "date": "2026-12-18",
      "what": null,
      "by": null
+    },
+    {
+     "date": "2026-12-19",
+     "what": null,
+     "by": null
     }
    ],
    "variant_summary": null,
    "validated_problems": [],
-   "complexity": 22
+   "complexity": 23
   },
   {
    "octal": "51B",
@@ -10310,7 +10316,7 @@
    },
    "state": "validated",
    "handler_file": "src/handlers/mon_143B_ExecutionInfo.c",
-   "stop_sites": 3,
+   "stop_sites": 1,
    "forms": {
     "nd100": {
      "has_form": true,
@@ -10327,6 +10333,10 @@
       {
        "what": "D T X loaded 111111B 122222B 133333B, user SYSTEM at terminal 1: an RT program (RT-LOADER, RT) got A 3 and D T X as loaded; a MODE job with the terminal as output got A 2, D 1 (the terminal), T 101B (the mode file), X 0; a batch job got A 1, D 102B (the output file), T 101B (the input file), X 0; all at P+1.",
        "evidence": "nd-lang docs/measurements/execution-info-kinds-lane2-2026-12-19.md (probe MEXA)"
+      },
+      {
+       "what": "MODE MJOB:MODE,MOUT:SYMB, at the terminal got A 2, D 102B (MOUT), T 101B (MJOB), X 0; a MODE inside a batch job got A 1, D 104B, T 103B (its own two files); after it ended the batch job got 1 102B 101B again.",
+       "evidence": "nd-lang docs/measurements/execution-info-kinds-lane2-2026-12-19.md section 4 (probe MEXA)"
       }
      ],
      "note": null
@@ -10364,7 +10374,7 @@
    "bugs": [
     {
      "id": "M169",
-     "title": "143B ExecutionInfo in a batch job, and a MODE job with a file as output (stop by name, 2026-12-19)",
+     "title": "143B ExecutionInfo in batch and MODE jobs: built; the file numbers of a batch session (2026-12-19)",
      "state": "not stated"
     }
    ],
@@ -10418,11 +10428,16 @@
      "date": "2026-12-19",
      "what": null,
      "by": null
+    },
+    {
+     "date": "2026-12-19",
+     "what": null,
+     "by": null
     }
    ],
    "variant_summary": null,
    "validated_problems": [],
-   "complexity": 12
+   "complexity": 11
   },
   {
    "octal": "144B",

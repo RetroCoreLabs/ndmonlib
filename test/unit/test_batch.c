@@ -343,10 +343,51 @@ static void jobs(void)
     (void)mon_batch_abort(1u);
 }
 
+
+/* The batch job's files, as 143B gives them (nd-lang probe MEXA, docs/measurements/
+ * execution-info-kinds-lane2-2026-12-19.md section 4: T 101B the batch input, D 102B the output): the batch-input
+ * file is open while its job runs, the output file opened after it takes the next number, and both are closed
+ * at the end. */
+static void numbers(void)
+{
+    char why[300] = "";
+    FILE_WITH("SYSTEM/BJ7.BATC", "@ENTER SYSTEM,,,\r@CC BJ7\r");
+    FILE_WITH("SYSTEM/BO7.SYMB", "");
+    told("APPEND-BATCH 1,BJ7:BATC,BO7:SYMB", NULL, NULL, NULL, NL);
+    MonSession *before = mon_session_serve(&s_batch);
+    ConsoleIO *console = mon_file_table_get_console();
+    const int r = mon_batch_job_begin(1u, why, sizeof why);
+    if (r != 1) printf("BJ7: begin %d, %s\n", r, why);
+    check(r == 1, "BJ7 begins");
+    int in = 0, out = 0;
+    const int kind = mon_mode_job_files(&in, &out);
+    printf("BJ7: kind %d, input %o, output %o\n", kind, (unsigned)in, (unsigned)out);
+    check(kind == 1 && in >= FILE_NUMBER_MIN && out == in + 1, "BJ7: a batch job, its input open, the output the next number");
+    if (r == 1)
+    {
+        char line[256];
+        mon_file_table_set_console(mon_mode_console());
+        while (mon_mode_next(line, sizeof line, why, sizeof why) == MON_MODE_RUN)
+        {
+            (void)mon_command_begin(line, own, 1u, &s_step);
+        }
+        (void)mon_batch_job_end(1u, why, sizeof why);
+    }
+    mon_file_table_set_console(console);
+    while (mon_batch_job_begin(1u, why, sizeof why) == 1)
+    {
+        (void)mon_batch_job_end(1u, why, sizeof why);
+    }
+    check(in < FILE_NUMBER_MIN || !mon_file_table_get(in)->in_use, "BJ7: its input closed after the job");
+    check(out < FILE_NUMBER_MIN || !mon_file_table_get(out)->in_use, "BJ7: its output closed after the job");
+    (void)mon_session_serve(before);
+}
+
 int main(void)
 {
     setup();
     commands();
+    numbers();
     jobs();
     mon_file_table_set_console(NULL);
     (void)nftw(s_root, rm_entry, 16, FTW_DEPTH | FTW_PHYS);

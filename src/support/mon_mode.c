@@ -63,12 +63,13 @@ typedef struct MonModeState {
      * owns (read from batch_in), and its output file is mon_batch.c's too: neither is closed here. */
     JobInput batch_in;                      /* file MODE_BATCH_INPUT */
     int batch_out;                          /* 0: no batch job */
+    int batch_in_number;                    /* the batch-input file's number (open, mon_batch.c's), for 143B */
     bool batch_esc_end;                     /* the job ended at two ESC (mon_mode_batch_esc_end) */
     bool batch_lone_esc;                    /* one ESC not followed by another: not measured */
 } MonModeState;
 
 /* The batch-input file of a batch job as RIFIL (its bytes are mon_batch.c's). */
-#define MODE_BATCH_INPUT (-5)   /* = MON_MODE_JOB_BATCH_INPUT (mon_mode.h) */
+#define MODE_BATCH_INPUT (-5)
 
 /* ---- the files ---- */
 
@@ -195,7 +196,7 @@ bool mon_mode_running(void) {
 int mon_mode_job_files(int* input, int* output) {
     const MonModeState* m = running();
     if (!m) return 0;
-    if (input) *input = m->rifil;      /* MODE_TTNO and MODE_BATCH_INPUT are the header's two names */
+    if (input) *input = m->rifil == MODE_BATCH_INPUT ? m->batch_in_number : m->rifil;   /* MODE_TTNO: the terminal */
     if (output) *output = m->rofil;
     return m->bchfl;
 }
@@ -624,9 +625,9 @@ void mon_mode_end(void) {
 
 /* ---- a batch job: B-103 = 1 (mon_batch.c) ---- */
 
-int mon_mode_begin_batch(uint8_t* text, size_t len, size_t pos, int output_file) {
+int mon_mode_begin_batch(uint8_t* text, size_t len, size_t pos, int input_file, int output_file) {
     MonModeState* m = state();
-    if (!m || m->bchfl != 0 || output_file <= 0) return -1;
+    if (!m || m->bchfl != 0 || output_file <= 0 || input_file <= 0) return -1;
     mon_session()->mode_job_started = true;   /* 325B: -1 after a job was not measured */
     /* A batch process has no terminal; TTNO in its job is not measured, so the session's console stands in. */
     m->terminal = mon_file_table_get_console();
@@ -636,9 +637,11 @@ int mon_mode_begin_batch(uint8_t* text, size_t len, size_t pos, int output_file)
     m->batch_in.len = len;
     m->batch_in.pos = pos;
     m->batch_out = output_file;
+    m->batch_in_number = input_file;
     m->batch_esc_end = false;
     m->batch_lone_esc = false;
     mon_file_table_mark_job_file(output_file);
+    mon_file_table_mark_job_file(input_file);   /* open while the job runs: 43B -1 and a program's end keep it */
     m->rifil = MODE_BATCH_INPUT;
     m->rofil = output_file;
     m->input_switched = false;
