@@ -88,6 +88,7 @@ struct NetLink {
     MonXmsgLinkIo io;
     MonXmsgFrameIo fio;             /* the Ethernet link's transport (mon_xmsg_net_link_add_ndeth) */
     XmsgLinkNdEth *eth;             /* the Ethernet link's storage (about 96 KiB), NULL on HDLC */
+    int      reach_on_up;           /* Ethernet: our connection was confirmed, the request goes next */
     XmsgNode node;
     NetSession session;
     int      started;               /* this side started the link (START-LINK, XSLKI) */
@@ -153,6 +154,30 @@ static void on_link_state(void *ctx, LapbState state, bool up, bool ready, const
         l->session.s.peer_node = (uint16_t)link_peer(l);
         (void)xmsg_node_attach(&l->node, &l->session.s);
     }
+    /* Ethernet, a connection this side opened (START-LINK, or the line back): the reachability
+     * request follows the confirm at once, with no message waiting. Not sent from inside libxmsg's
+     * callback; reach_after_input sends it. MEASURED on a private hub, 2026-12-19, one run: a SINTRAN K
+     * that opened a connection sent its request 2 ms after our confirm; one that confirmed ours
+     * repeated its confirm (kind 1F) eleven times in 2 s while nothing followed, and answered our first
+     * data 9 s later with kind 6F, after which the link was down. On HDLC an idle link sends nothing
+     * (the MONYQ measurement above), so this is for Ethernet only. */
+    if (ready && l->eth && l->started && !l->reached && !l->asking) l->reach_on_up = 1;
+}
+
+/* The reachability request of an Ethernet connection this side opened (on_link_state). 1, or 0
+ * when libxmsg could not send it (the network stops by name). */
+static int reach_after_input(MonXmsgNet *n, NetLink *l)
+{
+    if (!l->reach_on_up) return 1;
+    l->reach_on_up = 0;
+    if (l->reached || l->asking) return 1;
+    if (xmsg_node_resync(&l->node, (uint16_t)link_peer(l), n->now_ms) != XMSG_OK) {
+        stop_by_name(n, "XMSG: libxmsg could not send the reachability request after the Ethernet connection was confirmed");
+        return 0;
+    }
+    l->asking = 1;
+    l->asked_ms = n->now_ms;
+    return 1;
 }
 
 static void on_peer_reach(void *ctx, uint16_t peer_node)
@@ -721,6 +746,7 @@ int mon_xmsg_net_input_frame(MonXmsgNet *n, uint16_t lu, const uint8_t *frame, s
     /* A frame the link drops (for another system, broken) comes back as an error from libxmsg and
      * is no error of the network: the link counts it. */
     if (!n->stopped) (void)xmsg_node_feed_frame(&l->node, frame, len, now_ms);
+    if (!n->stopped) (void)reach_after_input(n, l);
     flush_waiting(n);
     return result(n, why);
 }

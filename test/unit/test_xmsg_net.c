@@ -897,6 +897,16 @@ static void test_two_kernels_ethernet(void)
     pass_eth(na, nb, &t, 1000u, &bad);
     CHECK(mon_xmsg_net_link_ready(na, LU) == 1);
     CHECK(mon_xmsg_net_link_ready(nb, LU) == 1);
+    /* The side that opened the connection sends its reachability request at once, with no message
+     * waiting: a SINTRAN K that opened an Ethernet connection sent its request 2 ms after our confirm,
+     * and one that confirmed ours repeated its confirm for 2 s while nothing followed, then answered
+     * our first data 9 s later with kind 6F (private hub capture, 2026-12-19; one run). So both sides
+     * have made the exchange before any message. */
+    {
+        struct XmsgNode *node = NULL;
+        CHECK(mon_xmsg_net_node_reach(na, 901u, &node) == 1);
+        CHECK(mon_xmsg_net_node_reach(nb, 100u, &node) == 1);
+    }
 
     uint16_t pb = 0;
     CHECK(mon_xmsg_open(kb, SERVER, &pb) == 1);
