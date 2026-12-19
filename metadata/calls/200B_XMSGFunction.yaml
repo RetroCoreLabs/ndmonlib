@@ -688,3 +688,8 @@ changes:
     old: 'an XSLET whose length field counts the whole letter stopped by name'
     new: 'handled as any XSLET (IDB-XREF: comes back XRUKS)'
     why: 'IDB-XREF stopped there on sintranx after its XSNAM; nd-lang probe MXTB on lane 2'
+  - date: '2026-12-19'
+    field: emulation (XFSND)
+    old: 'XFSND to -1 of a letter received by name (XMROU, type 2) stopped by name'
+    new: 'XFSND to -1 of a letter received by name goes to the port that sent it to XROUT, received there as XMTNO, the bytes as they were; T 1, A 1, D X as loaded'
+    why: 'probes XWRP and XWSR on lane 2 (nd-lang docs/measurements/rt-answer-letter-lane2-2026-12-19.md); RT UEXPS answers UE-FUNC-C so'

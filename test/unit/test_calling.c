@@ -3344,7 +3344,17 @@ static void test_xslet_uexpm(void)
         check(sent && st == 1 && rp->hold_cut == 1 && rp->repeat == 0,
               "XWHO: the letter by name ends the HOLD at once (cut), no REPEAT");
         check(mon_xmsg_receive(k, rts, 0u, sp, &r) == 2, "XWHO J: the letter waits in the port, XFRCV T 2");
-        (void)mon_xmsg_release(k, rts);
+        /* XWRP with XWSR on lane 2 (docs/measurements/rt-answer-letter-lane2-2026-12-19.md): XFSND 14B to -1 of the
+         * received letter, as RT UEXPS answers UE-FUNC-C: T 1, A 1; it reached the letter's sender as XMTNO (XFRCV T 1),
+         * the bytes as they were; no current message after it */
+        check(mon_xmsg_send(k, rts, 0u, 0xFFFFFFFFu, sp) == 1, "XWRP M: XFSND to -1 of a letter received by name is sent");
+        uint8_t back[34];
+        uint32_t nb = 0;
+        check(mon_xmsg_receive(k, cli, 0u, cp, &r) == 1 && mon_xmsg_read(k, cli, back, sizeof back, 0, &nb) == 1
+                  && nb == 34u && memcmp(back, xslet, 34u) == 0,
+              "XWSR E, F: the answer reached the letter's sender as XMTNO, the bytes as they were");
+        (void)mon_xmsg_release(k, cli);
+        check(mon_xmsg_release(k, rts) != 1, "XWRP: no current message after the XFSND");
         mon_xmsg_task_end(k, cli);
         /* armed again, running, not in HOLD: not measured */
         rp->hold = 0; rp->hold_cut = 0;

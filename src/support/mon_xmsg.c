@@ -1635,7 +1635,8 @@ int mon_xmsg_route_forward(MonXmsg *k, MonXmsgNetSend *s, const char **why)
  * the message descriptor (Communication Guide ND-60.134.2 4.6.2.3), not to the port the task received
  * from last: nd-lang probe MONZA on lane 2 received a message from P2, then one from P3, set the first
  * current again with XFSCM and sent it to -1; it reached P2 (rows P, Q, R). Measured for a received
- * XMTNO message and (probe MONZD) a received XMTHI one, sent with 001014B: it reached its sender as XMTNO. A message from XFGET that was never received reached the sending port itself as
+ * XMTNO message and (probe MONZD) a received XMTHI one, sent with 001014B: it reached its sender as XMTNO; a letter
+ * received by name (XMROU) reached the port that sent it to XROUT as XMTNO (probes XWRP, XWSR). A message from XFGET that was never received reached the sending port itself as
  * type 2 (rows U to W), which is not understood: not built, like every other type. */
 int mon_xmsg_reply_magic(MonXmsg *k, MonXmsgTask task, uint32_t *magic)
 {
@@ -1643,8 +1644,11 @@ int mon_xmsg_reply_magic(MonXmsg *k, MonXmsgTask task, uint32_t *magic)
     XmsgTask *t = NULL;
     const XmsgMessage *x = current_of(k, task, &t);
     if (!x) return MON_XE_NDM;
-    if (x->type != MON_XM_TNO && x->type != MON_XM_THI) {
-        (void)snprintf(k->why, sizeof k->why, "XFSND to -1 of a message of type %d (only a received XMTNO or XMTHI is measured)",
+    /* A letter received by name (XMROU, type 2): its sender_magic is the port that sent it to XROUT. nd-lang probes XWRP
+     * and XWSR on lane 2 (docs/measurements/rt-answer-letter-lane2-2026-12-19.md): XFSND 14B to -1 of it gave T 1, A 1,
+     * and it reached that port as XMTNO, the bytes as they were - as RT UEXPS answers UE-FUNC-C. */
+    if (x->type != MON_XM_TNO && x->type != MON_XM_THI && x->type != MON_XM_ROU) {
+        (void)snprintf(k->why, sizeof k->why, "XFSND to -1 of a message of type %d (only a received XMTNO, XMTHI or XMROU is measured)",
                        x->type);
         return MON_XMSG_NOT_BUILT;
     }
