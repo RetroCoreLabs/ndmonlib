@@ -11,6 +11,7 @@
  *   - A command at the @ prompt runs on the host, not as ND-100 code in the background program: it
  *     takes no tick (the command processor's own CPU time on lane 2 is not there to count).
  */
+#include "mon_timeq.h"
 #include "mon_slicer.h"
 
 #include "mon_session.h"
@@ -205,6 +206,8 @@ void mon_slicer_run(void) {
 }
 
 void mon_slicer_tick(void) {
+    /* ICLK 033073B: the time queue first (mon_timeq.h); RTSLI itself is one of its programs in SINTRAN */
+    (void)mon_timeq_tick();
     MonSystem* sys = mon_system();
     for (size_t i = 0; i < sys->background_rt_count; i++) {
         MonRtDescription* rt = &sys->background_rt[i];

@@ -1232,7 +1232,7 @@
     "listed": true,
     "mark": "RT"
    },
-   "enabled": false,
+   "enabled": true,
    "help_file": {
     "description": "Set a system parameter or variable to a specified value.",
     "format": "@SET <parameter>,<value>",
@@ -1422,7 +1422,7 @@
     "listed": true,
     "mark": "RT"
    },
-   "enabled": false,
+   "enabled": true,
    "help_file": {
     "description": "Sets interrupt vector",
     "format": "@INTV vector_number, address",
@@ -1653,7 +1653,7 @@
     "listed": true,
     "mark": "RT"
    },
-   "enabled": false,
+   "enabled": true,
    "help_file": null,
    "manual": {
     "page": 213,
@@ -1795,7 +1795,7 @@
     "listed": true,
     "mark": "RT"
    },
-   "enabled": false,
+   "enabled": true,
    "help_file": {
     "description": "Adjust internal clock.",
     "format": "@CLADJ <no. of time units>,<time unit>",

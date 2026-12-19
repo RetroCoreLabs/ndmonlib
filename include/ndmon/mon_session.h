@@ -40,6 +40,7 @@
 #include "mon_device_records.h" /* MonDeviceRecord */
 #include "mon_line_edit.h"     /* MonLineEdit */
 #include "mon_segments.h"     /* MonSegmentTable */
+#include "mon_timeq.h"
 #include "mon_rt.h"           /* MonRtTable */
 #include "mon_slicer.h"       /* MonSlicerRecord */
 
@@ -674,6 +675,8 @@ typedef struct MonSystem {
 
     /* The RT LOADER's segments and the RT descriptions of RT programs (mon_rt.h); memory only */
     MonRtTable rt;
+    /* SINTRAN's time queue (mon_timeq.h): the programs waiting for a time, stepped by the 20 ms tick */
+    MonTimeQueue timeq;
 
     /* XMSG (mon_xmsg.h, docs/plan-xmsg.md): the starts of XMSG since the system start, as XFDUM
      * gives them in X (1 on lane 2 after its boot, nd-lang probe MONXA); 0: not started. */

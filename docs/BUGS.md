@@ -8,6 +8,27 @@ VSX/500 L on the nd100x emulator with its ND-5000 (both emulators, no real ND ha
 written up in nd-lang `docs/measurements/moncalls-lane2-2026-11-30.md` and
 `docs/measurements/moncalls-lane2-break-2026-11-30.md`.
 
+## M171 - The time queue: what SINTRAN does when a due program cannot be started, the tie order, ABSET, and the MON form of the time calls (open, 2026-12-19)
+
+The time queue is built (`src/support/mon_timeq.c`, owner decision 2026-12-19; nd-lang
+`docs/time-manager-host-time-2026-12-19.md` sections 4b-4c). SET, INTV, CLADJ, PRIOR and ABORT at the @ prompt use
+it, as lane 2 run TQ2 measured them. Not known, so not built:
+
+- **A due program that cannot be started** (it runs already, or the host runs no RT programs): SINTRAN's RTENT on
+  an active program is not measured. `mon_timeq_tick` leaves the program out of the queue, clears its interval and
+  keeps the reason (`mon_timeq_failure`); nothing stops by name, because the tick has no calling program. Measure
+  an INTV program that runs longer than its interval, then build it.
+- **Two programs due on the same tick:** first in, first out here; SINTRAN's order is not measured. A background
+  program cannot measure it: MON 101B from one gave `ILLEGAL MONITOR CALL 101` and error 15B:0B (run TQ3,
+  probe TQC). It needs the probe to run as an RT program.
+- **ABSET (102B)** and CLADJ moving its wait: carved, not measured, not built (the ABSET command has no row).
+- **The MON calls 101B, 102B, 103B, 106B, 110B from a program:** still stubs. From a background program 101B is
+  an illegal monitor call (TQ3); the rest, and the RT program form, are not measured.
+- **LIST-TIME-QUEUE:** SINTRAN also lists its own periodic programs (RTSLI, TIMRT, MTSERV, BOPCOM, PROMAN, NKNAME,
+  BPTMP, NKSERV, XMFIDO); none of those runs in ndmonlib, so the list would differ. It still stops by name.
+- **The state of a queued program that ran:** `mon_rt_ended` sets PASSIVE, which is wrong for an INTV program that
+  is back in the queue. That belongs to the 104B step agreed with the core lane (mon_rt.c).
+
 ## M170 - COPY-FILE from a missing file of a user with no pages: SINTRAN III says NO SPACE IN DEFAULT DIRECTORIES, ndmonlib NO SUCH FILE NAME (open, 2026-12-19)
 
 Lane 2, SYSTEM (nd-lang `docs/measurements/short-names-lane2-2026-12-19.md` section 1): `COPY-FILE "Q10:DATA"

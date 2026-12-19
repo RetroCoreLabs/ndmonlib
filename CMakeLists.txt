@@ -50,6 +50,7 @@ add_library(mon STATIC
     src/support/mon_slicer.c
     src/support/mon_rt_table.c
     src/support/mon_rt_table_gen.c
+    src/support/mon_timeq.c
     src/support/mon_dump.c
     src/support/mon_auth_hash.c
     src/support/mon_password.c

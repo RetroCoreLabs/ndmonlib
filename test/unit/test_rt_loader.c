@@ -11,6 +11,7 @@
 #include "mon_rt_loader.h"
 #include "mon_segments.h"
 #include "mon_session.h"
+#include "mon_timeq.h"
 
 #include <stdio.h>
 #include <stdlib.h>
@@ -421,6 +422,72 @@ static void rt_host(void) {
     check(host_starts == 2 && host_regs[0] == p->start_address && host_regs[1] == 011u && host_regs[2] == 022u &&
               host_regs[3] == 044u && host_regs[4] == 033u && host_regs[5] == 064u && host_regs[7] == 055u,
           "the second RT: P = START ADDRESS, the other registers as left (RTL6)");
+    mon_rt_set_host(NULL);
+}
+
+/* The time queue (mon_timeq.h): SET, INTV, ABORT, CLADJ and PRIOR at the @ prompt run MON 101B, 103B, 112B and
+ * 110B with a parameter list, as SINTRAN's command table has them. nd-lang run TQ2 on lane 2
+ * (docs/time-manager-host-time-2026-12-19.md section 4b): SET puts the program in the time queue and it starts
+ * when its time is up; INTV n then SET m: the first start m after the SET, then one every n; ABORT takes it out;
+ * CLADJ 60 s does not move a SET wait; PRIOR TQA,70 gave INITIAL and ACTUAL priority 106B (70 decimal). One tick
+ * is 20 ms (a second is 50 ticks, unit 2). */
+static void time_queue(void) {
+    MonRtHost h = {fake_start, fake_abort, NULL};
+    MonRtProgram* p = mon_rt_find("TPROG");
+    static const uint16_t left[8] = {0};
+    check(p != NULL, "TPROG is there for the time queue");
+    if (!p) return;
+    if (p->running) mon_rt_ended(p, left);
+    mon_rt_set_host(&h);
+    mon_timeq_reset();
+    int starts = host_starts;
+    n = 0;
+    out[0] = '\0';
+    at("SET TPROG,5,2", MON_COMMAND_DONE, NL);
+    check(p->state == MON_RT_IN_TIME_QUEUE && mon_timeq_count() == 1u, "SET TPROG,5,2: TPROG is in the time queue");
+    for (int i = 0; i < 249; i++) mon_timeq_tick();
+    check(host_starts == starts, "SET 5 s: not started after 249 ticks");
+    mon_timeq_tick();
+    check(host_starts == starts + 1 && p->running == 1 && mon_timeq_count() == 0u,
+          "SET 5 s: started on the 250th tick and out of the queue (TQ2 step 2)");
+    mon_rt_ended(p, left);
+
+    /* INTV 3 s, then SET 2 s: starts at 100, 250, 400 ticks; ABORT takes it out (TQ2 step 3) */
+    starts = host_starts;
+    at("INTV TPROG,3,2", MON_COMMAND_DONE, NL);
+    check(mon_timeq_count() == 0u && host_starts == starts, "INTV alone neither queues nor starts TPROG");
+    at("SET TPROG,2,2", MON_COMMAND_DONE, NL);
+    int at_tick[4] = {0, 0, 0, 0}, seen = 0;
+    for (int t = 1; t <= 420 && seen < 4; t++) {
+        mon_timeq_tick();
+        if (host_starts > starts + seen) {
+            at_tick[seen++] = t;
+            mon_rt_ended(p, left);
+        }
+    }
+    check(seen == 3 && at_tick[0] == 100 && at_tick[1] == 250 && at_tick[2] == 400,
+          "INTV 3 s after SET 2 s: started at 100, 250 and 400 ticks");
+    check(mon_timeq_count() == 1u && mon_timeq_at(0) == p, "an INTV program goes back into the time queue after each start");
+    p->state = MON_RT_IN_TIME_QUEUE;   /* mon_rt_ended made it PASSIVE: who keeps the state of a queued program that ran is the
+                                        * core lane's 104B step (mon_rt.c), not this one */
+    at("ABORT TPROG", MON_COMMAND_DONE, NL);
+    check(mon_timeq_count() == 0u && p->state == MON_RT_PASSIVE, "ABORT takes TPROG out of the time queue");
+    starts = host_starts;
+    for (int t = 0; t < 400; t++) mon_timeq_tick();
+    check(host_starts == starts, "after ABORT no more starts");
+
+    /* CLADJ moves no SET wait (TQ2 step 4) */
+    at("SET TPROG,30,2", MON_COMMAND_DONE, NL);
+    at("CLADJ 60,2", MON_COMMAND_DONE, NL);
+    for (int t = 0; t < 1499; t++) mon_timeq_tick();
+    check(host_starts == starts, "CLADJ 60 s: the SET 30 s wait is not moved");
+    mon_timeq_tick();
+    check(host_starts == starts + 1, "CLADJ 60 s: the SET wait ends 30 s after the SET");
+    mon_rt_ended(p, left);
+
+    /* PRIOR TQA,70: 106B in INITIAL and ACTUAL (TQ2 step 5) */
+    at("PRIOR TPROG,70", MON_COMMAND_DONE, NL);
+    check(p->initial.priority == 0106u && p->actual.priority == 0106u, "PRIOR TPROG,70: priority 106B, initial and actual");
     mon_rt_set_host(NULL);
 }
 
@@ -1187,6 +1254,7 @@ int main(void) {
     load_dialogue();
     rt_commands();
     rt_host();
+    time_queue();
     rt_from_program();
     rt_two_segments();
     rt_one_segment_two_banks();

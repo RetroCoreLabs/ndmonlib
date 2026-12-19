@@ -22,6 +22,7 @@
 #include "ndmon/mon_path.h"
 #include "ndmon/mon_mode.h"
 #include "mon_rt_table.h"
+#include "mon_timeq.h"
 #include "mon_rt.h"
 #include "mon_rt_loader.h"
 #include "mon_s3cp.h"
@@ -2420,9 +2421,16 @@ static int run_rt_loader(const Fields* f, const char* text, char* why, size_t wh
  * before CHATSER was loaded, LIST-RT-DESCRIPTION XYZ). Not measured, so stopped by name: no name,
  * more than one parameter, and a name that is the start of a known one (whether SINTRAN III takes
  * it as that program). Returns the program; NULL with *r set to what the command returns. */
+/* rt_named for a command with `extra` parameters after the name (SET, INTV, PRIOR) */
+static MonRtProgram* rt_named_with(const char* command, const Fields* f, int extra, int* r, char* why, size_t why_max);
+
 static MonRtProgram* rt_named(const char* command, const Fields* f, int* r, char* why, size_t why_max) {
+    return rt_named_with(command, f, 0, r, why, why_max);
+}
+
+static MonRtProgram* rt_named_with(const char* command, const Fields* f, int extra, int* r, char* why, size_t why_max) {
     char name[FIELD_MAX];
-    if (f->n > 1) {
+    if (f->n > 1 + extra) {
         snprintf(why, why_max, "%s with more than one parameter (not measured)", command);
         *r = MON_COMMAND_NOT_SUPPORTED;
         return NULL;
@@ -2523,6 +2531,10 @@ static int rt_start(MonRtProgram* p, char* why, size_t why_max) {
     return 0;
 }
 
+int mon_rt_start_from_queue(MonRtProgram* p, char* why, size_t why_max) {
+    return rt_start(p, why, why_max) == 0 ? 0 : -1;
+}
+
 static int run_rt(const Fields* f, const char* text, char* why, size_t why_max) {
     int r = MON_COMMAND_DONE;
     (void)text;
@@ -2574,6 +2586,13 @@ static int run_abort(const Fields* f, const char* text, char* why, size_t why_ma
     MonRtProgram* p = rt_named("ABORT", f, &r, why, why_max);
     if (!p) return r;
     const MonRtHost* h = &mon_system()->rt.host;
+    /* ABORT of a program in the time queue and not running: out of the queue, CR LF (nd-lang run TQ2 step 3, an
+     * INTV program between two starts: no more starts) */
+    if (!p->running && p->state == MON_RT_IN_TIME_QUEUE) {
+        mon_timeq_remove(p);
+        mon_command_put_text("\r\n");
+        return MON_COMMAND_DONE;
+    }
     if (!p->running && !p->started) {
         mon_command_put_text("\r\n");
         return MON_COMMAND_DONE;
@@ -2581,6 +2600,84 @@ static int run_abort(const Fields* f, const char* text, char* why, size_t why_ma
     if (!p->running || !h->abort)
         return no(why, why_max, "ABORT of an RT program that ran and is not running (not measured)");
     h->abort(h->context, p);
+    mon_command_put_text("\r\n");
+    return MON_COMMAND_DONE;
+}
+
+/* SET, INTV, CLADJ and PRIOR at the @ prompt: SINTRAN's command table runs MON 101B, 103B, 112B and 110B with a
+ * parameter list (3COMT rows 18, 20, 25, 23; prompts NO. OF UNITS, TIME UNIT, PRIORITY read as decimal: PRIOR
+ * TQA,70 gave 106B). nd-lang run TQ2 on lane 2 (docs/time-manager-host-time-2026-12-19.md section 4b): each
+ * printed CR LF and the prompt. A missing parameter (SINTRAN then prompts), a unit outside 1-4 and a count
+ * below 0 are not measured and stop by name. */
+static int time_count_unit(const char* command, const Fields* f, size_t first, int64_t* ticks, char* why,
+                           size_t why_max) {
+    long count, unit;
+    if ((size_t)f->n != first + 2u || !field(f, first)[0] || !field(f, first + 1u)[0]) {
+        snprintf(why, why_max, "%s without all its parameters on the line (SINTRAN prompts; not measured)", command);
+        return -1;
+    }
+    if (!decimal(field(f, first), &count) || !decimal(field(f, first + 1u), &unit) || count < 0) {
+        snprintf(why, why_max, "%s with a count that is not a decimal number of 0 or more (not measured)", command);
+        return -1;
+    }
+    const int64_t per = mon_timeq_unit_ticks((unsigned)unit);
+    if (per < 0) {
+        snprintf(why, why_max, "%s with a time unit other than 1-4 (not measured)", command);
+        return -1;
+    }
+    *ticks = (int64_t)count * per;
+    return 0;
+}
+
+static int run_set(const Fields* f, const char* text, char* why, size_t why_max) {
+    int r = MON_COMMAND_DONE;
+    int64_t ticks;
+    (void)text;
+    MonRtProgram* p = rt_named_with("SET", f, 2, &r, why, why_max);
+    if (!p) return r;
+    if (time_count_unit("SET", f, 1u, &ticks, why, why_max) != 0) return MON_COMMAND_NOT_SUPPORTED;
+    mon_timeq_set(p, ticks);   /* SET 040470B: DTIME := ATIME + CLCON(count, unit), bit 11 := 0, TTIMQ */
+    mon_command_put_text("\r\n");
+    return MON_COMMAND_DONE;
+}
+
+static int run_intv(const Fields* f, const char* text, char* why, size_t why_max) {
+    int r = MON_COMMAND_DONE;
+    int64_t ticks;
+    (void)text;
+    MonRtProgram* p = rt_named_with("INTV", f, 2, &r, why, why_max);
+    if (!p) return r;
+    if (time_count_unit("INTV", f, 1u, &ticks, why, why_max) != 0) return MON_COMMAND_NOT_SUPPORTED;
+    if (ticks == 0) return no(why, why_max, "INTV with an interval of 0 (not measured)");
+    mon_timeq_interval(p, ticks);   /* INTV 040444B: words 6-7 := the interval, bit 12 := 1 */
+    mon_command_put_text("\r\n");
+    return MON_COMMAND_DONE;
+}
+
+static int run_cladj(const Fields* f, const char* text, char* why, size_t why_max) {
+    int64_t ticks;
+    (void)text;
+    if (time_count_unit("CLADJ", f, 0u, &ticks, why, why_max) != 0) return MON_COMMAND_NOT_SUPPORTED;
+    /* CLADJ 041037B: the calendar on by the time, and every clock-time wait moved with it */
+    if (ticks % 50 != 0) return no(why, why_max, "CLADJ by a time that is not whole seconds (not built)");
+    if (mon_clock_is_deterministic()) return no(why, why_max, "CLADJ on a pinned clock (not built)");
+    mon_system()->clock_offset += ticks / 50;   /* the offset mon_clock_now adds (mon_clock.h, as mon_clock_set) */
+    mon_timeq_clock_moved(ticks);
+    mon_command_put_text("\r\n");
+    return MON_COMMAND_DONE;
+}
+
+static int run_prior(const Fields* f, const char* text, char* why, size_t why_max) {
+    int r = MON_COMMAND_DONE;
+    long prio;
+    (void)text;
+    MonRtProgram* p = rt_named_with("PRIOR", f, 1, &r, why, why_max);
+    if (!p) return r;
+    if (f->n != 2 || !field(f, 1)[0]) return no(why, why_max, "PRIOR without its priority on the line (not measured)");
+    if (!decimal(field(f, 1), &prio) || prio < 0 || prio > 255)
+        return no(why, why_max, "PRIOR with a priority that is not a decimal number 0-255 (not measured)");
+    p->initial.priority = (unsigned)prio;   /* TQ2: INITIAL and ACTUAL both 106B after PRIOR TQA,70 */
+    p->actual.priority = (unsigned)prio;
     mon_command_put_text("\r\n");
     return MON_COMMAND_DONE;
 }
@@ -4040,6 +4137,10 @@ static const Row rows[] = {
     {"RT-LOADER", PROMPT, NULL, run_rt_loader, {NULL}, false, true, NULL, JOB_NOT_MEASURED, false},
     {"RT", PROMPT | MON_DOOR_70B_ND100, rt_from_program, run_rt, {NULL}, false, false, NULL, JOB_NOT_MEASURED, false},
     {"ABORT", PROMPT, NULL, run_abort, {NULL}, false, false, NULL, JOB_NOT_MEASURED, false},
+    {"SET", PROMPT, NULL, run_set, {NULL}, false, false, NULL, JOB_NOT_MEASURED, false},
+    {"INTV", PROMPT, NULL, run_intv, {NULL}, false, false, NULL, JOB_NOT_MEASURED, false},
+    {"CLADJ", PROMPT, NULL, run_cladj, {NULL}, false, false, NULL, JOB_NOT_MEASURED, false},
+    {"PRIOR", PROMPT, NULL, run_prior, {NULL}, false, false, NULL, JOB_NOT_MEASURED, false},
     {"LIST-RT-DESCRIPTION", PROMPT, NULL, run_list_rt_description, {NULL}, false, false, NULL, JOB_NOT_MEASURED, false},
     {"LIST-RT-PROGRAMS", PROMPT, NULL, run_list_rt_programs, {"OUTPUT FILE: "}, false, false, NULL, JOB_NOT_MEASURED,
      false},
