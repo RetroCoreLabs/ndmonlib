@@ -113,6 +113,14 @@ int mon_mode_depth(void);
 /* True while a job runs in the session being served. */
 bool mon_mode_running(void);
 
+/* What kind of job runs in the session being served, as B-103 BCHFL holds it: 0 none, 2 a MODE job, 1 a batch
+ * job; with its RIFIL and ROFIL: an open file number, MON_MODE_JOB_TERMINAL for the own terminal, or
+ * MON_MODE_JOB_BATCH_INPUT for a batch job's input, which is no file number here (mon_batch.c holds its bytes).
+ * input and output may be NULL. For 143B ExecutionInfo. */
+#define MON_MODE_JOB_TERMINAL 0
+#define MON_MODE_JOB_BATCH_INPUT (-5)
+int mon_mode_job_files(int* input, int* output);
+
 /* The console of the job (file 1 of its programs): reads RIFIL's next bytes, writes to ROFIL.
  * NULL only when there is no memory for the session's job state. */
 ConsoleIO* mon_mode_console(void);

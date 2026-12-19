@@ -10,6 +10,7 @@
  *   [O] TerminalType (INTEGER2): output
  */
 
+#include "mon_mode.h"
 #include "mon_session.h"
 #include "mon.h"
 #include "mon_log.h"
@@ -90,6 +91,18 @@ MonResult mon_work_16B_GetTerminalType(MonContext* ctx, MonArgs_16B* a) {
         a->TerminalType = (uint32_t)mon_terminal_type_free(device_no);   /* the terminal's record (GTPA) */
         mon_set_success(ctx);
         return MON_SUCCESS;
+    }
+    /* An RT program has no terminal of its own: device 0 gave 33B, device 1 the console's type, at
+     * P+1 and skip (nd-lang probe MEXA as an RT program on lane 2,
+     * docs/measurements/execution-info-kinds-lane2-2026-12-19.md). In a batch job devices 0 and 1 gave
+     * 240B (MEXA as a batch job); in a MODE job they are the terminal's, as at the terminal. */
+    if (device_no == 0 && mon_session()->rt_program != NULL) {
+        mon_set_error(ctx, MON_ERR_NO_SUCH_LOGICAL_UNIT);  /* 33B */
+        return MON_ERROR;
+    }
+    if ((device_no == 0 || device_no == 1) && mon_mode_job_files(NULL, NULL) == 1) {
+        mon_set_error(ctx, MON_ERR_ILLEGAL_DEVICE_TYPE);  /* 240B */
+        return MON_ERROR;
     }
     if (device_no != 0 && device_no != 1) {
         mon_log(MON_LOG_WARN, MON_ID_16B ": device %o is no terminal", device_no);

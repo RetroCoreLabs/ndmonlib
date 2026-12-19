@@ -2020,7 +2020,8 @@
    ],
    "tests": [
     "test_16B_errors",
-    "test_m15_43B_16B_71B_72B_as_sintran"
+    "test_m15_43B_16B_71B_72B_as_sintran",
+    "test_nd100_143B_16B_kinds"
    ],
    "variants": null,
    "changes": [
@@ -10309,7 +10310,7 @@
    },
    "state": "validated",
    "handler_file": "src/handlers/mon_143B_ExecutionInfo.c",
-   "stop_sites": 1,
+   "stop_sites": 3,
    "forms": {
     "nd100": {
      "has_form": true,
@@ -10322,6 +10323,10 @@
       {
        "what": "An interactive program of user SYSTEM got A 0, T 1, D 1, X 0, at P+1.",
        "evidence": "nd-lang docs/measurements/moncalls-nd100-first-2026-11-30.md (probe MONP1 test 0)"
+      },
+      {
+       "what": "D T X loaded 111111B 122222B 133333B, user SYSTEM at terminal 1: an RT program (RT-LOADER, RT) got A 3 and D T X as loaded; a MODE job with the terminal as output got A 2, D 1 (the terminal), T 101B (the mode file), X 0; a batch job got A 1, D 102B (the output file), T 101B (the input file), X 0; all at P+1.",
+       "evidence": "nd-lang docs/measurements/execution-info-kinds-lane2-2026-12-19.md (probe MEXA)"
       }
      ],
      "note": null
@@ -10356,9 +10361,16 @@
     "ndmonlib": [],
     "shell_mode_only": null
    },
-   "bugs": [],
+   "bugs": [
+    {
+     "id": "M169",
+     "title": "143B ExecutionInfo in a batch job, and a MODE job with a file as output (stop by name, 2026-12-19)",
+     "state": "not stated"
+    }
+   ],
    "tests": [
-    "test_executioninfo_143B_user_index_M8"
+    "test_executioninfo_143B_user_index_M8",
+    "test_nd100_143B_16B_kinds"
    ],
    "variants": null,
    "changes": [
@@ -10401,11 +10413,16 @@
      "date": "2026-11-30",
      "what": null,
      "by": null
+    },
+    {
+     "date": "2026-12-19",
+     "what": null,
+     "by": null
     }
    ],
    "variant_summary": null,
    "validated_problems": [],
-   "complexity": 8
+   "complexity": 12
   },
   {
    "octal": "144B",

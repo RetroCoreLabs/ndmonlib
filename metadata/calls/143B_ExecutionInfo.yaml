@@ -284,7 +284,10 @@ emulation:
 calling:
   nd100:
     available: true
-    params: []
+    params:
+      - {name: InputDev, loc: reg, regs: [T], kind: int16, source: {doc: measured, note: 'T as loaded: an RT program gets T, D and X back as they were (nd-lang probe MEXA, lane 2, 2026-12-19)'}}
+      - {name: OutputDev, loc: reg, regs: [D], kind: int16, source: {doc: measured, note: 'D as loaded in an RT program (MEXA)'}}
+      - {name: UserIndex, loc: reg, regs: [X], kind: int16, source: {doc: measured, note: 'X as loaded in an RT program (MEXA)'}}
     result:
       - {name: ExecutionMode, reg: A}
       - {name: InputDev, reg: T}
@@ -298,6 +301,8 @@ calling:
         evidence: 'nd-lang tests/moncall/golden/nd100/M143.out, SINTRAN III VSX/500 L on nd100x, twice on two boots (docs/measurements/moncall-t2-2026-11-30.md)'
       - what: An interactive program of user SYSTEM got A 0, T 1, D 1, X 0, at P+1.
         evidence: nd-lang docs/measurements/moncalls-nd100-first-2026-11-30.md (probe MONP1 test 0)
+      - what: 'D T X loaded 111111B 122222B 133333B, user SYSTEM at terminal 1: an RT program (RT-LOADER, RT) got A 3 and D T X as loaded; a MODE job with the terminal as output got A 2, D 1 (the terminal), T 101B (the mode file), X 0; a batch job got A 1, D 102B (the output file), T 101B (the input file), X 0; all at P+1.'
+        evidence: nd-lang docs/measurements/execution-info-kinds-lane2-2026-12-19.md (probe MEXA)
   nd500:
     measured:
     - what: 'An interactive program of user LANE2: ExecutionMode 0, InputDev 1, OutputDev 1, UserIndex 11B (directory 0, user slot 9 on that pack; printed T, machine-dependent), normal return (case 01).'
@@ -384,3 +389,8 @@ changes:
     old: (none - written always)
     new: success
     why: 'The handler writes the four only when the call succeeds; a user the user file does not name stops the call and writes nothing (ndmonlib test M8 "no list -> nothing written"). Without when: success the generated return wrote them on the stop too'
+  - date: '2026-12-19'
+    field: calling.nd100.params, calling.nd100.measured
+    old: 'params: []'
+    new: InputDev (T), OutputDev (D), UserIndex (X) read as loaded
+    why: An RT program gets A 3 and T, D, X back as they were (nd-lang probe MEXA on lane 2); the work part gives them back unchanged, so the call needs them as loaded.

@@ -8,6 +8,16 @@ VSX/500 L on the nd100x emulator with its ND-5000 (both emulators, no real ND ha
 written up in nd-lang `docs/measurements/moncalls-lane2-2026-11-30.md` and
 `docs/measurements/moncalls-lane2-break-2026-11-30.md`.
 
+## M169 - 143B ExecutionInfo in a batch job, and a MODE job with a file as output (stop by name, 2026-12-19)
+
+Measured on lane 2 (nd-lang probe MEXA, `docs/measurements/execution-info-kinds-lane2-2026-12-19.md`), D T X loaded
+111111B 122222B 133333B, user SYSTEM: a batch job got A 1, D 102B (its output file), T 101B (its input file), X 0, at
+P+1. ndmonlib keeps a batch job's input as bytes (mon_batch.c, mon_mode_begin_batch), not as an open file with a
+number, so the T SINTRAN III gives is not known here and 143B stops by name. Built: an RT program (A 3, D T X as
+loaded), a MODE job with the terminal as output (A 2, D the terminal, T the mode file, X the index). Not measured:
+a MODE job whose output is a file (it stops by name), an RT program started by another user than SYSTEM, and the
+ND-500 forms of all three kinds.
+
 ## M168 - 60B N500M function 170B from an ND-100 program (built for the measured machine, 2026-12-18)
 
 ND-500/5000 MONITOR J04 ((SYSTEM)ND-500-MON-J:PROG) makes 15B, then 170B, then (after EXIT) 16B. Function 170B

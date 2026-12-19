@@ -3333,16 +3333,18 @@ static inline MonResult mon_nd100_142B(MonContext *ctx, MonNd100 *c)
 
 /* ---- MON 143B ExecutionInfo (metadata/calls/143B_ExecutionInfo.yaml) ------------------------------------------- */
 typedef struct MonArgs_143B {
-    uint32_t ExecutionMode;
     uint32_t InputDev;
     uint32_t OutputDev;
     uint32_t UserIndex;
+    uint32_t ExecutionMode;
 } MonArgs_143B;
 MonResult mon_work_143B_ExecutionInfo(MonContext *ctx, MonArgs_143B *a);
 
 static inline int mon_fetch_nd100_143B(MonNd100 *c, MonArgs_143B *a)
 {
-    (void)c; (void)a;
+    a->InputDev = c->t;
+    a->OutputDev = c->d;
+    a->UserIndex = c->x;
     return 0;
 }
 static inline void mon_return_nd100_143B(MonContext *ctx, MonNd100 *c, const MonArgs_143B *a, MonResult r)
@@ -3359,10 +3361,10 @@ static inline void mon_return_nd100_143B(MonContext *ctx, MonNd100 *c, const Mon
 static inline MonResult mon_nd100_143B(MonContext *ctx, MonNd100 *c)
 {
     MonArgs_143B a;
-    a.ExecutionMode = 0;
     a.InputDev = 0;
     a.OutputDev = 0;
     a.UserIndex = 0;
+    a.ExecutionMode = 0;
     const int e = mon_fetch_nd100_143B(c, &a);
     if (e != 0) {
         mon_set_error(ctx, e);
@@ -3391,10 +3393,10 @@ static inline void mon_return_nd500_143B(MonContext *ctx, const MonArgs_143B *a,
 static inline MonResult mon_nd500_143B(MonContext *ctx)
 {
     MonArgs_143B a;
-    a.ExecutionMode = 0;
     a.InputDev = 0;
     a.OutputDev = 0;
     a.UserIndex = 0;
+    a.ExecutionMode = 0;
     const int e = mon_fetch_nd500_143B(ctx, &a);
     if (e != 0) {
         mon_set_error(ctx, e);

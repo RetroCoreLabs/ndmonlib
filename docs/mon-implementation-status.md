@@ -5,7 +5,7 @@
 > python3 tools/generate_mon_status.py
 > ```
 
-Generated: 2026-12-18
+Generated: 2026-12-19
 
 Status is taken from the authoritative registration table in `src/core/mon_registry.c` (the status the dispatcher acts on at runtime), cross-checked against each handler's C source.
 
@@ -49,7 +49,7 @@ Table columns:
 | `113B` | GetCurrentTime (CLOCK) | Validated | 31 | `mon_113B_GetCurrentTime` |  |
 | `114B` | GetTimeUsed (TUSED) | Validated | 24 | `mon_114B_GetTimeUsed` |  |
 | `122B` | ReserveResource (RESRV) | Validated | 153 | `mon_122B_ReserveResource` |  |
-| `143B` | ExecutionInfo (RSIO) | Validated | 35 | `mon_143B_ExecutionInfo` |  |
+| `143B` | ExecutionInfo (RSIO) | Validated | 58 | `mon_143B_ExecutionInfo` |  |
 | `256B` | FullFileName (DEABF) | Validated | 281 | `mon_256B_FullFileName` |  |
 | `262B` | GetSystemInfo (CPUST) | Validated | 50 | `mon_262B_GetSystemInfo` |  |
 | `312B` | CheckMonCall (MOINF) | Validated | 21 | `mon_312B_CheckMonCall` |  |
@@ -70,7 +70,7 @@ Table columns:
 | `10B` | WriteBlock (WPAGE) | In progress | 32 | `mon_10B_WriteBlock` | stale 'AUTO-GENERATED STUB' header comment (handler is implemented; comment can be removed) |
 | `14B` | ClearOutBuffer (COBUF) | In progress | 19 | `mon_14B_ClearOutBuffer` |  |
 | `15B` | SETUP (SETUP) | In progress | 25 | `mon_15B_SETUP` |  |
-| `16B` | GetTerminalType (MGTTY) | In progress | 45 | `mon_16B_GetTerminalType` |  |
+| `16B` | GetTerminalType (MGTTY) | In progress | 54 | `mon_16B_GetTerminalType` |  |
 | `17B` | SetTerminalType (MSTTY) | In progress | 65 | `mon_17B_SetTerminalType` |  |
 | `20B` | WCI (WCI) | In progress | 43 | `mon_20B_WCI` |  |
 | `21B` | InUpTo8Bytes (M8INB) | In progress | 69 | `mon_21B_InUpTo8Bytes` |  |

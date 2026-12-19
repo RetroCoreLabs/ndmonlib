@@ -10377,6 +10377,86 @@ static void test_nd100_217B_67B_325B(void) {
     s->mode_job_started = false;
 }
 
+
+/* 143B ExecutionInfo and 16B GetTerminalType from an ND-100 program of each kind (nd-lang probe MEXA on
+ * lane 2, SYSTEM, D T X loaded 111111B 122222B 133333B; nd-lang docs/measurements/
+ * execution-info-kinds-lane2-2026-12-19.md). */
+static void test_nd100_143B_16B_kinds(void) {
+    MonContext ctx; MonNd100 c;
+    char why[200], msg[200];
+    printf("== 143B and 16B by program kind (nd-lang MEXA) ==\n");
+    memset(m50_mem, 0, sizeof m50_mem);
+    MonSession* s = mon_session();
+    char upath[1024], usaved[8192];
+    size_t usaved_len = 0;
+    snprintf(upath, sizeof upath, "%s/" MON_CONFIG_USER_FILE, root);
+    FILE* uf = fopen(upath, "rb");
+    if (uf) { usaved_len = fread(usaved, 1, sizeof usaved, uf); fclose(uf); }
+    write_user_list("{ \"users\": [\n"
+                    "  { \"name\": \"SYSTEM\", \"directory_index\": 0, \"user_index\": 0 },\n"
+                    "  { \"name\": \"TESTUSER\", \"directory_index\": 0, \"user_index\": 3 }\n"
+                    "] }\n");
+    unsigned di = 0, ui = 0;
+    check(mon_config_get_user_index(mon_config_get_current_user(), &di, &ui), "the test user has an index");
+    const uint16_t own = (uint16_t)((di << 8) | ui);
+
+    /* At the terminal: 0, the terminal, the terminal, the index (as before). */
+    check(nd100_call4(&ctx, &c, 0143, 0, 0111111, 0122222, 0133333) == MON_SUCCESS && c.skip == 0 && c.a == 0 &&
+              c.d == s->terminal_no && c.t == s->terminal_no && c.x == own,
+          "ND-100 143B at the terminal: A 0, D T the terminal, X the index");
+
+    /* An RT program: A 3, D T X as loaded; 16B of device 0 is 33B, of device 1 the type. */
+    MonRtProgram rt;
+    memset(&rt, 0, sizeof rt);
+    snprintf(rt.name, sizeof rt.name, "MEXA");
+    snprintf(rt.started_by, sizeof rt.started_by, "SYSTEM");
+    MonRtProgram* const rt_before = s->rt_program;
+    s->rt_program = &rt;
+    check(nd100_call4(&ctx, &c, 0143, 0, 0111111, 0122222, 0133333) == MON_SUCCESS && c.skip == 0 && c.a == 3 &&
+              c.d == 0111111 && c.t == 0122222 && c.x == 0133333,
+          "ND-100 143B in an RT program: A 3 at P+1, D T X as loaded (MEXA RT)");
+    check(nd100_call4(&ctx, &c, 016, 0, 0, 0, 0) == MON_ERROR && c.skip == 0 && c.a == 033,
+          "ND-100 16B of device 0 in an RT program: 33B at P+1 (MEXA RT)");
+    check(nd100_call4(&ctx, &c, 016, 0, 0, 1, 0) == MON_SUCCESS && c.skip == 1,
+          "ND-100 16B of device 1 in an RT program: skip (MEXA RT)");
+    s->rt_program = rt_before;
+
+    /* A MODE job with the terminal as output: A 2, T the mode file's number, D the terminal, X the index;
+     * 16B of devices 0 and 1 as at the terminal. */
+    make_file("MEXJ.MODE", 1);
+    const int fno = mon_file_open("MEXJ", "MODE", 1);
+    check(fno >= 0100, "MEXJ:MODE opens");
+    if (fno >= 0100 && mon_mode_begin(fno, 0, why, sizeof why) == 0) {
+        const MonResult r = nd100_call4(&ctx, &c, 0143, 0, 0111111, 0122222, 0133333);
+        snprintf(msg, sizeof msg, "ND-100 143B in a MODE job: A 2, T the file %o, D the terminal, X the index "
+                 "(got A %o D %o T %o X %o; MEXA mode)", (unsigned)fno, c.a, c.d, c.t, c.x);
+        check(r == MON_SUCCESS && c.skip == 0 && c.a == 2 && c.t == (uint16_t)fno && c.d == s->terminal_no &&
+                  c.x == own, msg);
+        check(nd100_call4(&ctx, &c, 016, 0, 0, 0, 0) == MON_SUCCESS && c.skip == 1,
+              "ND-100 16B of device 0 in a MODE job: skip (MEXA mode)");
+        mon_mode_escape();
+    } else {
+        check(false, "a MODE job begins on MEXJ:MODE");
+    }
+    /* A batch job (output MEXJ:MODE here): 16B of devices 0 and 1 is 240B; 143B stops by name, as the batch
+     * input has no file number here (MEXA batch: A 1, D 102B, T 101B). */
+    static uint8_t btext[] = "@ENTER SYSTEM,,,\r@PMEXA\r";
+    if (fno >= 0100 && mon_mode_begin_batch(btext, sizeof btext - 1u, 17u, fno) == 0) {
+        check(nd100_call4(&ctx, &c, 016, 0, 0, 0, 0) == MON_ERROR && c.skip == 0 && c.a == 0240,
+              "ND-100 16B of device 0 in a batch job: 240B at P+1 (MEXA batch)");
+        check(nd100_call4(&ctx, &c, 016, 0, 0, 1, 0) == MON_ERROR && c.skip == 0 && c.a == 0240,
+              "ND-100 16B of device 1 in a batch job: 240B at P+1 (MEXA batch)");
+        check(nd100_call4(&ctx, &c, 0143, 0, 0111111, 0122222, 0133333) == MON_ERROR && ctx.halt_requested,
+              "ND-100 143B in a batch job: stops by name (the input file's number is not kept)");
+        mon_mode_escape();
+    } else {
+        check(false, "a batch job begins");
+    }
+    if (fno >= 0100) mon_file_close(fno);
+    s->mode_job_started = false;
+    uf = fopen(upath, "wb");
+    if (uf) { if (usaved_len) fwrite(usaved, 1, usaved_len, uf); fclose(uf); }
+}
 /* 315B LAMUFunction from an ND-100 program (nd-lang probes MONLB and MONLC on lane 2, no LAMU defined;
  * nd-lang docs/measurements/moncall-315b-nd100-2026-12-11.md; BUGS.md M116). A the list at 0300 of the
  * addresses 0310-0313 of Func, Para2, Para3, Para4. */
@@ -10743,6 +10823,7 @@ int main(void) {
     test_nd100_254B_152B_250B();
     test_nd100_151B();
     test_nd100_217B_67B_325B();
+    test_nd100_143B_16B_kinds();
     test_nd100_315B();
     test_nd100_batch4();
     test_nd100_215B();

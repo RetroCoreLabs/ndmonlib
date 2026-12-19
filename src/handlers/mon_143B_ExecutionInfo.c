@@ -26,6 +26,8 @@
  * Reference: ND-860228.2 EN (SINTRAN III Monitor Calls)
  */
 
+#include "mon_mode.h"
+#include "mon_file_table.h"
 #include "mon_session.h"
 #include "mon.h"
 #include "mon_log.h"
@@ -93,6 +95,37 @@ MonResult mon_work_143B_ExecutionInfo(MonContext* ctx, MonArgs_143B* a) {
         return MON_ERROR;
     }
     user_index = ((uint32_t)dir_idx << 8) | (uint32_t)usr_idx;
+
+    /* The kind of program (nd-lang probe MEXA, SYSTEM at terminal 1 on lane 2, D T X loaded 111111B 122222B
+     * 133333B; docs/measurements/execution-info-kinds-lane2-2026-12-19.md):
+     *   - an RT program: A 3, and D T X as loaded (the ND-100 fetch reads them into a, and they go back
+     *     unchanged; an ND-500 program is never an RT program);
+     *   - a MODE job with the terminal as output: A 2, D the terminal (1), T the mode file's number (101B),
+     *     X the index, as at the terminal;
+     *   - a batch job: A 1, D the output file (102B), T the input file (101B), X 0. ndmonlib keeps a batch
+     *     job's input as bytes, not as an open file with a number, so the T SINTRAN gives is not known here
+     *     and the call stops by name. A MODE job whose output is a file was not measured: it stops too (BUGS.md M169). */
+    if (mon_session()->rt_program != NULL) {
+        a->ExecutionMode = 3;
+        mon_log(MON_LOG_INFO, MON_ID_143B ": OUT: mode=3 (RT program), D T X as loaded");
+        mon_set_success(ctx);
+        return MON_SUCCESS;
+    }
+    int job_in = 0, job_out = 0;
+    const int job = mon_mode_job_files(&job_in, &job_out);
+    if (job == 2) {
+        if (job_in < FILE_NUMBER_MIN || job_out != MON_MODE_JOB_TERMINAL) {
+            mon_request_halt(ctx, "ExecutionInfo (143B) in a MODE job whose input is not a file or whose output "
+                                  "is not the terminal: not measured");
+            return MON_ERROR;
+        }
+        exec_mode = 2;
+        input_dev = (uint32_t)job_in;
+    } else if (job != 0) {
+        mon_request_halt(ctx, "ExecutionInfo (143B) in a batch job: SINTRAN III gives the batch input file's "
+                              "number, which is not kept for a batch job here");
+        return MON_ERROR;
+    }
 
     a->ExecutionMode = exec_mode;
     a->InputDev = input_dev;

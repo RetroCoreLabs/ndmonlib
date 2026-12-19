@@ -68,7 +68,7 @@ typedef struct MonModeState {
 } MonModeState;
 
 /* The batch-input file of a batch job as RIFIL (its bytes are mon_batch.c's). */
-#define MODE_BATCH_INPUT (-5)
+#define MODE_BATCH_INPUT (-5)   /* = MON_MODE_JOB_BATCH_INPUT (mon_mode.h) */
 
 /* ---- the files ---- */
 
@@ -190,6 +190,14 @@ ConsoleIO* mon_mode_console(void) {
 
 bool mon_mode_running(void) {
     return running() != NULL;
+}
+
+int mon_mode_job_files(int* input, int* output) {
+    const MonModeState* m = running();
+    if (!m) return 0;
+    if (input) *input = m->rifil;      /* MODE_TTNO and MODE_BATCH_INPUT are the header's two names */
+    if (output) *output = m->rofil;
+    return m->bchfl;
 }
 
 void mon_mode_session_gone(MonSession* s) {
