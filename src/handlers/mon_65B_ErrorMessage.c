@@ -388,7 +388,7 @@ MonResult mon_work_65B_ErrorMessage(MonContext* ctx, MonArgs_65B* a) {
         mon_request_halt(ctx, reason);
         return MON_ERROR;
     }
-    char report[256];
+    char report[512]; /* the head, three lines and a text of up to MON_ERROR_TEXT_MAX */
     if (!s_from_nd500)
     {
         char why[160];

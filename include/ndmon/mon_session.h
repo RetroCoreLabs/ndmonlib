@@ -300,7 +300,7 @@ typedef struct MonSession {
     MonLastError  last_error;          /* what 321B function 7 gives (mon_terminal_state.h) */
     /* The report SINTRAN III writes on the error device after the program's run-time error (65B,
      * mon_error_report_take), for the host to print after its @; "" none. Cleared at program start. */
-    char error_report[256];
+    char error_report[512];
     uint16_t      terminal_no;         /* the terminal's number in SINTRAN III (1: the console) */
     uint16_t      background_no;       /* nn of its background program BAKnn (mon_session_set_terminal) */
     /* The terminal's scratch file, "(SCRATCH)SCRATCHnn" (type DATA), nn background_no: opened as
