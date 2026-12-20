@@ -356,7 +356,7 @@ uint16_t mon_session_add_why(MonSession* s, uint16_t terminal_no, char* why, siz
     }
     /* The record is read before the session takes the terminal: the first read fills every record with
      * the start value 5ECHO on, and the session not yet on the list did not take it off, so the first
-     * session began with the driver's echo on (sintranx BUGS S119). Read first, mon_session_set_terminal's
+     * session began with the driver's echo on (sintranx BUGS S120). Read first, mon_session_set_terminal's
      * 5ECHO off goes into the record. */
     for (size_t i = 0; i < sys->terminal_count; i++) {
         if (sys->terminals[i] == n) s->terminals[1].terminal_mode = mon_device_record(n)->mode;   /* 52B (GTOT) */

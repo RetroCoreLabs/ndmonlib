@@ -2211,7 +2211,7 @@ static void host_start(void)
           "no user: SYSTEM; no console: none; no root: the root stays");
 }
 
-/* 5ECHO off for the FIRST session that starts on a terminal, too (sintranx BUGS S119). Before, the
+/* 5ECHO off for the FIRST session that starts on a terminal, too (sintranx BUGS S120). Before, the
  * session cleared 5ECHO only in its own field while the records were unread, then mon_session_add read
  * the terminal's record before the session was on the list, so the record took the start value 1 and the
  * session began with the driver's echo on: an ESCAPE typed while escape was off (a program looping on
@@ -2226,7 +2226,7 @@ static void echo_off_first_session(void)
     const uint16_t n = mon_session_add(&f, 0u);
     check(n != 0u, "a free terminal for the session");
     check(n != 0u && !mon_driver_echo(&f) && (mon_device_record(n)->dflag & MON_DFLAG_5ECHO) == 0u,
-          "the first session on a terminal starts with 5ECHO off in the record (S119)");
+          "the first session on a terminal starts with 5ECHO off in the record (S120)");
     mon_session_remove(&f);
     (void)mon_session_serve(before);
 }
