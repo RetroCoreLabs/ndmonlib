@@ -7542,22 +7542,50 @@ static void test_callcommand_70B_create_file_M10(void) {
     check(call_70B(&ctx, "CREATE-FILE (OTHER)UE-CH-LAMU-C00:PROG,0'") == MON_SUCCESS && !ctx.error_flag &&
               !ctx.halt_requested && strcmp(out_text, "\r\nNOT DIRECTORY ACCESS\r\n") == 0,
           "70B CREATE-FILE (another user)...: NOT DIRECTORY ACCESS, no file (lane B case 3)");
-    /* Another user's directory depends on the caller's rights there, not on "another user": a friend of the
-     * owner, or an owner whose default public tier gives D, was not measured and stops by name. */
-    write_user_list("{ \"users\": [\n"
-                    "  { \"name\": \"TESTUSER\", \"directory_index\": 0, \"user_index\": 11,\n"
-                    "    \"ndfs.pages_reserved\": 10, \"ndfs.pages_used\": 0 },\n"
-                    "  { \"name\": \"OTHER\", \"directory_index\": 0, \"user_index\": 12,\n"
-                    "    \"ndfs.pages_reserved\": 10, \"ndfs.pages_used\": 0, \"ndfs.friends\": \"TESTUSER=RWACD\" },\n"
-                    "  { \"name\": \"OPEN\", \"directory_index\": 0, \"user_index\": 13,\n"
-                    "    \"ndfs.pages_reserved\": 10, \"ndfs.pages_used\": 0, \"ndfs.default_file_access\": 31999 }\n"
-                    "] }\n");
-    check(call_70B(&ctx, "CREATE-FILE (OTHER)UE-CH-LAMU-C00:PROG,0'") == MON_ERROR && ctx.halt_requested &&
-              out_len == 0,
-          "70B CREATE-FILE (user) by a friend of that user: not measured, stops by name");
-    check(call_70B(&ctx, "CREATE-FILE (OPEN)UE-CH-LAMU-C00:PROG,0'") == MON_ERROR && ctx.halt_requested &&
-              out_len == 0,
-          "70B CREATE-FILE (user) whose default public tier gives D: not measured, stops by name");
+    /* Another user's directory goes by the caller's tier there: the friend letters on the owner's list, else the
+     * public tier of the owner's default file access. Lane 2 (lane B, new-planc
+     * create-file-friend-access-lane2-2026-12-20.md): friend RWA, NOT DIRECTORY ACCESS; friend RWACD, made; not a
+     * friend with the owner's public tier RWACD, made; the file in the owner's directory with the owner's default
+     * access. A tier with D and no C was not measured and stops by name. */
+    {
+        char opath[1024], owner_name[32], rwhy[200];
+        unsigned word = 0;
+        host_path_of(path, sizeof(path), "UE-CH-LAMU-C00.PROG"); unlink(path);
+        write_user_list("{ \"users\": [\n"
+                        "  { \"name\": \"TESTUSER\", \"directory_index\": 0, \"user_index\": 11,\n"
+                        "    \"ndfs.pages_reserved\": 10, \"ndfs.pages_used\": 0 },\n"
+                        "  { \"name\": \"FRA\", \"directory_index\": 0, \"user_index\": 12,\n"
+                        "    \"ndfs.pages_reserved\": 10, \"ndfs.pages_used\": 0, \"ndfs.friends\": \"TESTUSER=RWA\" },\n"
+                        "  { \"name\": \"FRD\", \"directory_index\": 0, \"user_index\": 13,\n"
+                        "    \"ndfs.pages_reserved\": 10, \"ndfs.pages_used\": 0, \"ndfs.friends\": \"TESTUSER=RWACD\",\n"
+                        "    \"ndfs.default_file_access\": 1023 },\n"
+                        "  { \"name\": \"PUB\", \"directory_index\": 0, \"user_index\": 14,\n"
+                        "    \"ndfs.pages_reserved\": 10, \"ndfs.pages_used\": 0, \"ndfs.default_file_access\": 32767 },\n"
+                        "  { \"name\": \"FRDNC\", \"directory_index\": 0, \"user_index\": 15,\n"
+                        "    \"ndfs.pages_reserved\": 10, \"ndfs.pages_used\": 0, \"ndfs.friends\": \"TESTUSER=RWD\" }\n"
+                        "] }\n");
+        check(call_70B(&ctx, "CREATE-FILE (FRA)CFX1:DATA,0'") == MON_SUCCESS && !ctx.halt_requested &&
+                  strcmp(out_text, "\r\nNOT DIRECTORY ACCESS\r\n") == 0,
+              "70B CREATE-FILE (user) as a friend with RWA: NOT DIRECTORY ACCESS (lane B case 1)");
+        check(mon_translate_path("(FRD)CFX1", "DATA", opath, sizeof opath) == 0, "the path in FRD's folder");
+        unlink(opath);
+        check(call_70B(&ctx, "CREATE-FILE (FRD)CFX1:DATA,0'") == MON_SUCCESS && !ctx.halt_requested && out_len == 0 &&
+                  access(opath, F_OK) == 0,
+              "70B CREATE-FILE (user) as a friend with RWACD: made in the owner's folder (lane B case 2)");
+        check(mon_rights_of_file(opath, &word, owner_name, sizeof owner_name, rwhy, sizeof rwhy) == 0 && word == 1023u,
+              "the file has the owner's default access, not the caller's (lane B case 2)");
+        unlink(opath);
+        check(mon_translate_path("(PUB)CFX1", "DATA", opath, sizeof opath) == 0, "the path in PUB's folder");
+        unlink(opath);
+        check(call_70B(&ctx, "CREATE-FILE (PUB)CFX1:DATA,0'") == MON_SUCCESS && !ctx.halt_requested && out_len == 0 &&
+                  access(opath, F_OK) == 0,
+              "70B CREATE-FILE (user) not a friend, the owner's public tier RWACD: made (lane B case 3)");
+        unlink(opath);
+        check(call_70B(&ctx, "CREATE-FILE (FRDNC)CFX1:DATA,0'") == MON_ERROR && ctx.halt_requested && out_len == 0,
+              "70B CREATE-FILE (user) as a friend with D and no C: not measured, stops by name");
+        check(call_70B(&ctx, "CREATE-FILE (FRD)CFX2:DATA,3'") == MON_ERROR && ctx.halt_requested && out_len == 0,
+              "70B CREATE-FILE (user) with pages in another's folder: whose pages, not measured, stops by name");
+    }
     {
         char p[1024];
         snprintf(p, sizeof p, "%s/%s", root, MON_CONFIG_USER_FILE);

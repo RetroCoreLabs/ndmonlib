@@ -92,36 +92,41 @@ static const char* names_in_capitals(const char* in, char* out, size_t max) {
 
 #define CAPS_MAX 256u /* longest parameter text taken in capitals; longer is not measured */
 
-/* CREATE-FILE (owner)NAME by another user (me). Which right SINTRAN III wants for a new file in another user's
- * directory was not measured: lane 2 gave LANE2 NOT DIRECTORY ACCESS for (SYSTEM) (new-planc
- * create-file-user-prefix-70b-lane2-2026-12-20.md, case 3), but that page does not record SYSTEM's friends or its
- * default file access. The rights a user has in another's directory are the owner's friend list and default
- * file access (USERS.JSON "ndfs.friends", "ndfs.default_file_access"; mon_config.h, mon_file_rights.h). So: a
- * caller on the owner's friend list stops by name, as does an owner whose default public tier gives D (directory
- * access); only a caller with neither is refused, the case taken to be lane 2's (NOT VALIDATED: SYSTEM's friend
- * list on lane 2 is being measured by lane B). MON_COMMAND_DONE: refuse; else the stop. */
-static int create_in_other_directory(const char *owner, const char *me, char *why, size_t why_max)
+/* CREATE-FILE (owner)NAME by another user (me): the caller's tier in the owner's directory, the friend letters on
+ * the owner's list (USERS.JSON "ndfs.friends"), else the public tier of the owner's default file access
+ * ("ndfs.default_file_access"; mon_config.h, mon_file_rights.h). Lane 2 (lane B, new-planc
+ * create-file-friend-access-lane2-2026-12-20.md, LANE2 in SYSTEM's directory, 70B and @ the same): friend RWA,
+ * NOT DIRECTORY ACCESS; friend RWACD, made; not a friend with SYSTEM's public tier RWACD, made; not a friend with
+ * public R, NOT DIRECTORY ACCESS (create-file-user-prefix-70b-lane2-2026-12-20.md). A tier with D and no C, and
+ * one with C and no D, were not measured. 0: allowed, *word the owner's default access; 1: NOT DIRECTORY ACCESS;
+ * else the stop (why set). */
+static int create_in_other_directory(const char *owner, const char *me, unsigned *word, char *why,
+                                     size_t why_max)
 {
     MonFriendSlot slots[MON_FRIEND_SLOTS];
     char fwhy[160];
-    unsigned word = MON_RIGHTS_SYSTEM_DEFAULT;
+    unsigned tier;
+    int friend_slot = -1;
+    *word = MON_RIGHTS_SYSTEM_DEFAULT;
     if (mon_config_read_friend_slots(owner, slots, fwhy, sizeof fwhy) != 0)
         return not_measured(why, why_max,
                             "CREATE-FILE (user): the owner's friend list cannot be read");
     for (int i = 0; i < MON_FRIEND_SLOTS; i++)
     {
         if (slots[i].used && strcasecmp(slots[i].name, me) == 0)
-            return not_measured(why, why_max,
-                                "CREATE-FILE (user) by a friend of that user (not measured)");
+            friend_slot = i;
     }
-    if (mon_config_get_default_file_access(owner, &word) < 0)
+    if (mon_config_get_default_file_access(owner, word) < 0)
         return not_measured(why, why_max,
                             "CREATE-FILE (user): the owner's default file access cannot be read");
-    if ((word >> 10) & MON_RIGHT_D)
-        return not_measured(
-            why, why_max,
-            "CREATE-FILE (user) where the owner's public tier gives D (not measured)");
-    return MON_COMMAND_DONE;
+    tier = friend_slot >= 0 ? slots[friend_slot].bits : ((*word >> 10) & 0x1Fu);
+    if ((tier & (MON_RIGHT_C | MON_RIGHT_D)) == (MON_RIGHT_C | MON_RIGHT_D))
+        return 0;
+    if ((tier & (MON_RIGHT_C | MON_RIGHT_D)) == 0)
+        return 1;
+    return not_measured(
+        why, why_max,
+        "CREATE-FILE (user) with only one of C and D in the caller's tier (not measured)");
 }
 
 int mon_command_create_file(const char* params, char* why, size_t why_max) {
@@ -129,6 +134,8 @@ int mon_command_create_file(const char* params, char* why, size_t why_max) {
     params = names_in_capitals(params, caps, sizeof caps);
     if (!params) return not_measured(why, why_max, "a parameter text this long");
     char name[64], type[8], pages[16], path[1024], mwhy[1200];
+    char other_owner[32] = ""; /* the owner when the file goes into another user's directory */
+    unsigned owner_word = 0;
     size_t n = 0, t = 0, k = 0;
     const char* p = params ? params : "";
     int made;
@@ -140,7 +147,7 @@ int mon_command_create_file(const char* params, char* why, size_t why_max) {
     }
     /* A (user) prefix, as the UE installer gives it: "CREATE-FILE (SYSTEM)UE-CH-LAMU-C00:PROG,0" (lane B, new-planc
      * docs/measurements/create-file-user-prefix-70b-lane2-2026-12-20.md). As that user: the file in the user's own
-     * folder, nothing printed. As another user it depends on that user's rights in the owner's directory
+     * folder, nothing printed. As another user it goes by the caller's tier in the owner's directory
      * (create_in_other_directory). A user that is not there, or one with no pages reserved, was not measured through
      * 70B and stops by name. */
     if (*p == '(')
@@ -166,11 +173,15 @@ int mon_command_create_file(const char* params, char* why, size_t why_max) {
                                 "CREATE-FILE (user) of a user that is not there (not measured)");
         if (strcasecmp(user, me) != 0)
         {
-            int refused = create_in_other_directory(user, me, why, why_max);
-            if (refused != MON_COMMAND_DONE)
-                return refused;
-            say("NOT DIRECTORY ACCESS");
-            return MON_COMMAND_DONE;
+            const int ok = create_in_other_directory(user, me, &owner_word, why, why_max);
+            if (ok == 1)
+            {
+                say("NOT DIRECTORY ACCESS");
+                return MON_COMMAND_DONE;
+            }
+            if (ok != 0)
+                return ok;
+            snprintf(other_owner, sizeof other_owner, "%s", user);
         }
     }
     /* A-Z and 0-9 (MC41); '-' after the first character too (nd-lang tests/moncall M70:
@@ -220,7 +231,14 @@ int mon_command_create_file(const char* params, char* why, size_t why_max) {
         }
     }
 
-    if (mon_translate_path(name, type, path, sizeof path) != 0)
+    char placed[64 + 34];
+    snprintf(placed, sizeof placed, other_owner[0] ? "(%s)%s" : "%s%s", other_owner, name);
+    if (other_owner[0] && strtoul(pages, NULL, 10) != 0)
+        return not_measured(
+            why, why_max,
+            "CREATE-FILE (user) with pages in another user's directory: whose pages "
+            "(not measured)");
+    if (mon_translate_path(placed, type, path, sizeof path) != 0)
         return not_measured(why, why_max, "a file name that cannot be placed in a folder of this system");
     /* MC41: indexed (0 pages) and contiguous (3 pages) files both hold 0 bytes. The file is
      * made by the file layer's routine 221B CreateFile uses (mon_file_create_pages): the same
@@ -237,6 +255,9 @@ int mon_command_create_file(const char* params, char* why, size_t why_max) {
                                           "the room on the disk (the text SINTRAN III prints "
                                           "was not measured)");
     if (made != 0) return not_measured(why, why_max, mwhy);
+    /* in another user's directory the file gets the owner's default access, not the caller's (lane B case 2) */
+    if (other_owner[0] && mon_rights_set(path, owner_word, mwhy, sizeof mwhy) != 0)
+        return not_measured(why, why_max, mwhy);
     mon_log(MON_LOG_DEBUG, "CREATE-FILE %s:%s,%s -> %s", name, type, pages, path);
     return MON_COMMAND_DONE;
 }
