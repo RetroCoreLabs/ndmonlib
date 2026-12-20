@@ -213,6 +213,18 @@ emulation:
         ndmonlib builds RT of a loaded RT program by name (one parameter after it allowed) and the unknown name; the
         address form, the question and SINTRAN's own DUMMY and STSIN stop by name. Evidence: nd-lang
         docs/measurements/xmsg-200b-plan-2026-12-18.md section 11.
+    - caller: 'ND-100 MAC probes CFA, CFB and CFC (nd-lang), lane 2: SINTRAN III VSX/500 L on nd100x, as SYSTEM and as LANE2'
+      params:
+        Command: "'CREATE-FILE (SYSTEM)UE-CH-LAMU-C00:PROG,0'' / ... ,5'' / 'CREATE-FILE (SYSTEM)CFX1:DATA,0''"
+      expectation: >-
+        A (USER) prefix on CREATE-FILE needs the DIRECTORY right (D) in the tier that applies to the caller
+        in that user's directory: the friend tier if the caller is a friend of the owner, otherwise public.
+        COMMON does not matter (friend RWAD made the file, friend RWAC did not). Without D: CR LF,
+        NOT DIRECTORY ACCESS, CR LF, no file. The file made belongs to the directory's owner and gets the owner's
+        default access. ,0 made an indexed file of 0 pages, ,5 a contiguous file of 5 pages, both 0 bytes;
+        a file already there gave FILE ALREADY EXISTS. Every case came back at P+1, D T X as loaded; typed
+        at @ the same answers (nd-lang docs/measurements/create-file-friend-access-lane2-2026-12-20.md,
+        create-file-user-prefix-70b-lane2-2026-12-20.md).
   parameter_notes:
     - name: Command
       note: >-
@@ -241,7 +253,7 @@ emulation:
         through 70B).
       evidence: 'nd-lang docs/measurements/sintran-commands-2026-11-30.md; ndmonlib metadata/sintran_commands.txt'
   unverified:
-    - 'Other commands, a (USER) prefix on CREATE-FILE, a missing page count, lower case: not measured.'
+    - 'Other commands, a missing page count, lower case: not measured.'
     - 'DELETE-FILE: an open file, a friend with directory access, a name found only under SYSTEM, a missing file of another user (which answer comes first), each of ., / and \\ alone, characters other than A-Z, 0-9 and -: not measured; ndmonlib stops by name for all but the three characters, which give ILLEGAL CHARACTER IN PARAMETER (an inference from cases 27 and 28).'
     - 'From an ND-500 program, a name equal to one of the 252 commands that is not one of the 29 (WHO-IS-ON, say): not measured; ndmonlib gives 174B, as SINTRAN III did for WH, which fits only such commands.'
     - 'Through 70B, a name equal to a command that also starts other commands (COPY, with COPY-FILE): not measured; at the ND-100 console COPY ran COPY.'
@@ -523,3 +535,8 @@ changes:
     old: 'MPDB: MODE with the output file left out inside the job the program set up stopped by name'
     new: 'MPDB 03 built: OUTPUT FILE: answered from the new file''s first line, NO SUCH FILE NAME, BATCH JOB ABORTED, the program ends (ndmonlib mode_from_program_in_job)'
     why: 'ndmonlib BUGS M154; lane B round 11 section 1'
+  - date: '2026-12-20'
+    field: emulation.observed_calls, emulation.unverified
+    old: 'a (USER) prefix on CREATE-FILE: not measured'
+    new: 'probes CFA, CFB, CFC: the D right in the caller''s tier decides, C does not matter, NOT DIRECTORY ACCESS without it, the file is the owner''s with the owner''s default access'
+    why: 'UE-INSTALL-C01 gives CREATE-FILE (SYSTEM)UE-CH-LAMU-C00:PROG,0 through 70B; measured on lane 2 by lane B (nd-lang docs/measurements/create-file-friend-access-lane2-2026-12-20.md)'

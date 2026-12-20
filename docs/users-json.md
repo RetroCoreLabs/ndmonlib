@@ -215,6 +215,21 @@ lane-2 numbering run and seventh.corpus).
 
 Measured on lane 2: nd-lang `docs/measurements/friends-2026-12-09.md`.
 
+### A file in another user's directory (CREATE-FILE (USER)NAME)
+
+The friend entries and the default access above decide whether a user may make a file in another user's
+directory, for example `CREATE-FILE (SYSTEM)NAME:TYPE,0`, typed at `@` or given by a program through 70B:
+
+- The caller needs the DIRECTORY right (D) at the access level that applies to it in that directory: the
+  friend level if the caller is one of the owner's friends, otherwise the public level.
+- COMMON (C) does not matter: friend RWAD made the file, and friend RWAC did not.
+- Without D, SINTRAN prints `NOT DIRECTORY ACCESS` and makes no file. 70B never skips.
+- The new file belongs to the directory's owner, and it gets the owner's default file access, not the
+  caller's.
+
+Measured on lane 2: nd-lang `docs/measurements/create-file-friend-access-lane2-2026-12-20.md` (cases 0 to 5)
+and `docs/measurements/create-file-user-prefix-70b-lane2-2026-12-20.md`.
+
 ## What lasts past a new start
 
 Measured on lane 2 by setting each value, stopping the machine after LOGOUT and booting the same pack again
