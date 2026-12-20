@@ -320,6 +320,34 @@ static void create_delete(void)
     told("CREATE-FILE (NOUSER)AB:DATA,0", NULL, NULL, NL "NO SUCH USER NAME IN MAIN DIRECTORY" NL);
     told("CREATE-FILE (SYSTEM)AB:DATA,0", NULL, NULL, NL "NOT DIRECTORY ACCESS" NL);
     told("CREATE-FILE (ZZ1)AB:DATA,0", NULL, NULL, NL "NO SPACE IN DEFAULT DIRECTORIES" NL);
+    /* Another user's directory goes by the caller's tier there, as through 70B (one routine,
+     * mon_command_create_as; lane B, new-planc create-file-friend-access-lane2-2026-12-20.md, @ and 70B the
+     * same): a friend with D makes the file in the owner's folder, one without D is refused; pages there stop. */
+    {
+        MonFriendSlot slots[MON_FRIEND_SLOTS];
+        char fwhy[160];
+        memset(slots, 0, sizeof slots);
+        slots[0].used = true;
+        (void)snprintf(slots[0].name, sizeof slots[0].name, "LANE2");
+        slots[0].bits = MON_RIGHT_R | MON_RIGHT_W | MON_RIGHT_A | MON_RIGHT_D;
+        check(mon_config_write_friend_slots("UTILITY", slots, fwhy, sizeof fwhy) == 0,
+              "LANE2 a friend of UTILITY, RWAD");
+        told("CREATE-FILE (UTILITY)CQA:DATA,0", NULL, NULL, "");
+        check(there("UTILITY/CQA.DATA") && !there("LANE2/CQA.DATA"),
+              "CQA:DATA made in UTILITY's folder");
+        stops("CREATE-FILE (UTILITY)CQB:DATA,2", NULL);
+        slots[0].bits = MON_RIGHT_R | MON_RIGHT_W | MON_RIGHT_A | MON_RIGHT_C;
+        check(mon_config_write_friend_slots("UTILITY", slots, fwhy, sizeof fwhy) == 0,
+              "LANE2 a friend of UTILITY, RWAC");
+        told("CREATE-FILE (UTILITY)CQC:DATA,0", NULL, NULL, NL "NOT DIRECTORY ACCESS" NL);
+        check(!there("UTILITY/CQC.DATA"), "no CQC:DATA in UTILITY's folder");
+        memset(slots, 0, sizeof slots);
+        check(mon_config_write_friend_slots("UTILITY", slots, fwhy, sizeof fwhy) == 0,
+              "UTILITY's friends as before");
+        char up[300];
+        (void)snprintf(up, sizeof up, "%s/UTILITY/CQA.DATA", s_root);
+        (void)unlink(up);
+    }
     told("CREATE-FILE (LANE2)CQ9:DATA,2", NULL, NULL, "");
     told("CREATE-FILE AB:DATA,99999", NULL, NULL, NL "NO MORE PAGES AVAILABLE FOR THIS USER" NL);
     stops("CREATE-FILE CFE:DATA;2,0", NULL);

@@ -309,7 +309,7 @@ static int datcl_from_program(const char* params, char* why, size_t why_max) {
 static int run_create_file(const Fields* f, const char* text, char* why, size_t why_max) {
     const char* name = field(f, 0);
     const char* pages = field(f, 1);
-    char spec[FIELD_MAX], path[1024], mwhy[1200];
+    char spec[FIELD_MAX], mwhy[1200];
     const char* me = mon_config_get_current_user();
     SintranFileName fn;
     int r;
@@ -346,17 +346,15 @@ static int run_create_file(const Fields* f, const char* text, char* why, size_t 
     if (!me || !me[0]) return no(why, why_max, "no logged-in user is set");
     if (fn.user[0] && !mon_config_get_user_index(fn.user, NULL, NULL))
         return refuse(MON_ERR_NO_SUCH_USER_MAIN);
-    if (fn.user[0] && strcasecmp(fn.user, me) != 0) {
-        /* (ZZ1), a user with no pages reserved: NO SPACE IN DEFAULT DIRECTORIES; (SYSTEM) and
-         * (LANE2): NOT DIRECTORY ACCESS */
-        if (mon_config_user_has_no_pages(fn.user)) return refuse(MON_ERR_NO_SPACE_DEFAULT_DIR);
-        return refuse(MON_ERR_NOT_DIRECTORY_ACCESS);
-    }
+    /* (ZZ1), a user with no pages reserved: NO SPACE IN DEFAULT DIRECTORIES. Another user's directory otherwise
+     * goes by the caller's tier there, in the routine 70B uses too (mon_command_create_as). */
+    if (fn.user[0] && strcasecmp(fn.user, me) != 0 && mon_config_user_has_no_pages(fn.user))
+        return refuse(MON_ERR_NO_SPACE_DEFAULT_DIR);
     if (!fn.type[0]) snprintf(fn.type, sizeof fn.type, "DATA");
-    if (mon_translate_path(fn.name, fn.type, path, sizeof path) != 0)
-        return no(why, why_max, "a file name that cannot be placed in a folder of this system");
-    r = mon_file_create_pages(path, false, (uint32_t)count.value, mwhy, sizeof mwhy);
+    r = mon_command_create_as(fn.user, fn.name, fn.type, (uint32_t)count.value, mwhy, sizeof mwhy);
     if (r == 0) return MON_COMMAND_DONE;
+    if (r == MON_ERR_NOT_DIRECTORY_ACCESS)
+        return refuse(MON_ERR_NOT_DIRECTORY_ACCESS);
     if (r == MON_FILE_CREATE_EXISTS) return refuse(MON_ERR_FILE_ALREADY_EXISTS);
     /* every entry of the user's object blocks used: lane 2, the 257th file of SYSTEM with one block (nd-lang
      * docs/measurements/user-file-limit-2026-12-18.md) */

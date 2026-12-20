@@ -123,13 +123,60 @@ static int create_in_other_directory(const char *owner, const char *me, unsigned
     return (tier & MON_RIGHT_D) ? 0 : 1;
 }
 
+int mon_command_create_as(const char *owner, const char *name, const char *type, uint32_t pages,
+                          char *why, size_t why_max)
+{
+    const char *me = mon_config_get_current_user();
+    char placed[96], path[1024];
+    unsigned owner_word = 0;
+    bool other = false;
+    int made;
+    if (!me || !me[0])
+    {
+        snprintf(why, why_max, "CREATE-FILE: no logged-in user is set");
+        return MON_FILE_CREATE_STOP;
+    }
+    if (owner && owner[0] && strcasecmp(owner, me) != 0)
+    {
+        const int ok = create_in_other_directory(owner, me, &owner_word, why, why_max);
+        if (ok == 1)
+            return MON_ERR_NOT_DIRECTORY_ACCESS;
+        if (ok != 0)
+            return MON_FILE_CREATE_STOP;
+        if (pages != 0u)
+        {
+            snprintf(why, why_max,
+                     "CREATE-FILE (user) with pages in another user's directory: whose pages "
+                     "(not measured)");
+            return MON_FILE_CREATE_STOP;
+        }
+        other = true;
+    }
+    snprintf(placed, sizeof placed, other ? "(%s)%s" : "%.0s%s", other ? owner : "", name);
+    if (mon_translate_path(placed, type, path, sizeof path) != 0)
+    {
+        snprintf(why, why_max, "a file name that cannot be placed in a folder of this system");
+        return MON_FILE_CREATE_STOP;
+    }
+    /* MC41: indexed (0 pages) and contiguous (3 pages) files both hold 0 bytes. The file is made by the file
+     * layer's routine 221B CreateFile uses (mon_file_create_pages): the same order of checks, the pages charged to
+     * the owner, the access word of a new file. */
+    made = mon_file_create_pages(path, false, pages, why, why_max);
+    if (made != 0)
+        return made;
+    /* in another user's directory the file gets the owner's default access, not the caller's (lane B case 2) */
+    if (other && mon_rights_set(path, owner_word, why, why_max) != 0)
+        return MON_FILE_CREATE_STOP;
+    mon_log(MON_LOG_DEBUG, "CREATE-FILE %s:%s,%u -> %s", name, type, (unsigned)pages, path);
+    return 0;
+}
+
 int mon_command_create_file(const char* params, char* why, size_t why_max) {
     char caps[CAPS_MAX];
     params = names_in_capitals(params, caps, sizeof caps);
     if (!params) return not_measured(why, why_max, "a parameter text this long");
-    char name[64], type[8], pages[16], path[1024], mwhy[1200];
-    char other_owner[32] = ""; /* the owner when the file goes into another user's directory */
-    unsigned owner_word = 0;
+    char name[64], type[8], pages[16], mwhy[1200];
+    char other_owner[32] = ""; /* the (user) given, "" none */
     size_t n = 0, t = 0, k = 0;
     const char* p = params ? params : "";
     int made;
@@ -165,18 +212,10 @@ int mon_command_create_file(const char* params, char* why, size_t why_max) {
         if (!mon_config_get_user_index(user, NULL, NULL))
             return not_measured(why, why_max,
                                 "CREATE-FILE (user) of a user that is not there (not measured)");
-        if (strcasecmp(user, me) != 0)
-        {
-            const int ok = create_in_other_directory(user, me, &owner_word, why, why_max);
-            if (ok == 1)
-            {
-                say("NOT DIRECTORY ACCESS");
-                return MON_COMMAND_DONE;
-            }
-            if (ok != 0)
-                return ok;
-            snprintf(other_owner, sizeof other_owner, "%s", user);
-        }
+        if (strcasecmp(user, me) != 0 && mon_config_user_has_no_pages(user))
+            return not_measured(why, why_max,
+                                "CREATE-FILE (user) of a user with no pages (not measured)");
+        snprintf(other_owner, sizeof other_owner, "%s", user);
     }
     /* A-Z and 0-9 (MC41); '-' after the first character too (nd-lang tests/moncall M70:
      * CREATE-FILE M70-A:DATA,0 made the file, SINTRAN III VSX/500 L, ND-500 and ND-100) */
@@ -225,34 +264,25 @@ int mon_command_create_file(const char* params, char* why, size_t why_max) {
         }
     }
 
-    char placed[64 + 34];
-    snprintf(placed, sizeof placed, other_owner[0] ? "(%s)%s" : "%s%s", other_owner, name);
-    if (other_owner[0] && strtoul(pages, NULL, 10) != 0)
-        return not_measured(
-            why, why_max,
-            "CREATE-FILE (user) with pages in another user's directory: whose pages "
-            "(not measured)");
-    if (mon_translate_path(placed, type, path, sizeof path) != 0)
-        return not_measured(why, why_max, "a file name that cannot be placed in a folder of this system");
-    /* MC41: indexed (0 pages) and contiguous (3 pages) files both hold 0 bytes. The file is
-     * made by the file layer's routine 221B CreateFile uses (mon_file_create_pages): the same
-     * order of checks, the pages charged to the owner, the access word of a new file. */
     if (strlen(pages) > 10 || strtoul(pages, NULL, 10) > 2147483647UL)
         return not_measured(why, why_max, "CREATE-FILE with a page count above 2147483647");
-    made = mon_file_create_pages(path, false, (uint32_t)strtoul(pages, NULL, 10), mwhy, sizeof mwhy);
+    made = mon_command_create_as(other_owner, name, type, (uint32_t)strtoul(pages, NULL, 10), mwhy,
+                                 sizeof mwhy);
     if (made == MON_FILE_CREATE_EXISTS) { /* MC41 step 5 */
         say("FILE ALREADY EXISTS");
+        return MON_COMMAND_DONE;
+    }
+    if (made == MON_ERR_NOT_DIRECTORY_ACCESS)
+    {
+        say("NOT DIRECTORY ACCESS");
         return MON_COMMAND_DONE;
     }
     if (made == MON_ERR_NO_CONTIGUOUS_SPACE || made == MON_ERR_NO_MORE_PAGES)
         return not_measured(why, why_max, "CREATE-FILE with more pages than the user's quota or "
                                           "the room on the disk (the text SINTRAN III prints "
                                           "was not measured)");
-    if (made != 0) return not_measured(why, why_max, mwhy);
-    /* in another user's directory the file gets the owner's default access, not the caller's (lane B case 2) */
-    if (other_owner[0] && mon_rights_set(path, owner_word, mwhy, sizeof mwhy) != 0)
+    if (made != 0)
         return not_measured(why, why_max, mwhy);
-    mon_log(MON_LOG_DEBUG, "CREATE-FILE %s:%s,%s -> %s", name, type, pages, path);
     return MON_COMMAND_DONE;
 }
 
