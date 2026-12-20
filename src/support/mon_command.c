@@ -97,8 +97,8 @@ static const char* names_in_capitals(const char* in, char* out, size_t max) {
  * ("ndfs.default_file_access"; mon_config.h, mon_file_rights.h). Lane 2 (lane B, new-planc
  * create-file-friend-access-lane2-2026-12-20.md, LANE2 in SYSTEM's directory, 70B and @ the same): friend RWA,
  * NOT DIRECTORY ACCESS; friend RWACD, made; not a friend with SYSTEM's public tier RWACD, made; not a friend with
- * public R, NOT DIRECTORY ACCESS (create-file-user-prefix-70b-lane2-2026-12-20.md). A tier with D and no C, and
- * one with C and no D, were not measured. 0: allowed, *word the owner's default access; 1: NOT DIRECTORY ACCESS;
+ * public R, NOT DIRECTORY ACCESS (create-file-user-prefix-70b-lane2-2026-12-20.md); friend RWAD, made; friend
+ * RWAC, NOT DIRECTORY ACCESS (cases 4, 5): only D counts. 0: allowed, *word the owner's default access; 1: NOT DIRECTORY ACCESS;
  * else the stop (why set). */
 static int create_in_other_directory(const char *owner, const char *me, unsigned *word, char *why,
                                      size_t why_max)
@@ -120,13 +120,7 @@ static int create_in_other_directory(const char *owner, const char *me, unsigned
         return not_measured(why, why_max,
                             "CREATE-FILE (user): the owner's default file access cannot be read");
     tier = friend_slot >= 0 ? slots[friend_slot].bits : ((*word >> 10) & 0x1Fu);
-    if ((tier & (MON_RIGHT_C | MON_RIGHT_D)) == (MON_RIGHT_C | MON_RIGHT_D))
-        return 0;
-    if ((tier & (MON_RIGHT_C | MON_RIGHT_D)) == 0)
-        return 1;
-    return not_measured(
-        why, why_max,
-        "CREATE-FILE (user) with only one of C and D in the caller's tier (not measured)");
+    return (tier & MON_RIGHT_D) ? 0 : 1;
 }
 
 int mon_command_create_file(const char* params, char* why, size_t why_max) {
