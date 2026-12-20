@@ -48,13 +48,18 @@ it, as lane 2 run TQ2 measured them. Not known, so not built:
   `docs/time-manager-host-time-2026-12-19.md` section 4e); 106B is not.
 - **LIST-TIME-QUEUE:** SINTRAN also lists its own periodic programs (RTSLI, TIMRT, MTSERV, BOPCOM, PROMAN, NKNAME,
   BPTMP, NKSERV, XMFIDO); none of those runs in ndmonlib, so the list would differ. A background program that
-  waits is listed by its background RT name (BAK02 for terminal 39; nd-lang run TQ6). The command is not built.
+  waits is listed by its background RT name (BAK02 for terminal 39; nd-lang run TQ6). Built 2026-12-20 from the
+  raw bytes of run TQ6 (CR LF, each name and CR LF in due order, CR LF). Not measured, so they stop by name: a
+  parameter, more than 16 names (the manual's columns), and a waiting background program with no background
+  description.
 - **HOLD in the queue: ANSWERED and BUILT 2026-12-20.** The owner chose one "wait until tick N" entry
   (`mon_timeq_hold_begin`). 104B (RT and background), 267B and the HOLD command wait in it, and the tick ends
   them. Where the host gives no tick (nd100x, nd500x shell mode), the waiting call steps the queue from the host
   clock itself (`mon_timeq_step_host`). Lane 2 run TQ6 showed SINTRAN lists a background program during 104B,
-  267B and the HOLD command. Still open: a run stopped from the host while it waits (the wait is not taken out
-  until the session's next wait or the queue's reset).
+  267B and the HOLD command. A run that ends while it waits, also one the host stops, leaves the queue (FIXED
+  2026-12-20): an ND-100 background program at mon_terminal_program_end (every end of an ND-100 run), an RT
+  program at mon_rt_run_ended, and any wait left when the session's next program starts (mon_program_load; the
+  ND-500 run library has no end call, so an ND-500 program's wait stays listed until then).
 
 ## M169 - 143B ExecutionInfo in batch and MODE jobs; the file numbers of a batch job: FIXED (2026-12-19)
 

@@ -221,6 +221,8 @@ void mon_terminal_state_reset(void) {
 }
 
 void mon_terminal_program_end(void) {
+    /* a run that ended while it waited in the time queue (also one the host stopped): out of the queue */
+    mon_timeq_hold_end(mon_session());
     /* initialized false: every reader of the two strategies takes its default again, as
      * before the program's first 3B or 4B (mon_should_echo_char, mon_terminal_flags_get) */
     for (uint32_t d = 0; d < MAX_TERMINAL_DEVICES; d++) {

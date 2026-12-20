@@ -479,6 +479,8 @@ int mon_rt_woken(unsigned address) {
 void mon_rt_run_ended(MonRtProgram* p) {
     if (!p) return;
     mon_xmsg_task_end(mon_xmsg_system(), (MonXmsgTask)p->address);
+    /* a run ended while it waited (also one ABORT or the host stopped): out of the queue */
+    mon_timeq_hold_end_rt(p);
 }
 
 void mon_rt_ended(MonRtProgram* p, const uint16_t regs[8]) {

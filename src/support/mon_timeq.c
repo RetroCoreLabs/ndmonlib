@@ -203,6 +203,19 @@ void mon_timeq_hold_end(MonSession* s) {
     *h = t->holds[--t->holds_used];   /* the last one fills the place; the order is kept in each entry */
 }
 
+void mon_timeq_hold_end_rt(const MonRtProgram *p)
+{
+    MonTimeQueue *t = q();
+    for (size_t i = 0; i < t->holds_used; i++)
+    {
+        if (p && t->holds[i].p == p)
+        {
+            t->holds[i] = t->holds[--t->holds_used];
+            return;
+        }
+    }
+}
+
 int64_t mon_timeq_hold_left(const MonSession* s) {
     const MonTimeqHold* h = hold_of(s);
     if (!h) return -1;
@@ -243,4 +256,60 @@ size_t mon_timeq_hold_count(void) {
     size_t n = 0;
     for (size_t i = 0; i < q()->holds_used; i++) n += q()->holds[i].queued ? 1u : 0u;
     return n;
+}
+
+/* One line of the list: what is due when, and its name */
+typedef struct ListItem
+{
+    uint64_t due;
+    uint64_t order;
+    const char *name;
+} ListItem;
+
+static int item_before(const ListItem *a, const ListItem *b)
+{
+    return a->due < b->due || (a->due == b->due && a->order < b->order);
+}
+
+size_t mon_timeq_list(const char **names, size_t max)
+{
+    static ListItem items[MON_RT_PROGRAMS_MAX + MON_TIMEQ_HOLDS_MAX];
+    size_t count = 0;
+    const MonTimeQueue *t = q();
+    for (size_t i = 0; i < t->used; i++)
+    {
+        const MonTimeqEntry *e = &t->entries[i];
+        if (!e->queued)
+            continue;
+        items[count].due = e->due;
+        items[count].order = e->order;
+        items[count].name = e->p->name;
+        count++;
+    }
+    for (size_t i = 0; i < t->holds_used; i++)
+    {
+        const MonTimeqHold *h = &t->holds[i];
+        if (!h->queued)
+            continue;
+        const MonRtDescription *rt = h->p ? NULL : mon_session_rt(h->s);
+        items[count].due = h->due;
+        items[count].order = h->order;
+        items[count].name = h->p ? h->p->name : rt ? rt->name : NULL;
+        count++;
+    }
+    /* insertion sort: due time, then the order they were put in */
+    for (size_t i = 1; i < count; i++)
+    {
+        const ListItem x = items[i];
+        size_t j = i;
+        while (j > 0 && item_before(&x, &items[j - 1]))
+        {
+            items[j] = items[j - 1];
+            j--;
+        }
+        items[j] = x;
+    }
+    for (size_t i = 0; i < count && i < max; i++)
+        names[i] = items[i].name;
+    return count;
 }

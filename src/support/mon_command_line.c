@@ -2898,6 +2898,48 @@ static int run_intv(const Fields* f, const char* text, char* why, size_t why_max
     return MON_COMMAND_DONE;
 }
 
+/* LIST-TIME-QUEUE: CR LF, then the name of each program in the time queue and CR LF, in the order they are due,
+ * then CR LF (nd-lang run TQ6, the raw console bytes on lane 2; manual page 188 rule 2). SINTRAN's own programs
+ * (RTSLI and the rest) are not in ndmonlib's queue, so they are not listed (BUGS.md M171). Not measured, so they
+ * stop by name: a parameter, more than 16 names (the manual lists them in columns then), and a background program
+ * with no background description (no name to print). */
+static int run_list_time_queue(const Fields *f, const char *text, char *why, size_t why_max)
+{
+    enum
+    {
+        COLUMN_LIMIT = 16
+    };
+    const char *names[COLUMN_LIMIT];
+    (void)text;
+    if (f->n > 0 && f->f[0][0] != '\0')
+    {
+        return no(why, why_max, "LIST-TIME-QUEUE with a parameter (not measured)");
+    }
+    const size_t count = mon_timeq_list(names, COLUMN_LIMIT);
+    if (count > COLUMN_LIMIT)
+    {
+        return no(why, why_max,
+                  "LIST-TIME-QUEUE of more than 16 programs: the columns are not measured");
+    }
+    for (size_t i = 0; i < count; i++)
+    {
+        if (!names[i])
+        {
+            return no(why, why_max,
+                      "LIST-TIME-QUEUE: a background program waits with no background description "
+                      "(no name to list; not measured)");
+        }
+    }
+    mon_command_put_text("\r\n");
+    for (size_t i = 0; i < count; i++)
+    {
+        mon_command_put_text(names[i]);
+        mon_command_put_text("\r\n");
+    }
+    mon_command_put_text("\r\n");
+    return MON_COMMAND_DONE;
+}
+
 static int run_cladj(const Fields* f, const char* text, char* why, size_t why_max) {
     int64_t ticks;
     (void)text;
@@ -4306,6 +4348,8 @@ static int run_schedule(const Fields* f, const char* text, char* why, size_t why
     return MON_COMMAND_DONE;
 }
 
+/* The table is hand-aligned: clang-format leaves it as it is (c-coding-standard reference/tooling.md section 2) */
+/* clang-format off */
 static const Row rows[] = {
     {"CREATE-FILE", PROMPT | PROGRAMS, mon_command_create_file, run_create_file,
      {"FILE NAME: ", "NUMBER OF PAGES: "}, true, false, NULL, JOB_NOT_ASKED, false},
@@ -4384,6 +4428,7 @@ static const Row rows[] = {
     {"SET", PROMPT, NULL, run_set, {NULL}, false, false, NULL, JOB_NOT_MEASURED, false},
     {"INTV", PROMPT, NULL, run_intv, {NULL}, false, false, NULL, JOB_NOT_MEASURED, false},
     {"CLADJ", PROMPT, NULL, run_cladj, {NULL}, false, false, NULL, JOB_NOT_MEASURED, false},
+    {"LIST-TIME-QUEUE", PROMPT, NULL, run_list_time_queue, {NULL}, false, false, NULL, JOB_NOT_MEASURED, false},
     {"PRIOR", PROMPT, NULL, run_prior, {NULL}, false, false, NULL, JOB_NOT_MEASURED, false},
     {"LIST-RT-DESCRIPTION", PROMPT, NULL, run_list_rt_description, {NULL}, false, false, NULL, JOB_NOT_MEASURED, false},
     {"LIST-RT-PROGRAMS", PROMPT, NULL, run_list_rt_programs, {"OUTPUT FILE: "}, false, false, NULL, JOB_NOT_MEASURED,
@@ -4443,6 +4488,7 @@ static const Row rows[] = {
     /* RTOFF alone: not measured, stops in rt_named */
     {"RTOFF", PROMPT, NULL, run_rtoff, {NULL}, false, false, NULL, JOB_NOT_MEASURED, false},
 };
+/* clang-format on */
 #define NROWS (sizeof rows / sizeof rows[0])
 
 const char* mon_command_row_at(size_t index, unsigned* doors) {

@@ -144,6 +144,12 @@ void mon_timeq_hold_end(struct MonSession* s);
 int64_t mon_timeq_hold_left(const struct MonSession* s);
 
 /**
+ * @brief Takes the wait of RT program p out of the queue: its run ended while it waited (mon_rt_run_ended).
+ * @param p the RT program; one with no wait is left as it is
+ */
+void mon_timeq_hold_end_rt(const MonRtProgram *p);
+
+/**
  * @brief Steps the queue to the host clock when the host gives no tick (nd100x and nd500x run no 20 ms tick).
  *
  * The first call only notes the clock; each later one makes one tick for each whole 20 ms since the last tick
@@ -171,6 +177,18 @@ int mon_timeq_host_ticks(void);
  * @return the count
  */
 size_t mon_timeq_hold_count(void);
+
+/**
+ * @brief The names of everything that waits in the queue, in the order it is due (LIST-TIME-QUEUE).
+ *
+ * RT programs started by SET, ABSET or INTV, and programs in a HOLD: an RT program by its name, a terminal's
+ * background program by its background description's name (BAKnn, nd-lang run TQ6). Equal due times keep the order
+ * they were put in. A background program whose session has no background description gets NULL.
+ * @param names gets up to max names; they stay valid until the queue changes
+ * @param max   the size of names
+ * @return the number waiting, which can be more than max
+ */
+size_t mon_timeq_list(const char **names, size_t max);
 
 #ifdef __cplusplus
 }

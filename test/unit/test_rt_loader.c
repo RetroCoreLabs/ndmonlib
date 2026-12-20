@@ -470,6 +470,46 @@ static void time_queue_holds(void) {
     (void)mon_timeq_host_tick();
     check(mon_timeq_hold_left(s) == 0, "two host ticks: its tick has come");
     mon_timeq_hold_end(s);
+    /* LIST-TIME-QUEUE (nd-lang run TQ6, the raw console bytes): CR LF after the command, then each name and CR LF
+     * in the order they are due, no padding, then CR LF. SINTRAN's own programs (RTSLI and the rest) are not
+     * here: none of them runs in ndmonlib (BUGS.md M171). */
+    MonRtProgram *other = mon_rt_find("RTXA");
+    check(p != NULL && other != NULL, "TPROG and RTXA are there for LIST-TIME-QUEUE");
+    if (p && other)
+    {
+        mon_timeq_reset();
+        n = 0;
+        out[0] = '\0';
+        at("LIST-TIME-QUEUE", MON_COMMAND_DONE, NL NL);
+        mon_timeq_set(p, 5);
+        mon_timeq_hold_begin(s, other, 3); /* due first */
+        at("LIST-TIME-QUEUE", MON_COMMAND_DONE, NL "RTXA" NL "TPROG" NL NL);
+        at("LIST-TIME-QUEUE 5", MON_COMMAND_NOT_SUPPORTED, ""); /* a parameter: not measured */
+        mon_timeq_hold_end(s);
+        /* a background program with no background description (no terminal): no name to list, stops by name */
+        const uint16_t no = s->background_no;
+        s->background_no = 0u;
+        mon_timeq_hold_begin(s, NULL, 3);
+        at("LIST-TIME-QUEUE", MON_COMMAND_NOT_SUPPORTED, "");
+        mon_timeq_hold_end(s);
+        s->background_no = no;
+        mon_timeq_remove(p);
+        /* a run that ends while it waits, also one the host stopped, leaves the queue: a background program at
+         * its end (mon_terminal_program_end, from every end of an ND-100 run), an RT program when its run ends
+         * (mon_rt_run_ended), and any wait left when the session's next program starts (mon_program_load) */
+        mon_timeq_hold_begin(s, NULL, 5);
+        mon_terminal_program_end();
+        check(mon_timeq_hold_left(s) == -1,
+              "a background run that ended while it waited: out of the queue");
+        mon_timeq_hold_begin(s, other, 5);
+        mon_rt_run_ended(other);
+        check(mon_timeq_hold_left(s) == -1,
+              "an RT run that ended while it waited: out of the queue");
+        mon_timeq_hold_begin(s, NULL, 5);
+        mon_program_load(MON_CPU_ND500, "TQEND", 0);
+        check(mon_timeq_hold_left(s) == -1,
+              "the session's next program starts: the old wait is out of the queue");
+    }
     mon_timeq_reset();
     check(!mon_timeq_host_ticks(), "reset: the host has given no tick");
 }

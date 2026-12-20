@@ -1043,7 +1043,7 @@
     "listed": true,
     "mark": "-"
    },
-   "enabled": false,
+   "enabled": true,
    "help_file": {
     "description": "List processes in the time queue on the ND-500.",
     "format": "LIST-TIME-QUEUE <interval>",

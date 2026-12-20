@@ -417,6 +417,8 @@ void mon_program_load(MonCpuKind cpu, const char* name, uint32_t start_address) 
     p->cpu = cpu;
     p->loaded = true;
     mon_session()->ended = false;
+    /* a wait of the session's last program is over (nd500x's run library has no end call): out of the queue */
+    mon_timeq_hold_end(mon_session());
     p->start_address = start_address;
     if (cpu == MON_CPU_ND100) {
         /* S3CP 014217B: every start of a background program writes 144330B, GOTO-USER's default */
