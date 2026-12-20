@@ -71,10 +71,12 @@ typedef struct MonXmsgFrameIo {
  * Frames come in with mon_xmsg_net_input_frame. peer_system is the system the connection is
  * opened to when XSLKI (START-LINK) starts the link or the line comes back; local_link_id is this
  * side's link id, never 0. Everything above the link (XROUT, the reachability exchange, resends,
- * link_lost / link_back) is the same as on HDLC. What SINTRAN's own START-LINK sends on an Ethernet
- * line, and which link id it picks, are NOT VALIDATED (not measured on lane 2): here START-LINK sends
- * libxmsg's connection request (kind 0F), as measured against a real SINTRAN K on a private hub
- * (libxmsg link/README.md, 2026-12-19). 1, or 0 when lu is taken, local_link_id is 0, io is
+ * link_lost / link_back) is the same as on HDLC. START-LINK opens the connection: libxmsg's request
+ * (kind 0F), repeated as a SINTRAN K repeats its own. MEASURED on a private hub, 2026-12-19 (libxmsg
+ * link/README.md "How a SINTRAN K opens a connection on Ethernet"): the K opened to a known system by
+ * itself, nobody typed START-LINK, with requests of the same shape as ours, eleven per burst, bursts
+ * 15 s apart and doubling, its link id one up per burst; its first id differs per boot and where it
+ * comes from is NOT known, so local_link_id is the host's. 1, or 0 when lu is taken, local_link_id is 0, io is
  * incomplete, the table (MON_XMSG_NET_LINKS) is full or memory ran out. */
 int mon_xmsg_net_link_add_ndeth(MonXmsgNet *n, uint16_t lu, uint16_t local_link_id, uint16_t peer_system,
                                 const MonXmsgFrameIo *io);
