@@ -299,8 +299,9 @@ static const char *const REPORT_TEXTS[0400] = {
  * "SINTRAN III Runtime System", "File-system error" and the error's text, each indented 10 and ending CR LF.
  * The address is the return address of the 65B (the page checked it against both programs' call logs:
  * 066154B and 000215B); BAKnn the terminal's background program (BAK01 on terminal 1). The block goes to
- * the error device, which was terminal 1 in every run, where the user also sat; a program on another
- * terminal (its block would go to the console, not to its own @) stops by name. An empty text gives the
+ * the error device (terminal 1, the console), not to the program's own terminal: a program on terminal 39
+ * had its block, named BAK02, printed by the error device (new-planc 215b-105b-other-user-2026-12-18.md,
+ * OTH5). mon_error_report_take gives it to the host for the console. An empty text gives the
  * code in octal (10066B, nd-lang 65b-lane2-2026-12-17.md). Into report; 0, or 1 with why set when a part
  * of it was not measured (the caller stops by name before anything is printed). */
 static int filesystem_report(uint32_t code, uint16_t address, char *report, size_t report_max,
@@ -314,14 +315,6 @@ static int filesystem_report(uint32_t code, uint16_t address, char *report, size
     {
         snprintf(why, why_max, "ErrorMessage (65B): the report on error device %oB is not measured",
                  (unsigned)dev);
-        return 1;
-    }
-    if (s->terminal_no != 1u)
-    {
-        snprintf(why, why_max,
-                 "ErrorMessage (65B) on terminal %u: the error device's report goes to terminal 1, "
-                 "not measured from another terminal",
-                 (unsigned)s->terminal_no);
         return 1;
     }
     if (s->rt_program != NULL || s->background_no == 0u)

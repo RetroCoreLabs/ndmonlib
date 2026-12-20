@@ -5004,6 +5004,26 @@ static void test_nd100_50B(void) {
                 check(r1 == MON_ERROR && ctx.halt_requested && !ctx.program_ended && out_text[0] == '\0',
                       "65B A 1000B: the report's text is not measured, stops by name");
             }
+            /* a program on terminal 39: the block is the console's still, named by its own background program
+             * (BAK02 for terminal 39, as OTH5 showed for 105B; new-planc 215b-105b-other-user-2026-12-18.md) */
+            {
+                char report[512];
+                const uint16_t was = mon_session()->terminal_no;
+                mon_session_set_terminal(mon_session(), 047);
+                memset(&c, 0, sizeof c); c.read_word = m50_read; c.write_word = m50_write; c.skip = -1;
+                c.a = 056; memset(&ctx, 0, sizeof ctx); ctx.mon_number = 065; ctx.return_address = 010;
+                out_len = 0; out_text[0] = '\0';
+                mon_file_table_set_console(&capture_console);
+                const MonResult r2 = mon_nd100_dispatch(&ctx, &c);
+                mon_file_table_set_console(NULL);
+                const size_t n2 = mon_error_report_take(report, sizeof report);
+                char bak[24];
+                snprintf(bak, sizeof bak, " * BAK%02u.10B\r\n", (unsigned)mon_session()->background_no);
+                check(r2 == MON_SUCCESS && ctx.program_ended && n2 > 0u && mon_session()->background_no != 1u &&
+                          strstr(report, bak) != NULL && strstr(report, "          No such file name\r\n") != NULL,
+                      "65B on terminal 39: the report for the console, BAKnn of terminal 39");
+                mon_session_set_terminal(mon_session(), was);
+            }
             /* not measured, stopped by name before anything is printed: an error device other than 1 */
             memset(&c, 0, sizeof c); c.read_word = m50_read; c.write_word = m50_write; c.skip = -1;
             c.a = 056; memset(&ctx, 0, sizeof ctx); ctx.mon_number = 065; ctx.return_address = 0100;

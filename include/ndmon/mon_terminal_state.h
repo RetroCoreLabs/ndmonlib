@@ -448,8 +448,9 @@ void mon_last_error_end_tail_written(void); /* see MonLastError.end_tail_written
 /**
  * @brief Leave the report SINTRAN III writes on the error device after the program's run-time error.
  *
- * Lane 2 printed it after the command loop's @ (nd-lang docs/measurements/p2-3-to-p2-7-lane2-2026-12-20.md,
- * P2-4): the host takes it with mon_error_report_take once its @ is written. A second report before the
+ * It belongs to the error device (terminal 1, the console), whichever terminal the program ran on. Lane 2
+ * printed it after the command loop's @ when the program ran on terminal 1 (new-planc
+ * docs/measurements/p2-3-to-p2-7-lane2-2026-12-20.md, P2-4): the host takes it with mon_error_report_take. A second report before the
  * host took the first replaces it.
  *
  * @param text the whole report, CR LF included; longer than the session's buffer is cut.
