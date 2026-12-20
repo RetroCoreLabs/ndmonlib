@@ -1876,6 +1876,7 @@ void mon_end_program_user_break(MonContext* ctx) {
     if (ctx->caller_nd100) mon_file_table_close_all_but_scratch(ctx);
     mon_request_halt(ctx, "User break (ESCAPE)");
     ctx->user_break = 1;
+    mon_mode_termination_user_break(); /* the background termination commands, when enabled (mon_mode.h) */
 }
 
 void mon_file_table_close_terminal(void) {

@@ -75,21 +75,27 @@ MonResult mon_work_206B_TerminationHandling(MonContext* ctx, MonArgs_206B* a) {
      * for Flag 0 (174B): EnDisFlag 1 with Flag 1, 2 and 3, EnDisFlag 0 with Flag 1 and 2. That FLBGTERM held the
      * bits is read from what followed: after the last case (EnDisFlag 1, Flag 3) ESCAPE in a program ran the
      * termination commands. EnDisFlag 0 with Flag 3, and a Flag above 3, were not measured. */
-    if (mon_system()->term_count == 0u || a->Flag == 0u) {
+    if (mon_system()->term_count == 0u || a->Flag == 0u)
+    {
         mon_set_error(ctx, MON_ERR_ILLEGAL_PARAMETER); /* 174B */
         return MON_ERROR;
     }
-    if (a->Flag > 3u || (a->EnDisFlag == 0u && a->Flag == 3u)) {
+    if (a->Flag > 3u || (a->EnDisFlag == 0u && a->Flag == 3u))
+    {
         static char why[96];
-        snprintf(why, sizeof why, "206B TerminationHandling with EnDisFlag %u and Flag %u: not measured",
+        snprintf(why, sizeof why,
+                 "206B TerminationHandling with EnDisFlag %u and Flag %u: not measured",
                  (unsigned)a->EnDisFlag, (unsigned)a->Flag);
         mon_request_halt(ctx, why);
         return MON_ERROR;
     }
-    MonSession* const s = mon_session();
-    if (a->EnDisFlag != 0u) {
+    MonSession *const s = mon_session();
+    if (a->EnDisFlag != 0u)
+    {
         s->bg_term = (uint16_t)(s->bg_term | a->Flag);
-    } else {
+    }
+    else
+    {
         s->bg_term = (uint16_t)(s->bg_term & ~a->Flag);
     }
     return MON_SUCCESS;

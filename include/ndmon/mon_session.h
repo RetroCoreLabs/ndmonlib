@@ -510,6 +510,10 @@ typedef struct MonSession {
      * ENABLE-TERMINATION-HANDLING B and by MON 206B (EnDisFlag 1 sets the Flag's bits, 0 clears them); kept after
      * the program ends (lane 2, nd-lang command file TRM2). Nothing runs the termination commands yet (BUGS.md). */
     uint16_t bg_term;
+    /* The termination commands waiting to run on this terminal (mon_mode_termination_next): 0 none, 1 after a MODE
+     * job ended, 2 after a user break; term_run_at is the next one. */
+    uint8_t term_run;
+    uint16_t term_run_at;
 
     /* The question a command at the @ prompt has open (mon_command_line.h), or NULL */
     struct MonCommandPending* pending_command;

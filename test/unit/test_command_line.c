@@ -3910,6 +3910,40 @@ static void termination(void)
     mon_session()->bg_term = 0;
 }
 
+/* The termination commands at the end of a MODE job (ndmonlib BUGS M172; nd-lang probe MTRX and command file TRM3,
+ * docs/measurements/termination-handling-lane2-2026-12-20.md section 7): a job holding
+ * @DEFINE-TERMINATION-HANDLING,B,DATCL and @ENABLE-TERMINATION-HANDLING,B,,, ran DATCL on the terminal after its
+ * last line, each time it was run, and when a program had started it through 70B. */
+static void termination_after_job(void)
+{
+    MonSystem *const sys = mon_system();
+    check(mon_session_set_user(NULL, "SYSTEM") == MON_PASSWORD_OK, "SYSTEM");
+    sys->term_count = 0;
+    mon_session()->bg_term = 0;
+    file_with("SYSTEM/MTR.MODE",
+              "@DEFINE-TERMINATION-HANDLING,B,DATCL\r\n@ENABLE-TERMINATION-HANDLING,B,,,\r\n");
+    ConsoleIO *const before = mon_file_table_get_console();
+    int r = flat_line("MODE MTR,\"MTRO\"");
+    char next[256];
+    char last[256] = "";
+    int after = 0;
+    while (r == MON_COMMAND_MODE && mon_mode_shell_next(next, sizeof next, before, stdout) == 1)
+    {
+        if (!mon_mode_running())
+        {
+            after++;
+            (void)snprintf(last, sizeof last, "%s", next);
+        }
+        (void)flat_line(next);
+    }
+    check(after == 1 && strcmp(last, "DATCL") == 0,
+          "the job's end gives its termination command, DATCL, once");
+    check(mon_mode_shell_next(next, sizeof next, before, stdout) == 0, "then nothing more");
+    check(mon_file_table_get_console() == before, "the termination command runs on the terminal");
+    sys->term_count = 0;
+    mon_session()->bg_term = 0;
+}
+
 int main(void)
 {
     setup();
@@ -3956,6 +3990,7 @@ int main(void)
     binary_program();
     object_blocks();
     termination();
+    termination_after_job();
     mon_file_table_set_console(NULL);
     (void)nftw(s_root, rm_entry, 16, FTW_DEPTH | FTW_PHYS);
     printf("command_line: %d failed\n", s_failed);

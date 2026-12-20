@@ -131,6 +131,32 @@ ConsoleIO* mon_mode_console(void);
  * console_after (NULL: left as it is). */
 int mon_mode_shell_next(char* line, size_t max, ConsoleIO* console_after, FILE* out);
 
+/**
+ * @brief The next background termination command to run on the terminal (MonSystem.term_commands).
+ *
+ * They wait after a MODE job reached the end of its file with user break and fatal error both enabled, and after a
+ * user break with user break enabled (nd-lang docs/measurements/termination-handling-lane2-2026-12-20.md sections 5
+ * and 7). A host runs each one as typed at the @ prompt, without printing it. mon_mode_shell_next gives them too.
+ *
+ * @param line where the command goes.
+ * @param max the size of line.
+ * @param why the reason when -1.
+ * @param why_max the size of why.
+ * @return 1 and the command in line; 0 when none waits; -1 when the case was not measured (why says which).
+ */
+int mon_mode_termination_next(char *line, size_t max, char *why, size_t why_max);
+
+/**
+ * @brief Whether a background termination command waits to run (mon_mode_termination_next).
+ * @return true when one waits.
+ */
+bool mon_mode_termination_waiting(void);
+
+/**
+ * @brief Make the background termination commands wait after a user break, when user break is enabled.
+ */
+void mon_mode_termination_user_break(void);
+
 /* A batch job (B-103 = 1; mon_batch.h runs it): the batch-input file's bytes from `pos` (after the @ENTER line) are
  * the job's lines, read as a MODE job's are; two ESC end the job. input_file is the batch-input file's number, open
  * while the job runs (143B gives it as the job's input: nd-lang execution-info-kinds-lane2-2026-12-19.md). The

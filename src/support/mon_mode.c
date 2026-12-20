@@ -614,6 +614,8 @@ void mon_mode_end(void) {
     }
     /* The outermost job has ended. Its last CR LF (MMI) is written by a part of SINTRAN III that is not carved
      * (NWBPA's 042544B is not decoded); then its files are closed and there is no job any more. */
+    const bool whole_file =
+        m->at_end && m->bchfl != 1; /* a MODE job that read its file to the end */
     put_text(m, "\r\n");
     close_file(m, m->rifil);
     if (m->rofil != m->rifil) close_file(m, m->rofil);
@@ -621,6 +623,58 @@ void mon_mode_end(void) {
     m->rofil = MODE_TTNO;
     m->bchfl = 0;
     m->at_end = false;
+    /* With a termination defined and handling enabled, the commands ran on the terminal after the job's last line
+     * (lane 2: probe MTRX and command file TRM3, termination-handling-lane2-2026-12-20.md section 7) */
+    if (whole_file && mon_system()->term_count != 0u && mon_session()->bg_term != 0u)
+    {
+        mon_session()->term_run = 1u;
+        mon_session()->term_run_at = 0u;
+    }
+}
+
+void mon_mode_termination_user_break(void)
+{
+    /* ESCAPE in a waiting program with user break enabled: the commands ran straight after USER BREAK AT (lane 2,
+     * command file TRM2, section 5) */
+    if (mon_system()->term_count != 0u && (mon_session()->bg_term & 1u) != 0u)
+    {
+        mon_session()->term_run = 2u;
+        mon_session()->term_run_at = 0u;
+    }
+}
+
+bool mon_mode_termination_waiting(void)
+{
+    return mon_session()->term_run != 0u;
+}
+
+int mon_mode_termination_next(char *line, size_t max, char *why, size_t why_max)
+{
+    MonSession *const s = mon_session();
+    const MonSystem *const sys = mon_system();
+    if (s->term_run == 0u)
+        return 0;
+    /* Measured at a job's end only with both flags on (ENABLE-TERMINATION-HANDLING,B,,, in the job itself) */
+    if (s->term_run == 1u && s->bg_term != 3u)
+    {
+        s->term_run = 0u;
+        snprintf(why, why_max,
+                 "termination commands after a MODE job with only one of user break and fatal "
+                 "error enabled: not measured");
+        return -1;
+    }
+    if (s->term_run_at >= sys->term_count || strlen(sys->term_commands[s->term_run_at]) >= max)
+    {
+        const bool too_long = s->term_run_at < sys->term_count;
+        s->term_run = 0u;
+        if (!too_long)
+            return 0;
+        snprintf(why, why_max, "a termination command longer than the line");
+        return -1;
+    }
+    snprintf(line, max, "%s", sys->term_commands[s->term_run_at]);
+    s->term_run_at++;
+    return 1;
 }
 
 /* ---- a batch job: B-103 = 1 (mon_batch.c) ---- */
@@ -704,5 +758,11 @@ int mon_mode_shell_next(char* line, size_t max, ConsoleIO* console_after, FILE* 
     {
         mon_file_table_set_console(console_after);
     }
-    return 0;
+    /* the termination commands, on the terminal, after the last job */
+    const int t = mon_mode_termination_next(line, max, why, sizeof why);
+    if (t < 0)
+    {
+        fprintf(out, "termination commands: not carried out (%s)\n", why);
+    }
+    return t == 1 ? 1 : 0;
 }
