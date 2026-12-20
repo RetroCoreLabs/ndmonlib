@@ -2211,6 +2211,26 @@ static void host_start(void)
           "no user: SYSTEM; no console: none; no root: the root stays");
 }
 
+/* 5ECHO off for the FIRST session that starts on a terminal, too (sintranx BUGS S119). Before, the
+ * session cleared 5ECHO only in its own field while the records were unread, then mon_session_add read
+ * the terminal's record before the session was on the list, so the record took the start value 1 and the
+ * session began with the driver's echo on: an ESCAPE typed while escape was off (a program looping on
+ * 323B) came in as an ordinary byte and was echoed, which lane 2 never does (nd-lang
+ * docs/measurements/escape-user-break-lane2-2026-12-20.md section 5.2). Only the first session paid. */
+static void echo_off_first_session(void)
+{
+    static MonSession f;
+    MonSession *before = mon_session();
+    mon_device_records_reset();
+    mon_session_init(&f);
+    const uint16_t n = mon_session_add(&f, 0u);
+    check(n != 0u, "a free terminal for the session");
+    check(n != 0u && !mon_driver_echo(&f) && (mon_device_record(n)->dflag & MON_DFLAG_5ECHO) == 0u,
+          "the first session on a terminal starts with 5ECHO off in the record (S119)");
+    mon_session_remove(&f);
+    (void)mon_session_serve(before);
+}
+
 int main(void)
 {
     (void)snprintf(s_root, sizeof s_root, "/tmp/ndmon_sessions_XXXXXX");
@@ -2261,6 +2281,7 @@ int main(void)
     shutdown_closes_files();
     second_start_without_console();
     host_start();
+    echo_off_first_session();
     char cmd[128];
     (void)snprintf(cmd, sizeof cmd, "rm -rf %s", s_root);
     if (system(cmd) != 0)
