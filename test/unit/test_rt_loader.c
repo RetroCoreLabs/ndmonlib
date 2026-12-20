@@ -431,6 +431,49 @@ static void rt_host(void) {
  * when its time is up; INTV n then SET m: the first start m after the SET, then one every n; ABORT takes it out;
  * CLADJ 60 s does not move a SET wait; PRIOR TQA,70 gave INITIAL and ACTUAL priority 106B (70 decimal). One tick
  * is 20 ms (a second is 50 ticks, unit 2). */
+/* A HOLD waits in the time queue (owner decision 2026-12-20, nd-lang docs/time-manager-host-time-2026-12-19.md
+ * section 4f): the tick ends it; with no host tick the waiting call steps the queue from the host clock. */
+static void time_queue_holds(void) {
+    MonSession* s = mon_session();
+    MonRtProgram* p = mon_rt_find("TPROG");
+    mon_timeq_reset();
+    check(!mon_timeq_host_ticks(), "a new queue: the host has given no tick");
+    check(mon_timeq_hold_left(s) == -1, "no HOLD: the session has no wait in the queue");
+    mon_timeq_hold_begin(s, NULL, 3);
+    check(mon_timeq_hold_count() == 1u && mon_timeq_hold_left(s) == 3, "HOLD 3 ticks: the program waits in the queue");
+    (void)mon_timeq_tick();
+    (void)mon_timeq_tick();
+    check(mon_timeq_hold_left(s) == 1, "after 2 ticks: 1 tick left");
+    (void)mon_timeq_tick();
+    check(mon_timeq_hold_left(s) == 0 && mon_timeq_hold_count() == 0u, "after 3 ticks: its tick has come, out of the queue");
+    mon_timeq_hold_end(s);
+    check(mon_timeq_hold_left(s) == -1, "answered: no wait left");
+    /* a new HOLD replaces the old one; an early end takes it out */
+    mon_timeq_hold_begin(s, p, 10);
+    mon_timeq_hold_begin(s, p, 5);
+    check(mon_timeq_hold_count() == 1u && mon_timeq_hold_left(s) == 5, "a second HOLD of the session replaces the first");
+    mon_timeq_hold_end(s);
+    check(mon_timeq_hold_count() == 0u, "ended early: out of the queue");
+    /* no host tick: steps from the host clock, one tick a whole 20 ms */
+    const int64_t t0 = 1000000000LL;
+    check(mon_timeq_step_host(t0) == 0, "the first step only notes the clock");
+    mon_timeq_hold_begin(s, NULL, 3);
+    check(mon_timeq_step_host(t0 + 39999999LL) == 1 && mon_timeq_hold_left(s) == 2, "39.99 ms: one tick");
+    check(mon_timeq_step_host(t0 + 60000000LL) == 2 && mon_timeq_hold_left(s) == 0, "60 ms: three ticks, its tick has come");
+    mon_timeq_hold_end(s);
+    /* the host ticks: no stepping from the clock any more */
+    (void)mon_timeq_host_tick();
+    check(mon_timeq_host_ticks(), "the host's tick: the host steps the queue");
+    mon_timeq_hold_begin(s, NULL, 2);
+    check(mon_timeq_step_host(t0 + 1000000000LL) == 0 && mon_timeq_hold_left(s) == 2, "the host ticks: the clock makes none");
+    (void)mon_timeq_host_tick();
+    (void)mon_timeq_host_tick();
+    check(mon_timeq_hold_left(s) == 0, "two host ticks: its tick has come");
+    mon_timeq_hold_end(s);
+    mon_timeq_reset();
+    check(!mon_timeq_host_ticks(), "reset: the host has given no tick");
+}
+
 static void time_queue(void) {
     MonRtHost h = {fake_start, fake_abort, NULL};
     MonRtProgram* p = mon_rt_find("TPROG");
@@ -1254,6 +1297,7 @@ int main(void) {
     rt_commands();
     rt_host();
     time_queue();
+    time_queue_holds();
     rt_from_program();
     rt_two_segments();
     rt_one_segment_two_banks();

@@ -8,20 +8,7 @@ VSX/500 L on the nd100x emulator with its ND-5000 (both emulators, no real ND ha
 written up in nd-lang `docs/measurements/moncalls-lane2-2026-11-30.md` and
 `docs/measurements/moncalls-lane2-break-2026-11-30.md`.
 
-## M172 - Background termination commands are kept but never run (open, 2026-12-20)
-
-DEFINE-TERMINATION-HANDLING B, NEXT-TERMINATION-COMMAND, ENABLE-TERMINATION-HANDLING B and MON 206B keep the
-commands and set the user-break and fatal-error flags (MonSystem.term_commands, MonSession.bg_term). Nothing
-runs the commands yet. On lane 2 (nd-lang command file TRM2, docs/measurements/termination-handling-lane2-2026-12-20.md),
-with LIST-FILES HELLO and LIST-FILES TEST defined and the user-break flag on, ESCAPE in a waiting program printed
-CR LF and `USER BREAK AT       1B`, then with no CR LF the first command ran (its `OUTPUT FILE: ` question came
-straight after the B), then the second one. Neither command line was printed. After that, the next program's
-ESCAPE ran them again, but 206B had set both flags again in between, so whether a run turns the flag off is not
-known. Also not measured: a fatal error (the F flag); when the commands run in a MODE job (the UE installer
-defines `UE-INSTALL-C ?/CONT`, sintranx S119); DISABLE-TERMINATION-HANDLING with commands defined (it stops by name).
-To fix: the host's program-end path must feed the commands to the @ command processor when the flag is on.
-
-## M171 - The time queue: what SINTRAN does when a due program cannot be started, the tie order, ABSET, and the MON form of the time calls (open, 2026-12-19)
+## M171 - The time queue: what SINTRAN does when a due program cannot be started, the tie order, ABSET, and the MON form of the time calls (open, 2026-12-19; HOLD built 2026-12-20)
 
 The time queue is built (`src/support/mon_timeq.c`, owner decision 2026-12-19; nd-lang
 `docs/time-manager-host-time-2026-12-19.md` sections 4b-4c). SET, INTV, CLADJ, PRIOR and ABORT at the @ prompt use
@@ -31,18 +18,23 @@ it, as lane 2 run TQ2 measured them. Not known, so not built:
   an active program is not measured. `mon_timeq_tick` leaves the program out of the queue, clears its interval and
   keeps the reason (`mon_timeq_failure`); nothing stops by name, because the tick has no calling program. Measure
   an INTV program that runs longer than its interval, then build it.
-- **Two programs due on the same tick:** first in, first out here; SINTRAN's order is not measured. A background
-  program cannot measure it: MON 101B from one gave `ILLEGAL MONITOR CALL 101` and error 15B:0B (run TQ3,
-  probe TQC). It needs the probe to run as an RT program.
-- **ABSET (102B)** and CLADJ moving its wait: carved, not measured, not built (the ABSET command has no row).
+- **Two programs due on the same tick:** first in, first out here. On lane 2 (run TQ4, RT probe TQC) the higher
+  priority one ran first whichever was SET first; on one CPU that is priority, so SINTRAN's start order itself is
+  still not seen.
+- **ABSET (102B)**: measured from an RT program (TQ4: the program is in the queue with the ABSET mark, and CLADJ
+  60,2 started it at once); not built (the ABSET command has no row).
 - **The MON calls 101B, 102B, 103B, 106B, 110B from a program:** still stubs. From a background program 101B is
-  an illegal monitor call (TQ3); the rest, and the RT program form, are not measured.
+  an illegal monitor call (TQ3). From an RT program 101B, 102B, 103B, 105B and 110B were measured (TQ4, nd-lang
+  `docs/time-manager-host-time-2026-12-19.md` section 4e); 106B is not.
 - **LIST-TIME-QUEUE:** SINTRAN also lists its own periodic programs (RTSLI, TIMRT, MTSERV, BOPCOM, PROMAN, NKNAME,
-  BPTMP, NKSERV, XMFIDO); none of those runs in ndmonlib, so the list would differ. It still stops by name.
-- **HOLD (104B) in the queue:** a HOLD still waits on the host clock on the program's own thread; it is not a queue
-  entry, so LIST-TIME-QUEUE could not show it and the queue's tick does not end it. Only sintranx steps the queue
-  (`mon_slicer_tick`); nd100x's shell mode and nd500x run 104B too and have no tick, so a HOLD that only the queue
-  ends would never end there. Which way to go is a decision for the owner (open).
+  BPTMP, NKSERV, XMFIDO); none of those runs in ndmonlib, so the list would differ. A background program that
+  waits is listed by its background RT name (BAK02 for terminal 39; nd-lang run TQ6). The command is not built.
+- **HOLD in the queue: ANSWERED and BUILT 2026-12-20.** The owner chose one "wait until tick N" entry
+  (`mon_timeq_hold_begin`). 104B (RT and background), 267B and the HOLD command wait in it, and the tick ends
+  them. Where the host gives no tick (nd100x, nd500x shell mode), the waiting call steps the queue from the host
+  clock itself (`mon_timeq_step_host`). Lane 2 run TQ6 showed SINTRAN lists a background program during 104B,
+  267B and the HOLD command. Still open: a run stopped from the host while it waits (the wait is not taken out
+  until the session's next wait or the queue's reset).
 
 ## M169 - 143B ExecutionInfo in batch and MODE jobs; the file numbers of a batch job: FIXED (2026-12-19)
 

@@ -120,6 +120,7 @@ MonResult mon_work_104B_SuspendProgram(MonContext* ctx, MonArgs_104B* a) {
          * at once, back at P+1 (E written at once after the 104B) */
         rtp->hold = 0;
         rtp->hold_cut = 0;
+        mon_timeq_hold_end(mon_session());   /* out of the time queue */
         mon_set_success(ctx);
         return MON_SUCCESS;
     }
@@ -147,6 +148,7 @@ MonResult mon_work_104B_SuspendProgram(MonContext* ctx, MonArgs_104B* a) {
     if (flag && ctx->wait_retry && *flag != 0u) {
         *flag = 0u;
         mon_session()->hold_wait.restart = NULL;
+        mon_timeq_hold_end(mon_session());   /* out of the time queue */
         mon_set_success(ctx);
         return MON_SUCCESS;
     }
@@ -158,6 +160,7 @@ MonResult mon_work_104B_SuspendProgram(MonContext* ctx, MonArgs_104B* a) {
      * case f; mon_console_poll_user_break throws the bytes before the ESCAPE away). A byte that is not
      * an ESCAPE: the wait goes on for what is left. */
     if (ctx->wait_retry && ctx->wait_result == MON_WAIT_WOKEN && mon_console_poll_user_break()) {
+        mon_timeq_hold_end(mon_session());   /* out of the time queue */
         if (mon_get_user_escape_enabled(1)) {
             mon_request_halt(ctx, "104B SuspendProgram: ESCAPE during the wait with a user escape handler "
                                   "(300B) on: not measured");
@@ -175,6 +178,7 @@ MonResult mon_work_104B_SuspendProgram(MonContext* ctx, MonArgs_104B* a) {
     }
     if (rtp) rtp->hold = 0;
     if (mon_session()) mon_session()->hold_wait.restart = NULL;
+    mon_timeq_hold_end(mon_session());   /* the restart flag can end it before its tick */
     if (flag && *flag != 0u) {
         /* the flag set during the wait (seen at the end of a slice, or of the time): as above, the HOLD ends, P+1 */
         *flag = 0u;

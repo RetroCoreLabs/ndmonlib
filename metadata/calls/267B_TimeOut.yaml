@@ -234,3 +234,8 @@ changes:
     old: 'a message to the armed port while 267B already waits was not measured; ndmonlib waited the whole time'
     new: 'a message reaching the XFWAK-armed port while 267B waits ends it at once at P+1 with RestartReason 1 (A 1), D T X as loaded, the restart flag taken'
     why: 'the cause of the 6 s answer tick of COS-CONN-TO-E02 under sintranx (BUGS.md M89); nd-lang probes MONZG and MONZH on lane 2'
+  - date: '2026-12-20'
+    field: emulation (the wait)
+    old: 'the wait was kept on the host clock on the program''s own thread'
+    new: 'the program waits in SINTRAN''s time queue (ndmonlib mon_timeq_hold_begin) until the tick its time comes to, as 104B; an early end takes it out'
+    why: 'owner decision 2026-12-20; on lane 2 LIST-TIME-QUEUE listed the background program (BAK02) during its 267B (nd-lang run TQ6, docs/time-manager-host-time-2026-12-19.md section 4f)'

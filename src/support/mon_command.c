@@ -372,6 +372,7 @@ static MonResult hold_wait(MonContext* ctx, const char* call) {
     MonSession* s = mon_session();
     if (ctx->wait_retry && ctx->wait_result == MON_WAIT_WOKEN && mon_console_poll_user_break()) {
         s->command_hold_on = false;
+        mon_timeq_hold_end(s);   /* out of the time queue */
         snprintf(reason, sizeof reason, "%s from an ND-100 program: ESCAPE during HOLD (not measured)", call);
         mon_request_halt(ctx, reason);
         return MON_ERROR;

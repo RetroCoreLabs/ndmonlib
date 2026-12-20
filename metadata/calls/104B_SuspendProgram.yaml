@@ -234,3 +234,8 @@ changes:
     old: 'a message reaching the woken port of a background program while it waits in 104B stopped by name'
     new: 'the wait ends at once and the 104B comes back at P+1, the flag cleared; mon_xmsg wakes the waits when it sets the flag'
     why: 'probes XWTB/XWTS and XWTM/XWRP on lane 2 (nd-lang docs/measurements/bg-hold-letter-lane2-2026-12-19.md, bg-hold-answer-lane2-2026-12-19.md); UE-FUNC-C waits so for UEXPS''s answer'
+  - date: '2026-12-20'
+    field: emulation (the wait)
+    old: 'the wait was kept on the host clock on the program''s own thread'
+    new: 'the program waits in SINTRAN''s time queue (ndmonlib mon_timeq_hold_begin) until the tick its time comes to; the tick ends it (sintranx: the host''s 20 ms tick; nd100x and nd500x: the waiting call steps the queue from the host clock). An early end (restart flag, RT of the program, a typed ESCAPE) takes it out'
+    why: 'owner decision 2026-12-20; on lane 2 LIST-TIME-QUEUE lists a background program in HOLD by its background RT name (BAK02 for terminal 39; nd-lang run TQ6, docs/time-manager-host-time-2026-12-19.md section 4f)'

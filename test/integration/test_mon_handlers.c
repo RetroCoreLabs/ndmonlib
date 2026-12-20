@@ -36,6 +36,7 @@
 #include "mon_host_files.h"
 #include "mon_host_services.h"
 #include "ndmon/mon_command_line.h"
+#include "mon_timeq.h"
 #include <ftw.h>
 #include <pthread.h>
 #include <time.h>
@@ -5666,6 +5667,7 @@ static void test_hold_104B_waits_outside(void) {
     memset(&st, 0, sizeof st);
     st.makes_waits = 1;
     st.stop = &stop;
+    mon_timeq_reset();   /* no host tick: the call steps the time queue from the host clock (nd100x, nd500x) */
     for (int round = 0; round < 2; round++) {   /* 0: to the end of the time, 1: stopped */
         init_ctx(&ctx);
         memset(mock_mem, 0, sizeof(mock_mem));
@@ -5686,6 +5688,9 @@ static void test_hold_104B_waits_outside(void) {
         clock_gettime(CLOCK_MONOTONIC, &t1);
         ms = (long)((t1.tv_sec - t0.tv_sec) * 1000 + (t1.tv_nsec - t0.tv_nsec) / 1000000);
         check(ms < 100, "104B has not held the thread of the calls");
+        if (round == 0)
+            check(mon_timeq_hold_count() == 1u && mon_timeq_hold_left(mon_session()) == 10,
+                  "104B 10 units: the program waits in the time queue, 10 ticks");
         const MonWaitResult r = mon_wait_make(&st);
         clock_gettime(CLOCK_MONOTONIC, &t1);
         ms = (long)((t1.tv_sec - t0.tv_sec) * 1000 + (t1.tv_nsec - t0.tv_nsec) / 1000000);
@@ -5698,10 +5703,18 @@ static void test_hold_104B_waits_outside(void) {
         mon_wait_enter(&st, &ctx);
         check(mon_dispatch(&ctx) == MON_SUCCESS && !ctx.wait_requested && !ctx.error_flag,
               "104B made again: the normal return, no second wait");
-        /* woken early: what is left is waited for */
+        check(mon_timeq_hold_count() == 0u && mon_timeq_hold_left(mon_session()) == -1,
+              "104B answered: out of the time queue");
+        /* woken early (a byte typed that is not an ESCAPE): what the queue has left is waited for */
+        ctx.wait_retry = 0; ctx.wait_requested = 0;
+        check(mon_dispatch(&ctx) == MON_SUCCESS && ctx.wait_requested, "104B again: waits");
+        mon_timeq_hold_begin(mon_session(), NULL, 2);   /* as if 8 of its 10 ticks had gone */
+        ctx.wait_requested = 0;
         ctx.wait_retry = 1; ctx.wait_result = MON_WAIT_WOKEN; ctx.wait_left_ms = 60;
-        check(mon_dispatch(&ctx) == MON_SUCCESS && ctx.wait_requested && ctx.call_wait.timeout_ms == 60,
-              "104B woken early: waits for the rest");
+        check(mon_dispatch(&ctx) == MON_SUCCESS && ctx.wait_requested && ctx.call_wait.timeout_ms <= 40 &&
+                  ctx.call_wait.timeout_ms >= 20,
+              "104B woken early: waits for the ticks the queue has left");
+        mon_timeq_hold_end(mon_session());
     }
     stop = 0;
 }

@@ -40,10 +40,30 @@ typedef struct MonTimeqEntry {
     uint64_t order;      /* when it was put in: equal due times keep this order */
 } MonTimeqEntry;
 
+struct MonSession;
+
+/* One program that waits in the queue until a tick (104B HOLD, 267B TimeOut, the HOLD command; owner decision
+ * 2026-12-20): a terminal's background program or an RT program, by the session it runs in */
+typedef struct MonTimeqHold {
+    struct MonSession* s;
+    MonRtProgram* p;     /* the RT program, NULL for a background program */
+    uint64_t due;        /* in ticks of MonTimeQueue.now */
+    uint64_t order;
+    int queued;          /* waits now; 0 once the tick it waits for has come */
+} MonTimeqHold;
+
+/* Waits in the queue at once: one per terminal (256u is MON_TERMINALS_MAX of mon_session.h, which includes this
+ * file) and one per RT program at most */
+#define MON_TIMEQ_HOLDS_MAX (256u + MON_RT_PROGRAMS_MAX)
+
 /* The time queue: MonSystem.timeq */
 typedef struct MonTimeQueue {
     MonTimeqEntry entries[MON_RT_PROGRAMS_MAX];   /* one per RT program at most */
     size_t used;
+    MonTimeqHold holds[MON_TIMEQ_HOLDS_MAX];
+    size_t holds_used;
+    int host_ticks;      /* the host steps the queue (mon_slicer_tick was called) */
+    int64_t own_tick_ns; /* with no host tick: the host clock (monotonic ns) of the last tick made here, 0 none */
     uint64_t now;        /* MTIME: ticks made */
     uint64_t order;
     char failure[200];   /* the name (16) and a reason of up to 119 */   /* mon_timeq_failure */
@@ -98,6 +118,59 @@ const char* mon_timeq_failure(void);
 
 /* Empties the queue and the intervals and sets now to 0 (tests, a new system) */
 void mon_timeq_reset(void);
+
+/**
+ * @brief Puts the program of session s in the queue until ticks from now (a HOLD).
+ *
+ * A wait the session had already is replaced. 0 ticks or less: the next tick, as SET. Made on the thread that
+ * owns the SINTRAN records.
+ * @param s     the session the program runs in; NULL does nothing
+ * @param p     its RT program, NULL for a terminal's background program
+ * @param ticks the wait in basic time units (20 ms)
+ */
+void mon_timeq_hold_begin(struct MonSession* s, MonRtProgram* p, int64_t ticks);
+
+/**
+ * @brief Takes the wait of session s out of the queue (the wait ended early, or was answered).
+ * @param s the session; one with no wait is left as it is
+ */
+void mon_timeq_hold_end(struct MonSession* s);
+
+/**
+ * @brief The ticks the wait of session s still has.
+ * @param s the session
+ * @return the ticks left, 0 when its tick has come, -1 when the session has no wait in the queue
+ */
+int64_t mon_timeq_hold_left(const struct MonSession* s);
+
+/**
+ * @brief Steps the queue to the host clock when the host gives no tick (nd100x and nd500x run no 20 ms tick).
+ *
+ * The first call only notes the clock; each later one makes one tick for each whole 20 ms since the last tick
+ * made here. Does nothing once the host has stepped the queue (mon_timeq_host_tick). Made on the thread that owns
+ * the SINTRAN records, by the waiting call itself (nd-lang docs/time-manager-host-time-2026-12-19.md section 4f).
+ * @param now_ns the host's monotonic clock in nanoseconds
+ * @return the ticks made
+ */
+int mon_timeq_step_host(int64_t now_ns);
+
+/**
+ * @brief The host's own 20 ms tick (mon_slicer_tick): marks the host as the one that steps the queue, and ticks.
+ * @return the number of programs started, as mon_timeq_tick
+ */
+int mon_timeq_host_tick(void);
+
+/**
+ * @brief Whether the host steps the queue.
+ * @return 1 after mon_timeq_host_tick, 0 before it or after mon_timeq_reset
+ */
+int mon_timeq_host_ticks(void);
+
+/**
+ * @brief The number of programs that wait in the queue until a tick (the holds).
+ * @return the count
+ */
+size_t mon_timeq_hold_count(void);
 
 #ifdef __cplusplus
 }

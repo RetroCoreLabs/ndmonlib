@@ -6,6 +6,7 @@
 #include "mon_clock.h"
 #include "mon_wait.h"
 #include "mon_session.h"
+#include "mon_timeq.h"
 #include <errno.h>
 #include <stdint.h>
 #include <stdlib.h>
@@ -311,27 +312,47 @@ static int64_t monotonic_ns(void) {
     return (int64_t)now.tv_sec * 1000000000LL + now.tv_nsec;
 }
 
-/* What is left until deadline_ns, in whole milliseconds rounded up; 0 when it has passed */
-static int64_t left_ms(int64_t deadline_ns) {
-    const int64_t left = deadline_ns - monotonic_ns();
-    return left <= 0 ? 0 : (left + 999999LL) / 1000000LL;
+/* The time a wait still has, from SINTRAN's time queue (mon_timeq.h; owner decision 2026-12-20, nd-lang
+ * docs/time-manager-host-time-2026-12-19.md section 4f). Each entry first steps the queue from the host clock
+ * when the host gives no tick (nd100x, nd500x); the first entry of the call (first) then puts the program in for
+ * ms, in whole ticks rounded up. The wait is over when the tick it waits for has come: it is taken out and 0
+ * comes back. A wait of 0 ms or less is over at once and not put in. A call made again whose wait is no longer
+ * in the queue is over too. No session (a host that serves none): the call's own time, as before the queue. */
+static int64_t queue_left_ms(const MonContext* ctx, int64_t ms, int first) {
+    MonSession* s = mon_session();
+    if (!s) return first ? ms : ctx->wait_result == MON_WAIT_TIMEOUT ? 0 : ctx->wait_left_ms;
+    (void)mon_timeq_step_host(monotonic_ns());
+    if (first) {
+        if (ms <= 0) return 0;
+        mon_timeq_hold_begin(s, s->rt_program, (ms + MON_CLOCK_SLICE_MS - 1) / MON_CLOCK_SLICE_MS);
+    }
+    const int64_t ticks = mon_timeq_hold_left(s);
+    if (ticks <= 0) {
+        mon_timeq_hold_end(s);
+        return 0;
+    }
+    return ticks * MON_CLOCK_SLICE_MS;
 }
 
 int mon_clock_hold_call_until(MonContext* ctx, int64_t ms, const char* reason, int (*early)(void)) {
     if (!early) return mon_clock_hold_call(ctx, ms, reason);
     if (!ctx->waits_made) {   /* no run library: the slices are slept here */
-        const int64_t end = monotonic_ns() + ms * 1000000LL;
+        int64_t left = queue_left_ms(ctx, ms, 1);
         for (;;) {
-            if (early()) return 2;
-            const int64_t left = left_ms(end);
+            if (early()) {
+                mon_timeq_hold_end(mon_session());
+                return 2;
+            }
             if (left <= 0) return 0;
             mon_clock_hold(left < MON_CLOCK_SLICE_MS ? left : MON_CLOCK_SLICE_MS);
+            left = queue_left_ms(ctx, ms, 0);
         }
     }
-    MonSession* s = mon_session();
-    if (!ctx->wait_retry) s->hold_deadline_ns = monotonic_ns() + ms * 1000000LL;
-    if (early()) return 2;
-    const int64_t left = left_ms(s->hold_deadline_ns);
+    const int64_t left = queue_left_ms(ctx, ms, !ctx->wait_retry);
+    if (early()) {
+        mon_timeq_hold_end(mon_session());
+        return 2;
+    }
     if (left <= 0) return 0;
     const MonCallWait w = {mon_wait_time, (void*)ctx->run_stop, 0, reason,
                            left < MON_CLOCK_SLICE_MS ? left : MON_CLOCK_SLICE_MS};
@@ -340,13 +361,17 @@ int mon_clock_hold_call_until(MonContext* ctx, int64_t ms, const char* reason, i
 }
 
 int mon_clock_hold_call(MonContext* ctx, int64_t ms, const char* reason) {
-    if (!ctx->waits_made) {
-        mon_clock_hold(ms);
+    if (!ctx->waits_made) {   /* no run library: the host thread sleeps until the wait's tick has come */
+        int64_t left = queue_left_ms(ctx, ms, 1);
+        while (left > 0) {
+            mon_clock_hold(left);
+            left = queue_left_ms(ctx, ms, 0);
+        }
         return 0;
     }
     /* The wait is made on the program's thread: this one serves every program. Made again after
      * it; woken before the time is up, it waits for what is left. */
-    const int64_t left = !ctx->wait_retry ? ms : ctx->wait_result == MON_WAIT_TIMEOUT ? 0 : ctx->wait_left_ms;
+    const int64_t left = queue_left_ms(ctx, ms, !ctx->wait_retry);
     if (left <= 0) return 0;
     const MonCallWait w = {mon_wait_time, (void*)ctx->run_stop, 0, reason, left};
     mon_request_wait(ctx, &w);
@@ -355,7 +380,7 @@ int mon_clock_hold_call(MonContext* ctx, int64_t ms, const char* reason) {
 
 int mon_clock_hold_call_cut(MonContext* ctx, int64_t ms, const volatile int* cut, const char* reason) {
     if (!ctx->waits_made) return mon_clock_hold_call(ctx, ms, reason);
-    const int64_t left = !ctx->wait_retry ? ms : ctx->wait_result == MON_WAIT_TIMEOUT ? 0 : ctx->wait_left_ms;
+    const int64_t left = queue_left_ms(ctx, ms, !ctx->wait_retry);
     if (left <= 0) return 0;
     MonSession* s = mon_session();
     s->hold_cut_wait.stop = ctx->run_stop;
@@ -384,7 +409,7 @@ int mon_clock_hold_call_typed_or_restart(MonContext* ctx, int64_t ms, const char
     if (con && con->wait_for_input_until && con->peek_waiting && con->is_typed && con->is_typed(con->context))
         return mon_clock_hold_call_typed(ctx, ms, reason);
     /* one wait of the whole time, ended by the wake mon_xmsg gives when it sets the flag */
-    const int64_t left = !ctx->wait_retry ? ms : ctx->wait_result == MON_WAIT_TIMEOUT ? 0 : ctx->wait_left_ms;
+    const int64_t left = queue_left_ms(ctx, ms, !ctx->wait_retry);
     if (left <= 0) return 0;
     s->hold_restart_wait.stop = ctx->run_stop;
     s->hold_restart_wait.restart = restart;
@@ -400,7 +425,7 @@ int mon_clock_hold_call_typed(MonContext* ctx, int64_t ms, const char* reason) {
         !con->is_typed(con->context)) {
         return mon_clock_hold_call(ctx, ms, reason);
     }
-    const int64_t left = !ctx->wait_retry ? ms : ctx->wait_result == MON_WAIT_TIMEOUT ? 0 : ctx->wait_left_ms;
+    const int64_t left = queue_left_ms(ctx, ms, !ctx->wait_retry);
     if (left <= 0) return 0;
     /* The bytes waiting now are not new: the wait ends at the first byte typed after this. */
     s->hold_wait.stop = ctx->run_stop;

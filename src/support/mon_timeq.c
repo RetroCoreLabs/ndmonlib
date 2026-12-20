@@ -91,6 +91,11 @@ static MonTimeqEntry* first_due(void) {
 int mon_timeq_tick(void) {
     int started = 0;
     q()->now++;
+    /* the HOLDs whose tick has come: their calls, made again, find no ticks left */
+    for (size_t i = 0; i < q()->holds_used; i++) {
+        MonTimeqHold* h = &q()->holds[i];
+        if (h->queued && h->due <= q()->now) h->queued = 0;
+    }
     /* ICLK 033073B: every program due now, in queue order, through RTENT */
     for (;;) {
         MonTimeqEntry* e = first_due();
@@ -165,4 +170,77 @@ void mon_timeq_reset(void) {
     for (size_t i = 0; i < t->used; i++)
         if (t->entries[i].queued && t->entries[i].p) t->entries[i].p->state = MON_RT_PASSIVE;
     memset(t, 0, sizeof *t);
+}
+
+/* The wait of session s, NULL when it has none */
+static MonTimeqHold* hold_of(const MonSession* s) {
+    MonTimeQueue* t = q();
+    for (size_t i = 0; i < t->holds_used; i++)
+        if (t->holds[i].s == s) return &t->holds[i];
+    return NULL;
+}
+
+void mon_timeq_hold_begin(MonSession* s, MonRtProgram* p, int64_t ticks) {
+    if (!s) return;
+    MonTimeQueue* t = q();
+    MonTimeqHold* h = hold_of(s);
+    if (!h) {
+        if (t->holds_used >= MON_TIMEQ_HOLDS_MAX) return;   /* one per terminal and per RT program: cannot be full */
+        h = &t->holds[t->holds_used++];
+    }
+    memset(h, 0, sizeof *h);
+    h->s = s;
+    h->p = p;
+    h->due = t->now + (uint64_t)(ticks > 0 ? ticks : 1);
+    h->order = ++t->order;
+    h->queued = 1;
+}
+
+void mon_timeq_hold_end(MonSession* s) {
+    MonTimeQueue* t = q();
+    MonTimeqHold* h = hold_of(s);
+    if (!h) return;
+    *h = t->holds[--t->holds_used];   /* the last one fills the place; the order is kept in each entry */
+}
+
+int64_t mon_timeq_hold_left(const MonSession* s) {
+    const MonTimeqHold* h = hold_of(s);
+    if (!h) return -1;
+    if (!h->queued || h->due <= q()->now) return 0;
+    return (int64_t)(h->due - q()->now);
+}
+
+int mon_timeq_step_host(int64_t now_ns) {
+    static const int64_t tick_ns = 20000000LL;   /* one basic time unit, 1/50 s */
+    MonTimeQueue* t = q();
+    if (t->host_ticks) return 0;
+    if (t->own_tick_ns == 0) {
+        t->own_tick_ns = now_ns;
+        return 0;
+    }
+    int made = 0;
+    while (now_ns - t->own_tick_ns >= tick_ns) {
+        (void)mon_timeq_tick();
+        t->own_tick_ns += tick_ns;
+        made++;
+    }
+    /* Nobody waits: the next tick is counted from now, so a HOLD of n ticks made next lasts n whole ticks of the
+     * host clock (these hosts run one program, so no other wait has a phase to keep) */
+    if (mon_timeq_hold_count() == 0u) t->own_tick_ns = now_ns;
+    return made;
+}
+
+int mon_timeq_host_tick(void) {
+    q()->host_ticks = 1;
+    return mon_timeq_tick();
+}
+
+int mon_timeq_host_ticks(void) {
+    return q()->host_ticks;
+}
+
+size_t mon_timeq_hold_count(void) {
+    size_t n = 0;
+    for (size_t i = 0; i < q()->holds_used; i++) n += q()->holds[i].queued ? 1u : 0u;
+    return n;
 }

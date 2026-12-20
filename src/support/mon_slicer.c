@@ -207,7 +207,7 @@ void mon_slicer_run(void) {
 
 void mon_slicer_tick(void) {
     /* ICLK 033073B: the time queue first (mon_timeq.h); RTSLI itself is one of its programs in SINTRAN */
-    (void)mon_timeq_tick();
+    (void)mon_timeq_host_tick();
     MonSystem* sys = mon_system();
     for (size_t i = 0; i < sys->background_rt_count; i++) {
         MonRtDescription* rt = &sys->background_rt[i];
