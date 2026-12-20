@@ -1032,6 +1032,29 @@ static void rt_programs(void)
     s_n = 0;
 }
 
+/* Device 2, the error device, from an ordinary program on terminal 1 (nd-lang probe DEV2U, docs/measurements/
+ * user-device2-lane2-2026-12-20.md): SYSTEM at the @ prompt, no SET-ERROR-DEVICE: E and F written on the
+ * terminal, skip return, A kept, as device 1 is. */
+static void user_device2(void)
+{
+    static MonSession u;
+    MonSession *before = mon_session();
+    mon_session_init(&u);
+    u.console = &s_io;
+    u.terminal_no = 1u;
+    u.logged_in = true;
+    mon_system()->error_device_set = false;
+    s_n = 0;
+    call(&u, 2, "", 0105, 2);
+    check(!s_ctx.halt_requested && answered(1, 0105) && told("E"),
+          "2B to device 2 from an ordinary program: the terminal, skip, A kept (DEV2U)");
+    call(&u, 2, "", 0106, 2);
+    check(!s_ctx.halt_requested && answered(1, 0106) && told("F"),
+          "2B to device 2 from an ordinary program, second byte: the terminal (DEV2U)");
+    (void)mon_session_serve(before);
+    s_n = 0;
+}
+
 /* ---- 44B GetUserEntry, the entry itself: nd-lang docs/measurements/user-entry-enter-count-2026-12-07.md,
  * probe MONUS on lane 2. Byte 1 is the number of terminals logged in as the user now, kept in the entry:
  * SYSTEM 1 on the pack with nobody logged in as SYSTEM, 2 with SYSTEM on the console; LANE2 0 logged out,
@@ -2277,6 +2300,7 @@ int main(void)
     no_console();
     background_programs();
     rt_programs();
+    user_device2();
     device_records();
     shutdown_closes_files();
     second_start_without_console();

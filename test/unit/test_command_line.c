@@ -3868,6 +3868,48 @@ static void mode_shell_next(void)
     }
 }
 
+/* DEFINE-, NEXT-, LIST-, ENABLE- and DISABLE-TERMINATION-HANDLING at the @ prompt as SYSTEM (nd-lang command files
+ * TRM1 and TRM2, docs/measurements/termination-handling-lane2-2026-12-20.md, lane 2). */
+static void termination(void)
+{
+    MonSystem *const sys = mon_system();
+    check(mon_session_set_user(NULL, "SYSTEM") == MON_PASSWORD_OK, "SYSTEM");
+    sys->term_count = 0;
+    mon_session()->bg_term = 0;
+    asked("DEFINE-TERMINATION-HANDLING", NULL, NULL, "RT OR BACKGROUND? ");
+    told("DEFINE-TERMINATION-HANDLING", "DEFINE-TERMINATION-HANDLING B", NULL,
+         "RT OR BACKGROUND? DEFINE-TERMINATION-HANDLING B" NL NL);
+    told("DEFINE-TERMINATION-HANDLING B,", NULL, NULL, NL);
+    told("DEFINE-TERMINATION-HANDLING XYZ,LIST-FILES HELLO", NULL, NULL, NL);
+    check(sys->term_count == 0, "nothing defined by B, or XYZ");
+    told("LIST-TERMINATION-HANDLING B", "", NULL, "OUTPUT FILE: " NL NL NL "NO TERMINATION DEFINED!" NL NL);
+    told("ENABLE-TERMINATION-HANDLING,B,,,", NULL, NULL, NL NL "NO TERMINATION DEFINED!" NL NL);
+    told("DEFINE-TERMINATION-HANDLING,B,LIST-FILES HELLO", NULL, NULL, NL);
+    told("LIST-TERMINATION-HANDLING B", "", NULL, "OUTPUT FILE: " NL NL NL "LIST-FILES HELLO" NL);
+    told("NEXT-TERMINATION-COMMAND LIST-FILES TEST", NULL, NULL, NL);
+    told("LIST-TERMINATION-HANDLING B", "", NULL, "OUTPUT FILE: " NL NL NL "LIST-FILES HELLO" NL "LIST-FILES TEST" NL);
+    told("ENABLE-TERMINATION-HANDLING,B,,,", NULL, NULL,
+         NL "USER-BREAK TERMINATION ENABLED" NL NL "FATAL-ERROR TERMINATION ENABLED" NL NL);
+    check(mon_session()->bg_term == 3u, "ENABLE ,B,,,: user break and fatal error on");
+    mon_session()->bg_term = 0;
+    told("ENABLE-TERMINATION-HANDLING B,,", NULL, NULL,
+         NL "USER-BREAK TERMINATION ENABLED" NL NL "FATAL-ERROR TERMINATION ENABLED" NL NL);
+    mon_session()->bg_term = 0;
+    told("ENABLE-TERMINATION-HANDLING B,,U", NULL, NULL, NL "USER-BREAK TERMINATION ENABLED" NL NL);
+    check(mon_session()->bg_term == 1u, "ENABLE B,,U: user break on");
+    mon_session()->bg_term = 0;
+    told("ENABLE-TERMINATION-HANDLING B,,F", NULL, NULL, NL "FATAL-ERROR TERMINATION ENABLED" NL NL);
+    check(mon_session()->bg_term == 2u, "ENABLE B,,F: fatal error on");
+    stops("DISABLE-TERMINATION-HANDLING B,", NULL);
+    told("DEFINE-TERMINATION-HANDLING,B,UE-INSTALL-C ?/CONT", NULL, NULL, NL);
+    told("LIST-TERMINATION-HANDLING B", "", NULL, "OUTPUT FILE: " NL NL NL "UE-INSTALL-C ?/CONT" NL);
+    told("DEFINE-TERMINATION-HANDLING RT,", NULL, NULL, NL);
+    told("DEFINE-TERMINATION-HANDLING RT,HELLO", NULL, NULL, NL "ILLEGAL PARAMETER" NL NL);
+    told("LIST-TERMINATION-HANDLING RT", "", NULL, "OUTPUT FILE: " NL NL NL "NO TERMINATION DEFINED!" NL NL);
+    sys->term_count = 0;
+    mon_session()->bg_term = 0;
+}
+
 int main(void)
 {
     setup();
@@ -3913,6 +3955,7 @@ int main(void)
     binary_short_block();
     binary_program();
     object_blocks();
+    termination();
     mon_file_table_set_console(NULL);
     (void)nftw(s_root, rm_entry, 16, FTW_DEPTH | FTW_PHYS);
     printf("command_line: %d failed\n", s_failed);

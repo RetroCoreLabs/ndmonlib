@@ -10826,6 +10826,25 @@ static void test_nd100_206B_background(void) {
         check(!ctx.halt_requested && c.skip == 0 && c.a == 0174 && c.d == 022 && c.t == 033 && c.x == 044,
               "MB8B: ND-100 206B from a background program: P+1, A 174B, D T X as loaded");
     }
+    /* After DEFINE-TERMINATION-HANDLING,B,LIST-FILES HELLO (nd-lang command file TRM2,
+     * docs/measurements/termination-handling-lane2-2026-12-20.md): A 0 for every Flag but 0, which is 174B;
+     * EnDisFlag 1 sets the Flag's bits of FLBGTERM, 0 clears them */
+    static const uint16_t after_a[] = {0, 0, 0174, 0174, 0, 0, 0};
+    static const uint16_t after_bits[] = {1, 3, 3, 3, 2, 0, 3};
+    mon_system()->term_count = 1;
+    ses->bg_term = 0;
+    for (size_t k = 0; k < sizeof cases / sizeof cases[0]; k++) {
+        m50_mem[0100] = 0102; m50_mem[0101] = 0103; m50_mem[0102] = cases[k][0]; m50_mem[0103] = cases[k][1];
+        memset(&c, 0, sizeof c); c.read_word = m50_read; c.write_word = m50_write; c.skip = -1;
+        c.a = 0100; c.d = 022; c.t = 033; c.x = 044;
+        memset(&ctx, 0, sizeof ctx); ctx.mon_number = 0206;
+        (void)mon_nd100_dispatch(&ctx, &c);
+        check(!ctx.halt_requested && c.skip == 0 && c.a == after_a[k] && c.d == 022 && c.t == 033 && c.x == 044 &&
+                  ses->bg_term == after_bits[k],
+              "TRM2: ND-100 206B with a termination defined: P+1, A as measured, the flags set and cleared");
+    }
+    mon_system()->term_count = 0;
+    ses->bg_term = 0;
     ses->rt_program = old_rt;
 }
 

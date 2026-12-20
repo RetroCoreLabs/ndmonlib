@@ -597,9 +597,14 @@ static int release_directory_from_program(const char* params, char* why, size_t 
  *   - not SYSTEM: R or RT, and BACKGROUND of terminal 9999, YOU ARE NOT AUTHORIZED TO DO THIS (the manual's
  *     rule 1: only SYSTEM for terminals other than the own);
  *   - SYSTEM: RT,1 NO TERMINATION DEFINED!, BACKGROUND,9999 NO BACKGROUND PROGRAM DEFINED! (no empty line before).
- * The third parameter (U or F) was never asked. DEFINE-TERMINATION-HANDLING is not built here, so no
- * termination is ever defined: when it is built, these answers must look at what it defined. Other forms (other
- * abbreviations, a terminal in use by another user, a number that is not decimal) stop by name. */
+ * The third parameter (U or F) was never asked. With nothing defined, ENABLE-TERMINATION-HANDLING,B,,, (the UE
+ * installer's line) printed NO TERMINATION DEFINED! as B,, does (nd-lang command file TRM2,
+ * docs/measurements/termination-handling-lane2-2026-12-20.md). After DEFINE-TERMINATION-HANDLING,B,LIST-FILES HELLO,
+ * ENABLE of the own terminal (TRM2), each line with an empty line before it and after the last:
+ *   - ,B,,, and B,, : USER-BREAK TERMINATION ENABLED, FATAL-ERROR TERMINATION ENABLED;
+ *   - B,,U: USER-BREAK TERMINATION ENABLED; B,,F: FATAL-ERROR TERMINATION ENABLED.
+ * Other forms (other abbreviations, a terminal in use by another user, a number that is not decimal, DISABLE or
+ * RT with a termination defined, another third parameter) stop by name. */
 static bool decimal(const char* s, long* value);
 
 static int termination_kind(const char* t) {
@@ -622,22 +627,47 @@ static int termination_before_ask(const Fields* f, const char* text, char* why, 
     return MON_COMMAND_ASK;
 }
 
-static int run_termination_handling(const Fields* f, const char* text, char* why, size_t why_max) {
+/* The bits of FLBGTERM the third parameter of ENABLE-TERMINATION-HANDLING names: empty both, U user break, F fatal
+ * error; 0 for anything else (not measured). */
+static unsigned termination_bits(const char* t) {
+    if (t[0] == '\0') return 3u;
+    if (strcasecmp(t, "U") == 0) return 1u;
+    if (strcasecmp(t, "F") == 0) return 2u;
+    return 0u;
+}
+
+static int termination_handling(const Fields* f, const char* text, bool enable, char* why, size_t why_max) {
     const bool system = strcmp(mon_session()->user, "SYSTEM") == 0;
     const char* t = field(f, 1);
     long n = 0;
     const int done = termination_before_ask(f, text, why, why_max);
     if (done != MON_COMMAND_ASK) return done;
     const int k = termination_kind(field(f, 0));
-    if (f->n > 2) return no(why, why_max, "TERMINATION-HANDLING with a third parameter: not measured");
+    const unsigned bits = termination_bits(field(f, 2));
+    if (f->n > 4 || (f->n == 4 && field(f, 3)[0] != '\0'))
+        return no(why, why_max, "TERMINATION-HANDLING with more than three parameters: not measured");
+    if (f->n > 2 && bits == 0u)
+        return no(why, why_max, "TERMINATION-HANDLING with a third parameter other than U or F: not measured");
     const bool own = t[0] == '\0' || (decimal(t, &n) && n == (long)mon_session()->terminal_no);
     if (t[0] != '\0' && !decimal(t, &n))
         return no(why, why_max, "TERMINATION-HANDLING with a terminal number that is not decimal: not measured");
+    if (f->n > 2 && !own) return no(why, why_max, "TERMINATION-HANDLING with a third parameter: not measured");
     if (!system && (k == 2 || !own)) return refuse_framed(MON_ERR_NOT_AUTHORIZED);
-    if (own) {
+    if (own && mon_system()->term_count == 0u) {
         mon_command_put_text("\r\n\r\nNO TERMINATION DEFINED!\r\n\r\n");
         return MON_COMMAND_DONE;
     }
+    if (own) {
+        if (!enable) return no(why, why_max, "DISABLE-TERMINATION-HANDLING with a termination defined: not measured");
+        if (k != 1) return no(why, why_max, "ENABLE-TERMINATION-HANDLING RT with a termination defined: not measured");
+        mon_session()->bg_term = (uint16_t)(mon_session()->bg_term | bits);
+        if (bits & 1u) mon_command_put_text("\r\nUSER-BREAK TERMINATION ENABLED\r\n");
+        if (bits & 2u) mon_command_put_text("\r\nFATAL-ERROR TERMINATION ENABLED\r\n");
+        mon_command_put_text("\r\n");
+        return MON_COMMAND_DONE;
+    }
+    if (mon_system()->term_count != 0u)
+        return no(why, why_max, "TERMINATION-HANDLING of another terminal with a termination defined: not measured");
     if (k == 1) {
         for (MonSession* o = mon_system()->sessions; o; o = o->next)
             if ((long)o->terminal_no == n) return no(why, why_max, "TERMINATION-HANDLING by SYSTEM of another user's terminal: not measured");
@@ -647,6 +677,124 @@ static int run_termination_handling(const Fields* f, const char* text, char* why
         return MON_COMMAND_DONE;
     }
     return no(why, why_max, "TERMINATION-HANDLING RT by SYSTEM of another terminal: not measured");
+}
+
+static int run_enable_termination(const Fields* f, const char* text, char* why, size_t why_max) {
+    return termination_handling(f, text, true, why, why_max);
+}
+
+static int run_disable_termination(const Fields* f, const char* text, char* why, size_t why_max) {
+    return termination_handling(f, text, false, why, why_max);
+}
+
+/* DEFINE-TERMINATION-HANDLING <RT or background>,<RT name or command string> (S3CP DEFTE 076206B) and
+ * NEXT-TERMINATION-COMMAND <command string> (NTERM 076175B), as SYSTEM at the @ prompt on lane 2 (nd-lang command
+ * files TRM1 and TRM2, docs/measurements/termination-handling-lane2-2026-12-20.md). The command string is the rest
+ * of the line, spaces and all (LIST-FILES HELLO, UE-INSTALL-C ?/CONT):
+ *   - no parameter: RT OR BACKGROUND? ; an answer that is not RT or background printed an empty line;
+ *   - XYZ,LIST-FILES HELLO: an empty line, nothing defined;
+ *   - B, with nothing defined: an empty line, nothing defined; RT, the same;
+ *   - B,<command> or ,B,<command>: an empty line; LIST-TERMINATION-HANDLING then listed the command alone;
+ *   - NEXT-TERMINATION-COMMAND <command>: an empty line; the listing then held both lines, in order;
+ *   - RT,HELLO (no RT program of that name): ILLEGAL PARAMETER.
+ * Stopped by name, not measured: B alone with no comma, B, with a termination defined, RT with the name of an RT
+ * program, NEXT-TERMINATION-COMMAND with nothing defined or with no command, more lines or longer ones than kept. */
+static int define_termination(const char* text, char* why, size_t why_max) {
+    char kind[FIELD_MAX];
+    size_t k = 0;
+    const char* p = text;
+    MonSystem* const sys = mon_system();
+    while (*p == ' ') p++;
+    while (*p && *p != ',' && *p != ' ' && k + 1u < sizeof kind) kind[k++] = *p++;
+    kind[k] = '\0';
+    if (*p && *p != ',' && *p != ' ') return no(why, why_max, "DEFINE-TERMINATION-HANDLING with a first parameter this long");
+    const int t = termination_kind(kind);
+    if (t < 0) return no(why, why_max, "DEFINE-TERMINATION-HANDLING with this abbreviation of RT or BACKGROUND: not measured");
+    if (t == 0) {
+        mon_command_put_text("\r\n");
+        return MON_COMMAND_DONE;
+    }
+    if (*p == '\0') return no(why, why_max, "DEFINE-TERMINATION-HANDLING with no comma after RT or BACKGROUND: not measured");
+    p++; /* the one separator */
+    if (t == 2) {
+        if (*p == '\0') {
+            mon_command_put_text("\r\n");
+            return MON_COMMAND_DONE;
+        }
+        if (mon_rt_find(p) != NULL || mon_rt_table_find(p) != NULL)
+            return no(why, why_max, "DEFINE-TERMINATION-HANDLING RT with an RT program: not measured");
+        return refuse_framed(MON_ERR_ILLEGAL_PARAMETER);
+    }
+    if (*p == '\0') {
+        if (sys->term_count != 0u)
+            return no(why, why_max, "DEFINE-TERMINATION-HANDLING B, with a termination defined: not measured");
+        mon_command_put_text("\r\n");
+        return MON_COMMAND_DONE;
+    }
+    if (strlen(p) >= sizeof sys->term_commands[0])
+        return no(why, why_max, "DEFINE-TERMINATION-HANDLING with a command this long: not measured");
+    snprintf(sys->term_commands[0], sizeof sys->term_commands[0], "%s", p);
+    sys->term_count = 1u;
+    mon_command_put_text("\r\n");
+    return MON_COMMAND_DONE;
+}
+
+static int run_define_termination(const Fields* f, const char* text, char* why, size_t why_max) {
+    (void)f;
+    const char* p = text ? text : "";
+    while (*p == ' ') p++;
+    if (*p == '\0') {
+        snprintf(why, why_max, "RT OR BACKGROUND? ");
+        return MON_COMMAND_ASK;
+    }
+    return define_termination(p, why, why_max);
+}
+
+static int run_next_termination(const Fields* f, const char* text, char* why, size_t why_max) {
+    (void)f;
+    MonSystem* const sys = mon_system();
+    const char* p = text ? text : "";
+    while (*p == ' ') p++;
+    if (*p == '\0') return no(why, why_max, "NEXT-TERMINATION-COMMAND with no command: not measured");
+    if (sys->term_count == 0u) return no(why, why_max, "NEXT-TERMINATION-COMMAND with nothing defined: not measured");
+    if (sys->term_count >= MON_TERM_COMMANDS_MAX || strlen(p) >= sizeof sys->term_commands[0])
+        return no(why, why_max, "NEXT-TERMINATION-COMMAND: more termination commands, or longer ones, than kept here");
+    snprintf(sys->term_commands[sys->term_count], sizeof sys->term_commands[0], "%s", p);
+    sys->term_count++;
+    mon_command_put_text("\r\n");
+    return MON_COMMAND_DONE;
+}
+
+/* LIST-TERMINATION-HANDLING <RT or background>,<output file> at the @ prompt as SYSTEM (nd-lang command files TRM1 and
+ * TRM2, docs/measurements/termination-handling-lane2-2026-12-20.md): B or RT alone asks OUTPUT FILE: ; an empty
+ * answer lists on the terminal: an empty line, then NO TERMINATION DEFINED! and an empty line, or each background
+ * termination command on a line of its own (RT: NO TERMINATION DEFINED!, as no RT termination is kept here). Not
+ * measured, so stopped by name: no parameter, another output file, another user. */
+static int list_termination_before_ask(const Fields* f, const char* text, char* why, size_t why_max) {
+    (void)text;
+    if (f->n < 1) return no(why, why_max, "LIST-TERMINATION-HANDLING with no parameter: not measured");
+    return MON_COMMAND_ASK;
+}
+
+static int run_list_termination(const Fields* f, const char* text, char* why, size_t why_max) {
+    (void)text;
+    const MonSystem* const sys = mon_system();
+    const int k = termination_kind(field(f, 0));
+    if (strcmp(mon_session()->user, "SYSTEM") != 0)
+        return no(why, why_max, "LIST-TERMINATION-HANDLING by another user than SYSTEM: not measured");
+    if (k <= 0) return no(why, why_max, "LIST-TERMINATION-HANDLING other than RT or BACKGROUND: not measured");
+    if (f->n > 2 || field(f, 1)[0] != '\0')
+        return no(why, why_max, "LIST-TERMINATION-HANDLING at the prompt to an output file: not measured");
+    if (k == 2 || sys->term_count == 0u) {
+        mon_command_put_text("\r\n\r\nNO TERMINATION DEFINED!\r\n\r\n");
+        return MON_COMMAND_DONE;
+    }
+    mon_command_put_text("\r\n\r\n");
+    for (size_t i = 0; i < sys->term_count; i++) {
+        mon_command_put_text(sys->term_commands[i]);
+        mon_command_put_text("\r\n");
+    }
+    return MON_COMMAND_DONE;
 }
 
 /* ENABLE-TERMINATION-HANDLING through 70B from an ND-100 program (DISABLE was not measured there). Lane 2, SYSTEM, a background
@@ -673,6 +821,8 @@ static int termination_from_program(const char* params, char* why, size_t why_ma
     if (*p != '\0') return no(why, why_max, "TERMINATION-HANDLING through 70B with more than three parameters");
     if (termination_kind(f[0]) != 1 || f[1][0] != '\0' || (f[2][0] != '\0' && strcmp(f[2], "U") != 0))
         return no(why, why_max, "TERMINATION-HANDLING through 70B other than B,,U: not measured");
+    if (mon_system()->term_count != 0u)
+        return no(why, why_max, "ENABLE-TERMINATION-HANDLING through 70B with a termination defined: not measured");
     mon_command_put_text("\r\n\r\nNO TERMINATION DEFINED!\r\n");
     return MON_COMMAND_DONE;
 }
@@ -686,7 +836,7 @@ static int termination_from_program(const char* params, char* why, size_t why_ma
  *   - B with a file ("MSLT1:DATA" new, MSLT1:DATA and (SYSTEM)TEMP-FILE-36D:TEMP there): nothing printed, the file
  *     then held those 29 bytes with even parity;
  *   - B with (SYSTEM)NOSUCH:DATA: CR LF NO SUCH FILE NAME CR LF.
- * DEFINE-TERMINATION-HANDLING is not built here, so no termination is ever defined (as at the prompt, above). Not
+ * All with no termination defined; with one defined (DEFINE-TERMINATION-HANDLING, above) it stops by name. Not
  * measured, so stopped by name: another user than SYSTEM, R or another abbreviation, a terminal number, other than
  * two parameters. */
 static int list_termination_from_program(const char* params, char* why, size_t why_max) {
@@ -697,6 +847,8 @@ static int list_termination_from_program(const char* params, char* why, size_t w
     const char* p = params ? params : "";
     if (strcmp(mon_session()->user, "SYSTEM") != 0)
         return no(why, why_max, "LIST-TERMINATION-HANDLING through 70B by another user than SYSTEM: not measured");
+    if (mon_system()->term_count != 0u)
+        return no(why, why_max, "LIST-TERMINATION-HANDLING through 70B with a termination defined: not measured");
     if (*p != ',')
         return no(why, why_max, "LIST-TERMINATION-HANDLING through 70B with no comma after the name: not measured");
     p++;
@@ -4199,9 +4351,9 @@ static const Row rows[] = {
     {"GOTO-USER", PROMPT, NULL, run_goto_user, {"NUMBER (OCT): "}, false, false, NULL, JOB_NOT_MEASURED, false},
     {"LOAD-BINARY", PROMPT, NULL, run_load_binary, {"FILE NAME: "}, false, false, NULL, JOB_NOT_MEASURED, false},
     {"PLACE-BINARY", PROMPT, NULL, run_place_binary, {"FILE NAME: "}, false, false, NULL, JOB_NOT_MEASURED, false},
-    {"ENABLE-TERMINATION-HANDLING", PROMPT | MON_DOOR_70B_ND100, termination_from_program, run_termination_handling, {"RT OR BACKGROUND? ", "TERMINAL NUMBER: "},
+    {"ENABLE-TERMINATION-HANDLING", PROMPT | MON_DOOR_70B_ND100, termination_from_program, run_enable_termination, {"RT OR BACKGROUND? ", "TERMINAL NUMBER: "},
      false, false, termination_before_ask, JOB_NOT_MEASURED, false},
-    {"DISABLE-TERMINATION-HANDLING", PROMPT, NULL, run_termination_handling, {"RT OR BACKGROUND? ", "TERMINAL NUMBER: "},
+    {"DISABLE-TERMINATION-HANDLING", PROMPT, NULL, run_disable_termination, {"RT OR BACKGROUND? ", "TERMINAL NUMBER: "},
      false, false, termination_before_ask, JOB_NOT_MEASURED, false},
     {"SET-LOCAL-MODE", PROMPT | MON_DOOR_70B_ND100, set_local_mode_from_program, run_set_local_mode, {NULL}, false,
      false, NULL, JOB_NOT_MEASURED, false},
@@ -4269,7 +4421,12 @@ static const Row rows[] = {
     {"PRLS", MON_DOOR_70B_ND100, prls_from_program, NULL, {NULL}, false, false, NULL, JOB_NOT_MEASURED, false},
     {"TERMINAL-STATUS", MON_DOOR_70B_ND100, terminal_status_from_program, NULL, {NULL}, false, false, NULL,
      JOB_NOT_MEASURED, false},
-    {"LIST-TERMINATION-HANDLING", MON_DOOR_70B_ND100, list_termination_from_program, NULL, {NULL}, false, false, NULL,
+    {"DEFINE-TERMINATION-HANDLING", PROMPT, NULL, run_define_termination, {NULL}, false, true, NULL, JOB_NOT_MEASURED,
+     false},
+    {"NEXT-TERMINATION-COMMAND", PROMPT, NULL, run_next_termination, {NULL}, false, true, NULL, JOB_NOT_MEASURED,
+     false},
+    {"LIST-TERMINATION-HANDLING", PROMPT | MON_DOOR_70B_ND100, list_termination_from_program, run_list_termination,
+     {"RT OR BACKGROUND? ", "OUTPUT FILE: "}, false, false, list_termination_before_ask,
      JOB_NOT_MEASURED, false},
     {"LIST-DIRECTORIES-ENTERED", MON_DOOR_70B_ND100, list_dirs_from_program, NULL, {NULL}, false, false, NULL,
      JOB_NOT_MEASURED, false},

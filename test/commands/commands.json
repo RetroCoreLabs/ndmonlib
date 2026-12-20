@@ -8872,7 +8872,7 @@
     "listed": true,
     "mark": "SYSTEM"
    },
-   "enabled": false,
+   "enabled": true,
    "help_file": null,
    "manual": {
     "page": 81,
@@ -8941,7 +8941,7 @@
     "listed": true,
     "mark": "-"
    },
-   "enabled": false,
+   "enabled": true,
    "help_file": null,
    "manual": {
     "page": 187,
@@ -9323,7 +9323,7 @@
     "listed": true,
     "mark": "SYSTEM"
    },
-   "enabled": false,
+   "enabled": true,
    "help_file": null,
    "manual": {
     "page": 204,

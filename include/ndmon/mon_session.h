@@ -506,6 +506,11 @@ typedef struct MonSession {
     size_t           command_count;
     unsigned         commands_lost;
 
+    /* FLBGTERM, the background termination handling of this terminal: bit 0 user break, bit 1 fatal error. Set by
+     * ENABLE-TERMINATION-HANDLING B and by MON 206B (EnDisFlag 1 sets the Flag's bits, 0 clears them); kept after
+     * the program ends (lane 2, nd-lang command file TRM2). Nothing runs the termination commands yet (BUGS.md). */
+    uint16_t bg_term;
+
     /* The question a command at the @ prompt has open (mon_command_line.h), or NULL */
     struct MonCommandPending* pending_command;
     /* The RT LOADER running in this session (mon_rt_loader.h); NULL: none */
@@ -576,6 +581,11 @@ typedef struct MonTad {
 
 /* MonSystem.initial_friend_access after a start: READ */
 #define MON_INITIAL_FRIEND_ACCESS_DEFAULT 0x01u
+
+/** At most this many background termination commands (MonSystem.term_commands); not measured. */
+#define MON_TERM_COMMANDS_MAX 8
+/** The longest background termination command kept, with its NUL; not measured. */
+#define MON_TERM_COMMAND_LEN 120
 
 typedef struct MonSystem {
     /* Configuration */
@@ -723,6 +733,13 @@ typedef struct MonSystem {
     size_t     initial_count;
     uint16_t   error_device;
     bool       error_device_set;
+
+    /* The background termination commands: DEFINE-TERMINATION-HANDLING B,<command> makes the first one,
+     * NEXT-TERMINATION-COMMAND adds one (manual ND-60.128.5 page 81: one global set, as INITIAL-COMMAND).
+     * term_count 0: none defined (TRMDEF 0, so MON 206B from a background program gives 174B). How many lines
+     * SINTRAN keeps and how long one may be were not measured: more stops by name. */
+    char       term_commands[MON_TERM_COMMANDS_MAX][MON_TERM_COMMAND_LEN];
+    size_t     term_count;
 
     /* 205B DEBUG: the debugger slots, NPL DBGPROGS (L07 DBGPR 114064B, indexed 1..MXSDB): the RT
      * description each slot was given to by function 0 (RTREF), NULL for a free slot; [0] is slot 1.

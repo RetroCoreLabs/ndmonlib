@@ -16,8 +16,8 @@
  * ND-100 (measured on lane 2, nd-lang probe MB8B, SYSTEM on terminal 1, a background program,
  * docs/measurements/monb8-2026-12-14.md section 2): A the parameter list (entry 0 EnDisFlag, entry 1 Flag);
  * every case (EnDisFlag 1 with Flag 1, 2, 0, 3; EnDisFlag 0 with Flag 0, 1, 2) came back at P+1 with A 174B,
- * D T X as loaded, nothing printed: TRMDEF was 0. ndmonlib has nothing that sets TRMDEF, so a background
- * program always gets 174B. The entry is mon_nd100_206B, generated from 206B_TerminationHandling.yaml.
+ * D T X as loaded, nothing printed: TRMDEF was 0. Here TRMDEF is MonSystem.term_count (DEFINE-
+ * TERMINATION-HANDLING B sets it). The entry is mon_nd100_206B, generated from 206B_TerminationHandling.yaml.
  * From an RT program (lane 2, probe MB8B started with RT by SYSTEM, nd-lang commands MB9A,
  * docs/measurements/monb9-2026-12-14.md section 1), as the NPL says: Flag above 0 gives 174B; Flag 0 with
  * EnDisFlag 0 clears FLRTTERM and gives A 0; Flag 0 with EnDisFlag 1 gives 174B, as RTTERM was 0 (where RTTERM
@@ -41,6 +41,8 @@
 #include "mon_calling_gen.h"
 #include "mon_rt.h"
 #include "mon_session.h"
+
+#include <stdio.h>
 
 MonResult mon_206B_TerminationHandling(MonContext* ctx) {
     /* As measured (G206A, G206C): the normal return with 1013B in W1, the parameters not written; the
@@ -68,7 +70,27 @@ MonResult mon_work_206B_TerminationHandling(MonContext* ctx, MonArgs_206B* a) {
         return MON_ERROR;
     }
     /* A background program: Flag 0 is ILLPA (NPL), and any other Flag is ILLPA while TRMDEF is 0 (MB8B, every
-     * case 174B) */
-    mon_set_error(ctx, MON_ERR_ILLEGAL_PARAMETER); /* 174B */
-    return MON_ERROR;
+     * case 174B). With a termination defined (DEFINE-TERMINATION-HANDLING,B,LIST-FILES HELLO first: nd-lang command
+     * file TRM2, docs/measurements/termination-handling-lane2-2026-12-20.md) the seven cases of MB8B gave A 0 but
+     * for Flag 0 (174B): EnDisFlag 1 with Flag 1, 2 and 3, EnDisFlag 0 with Flag 1 and 2. That FLBGTERM held the
+     * bits is read from what followed: after the last case (EnDisFlag 1, Flag 3) ESCAPE in a program ran the
+     * termination commands. EnDisFlag 0 with Flag 3, and a Flag above 3, were not measured. */
+    if (mon_system()->term_count == 0u || a->Flag == 0u) {
+        mon_set_error(ctx, MON_ERR_ILLEGAL_PARAMETER); /* 174B */
+        return MON_ERROR;
+    }
+    if (a->Flag > 3u || (a->EnDisFlag == 0u && a->Flag == 3u)) {
+        static char why[96];
+        snprintf(why, sizeof why, "206B TerminationHandling with EnDisFlag %u and Flag %u: not measured",
+                 (unsigned)a->EnDisFlag, (unsigned)a->Flag);
+        mon_request_halt(ctx, why);
+        return MON_ERROR;
+    }
+    MonSession* const s = mon_session();
+    if (a->EnDisFlag != 0u) {
+        s->bg_term = (uint16_t)(s->bg_term | a->Flag);
+    } else {
+        s->bg_term = (uint16_t)(s->bg_term & ~a->Flag);
+    }
+    return MON_SUCCESS;
 }

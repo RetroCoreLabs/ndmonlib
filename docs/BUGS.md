@@ -8,6 +8,19 @@ VSX/500 L on the nd100x emulator with its ND-5000 (both emulators, no real ND ha
 written up in nd-lang `docs/measurements/moncalls-lane2-2026-11-30.md` and
 `docs/measurements/moncalls-lane2-break-2026-11-30.md`.
 
+## M172 - Background termination commands are kept but never run (open, 2026-12-20)
+
+DEFINE-TERMINATION-HANDLING B, NEXT-TERMINATION-COMMAND, ENABLE-TERMINATION-HANDLING B and MON 206B keep the
+commands and set the user-break and fatal-error flags (MonSystem.term_commands, MonSession.bg_term). Nothing
+runs the commands yet. On lane 2 (nd-lang command file TRM2, docs/measurements/termination-handling-lane2-2026-12-20.md),
+with LIST-FILES HELLO and LIST-FILES TEST defined and the user-break flag on, ESCAPE in a waiting program printed
+CR LF and `USER BREAK AT       1B`, then with no CR LF the first command ran (its `OUTPUT FILE: ` question came
+straight after the B), then the second one. Neither command line was printed. After that, the next program's
+ESCAPE ran them again, but 206B had set both flags again in between, so whether a run turns the flag off is not
+known. Also not measured: a fatal error (the F flag); when the commands run in a MODE job (the UE installer
+defines `UE-INSTALL-C ?/CONT`, sintranx S119); DISABLE-TERMINATION-HANDLING with commands defined (it stops by name).
+To fix: the host's program-end path must feed the commands to the @ command processor when the flag is on.
+
 ## M171 - The time queue: what SINTRAN does when a due program cannot be started, the tie order, ABSET, and the MON form of the time calls (open, 2026-12-19)
 
 The time queue is built (`src/support/mon_timeq.c`, owner decision 2026-12-19; nd-lang
