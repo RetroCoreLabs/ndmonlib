@@ -21,6 +21,8 @@ Built: mon_mode_end and mon_end_program_user_break make them wait, mon_mode_term
 and mon_mode_shell_next gives them after the last job (the nd100x shell). Open:
 - sintranx runs its MODE jobs with its own loop and does not call mon_mode_termination_next yet, so there nothing
   runs them (sintranx S119);
+- the nd100x shell asks for them only while a MODE job runs (nd100x_ndmon_job_running), so after a user break with
+  no job it does not run them; nd100x_ndmon_job_running must also say true while mon_mode_termination_waiting;
 - not measured, so stopped by name: a job's end with only one flag on; also whether running them turns a flag
   off, a fatal error (the F flag), DISABLE-TERMINATION-HANDLING answered U or F (B, asks
   `USER-BREAK OR FATAL-ERROR? `, and a wrong answer gives ILLEGAL PARAMETER: TRM3), the 70B forms with commands
