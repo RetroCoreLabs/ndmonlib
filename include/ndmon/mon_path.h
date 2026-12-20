@@ -197,7 +197,7 @@ int mon_check_sintran_name(const char* spec, SintranFileName* out, char* why, si
  * in that directory (nd-lang docs/entered-directories-2026-12-18.md section 4.1). */
 int mon_check_sintran_name_dir(const char* spec, SintranFileName* out, char* why, size_t why_max);
 
-/* The directory and user of a name checked by mon_check_sintran_name_dir, found as SINTRAN III finds
+/** The directory and user of a name checked by mon_check_sintran_name_dir, found as SINTRAN III finds
  * them: the one name lookup every command uses (COPY-FILE, and every command that looks an existing
  * file up through the file table). Lane 2, SYSTEM, COPY-FILE (nd-lang
  * docs/measurements/short-names-lane2-2026-12-19.md): a directory is an entered one, whole or short
