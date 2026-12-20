@@ -13692,7 +13692,7 @@
    },
    "state": "in progress",
    "handler_file": "src/handlers/mon_206B_TerminationHandling.c",
-   "stop_sites": 0,
+   "stop_sites": 1,
    "forms": {
     "nd100": {
      "has_form": true,
@@ -13766,7 +13766,7 @@
    ],
    "variant_summary": null,
    "validated_problems": [],
-   "complexity": 5
+   "complexity": 6
   },
   {
    "octal": "207B",
