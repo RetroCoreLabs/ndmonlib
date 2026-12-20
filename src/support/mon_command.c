@@ -105,6 +105,40 @@ int mon_command_create_file(const char* params, char* why, size_t why_max) {
         say("ILLEGAL CHARACTER IN PARAMETER");
         return MON_COMMAND_DONE;
     }
+    /* A (user) prefix, as the UE installer gives it: "CREATE-FILE (SYSTEM)UE-CH-LAMU-C00:PROG,0" (lane B, new-planc
+     * docs/measurements/create-file-user-prefix-70b-lane2-2026-12-20.md). As that user: the file in the user's own
+     * folder, nothing printed. As another user (LANE2 naming SYSTEM): NOT DIRECTORY ACCESS, no file. A user that is
+     * not there, or one with no pages reserved, was not measured through 70B and stops by name. */
+    if (*p == '(')
+    {
+        char user[32];
+        size_t u = 0;
+        p++;
+        while (*p && *p != ')')
+        {
+            if (u + 1 >= sizeof user)
+                return not_measured(why, why_max, "CREATE-FILE with a user name this long");
+            user[u++] = *p++;
+        }
+        user[u] = '\0';
+        if (*p != ')' || u == 0)
+            return not_measured(why, why_max, "CREATE-FILE with an unclosed or empty (user)");
+        p++;
+        const char *me = mon_config_get_current_user();
+        if (!me || !me[0])
+            return not_measured(why, why_max, "CREATE-FILE (user): no logged-in user is set");
+        if (!mon_config_get_user_index(user, NULL, NULL))
+            return not_measured(why, why_max,
+                                "CREATE-FILE (user) of a user that is not there (not measured)");
+        if (strcasecmp(user, me) != 0)
+        {
+            if (mon_config_user_has_no_pages(user))
+                return not_measured(why, why_max,
+                                    "CREATE-FILE (user) of a user with no pages (not measured)");
+            say("NOT DIRECTORY ACCESS");
+            return MON_COMMAND_DONE;
+        }
+    }
     /* A-Z and 0-9 (MC41); '-' after the first character too (nd-lang tests/moncall M70:
      * CREATE-FILE M70-A:DATA,0 made the file, SINTRAN III VSX/500 L, ND-500 and ND-100) */
     while (is_upper_or_digit(*p) || (n > 0 && *p == '-')) {

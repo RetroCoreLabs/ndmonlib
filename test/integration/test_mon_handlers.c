@@ -7521,6 +7521,32 @@ static void test_callcommand_70B_create_file_M10(void) {
           "70B CREATE-FILE M70-A:DATA,0: made (a - in the name, M22)");
     unlink(path);
 
+    /* The UE installer's form, a (user) prefix: "CREATE-FILE (SYSTEM)UE-CH-LAMU-C00:PROG,0" (lane B, new-planc
+     * docs/measurements/create-file-user-prefix-70b-lane2-2026-12-20.md): as the user named, the file made with
+     * 0 pages and nothing printed; again, FILE ALREADY EXISTS; as another user, NOT DIRECTORY ACCESS and no file.
+     * 70B came back to P+1 in every case. */
+    host_path_of(path, sizeof(path), "UE-CH-LAMU-C00.PROG"); unlink(path);
+    write_user_list("{ \"users\": [\n"
+                    "  { \"name\": \"TESTUSER\", \"directory_index\": 0, \"user_index\": 11,\n"
+                    "    \"ndfs.pages_reserved\": 10, \"ndfs.pages_used\": 0 },\n"
+                    "  { \"name\": \"OTHER\", \"directory_index\": 0, \"user_index\": 12,\n"
+                    "    \"ndfs.pages_reserved\": 10, \"ndfs.pages_used\": 0 }\n"
+                    "] }\n");
+    check(call_70B(&ctx, "CREATE-FILE (TESTUSER)UE-CH-LAMU-C00:PROG,0'") == MON_SUCCESS && !ctx.error_flag &&
+              !ctx.halt_requested && access(path, F_OK) == 0 && out_len == 0,
+          "70B CREATE-FILE (own user)UE-CH-LAMU-C00:PROG,0: made, nothing printed (lane B case 1)");
+    check(call_70B(&ctx, "CREATE-FILE (TESTUSER)UE-CH-LAMU-C00:PROG,0'") == MON_SUCCESS && !ctx.error_flag &&
+              strcmp(out_text, "\r\nFILE ALREADY EXISTS\r\n") == 0,
+          "70B CREATE-FILE (own user)... again: FILE ALREADY EXISTS (lane B case 2)");
+    unlink(path);
+    check(call_70B(&ctx, "CREATE-FILE (OTHER)UE-CH-LAMU-C00:PROG,0'") == MON_SUCCESS && !ctx.error_flag &&
+              !ctx.halt_requested && strcmp(out_text, "\r\nNOT DIRECTORY ACCESS\r\n") == 0,
+          "70B CREATE-FILE (another user)...: NOT DIRECTORY ACCESS, no file (lane B case 3)");
+    {
+        char p[1024];
+        snprintf(p, sizeof p, "%s/%s", root, MON_CONFIG_USER_FILE);
+        unlink(p);
+    }
     host_path_of(path, sizeof(path), "M42A.DATA"); unlink(path);
     check(call_70B(&ctx, "CREATE-FILE \"M42A:DATA\",0'") == MON_SUCCESS && !ctx.error_flag &&
           strcmp(out_text, "\r\nILLEGAL CHARACTER IN PARAMETER\r\n") == 0 && access(path, F_OK) != 0,
