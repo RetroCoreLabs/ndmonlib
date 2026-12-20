@@ -17,6 +17,7 @@
 #include "ndmon/mon_file_table.h"
 #include "ndmon/mon_path.h"
 #include "ndmon/mon_config.h"
+#include "ndmon/mon_file_rights.h"
 #include "ndmon/mon_log.h"
 #include "ndmon/mon_errors.h"
 #include "ndmon/mon_error_text.h"
@@ -91,6 +92,38 @@ static const char* names_in_capitals(const char* in, char* out, size_t max) {
 
 #define CAPS_MAX 256u /* longest parameter text taken in capitals; longer is not measured */
 
+/* CREATE-FILE (owner)NAME by another user (me). Which right SINTRAN III wants for a new file in another user's
+ * directory was not measured: lane 2 gave LANE2 NOT DIRECTORY ACCESS for (SYSTEM) (new-planc
+ * create-file-user-prefix-70b-lane2-2026-12-20.md, case 3), but that page does not record SYSTEM's friends or its
+ * default file access. The rights a user has in another's directory are the owner's friend list and default
+ * file access (USERS.JSON "ndfs.friends", "ndfs.default_file_access"; mon_config.h, mon_file_rights.h). So: a
+ * caller on the owner's friend list stops by name, as does an owner whose default public tier gives D (directory
+ * access); only a caller with neither is refused, the case taken to be lane 2's (NOT VALIDATED: SYSTEM's friend
+ * list on lane 2 is being measured by lane B). MON_COMMAND_DONE: refuse; else the stop. */
+static int create_in_other_directory(const char *owner, const char *me, char *why, size_t why_max)
+{
+    MonFriendSlot slots[MON_FRIEND_SLOTS];
+    char fwhy[160];
+    unsigned word = MON_RIGHTS_SYSTEM_DEFAULT;
+    if (mon_config_read_friend_slots(owner, slots, fwhy, sizeof fwhy) != 0)
+        return not_measured(why, why_max,
+                            "CREATE-FILE (user): the owner's friend list cannot be read");
+    for (int i = 0; i < MON_FRIEND_SLOTS; i++)
+    {
+        if (slots[i].used && strcasecmp(slots[i].name, me) == 0)
+            return not_measured(why, why_max,
+                                "CREATE-FILE (user) by a friend of that user (not measured)");
+    }
+    if (mon_config_get_default_file_access(owner, &word) < 0)
+        return not_measured(why, why_max,
+                            "CREATE-FILE (user): the owner's default file access cannot be read");
+    if ((word >> 10) & MON_RIGHT_D)
+        return not_measured(
+            why, why_max,
+            "CREATE-FILE (user) where the owner's public tier gives D (not measured)");
+    return MON_COMMAND_DONE;
+}
+
 int mon_command_create_file(const char* params, char* why, size_t why_max) {
     char caps[CAPS_MAX];
     params = names_in_capitals(params, caps, sizeof caps);
@@ -107,8 +140,9 @@ int mon_command_create_file(const char* params, char* why, size_t why_max) {
     }
     /* A (user) prefix, as the UE installer gives it: "CREATE-FILE (SYSTEM)UE-CH-LAMU-C00:PROG,0" (lane B, new-planc
      * docs/measurements/create-file-user-prefix-70b-lane2-2026-12-20.md). As that user: the file in the user's own
-     * folder, nothing printed. As another user (LANE2 naming SYSTEM): NOT DIRECTORY ACCESS, no file. A user that is
-     * not there, or one with no pages reserved, was not measured through 70B and stops by name. */
+     * folder, nothing printed. As another user it depends on that user's rights in the owner's directory
+     * (create_in_other_directory). A user that is not there, or one with no pages reserved, was not measured through
+     * 70B and stops by name. */
     if (*p == '(')
     {
         char user[32];
@@ -132,9 +166,9 @@ int mon_command_create_file(const char* params, char* why, size_t why_max) {
                                 "CREATE-FILE (user) of a user that is not there (not measured)");
         if (strcasecmp(user, me) != 0)
         {
-            if (mon_config_user_has_no_pages(user))
-                return not_measured(why, why_max,
-                                    "CREATE-FILE (user) of a user with no pages (not measured)");
+            int refused = create_in_other_directory(user, me, why, why_max);
+            if (refused != MON_COMMAND_DONE)
+                return refused;
             say("NOT DIRECTORY ACCESS");
             return MON_COMMAND_DONE;
         }

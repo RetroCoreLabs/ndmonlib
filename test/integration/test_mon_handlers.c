@@ -7542,6 +7542,22 @@ static void test_callcommand_70B_create_file_M10(void) {
     check(call_70B(&ctx, "CREATE-FILE (OTHER)UE-CH-LAMU-C00:PROG,0'") == MON_SUCCESS && !ctx.error_flag &&
               !ctx.halt_requested && strcmp(out_text, "\r\nNOT DIRECTORY ACCESS\r\n") == 0,
           "70B CREATE-FILE (another user)...: NOT DIRECTORY ACCESS, no file (lane B case 3)");
+    /* Another user's directory depends on the caller's rights there, not on "another user": a friend of the
+     * owner, or an owner whose default public tier gives D, was not measured and stops by name. */
+    write_user_list("{ \"users\": [\n"
+                    "  { \"name\": \"TESTUSER\", \"directory_index\": 0, \"user_index\": 11,\n"
+                    "    \"ndfs.pages_reserved\": 10, \"ndfs.pages_used\": 0 },\n"
+                    "  { \"name\": \"OTHER\", \"directory_index\": 0, \"user_index\": 12,\n"
+                    "    \"ndfs.pages_reserved\": 10, \"ndfs.pages_used\": 0, \"ndfs.friends\": \"TESTUSER=RWACD\" },\n"
+                    "  { \"name\": \"OPEN\", \"directory_index\": 0, \"user_index\": 13,\n"
+                    "    \"ndfs.pages_reserved\": 10, \"ndfs.pages_used\": 0, \"ndfs.default_file_access\": 31999 }\n"
+                    "] }\n");
+    check(call_70B(&ctx, "CREATE-FILE (OTHER)UE-CH-LAMU-C00:PROG,0'") == MON_ERROR && ctx.halt_requested &&
+              out_len == 0,
+          "70B CREATE-FILE (user) by a friend of that user: not measured, stops by name");
+    check(call_70B(&ctx, "CREATE-FILE (OPEN)UE-CH-LAMU-C00:PROG,0'") == MON_ERROR && ctx.halt_requested &&
+              out_len == 0,
+          "70B CREATE-FILE (user) whose default public tier gives D: not measured, stops by name");
     {
         char p[1024];
         snprintf(p, sizeof p, "%s/%s", root, MON_CONFIG_USER_FILE);
