@@ -444,6 +444,26 @@ void mon_last_error_user_break(void);
  * (030060B for "00"). */
 void mon_last_error_runtime_error(uint16_t number_text, uint16_t at);
 void mon_last_error_end_tail_written(void); /* see MonLastError.end_tail_written */
+
+/**
+ * @brief Leave the report SINTRAN III writes on the error device after the program's run-time error.
+ *
+ * Lane 2 printed it after the command loop's @ (nd-lang docs/measurements/p2-3-to-p2-7-lane2-2026-12-20.md,
+ * P2-4): the host takes it with mon_error_report_take once its @ is written. A second report before the
+ * host took the first replaces it.
+ *
+ * @param text the whole report, CR LF included; longer than the session's buffer is cut.
+ */
+void mon_error_report_set(const char *text);
+
+/**
+ * @brief Take the report the last program left for the error device (mon_error_report_set), and clear it.
+ *
+ * @param out where the report is copied, NUL-terminated (may be NULL when max is 0)
+ * @param max the size of out
+ * @return the report's length, 0 when there is none
+ */
+size_t mon_error_report_take(char *out, size_t max);
 /* 134B ExitRTProgram ended the program: the last error stays as it was. */
 void mon_last_error_program_end_kept(void);
 /* The program was ended by SINTRAN III's ERROR 24 (PRIVILEGED or ILLEGAL INSTRUCTION); at is the

@@ -122,6 +122,29 @@ void mon_last_error_program_start(void) {
     if (e->program_running) e->unknown = true;   /* the one before ended in a way not measured */
     e->program_running = true;
     e->end_tail_written = false;
+    mon_session()->error_report[0] = '\0'; /* a report the host did not take is not carried on */
+}
+
+void mon_error_report_set(const char *text)
+{
+    MonSession *s = mon_session();
+    snprintf(s->error_report, sizeof s->error_report, "%s", text ? text : "");
+}
+
+size_t mon_error_report_take(char *out, size_t max)
+{
+    MonSession *s = mon_session();
+    const size_t n = strlen(s->error_report);
+    if (n == 0u)
+    {
+        if (out && max > 0u)
+            out[0] = '\0';
+        return 0u;
+    }
+    if (out && max > 0u)
+        snprintf(out, max, "%s", s->error_report);
+    s->error_report[0] = '\0';
+    return n;
 }
 
 void mon_last_error_program_exit(void) {

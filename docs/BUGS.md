@@ -8,6 +8,24 @@ VSX/500 L on the nd100x emulator with its ND-5000 (both emulators, no real ND ha
 written up in nd-lang `docs/measurements/moncalls-lane2-2026-11-30.md` and
 `docs/measurements/moncalls-lane2-break-2026-11-30.md`.
 
+## M173 - 65B ErrorMessage: the error device's report, built for an ND-100 program on terminal 1; the rest not measured (open, 2026-12-20)
+
+Measured on lane 2 (new-planc `docs/measurements/p2-3-to-p2-7-lane2-2026-12-20.md`, P2-4, and lane B probes QERB,
+QERC, QERD for 46B, 366B, 260B): after the program's text and the command loop's `@`, the error device gets CR LF,
+`ERROR   * 15B:35B * <date> * BAKnn.<return address>B` and three lines indented 10: `SINTRAN III Runtime System`,
+`File-system error`, and the error's text from SINTRAN's error descriptor file (SYSTEM)ER-S3WD-DESC-D:EDAT, not
+the terminal's text (366B: `Program is active`, the terminal says `TERMINAL IS ACTIVE`). An empty text gives the
+code in octal (10066B). Built: mon_65B_ErrorMessage.c leaves the block for the host (mon_error_report_take) to
+print after its `@`; the texts are the descriptor file's (read from archive floppy 250305M05-XX-03D).
+
+Open, each stops by name:
+- an error device other than 1, and a program on another terminal than 1 (where its block goes);
+- an RT program, a batch job (BCH01 was named on the page, no block measured here);
+- a code with no entry in the descriptor file (1, 2, 6, 7, 10B-21B), a code above 377B that has a text;
+- whether `ERROR` is padded to a fixed width (FATAL and INFO were seen in other blocks);
+- 65B from an ND-500 program writes no block: none was measured.
+- The hosts (sintranx, nd100x) do not print the block yet.
+
 ## M172 - Background termination commands: sintranx does not run them yet, and the cases not measured (open, 2026-12-20)
 
 DEFINE-TERMINATION-HANDLING B, NEXT-TERMINATION-COMMAND, ENABLE-TERMINATION-HANDLING B and MON 206B keep the

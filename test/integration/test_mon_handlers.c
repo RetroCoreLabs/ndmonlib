@@ -4931,8 +4931,6 @@ static void test_nd100_50B(void) {
                 {0127252, "\r\n\r\n", "ND-100 65B A 127252B: an empty text, then the program ends (MONRE)"},
                 {0106160, "\r\n\r\n", "ND-100 65B A 106160B: an empty text, then the program ends (MPAN)"},
                 {010066, "\r\n\r\n", "ND-100 65B A 10066B: an empty text, then the program ends (MB6C)"},
-                {01000, "\r\nND-500(0) error:      ND-500(0) open file table is full\r\n",
-                 "ND-100 65B A 1000B: the ND-500 text 64B printed (MONRG), then the program ends"},
             };
             for (size_t k = 0; k < sizeof g / sizeof g[0]; k++) {
                 memset(&c, 0, sizeof c); c.read_word = m50_read; c.write_word = m50_write; c.skip = -1;
@@ -4945,6 +4943,78 @@ static void test_nd100_50B(void) {
                 check(r == MON_SUCCESS && ctx.program_ended && ctx.halt_requested && strcmp(out_text, g[k].out) == 0,
                       g[k].what);
             }
+        }
+
+        /* The error device's report after 65B from an ND-100 background program (nd-lang
+         * docs/measurements/p2-3-to-p2-7-lane2-2026-12-20.md, P2-4, ACC-S-32-203900A and CPU-TYPE on lane 2,
+         * terminal 1, error device 1): CR LF, "ERROR   * 15B:35B * <date> * BAKnn.<return address>B", then
+         * "SINTRAN III Runtime System", "File-system error" and the text, each indented 10, each ending CR LF.
+         * The host prints it after its @ (mon_error_report_take). An empty text gives the code in octal
+         * (10066B, nd-lang 65b-lane2-2026-12-17.md). */
+        {
+            static const struct { uint16_t a; uint16_t ret; const char *tail; const char *what; } g[] = {
+                {056, 066154, ".66154B\r\n          SINTRAN III Runtime System\r\n          File-system error\r\n"
+                              "          No such file name\r\n", "65B A 56B: the report, BAKnn.66154B (ACC-S-32)"},
+                {0123, 0215, ".215B\r\n          SINTRAN III Runtime System\r\n          File-system error\r\n"
+                             "          Not open for sequential write\r\n", "65B A 123B: the report, BAKnn.215B (CPU-TYPE)"},
+                {046, 010, ".10B\r\n          SINTRAN III Runtime System\r\n          File-system error\r\n"
+                           "          No such user name\r\n", "65B A 46B: the report (lane B probe QERB)"},
+                {0366, 010, ".10B\r\n          SINTRAN III Runtime System\r\n          File-system error\r\n"
+                            "          Program is active\r\n", "65B A 366B: the report's own words (QERC)"},
+                {0260, 010, ".10B\r\n          SINTRAN III Runtime System\r\n          File-system error\r\n"
+                            "          File access reentrant segments are not loaded\r\n",
+                 "65B A 260B: the report's own words (QERD)"},
+                {010066, 0100, ".100B\r\n          SINTRAN III Runtime System\r\n          File-system error\r\n"
+                               "          10066B\r\n", "65B A 10066B: the report gives the code in octal (65b-lane2)"},
+            };
+            for (size_t k = 0; k < sizeof g / sizeof g[0]; k++) {
+                char report[512];
+                char head[48];
+                memset(&c, 0, sizeof c); c.read_word = m50_read; c.write_word = m50_write; c.skip = -1;
+                c.a = g[k].a; c.d = 2; c.t = 3; c.x = 4;
+                memset(&ctx, 0, sizeof ctx); ctx.mon_number = 065; ctx.return_address = g[k].ret;
+                out_len = 0; out_text[0] = '\0';
+                (void)mon_error_report_take(report, sizeof report);
+                mon_file_table_set_console(&capture_console);
+                const MonResult r = mon_nd100_dispatch(&ctx, &c);
+                mon_file_table_set_console(NULL);
+                const size_t n = mon_error_report_take(report, sizeof report);
+                snprintf(head, sizeof head, "\r\nERROR   * 15B:35B * ");
+                const size_t tl = strlen(g[k].tail);
+                char bak[16];
+                snprintf(bak, sizeof bak, " * BAK%02u", (unsigned)mon_session()->background_no);
+                /* "\r\nERROR   * 15B:35B * " then "yyyy-mm-dd hh:mm:ss", " * BAKnn", the tail */
+                const bool shape = n == strlen(head) + 19u + strlen(bak) + tl && strncmp(report, head, strlen(head)) == 0 &&
+                                   report[strlen(head) + 4] == '-' && report[strlen(head) + 7] == '-' &&
+                                   report[strlen(head) + 10] == ' ' && report[strlen(head) + 13] == ':' &&
+                                   strncmp(report + strlen(head) + 19u, bak, strlen(bak)) == 0 &&
+                                   strcmp(report + n - tl, g[k].tail) == 0;
+                check(r == MON_SUCCESS && ctx.program_ended && shape, g[k].what);
+                check(mon_error_report_take(report, sizeof report) == 0u, "the report is taken once");
+            }
+            /* not measured: the report's text for a code above 377B that has a text (1000B: MONRG measured the
+             * text through 64B, not the error device's report); stopped by name first */
+            {
+                memset(&c, 0, sizeof c); c.read_word = m50_read; c.write_word = m50_write; c.skip = -1;
+                c.a = 01000; memset(&ctx, 0, sizeof ctx); ctx.mon_number = 065; ctx.return_address = 0100;
+                out_len = 0; out_text[0] = '\0';
+                mon_file_table_set_console(&capture_console);
+                const MonResult r1 = mon_nd100_dispatch(&ctx, &c);
+                mon_file_table_set_console(NULL);
+                check(r1 == MON_ERROR && ctx.halt_requested && !ctx.program_ended && out_text[0] == '\0',
+                      "65B A 1000B: the report's text is not measured, stops by name");
+            }
+            /* not measured, stopped by name before anything is printed: an error device other than 1 */
+            memset(&c, 0, sizeof c); c.read_word = m50_read; c.write_word = m50_write; c.skip = -1;
+            c.a = 056; memset(&ctx, 0, sizeof ctx); ctx.mon_number = 065; ctx.return_address = 0100;
+            out_len = 0; out_text[0] = '\0';
+            mon_error_device_set(37u);
+            mon_file_table_set_console(&capture_console);
+            const MonResult r = mon_nd100_dispatch(&ctx, &c);
+            mon_file_table_set_console(NULL);
+            mon_error_device_set(1u);
+            check(r == MON_ERROR && ctx.halt_requested && !ctx.program_ended && out_text[0] == '\0',
+                  "65B with error device 37: the report there is not measured, stops by name");
         }
 
         /* 64B A 41102B from an ND-100 program (nd-lang probe MPAL on lane 2, the code ID-SERVICE-B03 gives;
