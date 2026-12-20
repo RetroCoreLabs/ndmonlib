@@ -27,7 +27,7 @@ Open, each stops by name:
 - 65B from an ND-500 program writes no block: none was measured.
 - The hosts (sintranx, nd100x) do not print the block yet.
 
-## M172 - Background termination commands: sintranx does not run them yet, and the cases not measured (open, 2026-12-20)
+## M172 - Background termination commands: the cases not measured (open, 2026-12-20)
 
 DEFINE-TERMINATION-HANDLING B, NEXT-TERMINATION-COMMAND, ENABLE-TERMINATION-HANDLING B and MON 206B keep the
 commands and the user-break and fatal-error flags (MonSystem.term_commands, MonSession.bg_term). Measured on lane 2
@@ -37,11 +37,9 @@ commands and the user-break and fatal-error flags (MonSystem.term_commands, MonS
 - ESCAPE with the user-break flag on ran them straight after `USER BREAK AT nB`, with no CR LF;
 - a normal end (MON 0) of a later program ran nothing.
 Built: mon_mode_end and mon_end_program_user_break make them wait, mon_mode_termination_next gives them one by one,
-and mon_mode_shell_next gives them after the last job (the nd100x shell). Open:
-- sintranx runs its MODE jobs with its own loop and does not call mon_mode_termination_next yet, so there nothing
-  runs them (sintranx S119);
-- the nd100x shell asks for them only while a MODE job runs (nd100x_ndmon_job_running), so after a user break with
-  no job it does not run them; nd100x_ndmon_job_running must also say true while mon_mode_termination_waiting;
+and mon_mode_shell_next gives them after the last job. sintranx runs them after a job and after a user break
+(sintranx 24502fe); the nd100x shell takes them as job lines also after a user break with no job (nd100x 4295c33).
+Open:
 - not measured, so stopped by name: a job's end with only one flag on; also whether running them turns a flag
   off, a fatal error (the F flag), DISABLE-TERMINATION-HANDLING answered U or F (B, asks
   `USER-BREAK OR FATAL-ERROR? `, and a wrong answer gives ILLEGAL PARAMETER: TRM3), the 70B forms with commands
