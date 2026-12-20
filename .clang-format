@@ -1,0 +1,21 @@
+# House C standard (c-coding-standard skill, reference/tooling.md section 2): 4-space Allman, 100 columns.
+# The same as sintranx src/.clang-format. InsertNewlineAtEOF and LineEnding are left out: clang-format 14
+# (the WSL one) stops on them as unknown keys. Existing code is not reformatted: only changed lines are
+# checked, with git clang-format --diff.
+BasedOnStyle: LLVM
+IndentWidth: 4
+TabWidth: 4
+UseTab: Never
+ColumnLimit: 100
+BreakBeforeBraces: Allman
+IndentCaseLabels: false
+PointerAlignment: Right
+AllowShortFunctionsOnASingleLine: None
+AllowShortIfStatementsOnASingleLine: Never
+AllowShortLoopsOnASingleLine: false
+AlignConsecutiveMacros: true
+AlignTrailingComments: true
+SortIncludes: Never
+ReflowComments: false
+IndentPPDirectives: None
+MaxEmptyLinesToKeep: 2
