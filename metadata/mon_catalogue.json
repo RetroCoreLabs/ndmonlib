@@ -52,7 +52,7 @@
    {
     "octal": "70B",
     "name": "CallCommand",
-    "score": 54
+    "score": 55
    },
    {
     "octal": "1B",
@@ -6219,6 +6219,10 @@
        "evidence": "nd-lang tools/image/nd100-probes/MUE1.MAC and lane2-commands/MUE1T.cmds, SINTRAN III VSX/500 L on nd100x (lane 2, fpp 48), as SYSTEM, 2026-12-21 (nd-lang docs/measurements/ue-installer-commands-lane2-2026-12-21.md sections 1 and 2, cases 04 06 07)"
       },
       {
+       "what": "SET-DEFAULT-FILE-ACCESS <public>,<friend>,<own> through 70B (the UE installer gives ,N,RWAD,, and ,,RWACD,,; typed at @ the same), as SYSTEM: ,R,RW,, printed nothing, P+1 with A D T X as loaded, then USER-STATISTICS gave PUBLIC READ, FRIEND READ, WRITE. Typed: an empty field leaves its tier, N none, a fourth field not looked at, X or NOSUCHU CR LF ILLEGAL CHARACTER IN PARAMETER CR LF; no parameters asks PUBLIC ACCESS (R,W,A,C,D IN COMBINATIONS OR N):. The word lasted over a log-out and a cold boot (lane B). SDFIA (006-S3FS 157247B) reads all three fields before it writes. Built (ndmonlib, 2026-12-21) into the user's ndfs.default_file_access. Stops by name: no parameters, more than four fields, N among other letters",
+       "evidence": "nd-lang tools/image/nd100-probes/SDFA.MAC and lane2-commands/SDF.cmds, SINTRAN III VSX/500 L on nd100x (lane 2, fpp 48), 2026-12-21 (nd-lang docs/measurements/test-system-layout-2026-12-13.md round 42; ue-installer-commands-lane2-2026-12-21.md sections 5.4 and 5.5)"
+      },
+      {
        "what": "D T X loaded 1 2 3, A the text, in this order: CREATE-FILE QQV1:TEMP,0 and QQV12:TEMP,0 printed nothing, P+1; DELETE-USER-FILES QQV1,N (DELETE-USERS-FILES, shortened) printed FILE 99 : (PACK-ONE:SYSTEM)QQV1:TEMP;1 and took the N as its answer (the file kept), then printed FILE 100 : (PACK-ONE:SYSTEM)QQV12:TEMP;1? and waited for the terminal (a typed Y deleted it; with nothing typed ESCAPE gave USER BREAK); DELETE-USER-FILES QQV1,N again printed FILE 99 : (PACK-ONE:SYSTEM)QQV1:TEMP;1, P+1; DELETE-USER-FILES QQVX,N (no file starting QQVX) printed nothing, P+1; each with A D T X as loaded (MPBV). For SYSTEM the check of each file is compulsory (manual rule 2). Built: no file matching, SYSTEM only; files matching (the question on the terminal) and other users stop by name",
        "evidence": "nd-lang tools/image/nd100-probes/MPBV.MAC, SINTRAN III VSX/500 L on nd100x (lane 2), as SYSTEM, the first program of the log-in, 2026-12-14 (nd-lang docs/measurements/lane-b-round9-2026-12-14.md section 3); INSTALL-UNIQ gives the command"
       },
@@ -6568,11 +6572,16 @@
      "date": "2026-12-21",
      "what": null,
      "by": null
+    },
+    {
+     "date": "2026-12-21",
+     "what": null,
+     "by": null
     }
    ],
    "variant_summary": null,
    "validated_problems": [],
-   "complexity": 54
+   "complexity": 55
   },
   {
    "octal": "71B",
