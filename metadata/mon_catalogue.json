@@ -15253,6 +15253,10 @@
       {
        "what": "Run by LANE2 and by SYSTEM alike (the program on its own user): (UTILITY)NOSUCH:DATA 056B, (UTILITY)R7A:DATA there 070B (the file kept), (SYSTEM)NOSUCH:DATA 056B, all at P+1, D T loaded. RENAME-FILE at the @ prompt gave the same for both users: NO SUCH FILE NAME for (UTILITY)NOSUCH:DATA and (SYSTEM)NOSUCH:DATA, NOT DIRECTORY ACCESS for (UTILITY)R7A:DATA. Neither the user nor the way in decides between 056B and 070B: the file is looked up first, for every user.",
        "evidence": "nd-lang tools/image/nd100-probes/MBC1.MAC with tools/image/lane2-commands/MBC1.cmds, SINTRAN III VSX/500 L on nd100x (lane 2), nd-lang docs/measurements/monb12-2026-12-14.md section 1"
+      },
+      {
+       "what": "As SYSTEM, a file not there of a user with no pages: after CREATE-USER ND-OPERATIONS (USER-STATISTICS: 0 PAGES USED OUT OF 0 PAGES), SSY-SERVER-A05 run by SYSTEM printed SPRINT server error:  73  (octal) as its first line (NO SPACE IN DEFAULT DIRECTORIES), and RENAME-FILE (ND-OPERATIONS)SSY-SYSF-A04:DATA,X:DATA at the @ prompt printed NO SPACE IN DEFAULT DIRECTORIES. Before CREATE-USER the same RENAME-FILE printed NO SUCH USER NAME IN MAIN DIRECTORY. Where SINTRAN raises 073B for a user with no pages is not carved.",
+       "evidence": "nd-lang tools/image/lane2-commands/R232.cmds, SINTRAN III VSX/500 L on nd100x (lane 2, fpp 48), nd-lang docs/measurements/test-system-layout-2026-12-13.md round 40"
       }
      ],
      "note": null
@@ -15313,11 +15317,16 @@
      "date": "2026-12-14",
      "what": null,
      "by": null
+    },
+    {
+     "date": "2026-12-21",
+     "what": null,
+     "by": null
     }
    ],
    "variant_summary": null,
    "validated_problems": [],
-   "complexity": 11
+   "complexity": 12
   },
   {
    "octal": "233B",
