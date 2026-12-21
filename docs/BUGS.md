@@ -345,9 +345,15 @@ than SYSTEM, a user, directory, version or quotes in the name.
 TERMINAL-STATUS through 70B (INSTALL-FH-C01, probe MPEB, same page section 2): built for the own row (mode COMMAND,
 the 70B line as last command, MonSession.last_command) with under a minute of CPU time and of time logged on, and
 for the header alone (a known terminal nobody uses). Still stopped by name:
-- another logged-in terminal or batch process in the list: its mode (USER, COMMAND, HOLD, RTWT) and last command are
-  not kept; the @ prompt does not set last_command yet;
-- a minute or more: how S3CP 114704B rounds CPU minutes and OUT OF was not carved;
+- another terminal running a program, or whose last line answered a question: its mode and last command;
+- a batch process running a job (lane 2 showed 670 as HOLD with (SYSTEM)ND-500-MON-J): its mode and last command;
+- a minute or more of CPU time, and for a terminal of time logged on. S3CP divides both with RDIV (truncates) by the
+  word 9TIM2 (004122B, its value not read), OUT OF from TIMON (144115B, whose writer is in no segment carve).
+An idle batch process's row is built (2026-12-21, nd-lang test-system-layout-2026-12-13.md round 35): TERMS tests the
+process's INLOG word; set (a process the initial commands start, the host says so with
+mon_initial_commands_set_running): OUT OF = whole minutes since its start, two blanks, an empty last command (TSB4,
+round 29); not set (a typed BATCH): OUT OF 0 and the row ends (TSB5 to TSB8). Both are kept over ABORT-BATCH and a
+typed BATCH (TSB2). NOT READ: which SINTRAN code sets INLOG and TIMON for the boot's batch process.
 - an interval (periodic output until ESCAPE).
 
 APPEND-SPOOLING-FILE LINE-PRINTER through 70B (probe MPED, same page section 4): the queue listing after it was

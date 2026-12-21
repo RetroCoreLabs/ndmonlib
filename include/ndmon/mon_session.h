@@ -742,6 +742,13 @@ typedef struct MonSystem {
      * process has its own session on the session list (WHO-IS-ON); 5 processes as on lane 2. */
     MonSession batch[5];
     bool       batch_running[5];
+    /* Each process's INLOG word (L07 145461B, the datafield word TERMINAL-STATUS tests) as not 0, and its TIMON
+     * (144115B, the time OUT OF counts from), as mon_batch_start sets them: only for a process the initial
+     * commands start; kept over ABORT-BATCH and a typed BATCH (lane 2 TSB2, TSB4, TSB5). */
+    bool            batch_inlog[5];
+    struct timespec batch_timon[5];
+    /* True while the host carries out the initial commands (mon_initial_commands_set_running). */
+    bool       initial_running;
     char       initial_commands[32][120];
     size_t     initial_count;
     uint16_t   error_device;

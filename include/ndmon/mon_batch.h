@@ -85,6 +85,32 @@ int mon_batch_job_end(unsigned n, char* why, size_t why_max);
 /* The initial commands, in the order given (INITIAL-COMMAND / the host's start-up list). The host
  * sets the list before the system starts; 0 or -1 and *why when the list is full or a line too long. */
 void mon_initial_commands_clear(void);
+
+/**
+ * @brief Tell ndmonlib that the host is carrying out the initial commands (true) or has finished (false).
+ *
+ * A BATCH among them starts a process whose TERMINAL-STATUS row shows OUT OF, as the boot's does on lane 2
+ * (nd-lang test-system-layout-2026-12-13.md rounds 29 to 35, TSB4); a typed BATCH's does not (TSB5 to TSB8).
+ * @param on true from the first initial command to the last.
+ */
+void mon_initial_commands_set_running(bool on);
+
+struct MonSession;
+/**
+ * @brief The batch process a session stands for.
+ * @param s a session from the session list.
+ * @return 1..MON_BATCH_MAX when s is a running batch process's record or its bound session, else 0.
+ */
+unsigned mon_batch_of_session(const struct MonSession *s);
+
+/**
+ * @brief OUT OF of batch process n as TERMINAL-STATUS prints it (TERMS 115147B-115161B, L07 S3CP): the
+ * process's INLOG word tested; when it is not 0, the whole minutes since its TIMON (RDIV truncates).
+ * @param n the process, 1..MON_BATCH_MAX.
+ * @param minutes out: the minutes, 0 on a pinned clock; set only when 1 is returned.
+ * @return 1: INLOG not 0, *minutes set; 0: INLOG 0 (the row ends after OUT OF 0).
+ */
+int mon_batch_out_of(unsigned n, uint32_t *minutes);
 int mon_initial_commands_add(const char* line, char* why, size_t why_max);
 size_t mon_initial_commands_count(void);
 const char* mon_initial_commands_at(size_t i);

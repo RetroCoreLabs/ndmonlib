@@ -21,6 +21,7 @@
 #include "ndmon/mon_calling_gen.h"
 #include "ndmon/mon_clock.h"
 #include "ndmon/mon_host_files.h"
+#include "ndmon/mon_batch.h"
 #include "ndmon/mon_host_services.h"
 
 #include <ftw.h>
@@ -1216,6 +1217,55 @@ static void test_capitals(void) {
                 other.program.loaded = false;
                 mon_session_end(&other);
                 mon_session_remove(&other);
+            }
+            /* A batch process's row (nd-lang docs/measurements/test-system-layout-2026-12-13.md rounds 29 to 35; the
+             * L07 carve, NDInsight command-processor/TERMINAL-STATUS-ROW.md). TERMS tests the process's INLOG word:
+             * 0 prints 0 for OUT OF and ends the row; not 0 prints OUT OF = whole minutes since TIMON, two blanks
+             * and the last command. A process the boot's initial commands started has INLOG set, even when its job
+             * file is missing (TSB4: "    670 SYSTEM           COMMAND      0     1  "); one started by a typed
+             * BATCH has not (TSB5 to TSB8: "    672 SYSTEM           COMMAND      0     0"); ABORT-BATCH and a
+             * typed BATCH keep the word and the count (TSB2). */
+            {
+                MonSystem *sys = mon_system();
+                const bool pinned = sys->clock_pinned;
+                char bwhy[200];
+                sys->clock_pinned = false;
+                (void)snprintf(me->last_command, sizeof me->last_command, "%s", "TERM-STAT,,,,");
+                mon_initial_commands_set_running(true);
+                check(mon_batch_start(bwhy, sizeof bwhy) == 1u,
+                      "the initial commands start batch process 1");
+                mon_initial_commands_set_running(false);
+                check(mon_batch_start(bwhy, sizeof bwhy) == 2u,
+                      "a typed BATCH starts batch process 2");
+                expect_text(ts, ",,,,", MON_COMMAND_DONE,
+                            "\r\n LOG.NO  USER            MODE    CPU-MIN OUT OF  LAST COMMAND\r\n"
+                            "      1 SYSTEM           COMMAND      0     0  TERM-STAT,,,,\r\n"
+                            "    670 SYSTEM           COMMAND      0     0  \r\n"
+                            "    672 SYSTEM           COMMAND      0     0\r\n",
+                            "TSB4, TSB5: process 1 from the initial commands has the blanks, a "
+                            "typed BATCH's not");
+                sys->batch_timon[0].tv_sec -= 125; /* TIMON 125 s back: 2 whole minutes */
+                expect_text(ts, " 670,,,", MON_COMMAND_DONE,
+                            "\r\n LOG.NO  USER            MODE    CPU-MIN OUT OF  LAST COMMAND\r\n"
+                            "    670 SYSTEM           COMMAND      0     2  \r\n",
+                            "round 29: OUT OF counts whole minutes since TIMON");
+                check(mon_batch_abort(1u) == 0 && mon_batch_start(bwhy, sizeof bwhy) == 1u,
+                      "ABORT-BATCH 1, then a typed BATCH starts process 1 again");
+                expect_text(
+                    ts, " 670,,,", MON_COMMAND_DONE,
+                    "\r\n LOG.NO  USER            MODE    CPU-MIN OUT OF  LAST COMMAND\r\n"
+                    "    670 SYSTEM           COMMAND      0     2  \r\n",
+                    "TSB2: after ABORT-BATCH and BATCH the process keeps its INLOG and its count");
+                sys->clock_pinned = true;
+                expect_text(ts, " 670,,,", MON_COMMAND_DONE,
+                            "\r\n LOG.NO  USER            MODE    CPU-MIN OUT OF  LAST COMMAND\r\n"
+                            "    670 SYSTEM           COMMAND      0     0  \r\n",
+                            "a pinned clock: OUT OF 0, as every time in a pinned run");
+                sys->clock_pinned = false;
+                (void)mon_batch_abort(1u);
+                (void)mon_batch_abort(2u);
+                sys->batch_inlog[0] = false;
+                sys->clock_pinned = pinned;
             }
             me->logged_in = was_in;
             me->terminal_no = was_no;

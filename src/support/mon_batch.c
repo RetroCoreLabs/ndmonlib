@@ -55,7 +55,41 @@ unsigned mon_batch_start(char* why, size_t why_max) {
     s->next = sys->sessions;
     sys->sessions = s;
     sys->batch_running[n - 1u] = true;
+    /* INLOG and TIMON: set for a process the initial commands start (lane 2 TSB4: its row has OUT OF and the two
+     * blanks, its job file missing or not); a typed BATCH leaves them as they are (TSB5 to TSB8: 0; TSB2: after
+     * ABORT-BATCH 1 and BATCH, 670 went on counting). Which SINTRAN code stores them for the boot's process was
+     * not read (S3CP stores INLOG at 102740B before an OPEN; TIMON's writer is in no segment carve). */
+    if (sys->initial_running && !sys->batch_inlog[n - 1u])
+    {
+        sys->batch_inlog[n - 1u] = true;
+        (void)clock_gettime(CLOCK_MONOTONIC, &sys->batch_timon[n - 1u]);
+    }
     return n;
+}
+
+void mon_initial_commands_set_running(bool on)
+{
+    mon_system()->initial_running = on;
+}
+
+int mon_batch_out_of(unsigned n, uint32_t *minutes)
+{
+    MonSystem *sys = mon_system();
+    if (n < 1u || n > MON_BATCH_MAX || minutes == NULL || !sys->batch_inlog[n - 1u])
+        return 0;
+    if (sys->clock_pinned)
+    {
+        *minutes = 0u;
+        return 1;
+    }
+    struct timespec now;
+    (void)clock_gettime(CLOCK_MONOTONIC, &now);
+    const struct timespec *t = &sys->batch_timon[n - 1u];
+    const int64_t secs = (int64_t)(now.tv_sec - t->tv_sec) - (now.tv_nsec < t->tv_nsec ? 1 : 0);
+    *minutes =
+        secs < 0 ? 0u
+                 : (uint32_t)(secs / 60); /* RDIV truncates; one count a minute (lane 2 round 29) */
+    return 1;
 }
 
 bool mon_batch_running(unsigned n) {
@@ -509,4 +543,20 @@ int mon_batch_job_end(unsigned n, char* why, size_t why_max) {
     }
     if (!esc || aborted) drop_text(p);   /* a file ended, or aborted: the next job is the next queue entry */
     return r;
+}
+
+unsigned mon_batch_of_session(const MonSession *s)
+{
+    MonSystem *sys = mon_system();
+    if (s == NULL)
+        return 0u;
+    for (unsigned i = 0; i < MON_BATCH_MAX; i++)
+    {
+        if (!sys->batch_running[i])
+            continue;
+        const BatchProcess *p = proc(i + 1u);
+        if (s == &sys->batch[i] || (p != NULL && p->bound == s))
+            return i + 1u;
+    }
+    return 0u;
 }

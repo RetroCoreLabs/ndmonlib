@@ -4193,6 +4193,12 @@ static int terminal_status_row(const MonSession *s, bool own, char *row, size_t 
 {
     uint64_t units = 0;
     uint32_t on = 0;
+    const unsigned batch = own ? 0u : mon_batch_of_session(s);
+    if (batch != 0u && mon_batch_active(batch, NULL))
+        return no(
+            why, why_max,
+            "TERMINAL-STATUS through 70B with a batch process running a job: its mode and last "
+            "command were not read");
     if (!own && s->program.loaded)
         return no(
             why, why_max,
@@ -4211,6 +4217,28 @@ static int terminal_status_row(const MonSession *s, bool own, char *row, size_t 
                 "TERMINAL-STATUS through 70B: the host gives no instructions-a-second of this "
                 "machine's CPU");
         units += u;
+    }
+    if (batch != 0u)
+    {
+        /* An idle batch process (TERMS, L07 S3CP; NDInsight command-processor/TERMINAL-STATUS-ROW.md): CPU-MIN,
+         * then the process's INLOG word: 0 prints OUT OF 0 and ends the row (115153B-115155B; lane 2 TSB5 to
+         * TSB8, "    672 SYSTEM           COMMAND      0     0"); not 0 prints OUT OF = (now - TIMON) / 9TIM2
+         * (120743B-120751B, 115156B-115161B), two blanks (020040B at 115260B) and the last command, empty for an
+         * idle process (lane 2 TSB4 and round 29, "    670 SYSTEM           COMMAND      0     1  "). CPU-MIN
+         * from a minute on stops as for a terminal: lane 2 measured only 0. */
+        uint32_t minutes = 0;
+        if (units >= 50u * 60u)
+            return no(why, why_max,
+                      "TERMINAL-STATUS through 70B with a batch process of a minute or more of CPU "
+                      "time: not "
+                      "measured");
+        if (mon_batch_out_of(batch, &minutes) == 0)
+            (void)snprintf(row, row_max, "%7u %-16.16s COMMAND%7u%6u\r\n", (unsigned)s->terminal_no,
+                           s->user, 0u, 0u);
+        else
+            (void)snprintf(row, row_max, "%7u %-16.16s COMMAND%7u%6u  \r\n",
+                           (unsigned)s->terminal_no, s->user, 0u, (unsigned)minutes);
+        return 0;
     }
     if (own)
         on = mon_clock_logged_on_seconds();
@@ -4247,13 +4275,8 @@ static int terminal_status_from_program(const char* params, char* why, size_t wh
         if (want < 0 || want > 65535) return no(why, why_max, "TERMINAL-STATUS through 70B: a number this large");
     }
     const MonSystem *sys = mon_system();
-    /* A batch process: lane 2 listed 670 (SYSTEM) once as HOLD with (SYSTEM)ND-500-MON-J and once as COMMAND with
-     * an empty LAST COMMAND (TSTA, TST2); what decides its mode and line was not read, so it stops by name. */
-    for (size_t i = 0; i < sizeof sys->batch_running / sizeof sys->batch_running[0]; i++)
-        if (sys->batch_running[i])
-            return no(why, why_max,
-                      "TERMINAL-STATUS through 70B with a batch process running: its mode and last "
-                      "command were not measured");
+    /* A batch process gets its row from terminal_status_row: idle, from the carve and lane 2; running a job
+     * (lane 2: 670 as HOLD with (SYSTEM)ND-500-MON-J, TSTA), stopped by name there. */
     const MonSession* me = mon_session();
     /* the rows in the order of the terminal numbers (MPEB, TST2): the sessions taken lowest number first; pass 0
      * checks every row (a stop prints nothing), pass 1 prints */
