@@ -152,8 +152,8 @@ calling:
         evidence: "nd-lang docs/measurements/monb7-2026-12-14.md section 3 (the build run of MB7C) and docs/measurements/monb11-2026-12-14.md section 2 (SSY-SERVER-A05 on lane 2, ND-OPERATIONS on the pack with no files)"
       - what: "Run by LANE2 and by SYSTEM alike (the program on its own user): (UTILITY)NOSUCH:DATA 056B, (UTILITY)R7A:DATA there 070B (the file kept), (SYSTEM)NOSUCH:DATA 056B, all at P+1, D T loaded. RENAME-FILE at the @ prompt gave the same for both users: NO SUCH FILE NAME for (UTILITY)NOSUCH:DATA and (SYSTEM)NOSUCH:DATA, NOT DIRECTORY ACCESS for (UTILITY)R7A:DATA. Neither the user nor the way in decides between 056B and 070B: the file is looked up first, for every user."
         evidence: "nd-lang tools/image/nd100-probes/MBC1.MAC with tools/image/lane2-commands/MBC1.cmds, SINTRAN III VSX/500 L on nd100x (lane 2), nd-lang docs/measurements/monb12-2026-12-14.md section 1"
-      - what: "As SYSTEM, a file not there of a user with no pages: after CREATE-USER ND-OPERATIONS (USER-STATISTICS: 0 PAGES USED OUT OF 0 PAGES), SSY-SERVER-A05 run by SYSTEM printed SPRINT server error:  73  (octal) as its first line (NO SPACE IN DEFAULT DIRECTORIES), and RENAME-FILE (ND-OPERATIONS)SSY-SYSF-A04:DATA,X:DATA at the @ prompt printed NO SPACE IN DEFAULT DIRECTORIES. Before CREATE-USER the same RENAME-FILE printed NO SUCH USER NAME IN MAIN DIRECTORY. Where SINTRAN raises 073B for a user with no pages is not carved."
-        evidence: "nd-lang tools/image/lane2-commands/R232.cmds, SINTRAN III VSX/500 L on nd100x (lane 2, fpp 48), nd-lang docs/measurements/test-system-layout-2026-12-13.md round 40"
+      - what: "As SYSTEM, a file not there of a user with no pages: after CREATE-USER ND-OPERATIONS (USER-STATISTICS: 0 PAGES USED OUT OF 0 PAGES), X (ND-OPERATIONS)SSY-SYSF-A04:DATA, A ZZA:DATA, D 22B T 33B: 073B (NO SPACE IN DEFAULT DIRECTORIES) at P+1, D T X as loaded; (UTILITY)NOSUCH:DATA in the same run 056B. RENAME-FILE (ND-OPERATIONS)SSY-SYSF-A04:DATA,X:DATA at the @ prompt printed NO SPACE IN DEFAULT DIRECTORIES; before CREATE-USER it printed NO SUCH USER NAME IN MAIN DIRECTORY. SSY-SERVER-A05 itself does not reach 232B in this state on lane 2: its 220B DirectOpen of (ND-OPERATIONS)SSY-SYSF-A05:DATA gives 073B first (see 220B). Carved: GDEFD (055263B, 006-S3FS), asked through GFILI and SEPOB, gives SAA 73 at 055372B."
+        evidence: "nd-lang tools/image/nd100-probes/MB73.MAC with tools/image/lane2-commands/MB73.cmds, and tools/image/lane2-commands/R232.cmds (run with ND100X_GUEST_MON_TRACE), SINTRAN III VSX/500 L on nd100x (lane 2, fpp 48), nd-lang docs/measurements/test-system-layout-2026-12-13.md round 40"
 changes:
   - date: '2026-12-14'
     field: emulation, calling
@@ -178,5 +178,5 @@ changes:
   - date: '2026-12-21'
     field: calling.nd100.measured, emulation
     old: "073B from the rename routine stopped by name (not measured for 232B)"
-    new: "073B at P+1 for a file not there of a user with no pages, as lane 2 gave it (R232)"
-    why: "SSY-SERVER-A05 stopped at 232B with 073B on sintranx once ND-OPERATIONS had a user entry with 0 pages; nd-lang docs/measurements/test-system-layout-2026-12-13.md round 40"
+    new: "073B at P+1 for a file not there of a user with no pages, as lane 2 gave it (probe MB73)"
+    why: "SSY-SERVER-A05 stopped at 232B with 073B on sintranx once ND-OPERATIONS had a user entry with 0 pages (on lane 2 it never gets there: its 220B answers 073B first); nd-lang docs/measurements/test-system-layout-2026-12-13.md round 40"

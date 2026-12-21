@@ -149,6 +149,8 @@ calling:
         evidence: 'manual ND-860228.2 EN 220B MAC example; NDInsight tools/sintran-segment-carver/versions/L-VSX-500/re/mon-analysis/220B-DirectOpen (DOPEN 103026B BSET ONE SSM, BSET ONE SSK, JMP into the OPEN body 103041B that OPFIL enters too)'
       - what: 'Bytes 0 in the name (the names DS-BSSEG-D04 gives), as SYSTEM: 22 bytes 0 then the apostrophe (type 023400B, T 3), a quote, 18 bytes 0, a quote, the apostrophe (T 2), and 20 bytes 0 then the apostrophe (T 2 and T 3) each gave P+1 with 021B (ILLEGAL CHARACTER IN PARAMETER) in A. A 0 byte after other characters was not measured (ndmonlib BUGS M156)'
         evidence: 'nd-lang tools/image/nd100-probes/MDSB.MAC, run with tools/image/lane2-nd100.sh (SINTRAN III VSX/500 L on nd100x, 2026-12-17); nd-lang docs/measurements/220b-dsbsseg-lane2-2026-12-17.md'
+      - what: 'A file not there of a user with no pages, as SYSTEM: SSY-SERVER-A05 after CREATE-USER ND-OPERATIONS (0 pages used out of 0) gave 220B with X (ND-OPERATIONS)SSY-SYSF-A05:DATA, A DATA, D 6, T 2: 073B (NO SPACE IN DEFAULT DIRECTORIES) at P+1, D T X as loaded, and printed SPRINT server error:  73  (octal). Carved: the lookup (GFILI, SEPOB) asks GDEFD (055263B, 006-S3FS), which gives SAA 73 at 055372B when no entered directory holds the user with pages.'
+        evidence: 'nd-lang tools/image/lane2-commands/R232.cmds run with ND100X_GUEST_MON_TRACE (nd100x guest MON trace), SINTRAN III VSX/500 L on nd100x (lane 2, fpp 48), 2026-12-21; nd-lang docs/measurements/test-system-layout-2026-12-13.md round 40'
     available: true
     params:
       - {name: FileName, loc: reg_addr, regs: [X], kind: text, bytes: 64, zero: terminal, source: {doc: manual, example: mac, note: 'LDX (FILE; X 0 (a name from the terminal) is not measured for 220B and stops by name'}}
@@ -207,3 +209,8 @@ changes:
     old: '(bytes 0 at the start of a name ended it: 057B for an empty name, 056B for one quote)'
     new: 'MDSB: such names give 021B ILLEGAL CHARACTER IN PARAMETER'
     why: 'DS-BSSEG-D04 looped on 220B with these names in the test system (round 16); MON lane 2'
+  - date: '2026-12-21'
+    field: calling.nd100.measured, emulation
+    old: '056B for a file not there, whatever its user'
+    new: '073B for a file not there of a user with no pages (no directory in the name), as lane 2 gave it'
+    why: 'SSY-SERVER-A05 got 056B on sintranx and went on to a 232B that lane 2 never reaches; nd-lang docs/measurements/test-system-layout-2026-12-13.md round 40'

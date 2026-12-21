@@ -9010,10 +9010,10 @@ static void test_nd100_232B(void) {
               c.a == 056 && c.d == 022 && c.t == 033 && c.x == 0100,
           "ND-100 232B a user not SYSTEM renaming SYSTEM's file that is not there: 056B at P+1 (MBC1)");
 
-    /* nd-lang command file R232 on lane 2 at 48 bits (docs/measurements/test-system-layout-2026-12-13.md round 40):
-     * SYSTEM ran SSY-SERVER-A05 after CREATE-USER ND-OPERATIONS (0 pages used out of 0): its first line was
-     * "SPRINT server error:  73  (octal)", and RENAME-FILE (ND-OPERATIONS)SSY-SYSF-A04:DATA,X:DATA at the @ prompt
-     * gave NO SPACE IN DEFAULT DIRECTORIES. A user with no pages and no such file: 073B at P+1. */
+    /* nd-lang probe MB73 on lane 2 at 48 bits (docs/measurements/test-system-layout-2026-12-13.md round 40): SYSTEM,
+     * after CREATE-USER ND-OPERATIONS (0 pages used out of 0), 232B of (ND-OPERATIONS)SSY-SYSF-A04:DATA, not there:
+     * N 000073 000022 000033 and X as loaded; RENAME-FILE of it at the @ prompt gave NO SPACE IN DEFAULT
+     * DIRECTORIES (R232.cmds). A user with no pages and no such file: 073B at P+1. */
     mon_config_set_current_user("SYSTEM");
     m50_text(0100, "(NOPAGES)SSY-SYSF-A04:DATA'");
     m50_text(0140, "R7B:DATA'");
@@ -9021,6 +9021,24 @@ static void test_nd100_232B(void) {
         nd100_regs(&ctx, &c, 0232, 0140, 0100) == MON_ERROR && !ctx.halt_requested && c.skip == 0 &&
             c.a == 073 && c.d == 022 && c.t == 033 && c.x == 0100,
         "ND-100 232B SYSTEM renaming a file not there of a user with no pages: 073B at P+1 (R232)");
+    /* SSY-SERVER-A05 on lane 2 in the same state (nd-lang R232.cmds with nd100x's guest MON trace): 220B DirectOpen of
+     * (ND-OPERATIONS)SSY-SYSF-A05:DATA, D 6 T 2, gave 073B at P+1; sintranx gave 056B and the program went on to 232B,
+     * which lane 2 never reached. The same lookup (GFILI, SEPOB, GDEFD in 006-S3FS) as 232B. */
+    m50_text(0100, "(NOPAGES)SSY-SYSF-A05:DATA'");
+    m50_text(0200, "DATA'");
+    memset(&c, 0, sizeof c);
+    c.read_word = m50_read;
+    c.write_word = m50_write;
+    c.skip = -1;
+    c.a = 0200;
+    c.d = 6;
+    c.t = 2;
+    c.x = 0100;
+    memset(&ctx, 0, sizeof ctx);
+    ctx.mon_number = 0220;
+    check(mon_nd100_dispatch(&ctx, &c) == MON_ERROR && !ctx.halt_requested && c.skip == 0 &&
+              c.a == 073 && c.d == 6 && c.t == 2 && c.x == 0100,
+          "ND-100 220B a file not there of a user with no pages: 073B at P+1 (R232)");
     mon_config_set_current_user("TESTUSER");
 
     /* not measured for 232B: a refused new name stops by name */

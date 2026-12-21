@@ -541,6 +541,9 @@ int mon_file_indexes(int file_number, unsigned* dir_index, unsigned* user_index,
 /* The name's user is not in the root's user list (mon_user_match): 50B answers 047B NO SUCH USER
  * NAME IN MAIN DIRECTORY (nd-lang probe MONUN, lane 2, access codes 0 to 3). */
 #define MON_OPEN_NO_SUCH_USER (-107)
+/* The file is not there and its user (the name's, else the current one) has no pages reserved: 50B and
+ * 220B answer 073B NO SPACE IN DEFAULT DIRECTORIES (GDEFD 055263B in 006-S3FS; nd-lang R232.cmds on lane 2). */
+#define MON_OPEN_NO_SPACE_DEFAULT_DIR (-111)
 /* A new empty file at host_path, with its access word and creator in its side file (the
  * creator's default file access, mon_file_rights.h). A scratch file (replace_scratch) that is
  * there is made again empty and gets no side file. 0; MON_FILE_CREATE_EXISTS when the file is

@@ -82,10 +82,11 @@ MonResult mon_work_232B_RenameFile(MonContext* ctx, MonArgs_232B* a) {
     }
     /* 070B: SYSTEM renaming (UTILITY)R7A:DATA got NOT DIRECTORY ACCESS at P+1, nothing printed, D T X as loaded,
      * the file kept (nd-lang probe MB7C, lane 2, docs/measurements/monb7-2026-12-14.md section 3) */
-    /* 073B: SYSTEM's SSY-SERVER-A05 renaming (ND-OPERATIONS)SSY-SYSF-A04:DATA, not there, with ND-OPERATIONS at 0
-     * pages out of 0, printed "SPRINT server error:  73  (octal)" first (nd-lang command file R232, lane 2 at 48
-     * bits, docs/measurements/test-system-layout-2026-12-13.md round 40). Where in SINTRAN 073B is raised for a
-     * user with no pages is not carved. */
+    /* 073B: SYSTEM renaming (ND-OPERATIONS)SSY-SYSF-A04:DATA, not there, with ND-OPERATIONS at 0 pages out of 0:
+     * N 000073 000022 000033, X as loaded (nd-lang probe MB73 case 01, lane 2 at 48 bits,
+     * docs/measurements/test-system-layout-2026-12-13.md round 40). SINTRAN: RNFIL (117354B) looks the name up
+     * through GFILI and SEPOB, which asks GDEFD (055263B, 006-S3FS) for the user's default directory; GDEFD gives
+     * SAA 73 at 055372B when no directory holds the user with pages (mon_file_table.c find_existing). */
     if (!name_refused && (r == MON_ERR_NO_SUCH_FILE_NAME || r == MON_ERR_FILE_ALREADY_OPEN ||
                           r == MON_ERR_NOT_DIRECTORY_ACCESS || r == MON_ERR_NO_SPACE_DEFAULT_DIR))
     {

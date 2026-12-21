@@ -808,10 +808,12 @@ mon_command_rename_file): a rename, a type change, 056B for an old file not ther
 (nd-lang probe MONRN on lane 2, docs/measurements/moncall-232b-nd100-2026-12-14.md), and, for any user, 056B for another user's file not there and 070B for one there, through 232B and
 RENAME-FILE alike (probes MB7C and MBC1, docs/measurements/monb7-2026-12-14.md section 3, monb12-2026-12-14.md section 1; the 070B the rename routine gives
 for an own file without access is passed back too, not measured from a program). 073B (NO SPACE IN DEFAULT
-DIRECTORIES) for a file not there of a user with no pages: SSY-SERVER-A05 run by SYSTEM with ND-OPERATIONS at 0 pages
-out of 0 printed "SPRINT server error:  73  (octal)" first, and RENAME-FILE at the @ prompt gave the same answer
-(nd-lang command file R232, lane 2 at 48 bits, 2026-12-21; built 2026-12-21, test_nd100_232B failed before). The
-place in SINTRAN that raises 073B for a user with no pages is not carved. Each of these stops by
+DIRECTORIES) for a file not there of a user with no pages: probe MB73 case 01 as SYSTEM, ND-OPERATIONS at 0 pages
+out of 0, gave N 000073 000022 000033 with X as loaded, and RENAME-FILE at the @ prompt the same answer (nd-lang
+MB73.cmds and R232.cmds, lane 2 at 48 bits, 2026-12-21; built 2026-12-21, test_nd100_232B failed before). Carved:
+GDEFD (055263B, 006-S3FS), asked through GFILI and SEPOB, gives SAA 73 at 055372B when no entered directory holds
+the user with a non-zero double word (the pages reserved, read from lane 2 by M170, not from the code). 220B and
+50B take the same answer from the open (MON_OPEN_NO_SPACE_DEFAULT_DIR). Each of these stops by
 name until measured from a program: a new name RENAME-FILE refuses at the @ prompt (a user part, a quote,
 '_', a version: 021B there; too long: 044B), a new name that is already a file (076B there), an empty old
 or new name, the other answers of the rename routine, and the ND-500 form (two descriptors).

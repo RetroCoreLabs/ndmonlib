@@ -2422,6 +2422,22 @@ static int file_open(const char* filename, const char* filetype, uint8_t access_
     }
 
     if (!fp) {
+        /* A user with no pages: NO SPACE IN DEFAULT DIRECTORIES (073B), not 056B. SINTRAN's name lookup (GFILI,
+         * SEPOB) asks GDEFD (055263B, 006-S3FS) for the user's default directory; GDEFD walks the entered
+         * directories, reads the user's entry in each (RUSER), takes the first whose double word (LDD ,X 43)
+         * is not zero, and gives SAA 73 at 055372B when none is. That the double is the pages reserved is
+         * read from lane 2, not from the code: GIVE-USER-SPACE turned 073B into 056B (BUGS M170). Measured
+         * for an open: SSY-SERVER-A05's 220B of (ND-OPERATIONS)SSY-SYSF-A05:DATA with ND-OPERATIONS at
+         * 0 pages out of 0 gave 073B on lane 2 (nd-lang R232.cmds with nd100x's guest MON trace). As in
+         * find_existing, only for a name with no directory part, and only when the file is not found. */
+        const char *owner = parsed_user[0] ? parsed_user : mon_config_get_current_user();
+        if (!is_scratch && owner && owner[0] && !strchr(owner, ':') &&
+            mon_config_user_has_no_pages(owner))
+        {
+            mon_log(MON_LOG_WARN, "MON OPEN: '%s' not there and user '%s' has no pages -> 073B",
+                    host_path, owner);
+            return MON_OPEN_NO_SPACE_DEFAULT_DIR;
+        }
         mon_log(MON_LOG_WARN, "MON OPEN: Cannot open host file '%s'", host_path);
         return -46;  /* Error 46: No such filename */
     }
