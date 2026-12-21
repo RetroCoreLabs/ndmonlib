@@ -11151,10 +11151,11 @@ static int gnaen_call(uint16_t t, const char* device, int unit, uint16_t words[1
 }
 
 static void test_nd100_245B(void) {
-    static const uint16_t zero_idx[] = { 1, 2, 3, 4, 010, 011, 020, 021, 022 };
+    /* 23B: nd-lang probe MB9E (lane 2, SYSTEM, test-system round 28): skip with 14 words of 0, as 22B */
+    static const uint16_t zero_idx[] = { 1, 2, 3, 4, 010, 011, 020, 021, 022, 023 };
     static const uint16_t bad_idx[] = { 024, 030, 034, 036, 037, 040, 077, 0100, 0177, 0400, 01000, 04000,
                                         040000, 060000, 070000 };
-    static const uint16_t stop_idx[] = { 023, 025, 010000, 020000, 077776, 077777, 0177777 };
+    static const uint16_t stop_idx[] = { 025, 010000, 020000, 077776, 077777, 0177777 };
     MonContext ctx;
     MonNd100 c;
     for (size_t k = 0; k < sizeof zero_idx / sizeof zero_idx[0]; k++) {
@@ -11166,7 +11167,7 @@ static void test_nd100_245B(void) {
         int zeros = 1;
         for (int w = 0; w < 14; w++) zeros &= (m50_mem[0200 + w] == 0);
         check(!ctx.halt_requested && c.skip == 1 && c.a == 011 && c.d == 022 && c.t == zero_idx[k] && c.x == 0200 &&
-              zeros, "MB9B/MB9C/MB9D: ND-100 245B name index 1B to 22B: skip, 14 words of 0, A D T X as loaded");
+              zeros, "MB9B/MB9C/MB9D/MB9E: ND-100 245B name index 1B to 23B: skip, 14 words of 0, A D T X as loaded");
     }
     for (size_t k = 0; k < sizeof bad_idx / sizeof bad_idx[0]; k++) {
         for (int w = 0; w < 14; w++) m50_mem[0200 + w] = 052525;
@@ -11183,7 +11184,7 @@ static void test_nd100_245B(void) {
         c.a = 011; c.d = 022; c.t = stop_idx[k]; c.x = 0200;
         memset(&ctx, 0, sizeof ctx); ctx.mon_number = 0245;
         (void)mon_nd100_dispatch(&ctx, &c);
-        check(ctx.halt_requested, "MB9B/MB9D: ND-100 245B name index 23B, unmeasured or odd: stops by name");
+        check(ctx.halt_requested, "MB9B/MB9D: ND-100 245B name index unmeasured or odd: stops by name");
     }
     /* Index 0 and 100000B: the main directory's drive (the host's directory 0, which sintranx takes from the root's
      * PACK.json, ndmonlib BUGS M153). On lane 2's DISC-75MB-1 unit 0: its entry as MB9B gave it. */

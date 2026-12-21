@@ -16,7 +16,8 @@
  * ND-100 form (mon_nd100_245B, generated from the calling.nd100 block of 245B_GetNameEntry.yaml), measured on
  * lane 2 (nd-lang probes MB9B, MB9C, MB9D, SYSTEM on terminal 1, docs/measurements/monb9-2026-12-14.md
  * section 3): T the name index, X the 14-word buffer; A D T X as loaded after the call, nothing printed.
- *   - 1B to 22B: skip, 14 words of 0 (no device at that index on lane 2).
+ *   - 1B to 23B: skip, 14 words of 0 (no device at that index on lane 2; 23B: nd-lang probe MB9E, test-system
+ *     round 28).
  *   - 24B to 37B, 40B, 77B, 100B, 177B, 400B, 1000B, 4000B, 40000B, 60000B, 70000B: P+1, A 174B, the buffer not
  *     written.
  *   - 0 and 100000B: skip with lane 2's disc entry DISC-75MB-1. Built for a main directory the host puts on
@@ -24,7 +25,7 @@
  *     calls it.
  *   - 10000B, 20000B, 77776B, 77777B, 177777B: skip with words that are not a name entry (77777B and 177777B
  *     the same words). What SINTRAN reads there was not found: stops by name (BUGS M153).
- *   - 23B and every index not listed: not measured, stops by name.
+ *   - every index not listed: not measured, stops by name.
  *
  * ND-500: not measured; stopped by name.
  */
@@ -49,7 +50,8 @@ static const uint16_t gnaen_past_table[] = { 024u, 030u, 034u, 036u, 037u, 040u,
 MonResult mon_work_245B_GetNameEntry(MonContext* ctx, MonArgs_245B* a) {
     static char why[200]; /* mon_request_halt keeps the pointer */
     const uint16_t index = (uint16_t)a->NameIndex;
-    if (index >= 1u && index <= 022u) { /* MB9B, MB9C, MB9D: skip, 14 words of 0 */
+    if (index >= 1u && index <= 023u)
+    { /* MB9B, MB9C, MB9D, MB9E: skip, 14 words of 0 */
         memset(a->NameTableEntry, 0, sizeof a->NameTableEntry);
         a->NameTableEntry_len = sizeof a->NameTableEntry;
         return MON_SUCCESS;
