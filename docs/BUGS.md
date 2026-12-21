@@ -29,8 +29,9 @@ code in octal (10066B). Built: mon_65B_ErrorMessage.c leaves the block for the h
 print after its `@`; the texts are the descriptor file's (read from archive floppy 250305M05-XX-03D).
 
 Open, each stops by name:
-- an error device other than 1. A program on another terminal: the block is still the console's (BAKnn of its
-  terminal, as OTH5 showed for 105B), and the host prints it there.
+- an error device other than 1 (SET-ERROR-DEVICE). Not open: a program on another terminal, measured for 65B
+  itself on 2026-12-21 (new-planc Q65T.cmds, probe QERB on terminal 39): that terminal gets only the program's
+  text and `@`; the block, naming BAK02, goes to the console, as OTH5 showed for 105B. Built that way.
 - an RT program, a batch job (BCH01 was named on the page, no block measured here);
 - a code with no entry in the descriptor file (1, 2, 6, 7, 10B-21B), a code above 377B that has a text;
 - whether `ERROR` is padded to a fixed width (FATAL and INFO were seen in other blocks);
