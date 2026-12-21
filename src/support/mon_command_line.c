@@ -502,6 +502,44 @@ static int run_enter_directory(const Fields* f, const char* text, char* why, siz
     return MON_COMMAND_DONE;
 }
 
+/* ENTER-DIRECTORY through 70B from an ND-100 program (the UE installer, UE-INSTAL-EN-C02:COM line 1799:
+ * "<dir>,FLOPPY-DISC-1,0"). nd-lang probe MUE1 case 05 on lane 2, SYSTEM (docs/measurements/
+ * ue-installer-commands-lane2-2026-12-21.md section 1): the floppy entered, nothing printed, P+1 with D T X as
+ * loaded. The disc comes from the host as at the @ prompt (run_enter_directory). The installer handles the
+ * codes 28, 32, 121 and 132 after it; no error answer was measured through 70B, so each stops by name (BUGS
+ * M177), as does any form the @ prompt stops. */
+static int enter_directory_from_program(const char *params, char *why, size_t why_max)
+{
+    Fields f;
+    MonDirectoryInfo d;
+    long unit = 0;
+    memset(&f, 0, sizeof f);
+    if (cut(params ? params : "", &f) != 0 || f.n != 3 || field(&f, 1)[0] == '\0' ||
+        field(&f, 2)[0] == '\0')
+        return no(why, why_max,
+                  "ENTER-DIRECTORY through 70B without a directory name, device name and unit: "
+                  "not measured");
+    for (const char *p = field(&f, 2); *p; p++)
+    {
+        if (*p < '0' || *p > '9' || unit > 1000)
+            return no(why, why_max,
+                      "ENTER-DIRECTORY through 70B with a unit that is not a decimal number");
+        unit = unit * 10 + (*p - '0');
+    }
+    const int r = mon_hf_enter_dir(field(&f, 0), field(&f, 1), (int)unit, &d);
+    if (r < 0)
+        return no(why, why_max, "ENTER-DIRECTORY: the host has no discs to enter (no enter_dir)");
+    if (r > 0)
+    {
+        (void)snprintf(why, why_max,
+                       "ENTER-DIRECTORY through 70B answered %03oB: no error answer was measured "
+                       "through 70B",
+                       (unsigned)r);
+        return MON_COMMAND_NOT_SUPPORTED;
+    }
+    return MON_COMMAND_DONE;
+}
+
 /* An open file in one session's table whose host path is under folder. */
 static bool session_has_file_under(const MonSession* s, const char* folder, size_t n) {
     for (int i = 0; i < FILE_TABLE_SIZE; i++) {
@@ -1003,6 +1041,30 @@ int mon_command_rename_file(const char* old, const char* new_name, bool* name_re
     if (old[0] == '"') return MON_ERR_ILLEGAL_CHARACTER;
     *name_refused = false;
     return mon_file_rename(old, name, type, why, why_max);
+}
+
+/* RENAME-FILE through 70B from an ND-100 program (the UE installer, UE-INSTAL-EN-C02:COM lines 963 and 1011:
+ * "RENAME-FILE <a> <b>"). nd-lang probe MUE1 case 13 on lane 2, SYSTEM (docs/measurements/
+ * ue-installer-commands-lane2-2026-12-21.md section 1): MUE1A:DATA MUE1B:DATA renamed the file, printed nothing,
+ * P+1. The rename is the @ prompt's (mon_command_rename_file). No error answer was measured through 70B, so each
+ * stops by name (BUGS M177), as do other than two parameters. */
+static int rename_file_from_program(const char *params, char *why, size_t why_max)
+{
+    Fields f;
+    bool name_refused;
+    memset(&f, 0, sizeof f);
+    if (cut(params ? params : "", &f) != 0 || f.n != 2 || field(&f, 0)[0] == '\0' ||
+        field(&f, 1)[0] == '\0')
+        return no(why, why_max, "RENAME-FILE through 70B with other than two names: not measured");
+    const int r = mon_command_rename_file(field(&f, 0), field(&f, 1), &name_refused, why, why_max);
+    if (r == 0)
+        return MON_COMMAND_DONE;
+    if (r == MON_FILE_DELETE_STOP)
+        return MON_COMMAND_NOT_SUPPORTED;
+    (void)snprintf(why, why_max,
+                   "RENAME-FILE through 70B answered %d: no error answer was measured through 70B",
+                   r);
+    return MON_COMMAND_NOT_SUPPORTED;
 }
 
 static int run_rename_file(const Fields* f, const char* text, char* why, size_t why_max) {
@@ -2078,6 +2140,25 @@ listed:
         if (r > 0) return refuse((uint32_t)r);
     }
     return MON_COMMAND_DONE;
+}
+
+/* LIST-USERS through 70B from an ND-100 program (the UE installer's FIND_NO_USERS, UE-INSTAL-EN-C02:COM line 2244:
+ * "LIST-USERS ,<file>"). nd-lang probe MUE1 cases 14 and 15 on lane 2, SYSTEM (docs/measurements/
+ * ue-installer-commands-lane2-2026-12-21.md section 1): ",TERMINAL" printed USER n : PACK-ONE:NAME CR LF for each
+ * user with no blank line before, as at the @ prompt; to a quoted new file the same bytes and nothing on the
+ * terminal; P+1. So the @ prompt's listing (run_list_users). Not measured through 70B, so stopped by name: a user
+ * name given, other than two parameters, and no output file. */
+static int list_users_from_program(const char *params, char *why, size_t why_max)
+{
+    Fields f;
+    memset(&f, 0, sizeof f);
+    if (cut(params ? params : "", &f) != 0 || f.n != 2 || field(&f, 1)[0] == '\0')
+        return no(why, why_max,
+                  "LIST-USERS through 70B with other than an empty name and an output file: not "
+                  "measured");
+    if (field(&f, 0)[0] != '\0')
+        return no(why, why_max, "LIST-USERS through 70B of a user name: not measured");
+    return run_list_users(&f, NULL, why, why_max);
 }
 
 static int run_create_user(const Fields* f, const char* text, char* why, size_t why_max);
@@ -4998,7 +5079,7 @@ static const Row rows[] = {
      {"FILE NAME: ", "NUMBER OF PAGES: "}, true, false, NULL, JOB_NOT_ASKED, false},
     {"DELETE-FILE", PROMPT | PROGRAMS, mon_command_delete_file, run_delete_file,
      {"FILE NAME: "}, false, false, NULL, JOB_NOT_MEASURED, false},
-    {"ENTER-DIRECTORY", PROMPT, NULL, run_enter_directory, {NULL}, false, false, NULL, JOB_NOT_MEASURED, false},
+    {"ENTER-DIRECTORY", PROMPT | MON_DOOR_70B_ND100, enter_directory_from_program, run_enter_directory, {NULL}, false, false, NULL, JOB_NOT_MEASURED, false},
     {"RELEASE-DIRECTORY", PROMPT | MON_DOOR_70B_ND100, release_directory_from_program, run_release_directory, {"DIRECTORY NAME: "}, false, false, NULL,
      JOB_NOT_MEASURED, false},
     {"SET-TEMPORARY-FILE", PROMPT | MON_DOOR_70B_ND100, set_temporary_from_program, run_set_temporary_file, {"FILE NAME: "}, false, false, NULL, JOB_NOT_MEASURED,
@@ -5015,9 +5096,9 @@ static const Row rows[] = {
     {"SET-FILE-ACCESS", PROMPT | MON_DOOR_70B_ND100, set_file_access_from_program, run_set_file_access,
      {"FILE NAME: ", "PUBLIC ACCESS (R,W,A,C,D IN COMBINATIONS OR N): ", "FRIEND ACCESS (R,W,A,C,D IN COMBINATIONS OR N): ",
       "OWN ACCESS (R,W,A,C,D IN COMBINATIONS OR N): "}, true, false, NULL, JOB_NOT_MEASURED, false},
-    {"RENAME-FILE", PROMPT, NULL, run_rename_file, {"FILE NAME: ", "NEW FILE NAME AND TYPE: "}, true,
+    {"RENAME-FILE", PROMPT | MON_DOOR_70B_ND100, rename_file_from_program, run_rename_file, {"FILE NAME: ", "NEW FILE NAME AND TYPE: "}, true,
      false, NULL, JOB_NOT_ASKED, false},
-    {"LIST-USERS", PROMPT, NULL, run_list_users, {"USER NAME: ", "OUTPUT FILE: "}, true, false, NULL, JOB_NOT_ASKED, true},
+    {"LIST-USERS", PROMPT | MON_DOOR_70B_ND100, list_users_from_program, run_list_users, {"USER NAME: ", "OUTPUT FILE: "}, true, false, NULL, JOB_NOT_ASKED, true},
     {"CREATE-USER", PROMPT | MON_DOOR_70B_ND100, create_user_from_program, run_create_user, {"USER NAME: "}, false, false, NULL, JOB_NOT_MEASURED, false},
     {"SET-DEFAULT-FILE-ACCESS", PROMPT | MON_DOOR_70B_ND100, set_default_access_from_program,
      run_set_default_file_access, {NULL}, false, false, NULL, JOB_NOT_MEASURED, false},

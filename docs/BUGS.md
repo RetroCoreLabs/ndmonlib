@@ -8,6 +8,21 @@ VSX/500 L on the nd100x emulator with its ND-5000 (both emulators, no real ND ha
 written up in nd-lang `docs/measurements/moncalls-lane2-2026-11-30.md` and
 `docs/measurements/moncalls-lane2-break-2026-11-30.md`.
 
+## M177 - ENTER-DIRECTORY, RENAME-FILE and LIST-USERS through 70B: the forms not measured (open, 2026-12-21)
+
+Built from lane 2 (nd-lang probe MUE1, docs/measurements/ue-installer-commands-lane2-2026-12-21.md section 1):
+ENTER-DIRECTORY <dir>,FLOPPY-DISC-1,0 (entered, nothing printed), RENAME-FILE <a> <b> (renamed, nothing printed)
+and LIST-USERS ,<file> (the list to TERMINAL or a file), each back at P+1. Each of these stops by name:
+- ENTER-DIRECTORY through 70B with any error answer. The UE installer handles codes 28, 32, 121 and 132 after
+  it. Whether SINTRAN prints the text, as at @, or returns the code to the program was not measured. GIVE-USER-SPACE
+  through 70B printed its errors (nd-lang GUS.cmds), but that is another command;
+- RENAME-FILE through 70B with any error answer (the same question);
+- LIST-USERS through 70B with a user name, or without an output file.
+
+Needed: one lane-2 probe per command, giving each an error case (ENTER-DIRECTORY of a unit in use and of a
+directory not on the unit; RENAME-FILE of a file not there and to a name that exists; LIST-USERS LANE2,TERMINAL).
+Read A, the skip and the terminal bytes.
+
 ## M176 - SET-DEFAULT-FILE-ACCESS had no row (fixed 2026-12-21)
 
 Fixed: lane B's runs (nd-lang docs/measurements/ue-installer-commands-lane2-2026-12-21.md sections 5.4 and 5.5)

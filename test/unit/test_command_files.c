@@ -861,6 +861,27 @@ static void test_capitals(void) {
      * docs/measurements/s85-command-lines-70b-lane2-2026-12-13.md). */
     expect_text(mon_command_create_file, " xmsg-in-l:outp 0", MON_COMMAND_DONE, "", "cr-fi xmsg-in-l:outp 0");
     check(exists("LANE2", "XMSG-IN-L.OUTP"), "XMSG-IN-L:OUTP made");
+    /* RENAME-FILE through 70B from an ND-100 program (the UE installer, lines 963 and 1011: RENAME-FILE <a> <b>).
+     * nd-lang probe MUE1 case 13 on lane 2, SYSTEM (docs/measurements/ue-installer-commands-lane2-2026-12-21.md
+     * section 1): MUE1A:DATA MUE1B:DATA renamed it, printed nothing, P+1. No error answer was measured through 70B:
+     * each stops by name (BUGS M177). */
+    {
+        const MonCommandFn rn = mon_command_at_door("RENAME-FILE", MON_DOOR_70B_ND100);
+        check(rn != NULL, "MUE1 13: RENAME-FILE has a 70B door");
+        if (rn)
+        {
+            char why2[200];
+            file("LANE2", "QQRA.DATA", "");
+            expect_text(rn, " QQRA:DATA QQRB:DATA", MON_COMMAND_DONE, "",
+                        "MUE1 13: 70B RENAME-FILE a b");
+            check(!exists("LANE2", "QQRA.DATA") && exists("LANE2", "QQRB.DATA"),
+                  "MUE1 13: renamed");
+            check(run(rn, " QQRA:DATA QQRC:DATA", why2, sizeof why2) == MON_COMMAND_NOT_SUPPORTED &&
+                      out_len == 0,
+                  "70B RENAME-FILE of a file not there: no error answer measured through 70B, "
+                  "stops by name");
+        }
+    }
     /* ENABLE-TERM-HAND B,,U through 70B (CASTLE; nd-lang probe MOZW case 3 on lane 2,
      * docs/measurements/round19-lane2-2026-12-13.md section 9) */
     {

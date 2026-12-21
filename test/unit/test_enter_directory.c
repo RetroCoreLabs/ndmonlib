@@ -167,6 +167,36 @@ int main(void)
     check(type("RELEASE-DIRECTORY PACK-ONE") == MON_COMMAND_DONE &&
               strcmp(s_out, "\r\nFILES OPEN ON THIS DIRECTORY\r\n") == 0, "the main directory: 041B, as before");
 
+    /* ENTER-DIRECTORY through 70B from an ND-100 program (the UE installer, line 1799: <dir>,FLOPPY-DISC-1,0).
+     * nd-lang probe MUE1 case 05 on lane 2, SYSTEM (docs/measurements/ue-installer-commands-lane2-2026-12-21.md
+     * section 1): the floppy entered, nothing printed, P+1 with D T X as loaded. Its error answers were not
+     * measured through 70B: each stops by name (BUGS M177). */
+    {
+        const MonCommandFn ed = mon_command_at_door("ENTER-DIRECTORY", MON_DOOR_70B_ND100);
+        char why[200];
+        check(ed != NULL, "MUE1 05: ENTER-DIRECTORY has a 70B door");
+        if (ed)
+        {
+            s_n = 0;
+            s_out[0] = '\0';
+            check(ed(" 210518C03-SW-01D,FLOPPY-DISC-1,0", why, sizeof why) == MON_COMMAND_DONE &&
+                      s_n == 0 && mon_hf_dir_count() == 2,
+                  "MUE1 05: 70B ENTER-DIRECTORY of the floppy: entered, nothing printed");
+            s_n = 0;
+            check(ed(" 210518C03-SW-01D,FLOPPY-DISC-1,0", why, sizeof why) ==
+                          MON_COMMAND_NOT_SUPPORTED &&
+                      s_n == 0,
+                  "70B ENTER-DIRECTORY with the unit in use (UNIT OCCUPIED at @): not measured, "
+                  "stops by name");
+            check(type("RELEASE-DIRECTORY 210518C03-SW-01D") == MON_COMMAND_DONE && s_n == 0,
+                  "the floppy released after the 70B enter");
+            check(ed(" 210518C03-SW-01D,FLOPPY-DISC-1", why, sizeof why) ==
+                          MON_COMMAND_NOT_SUPPORTED &&
+                      mon_hf_dir_count() == 1,
+                  "70B ENTER-DIRECTORY without a unit: not measured, stops by name");
+        }
+    }
+
     /* A program on the entered floppy started by its full name "(DIR:USER)NAME" (the UE installer is
      * started as "(210518C02-EN-01D:FLOPPY-USER)UE-INSTALL-C01", nd-lang user-environment-2026-12-02.md
      * section 1): found in that directory's folder only. */

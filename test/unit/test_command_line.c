@@ -264,11 +264,12 @@ static void the_list(void)
         check(mon_command_find(0, name, strlen(name), &full) == 0 && strcmp(full, name) == 0 && doors != 0u, name);
     }
     check(mon_command_at_door("CREATE-FILE", MON_DOOR_70B_ND500) == mon_command_create_file &&
-          mon_command_at_door("TERMINAL-MODE", MON_DOOR_317B) == mon_command_terminal_mode &&
-          mon_command_at_door("TERMINAL-MODE", MON_DOOR_70B_ND500) == NULL &&
-          mon_command_at_door("CC", MON_DOOR_70B_ND100) != NULL &&
-          mon_command_at_door("LIST-USERS", MON_DOOR_70B_ND100) == NULL &&
-          mon_command_at_door("LIST-FILES", MON_DOOR_70B_ND100) != NULL, "the doors of a program");
+              mon_command_at_door("TERMINAL-MODE", MON_DOOR_317B) == mon_command_terminal_mode &&
+              mon_command_at_door("TERMINAL-MODE", MON_DOOR_70B_ND500) == NULL &&
+              mon_command_at_door("CC", MON_DOOR_70B_ND100) != NULL &&
+              mon_command_at_door("TAKE-USER-SPACE", MON_DOOR_70B_ND100) == NULL &&
+              mon_command_at_door("LIST-FILES", MON_DOOR_70B_ND100) != NULL,
+          "the doors of a program");
     {
         FILE *f = fopen(NDMON_SOURCE_DIR "/metadata/sintran_commands.txt", "r");
         char line[256];
@@ -1439,6 +1440,34 @@ static void list_users_more(void)
     told("LIST-USERS PACK-ONE:LANE2,,", NULL, NULL, "USER 9 : PACK-ONE:LANE2" NL);
     told("LIST-USERS NOSUCHU,,", NULL, NULL, "");
     told("LIST-USERS R-W,,", NULL, NULL, "");
+    /* LIST-USERS through 70B from an ND-100 program (the UE installer's FIND_NO_USERS, line 2244: LIST-USERS
+     * ,<file>). nd-lang probe MUE1 cases 14 and 15 on lane 2, SYSTEM (docs/measurements/
+     * ue-installer-commands-lane2-2026-12-21.md section 1): ,TERMINAL printed USER n : PACK-ONE:NAME CR LF for
+     * each user, no blank line before; ,"MUE1U:DATA" wrote the same bytes and printed nothing; P+1. */
+    {
+        const MonCommandFn lu = mon_command_at_door("LIST-USERS", MON_DOOR_70B_ND100);
+        check(lu != NULL, "MUE1 14: LIST-USERS has a 70B door");
+        if (lu)
+        {
+            char why[200];
+            s_n = 0;
+            s_out[0] = '\0';
+            check(lu(" ,TERMINAL", why, sizeof why) == MON_COMMAND_DONE &&
+                      strcmp(s_out, "USER 0 : PACK-ONE:SYSTEM" NL "USER 1 : PACK-ONE:FLOPPY-USER" NL
+                                    "USER 2 : PACK-ONE:UTILITY" NL "USER 3 : PACK-ONE:ZZ2" NL
+                                    "USER 4 : PACK-ONE:ZZ3" NL "USER 9 : PACK-ONE:LANE2" NL
+                                    "USER 10 : PACK-ONE:ZZ1" NL) == 0,
+                  "MUE1 14: 70B LIST-USERS ,TERMINAL: every user, no blank line before");
+            s_n = 0;
+            s_out[0] = '\0';
+            check(lu(" ,\"QQLU:DATA\"", why, sizeof why) == MON_COMMAND_DONE && s_out[0] == '\0' &&
+                      there("LANE2/QQLU.DATA"),
+                  "MUE1 15: 70B LIST-USERS to a quoted new file: nothing on the terminal, the file "
+                  "made");
+            check(lu(" LANE2,TERMINAL", why, sizeof why) == MON_COMMAND_NOT_SUPPORTED,
+                  "70B LIST-USERS of a name: not measured through 70B, stops by name");
+        }
+    }
 }
 
 /* SET-DEFAULT-FILE-ACCESS <public>,<friend>,<own> (the UE installer's MODE job: ",N,RWAD,," as USER-ENVIRONMENT,
