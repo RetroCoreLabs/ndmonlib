@@ -707,7 +707,8 @@ static int run_disable_termination(const Fields* f, const char* text, char* why,
  *   - RT,HELLO (no RT program of that name): ILLEGAL PARAMETER.
  * Stopped by name, not measured: B alone with no comma, B, with a termination defined, RT with the name of an RT
  * program, NEXT-TERMINATION-COMMAND with nothing defined or with no command, more lines or longer ones than kept. */
-static int define_termination(const char* text, char* why, size_t why_max) {
+static int define_termination(const char *text, char *why, size_t why_max, bool quiet)
+{
     char kind[FIELD_MAX];
     size_t k = 0;
     const char* p = text;
@@ -743,8 +744,36 @@ static int define_termination(const char* text, char* why, size_t why_max) {
         return no(why, why_max, "DEFINE-TERMINATION-HANDLING with a command this long: not measured");
     snprintf(sys->term_commands[0], sizeof sys->term_commands[0], "%s", p);
     sys->term_count = 1u;
-    mon_command_put_text("\r\n");
+    /* the @ prompt's empty line (TRM2); none through 70B (UEN2) */
+    if (!quiet)
+        mon_command_put_text("\r\n");
     return MON_COMMAND_DONE;
+}
+
+/* DEFINE-TERMINATION-HANDLING from an ND-100 program (70B): ,B,<command> only, the same routine as at @ (nd-lang
+ * probe DTH, command file UEN2, docs/measurements/user-entry-16-characters-lane2-2026-12-21.md section 3):
+ * ,B,NO TERMINATION DEFINED! stored the whole text after the second comma as the one command, printed nothing and
+ * returned at P+1. The empty line the @ prompt prints is not printed here. Every other form through 70B (RT, no
+ * command, another first parameter) was not measured and stops by name. */
+static int define_termination_from_program(const char *params, char *why, size_t why_max)
+{
+    char line[FIELD_MAX * 2];
+    snprintf(line, sizeof line, "%s", params ? params : "");
+    line[strcspn(line, "\r")] = '\0';
+    const char *p = line;
+    if (*p != ',')
+        return no(
+            why, why_max,
+            "DEFINE-TERMINATION-HANDLING through 70B with no comma after the name: not measured");
+    p++;
+    if (!((p[0] == 'B' || p[0] == 'b') && p[1] == ',' && p[2] != '\0'))
+        return no(why, why_max,
+                  "DEFINE-TERMINATION-HANDLING through 70B other than B,<command>: not measured");
+    if (strcmp(mon_session()->user, "SYSTEM") != 0)
+        return no(
+            why, why_max,
+            "DEFINE-TERMINATION-HANDLING through 70B by another user than SYSTEM: not measured");
+    return define_termination(p, why, why_max, true);
 }
 
 static int run_define_termination(const Fields* f, const char* text, char* why, size_t why_max) {
@@ -755,7 +784,7 @@ static int run_define_termination(const Fields* f, const char* text, char* why, 
         snprintf(why, why_max, "RT OR BACKGROUND? ");
         return MON_COMMAND_ASK;
     }
-    return define_termination(p, why, why_max);
+    return define_termination(p, why, why_max, false);
 }
 
 static int run_next_termination(const Fields* f, const char* text, char* why, size_t why_max) {
@@ -4543,7 +4572,7 @@ static const Row rows[] = {
     {"PRLS", MON_DOOR_70B_ND100, prls_from_program, NULL, {NULL}, false, false, NULL, JOB_NOT_MEASURED, false},
     {"TERMINAL-STATUS", MON_DOOR_70B_ND100, terminal_status_from_program, NULL, {NULL}, false, false, NULL,
      JOB_NOT_MEASURED, false},
-    {"DEFINE-TERMINATION-HANDLING", PROMPT, NULL, run_define_termination, {NULL}, false, true, NULL, JOB_NOT_MEASURED,
+    {"DEFINE-TERMINATION-HANDLING", PROMPT | MON_DOOR_70B_ND100, define_termination_from_program, run_define_termination, {NULL}, false, true, NULL, JOB_NOT_MEASURED,
      false},
     {"NEXT-TERMINATION-COMMAND", PROMPT, NULL, run_next_termination, {NULL}, false, true, NULL, JOB_NOT_MEASURED,
      false},

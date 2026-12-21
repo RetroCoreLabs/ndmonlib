@@ -1135,19 +1135,24 @@ static void user_entry(void)
     {
         exit(2);
     }
-    (void)fputs("{\"users\":["
-                "{\"name\":\"SYSTEM\",\"directory_index\":0,\"user_index\":0,\"ndfs.enter_count\":1,"
-                "\"ndfs.user_date_created\":3251425861,\"ndfs.last_entered\":2602604685,"
-                "\"ndfs.pages_reserved\":24750,\"ndfs.pages_used\":17101,\"ndfs.default_file_access\":1271,"
-                "\"ndfs.friends\":\"RT=RWAC\"},"
-                "{\"name\":\"RT\",\"directory_index\":0,\"user_index\":5,\"ndfs.enter_count\":1},"
-                "{\"name\":\"LANE2\",\"directory_index\":0,\"user_index\":9,\"ndfs.enter_count\":0,"
-                "\"ndfs.user_date_created\":0,\"ndfs.last_entered\":2602604699,"
-                "\"ndfs.pages_reserved\":6000,\"ndfs.pages_used\":0,\"ndfs.default_file_access\":1279},"
-                "{\"name\":\"NODATE\",\"directory_index\":0,\"user_index\":10,\"ndfs.enter_count\":0,"
-                "\"ndfs.pages_reserved\":0,\"ndfs.pages_used\":0,\"ndfs.default_file_access\":1279}"
-                "]}",
-                f);
+    (void)fputs(
+        "{\"users\":["
+        "{\"name\":\"SYSTEM\",\"directory_index\":0,\"user_index\":0,\"ndfs.enter_count\":1,"
+        "\"ndfs.user_date_created\":3251425861,\"ndfs.last_entered\":2602604685,"
+        "\"ndfs.pages_reserved\":24750,\"ndfs.pages_used\":17101,\"ndfs.default_file_access\":1271,"
+        "\"ndfs.friends\":\"RT=RWAC\"},"
+        "{\"name\":\"RT\",\"directory_index\":0,\"user_index\":5,\"ndfs.enter_count\":1},"
+        "{\"name\":\"LANE2\",\"directory_index\":0,\"user_index\":9,\"ndfs.enter_count\":0,"
+        "\"ndfs.user_date_created\":0,\"ndfs.last_entered\":2602604699,"
+        "\"ndfs.pages_reserved\":6000,\"ndfs.pages_used\":0,\"ndfs.default_file_access\":1279},"
+        "{\"name\":\"USER-ENVIRONMENT\",\"directory_index\":0,\"user_index\":10,\"ndfs.enter_"
+        "count\":0,"
+        "\"ndfs.user_date_created\":2602604740,\"ndfs.last_entered\":0,"
+        "\"ndfs.pages_reserved\":0,\"ndfs.pages_used\":0,\"ndfs.default_file_access\":1023},"
+        "{\"name\":\"NODATE\",\"directory_index\":0,\"user_index\":11,\"ndfs.enter_count\":0,"
+        "\"ndfs.pages_reserved\":0,\"ndfs.pages_used\":0,\"ndfs.default_file_access\":1279}"
+        "]}",
+        f);
     (void)fclose(f);
     mon_session_init(&a);
     mon_session_init(&b);
@@ -1163,6 +1168,32 @@ static void user_entry(void)
     check(mon_session_set_user(&b, "SYSTEM") == MON_PASSWORD_OK, "44B: SYSTEM logs in");
     call(&b, 044, "SYSTEM", 0300, 0);
     check(answered(1, 0300) && entry_is(system_entry, now), "44B SYSTEM by SYSTEM: byte 1 is 2 (case A)");
+
+    /* A 16-character user name (nd-lang probe UE44 on lane 2, docs/measurements/user-entry-16-characters-lane2-
+     * 2026-12-21.md section 2): the name fills words 1 to 8, all 16 bytes, with no apostrophe; word 9 is 0. Upper or
+     * lower case finds it. 17 and 18 characters: P+1 with A 44B, the buffer untouched. Words 10 and 11 (115440
+     * 114304) are read here as the date created and words 18, 21 and 22 as the user index (the measurement page names
+     * them one higher, but in its list of words, counted from word 0, the first 000012 is word 18): NOT VALIDATED beyond the
+     * three users lane 2 read. */
+    {
+        static const uint16_t ue_entry[32] = {
+            0100400, 052523, 042522,  026505,  047126, 044522, 047516, 046505,
+            047124,  0,      0115440, 0114304, 0,      0,      0,      0,
+            0,       0,      012,     0,       001777, 012,    012,    0,
+            0,       0,      0,       0,       0,      0,      0,      0};
+        call(&b, 044, "USER-ENVIRONMENT", 0300, 0);
+        check(answered(1, 0300) && entry_is(ue_entry, 0),
+              "44B USER-ENVIRONMENT (16): the 16 bytes, no apostrophe (UE44 0)");
+        call(&b, 044, "user-environment", 0300, 0);
+        check(answered(1, 0300) && entry_is(ue_entry, 0),
+              "44B user-environment in lower case: the same (UE44 6)");
+        call(&b, 044, "USER-ENVIRONMENTX", 0300, 0);
+        check(answered(0, 044) && untouched(-1),
+              "44B with 17 characters: 44B, buffer untouched (UE44 1)");
+        call(&b, 044, "USER-ENVIRONMENTXY", 0300, 0);
+        check(answered(0, 044) && untouched(-1),
+              "44B with 18 characters: 44B, buffer untouched (UE44 5)");
+    }
 
     check(mon_session_set_user(&a, NULL) == MON_PASSWORD_OK && user_key("LANE2", "ndfs.enter_count") == 0,
           "LOGOUT takes the 1 off again");

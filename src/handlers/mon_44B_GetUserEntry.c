@@ -8,7 +8,9 @@
  * The entry: the 64 bytes of the user entry, skip return, A as loaded (nd-lang
  * docs/measurements/user-entry-enter-count-2026-12-07.md, probe MONUS, lane 2). They are built from
  * USERS.JSON (mon_config_user_entry); byte 1 is the number of log-ins of the user that have not
- * logged out (mon_config_user_entered). A key that is not there stops by name.
+ * logged out (mon_config_user_entered). A key that is not there stops by name. A name has at most 16
+ * characters: one of 16 fills the name words with no apostrophe; 17 or more gives 044B (probe UE44, nd-lang
+ * docs/measurements/user-entry-16-characters-lane2-2026-12-21.md).
  */
 
 #include "mon.h"
@@ -26,6 +28,13 @@ MonResult mon_work_44B_GetUserEntry(MonContext* ctx, MonArgs_44B* a) {
     char name[MON_USER_NAME_MAX], why[200];
     size_t len = a->UserName_len;
     if (len > 0u && a->UserName[len - 1u] == 047u) len--;
+    /* 17 characters or more: P+1 with A 44B, the buffer untouched (USER-ENVIRONMENTX and ...XY, nd-lang probe UE44
+     * on lane 2, docs/measurements/user-entry-16-characters-lane2-2026-12-21.md section 2) */
+    if (len > 16u)
+    {
+        mon_set_error(ctx, MON_ERR_TOO_LONG_PARAMETER); /* 044B */
+        return MON_ERROR;
+    }
     const int r = mon_user_match((const char*)a->UserName, len, name, sizeof name, why, sizeof why);
     if (r < 0) {
         snprintf(reason, sizeof reason, "GetUserEntry (44B): %s", why);

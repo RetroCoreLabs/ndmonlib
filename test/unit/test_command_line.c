@@ -3934,6 +3934,40 @@ static void termination(void)
     told("DEFINE-TERMINATION-HANDLING RT,", NULL, NULL, NL);
     told("DEFINE-TERMINATION-HANDLING RT,HELLO", NULL, NULL, NL "ILLEGAL PARAMETER" NL NL);
     told("LIST-TERMINATION-HANDLING RT", "", NULL, "OUTPUT FILE: " NL NL NL "NO TERMINATION DEFINED!" NL NL);
+    /* The UE installer's abort path (nd-lang probe DTH and command files UEN2, UEN3, docs/measurements/
+     * user-entry-16-characters-lane2-2026-12-21.md section 3): DEFINE-TERMINATION-HANDLING,B,NO TERMINATION DEFINED!
+     * stores the whole text after the second comma, blanks and ! included, as the one command, at @ and through 70B
+     * alike. Through 70B nothing is printed and the return is at P+1. ENABLE then prints the two ENABLED lines. A
+     * later DEFINE replaces it. What SINTRAN does when it runs this text after a user break was not measured. */
+    sys->term_count = 0;
+    told("DEFINE-TERMINATION-HANDLING,B,NO TERMINATION DEFINED!", NULL, NULL, NL);
+    check(sys->term_count == 1u && strcmp(sys->term_commands[0], "NO TERMINATION DEFINED!") == 0,
+          "@ DEFINE ,B,NO TERMINATION DEFINED!: the text is the one command (UEN3)");
+    told("DEFINE-TERMINATION-HANDLING,B,QQ TERMINATION DEFINED!", NULL, NULL, NL);
+    told("LIST-TERMINATION-HANDLING B", "", NULL,
+         "OUTPUT FILE: " NL NL NL "QQ TERMINATION DEFINED!" NL);
+    sys->term_count = 0;
+    {
+        const MonCommandFn fn =
+            mon_command_at_door("DEFINE-TERMINATION-HANDLING", MON_DOOR_70B_ND100);
+        char why[200] = "";
+        check(fn != NULL, "DEFINE-TERMINATION-HANDLING has a 70B door");
+        if (fn)
+        {
+            s_n = 0;
+            s_out[0] = '\0';
+            check(fn(",B,NO TERMINATION DEFINED!", why, sizeof why) == MON_COMMAND_DONE &&
+                      s_n == 0 && sys->term_count == 1u &&
+                      strcmp(sys->term_commands[0], "NO TERMINATION DEFINED!") == 0,
+                  "70B DEFINE ,B,NO TERMINATION DEFINED!: nothing printed, the text stored (DTH, "
+                  "UEN2)");
+            told("ENABLE-TERMINATION-HANDLING,B,,,", NULL, NULL,
+                 NL "USER-BREAK TERMINATION ENABLED" NL NL "FATAL-ERROR TERMINATION ENABLED" NL NL);
+            mon_session()->bg_term = 0;
+            check(fn(",RT,HELLO", why, sizeof why) == MON_COMMAND_NOT_SUPPORTED && why[0],
+                  "70B DEFINE RT: not measured, stops by name");
+        }
+    }
     sys->term_count = 0;
     mon_session()->bg_term = 0;
 }

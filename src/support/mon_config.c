@@ -984,8 +984,12 @@ int mon_config_user_entry(const char* user, uint8_t e[64], char* why, size_t why
         snprintf(why, why_max, MON_CONFIG_USER_FILE " does not name user %s", user);
         goto done;
     }
-    if (strlen(name->valuestring) >= 16u) {
-        snprintf(why, why_max, "a user name of 16 characters or more was not measured");
+    /* At most 16 characters: CREATE-USER refuses 17 with TOO LONG PARAMETER (nd-lang
+     * docs/measurements/user-entry-16-characters-lane2-2026-12-21.md section 1). */
+    if (strlen(name->valuestring) > 16u)
+    {
+        snprintf(why, why_max,
+                 "a user name of more than 16 characters, which SINTRAN III does not make");
         goto done;
     }
     if (!entry_indexes(entry, &dir, &idx)) {
@@ -1009,7 +1013,10 @@ int mon_config_user_entry(const char* user, uint8_t e[64], char* why, size_t why
     e[1] = (uint8_t)count;
     size_t i;
     for (i = 0; name->valuestring[i]; i++) e[2u + i] = (uint8_t)toupper((unsigned char)name->valuestring[i]);
-    e[2u + i] = 047u;
+    /* A name of 16 characters fills bytes 2-17 with no apostrophe after it (USER-ENVIRONMENT, probe UE44 on
+     * lane 2); a shorter one ends with an apostrophe. */
+    if (i < 16u)
+        e[2u + i] = 047u;
     put_be16(e + 18, pw);
     put_be32(e + 20, created);
     put_be32(e + 24, entered);
