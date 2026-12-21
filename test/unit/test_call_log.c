@@ -95,7 +95,8 @@ static void test_nd100(void)
     memset(&ctx, 0, sizeof ctx);
     ctx.mon_number = 0205;
     (void)mon_nd100_dispatch(&ctx, &c);
-    check(has("#3 ND-100 MON 205B Debug  return to"), "an ND-100-only call is named from its calling table");
+    check(has("#3 ND-100 MON 205B Debug  return to"),
+          "an ND-100-only call is named from its calling table");
     mon_segments_forget();
     mon_call_log_off(mon_session());
 }
