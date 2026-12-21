@@ -86,6 +86,16 @@ static void test_nd100(void)
     check(mon_nd100_dispatch(&ctx, &c) == MON_ERROR, "2B T=777B fails");
     check(has("#2 ND-100 MON 2B "), "second call counted");
     check(has("  return P+1, error 123B\n"), "P+1 with the error code");
+
+    /* 205B Debug is built for the ND-100 only and kept out of the registry on purpose (no ND-500 form,
+     * metadata/calls/205B_Debug.yaml): its name comes from the ND-100 calling table. Function 374B: P+1,
+     * A D T X as loaded (lane 2, nd-lang round28-lane2-2026-12-13.md section 1). */
+    nd100_init(&c);
+    c.t = 0374;
+    memset(&ctx, 0, sizeof ctx);
+    ctx.mon_number = 0205;
+    (void)mon_nd100_dispatch(&ctx, &c);
+    check(has("#3 ND-100 MON 205B Debug  return to"), "an ND-100-only call is named from its calling table");
     mon_segments_forget();
     mon_call_log_off(mon_session());
 }

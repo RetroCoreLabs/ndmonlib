@@ -85,6 +85,9 @@ extern MonNd500Entry const mon_nd500_calls[MON_ND500_CALLS];
 /* 1 for a call whose YAML has a calling.nd100 block but whose handler has no work part yet
  * (generated): mon_nd100_no_form names that reason. */
 extern const unsigned char mon_nd100_form_waiting[MON_ND100_CALLS];
+/* The YAML name of each call in mon_nd100_calls (generated), NULL for none: the call log's name for a
+ * call the registry does not hold. */
+extern const char *const mon_nd100_call_names[MON_ND100_CALLS];
 
 /* Stops the call by name: a call with no ND-100 calling form is never guessed. */
 MonResult mon_nd100_no_form(MonContext *ctx, MonNd100 *cpu);

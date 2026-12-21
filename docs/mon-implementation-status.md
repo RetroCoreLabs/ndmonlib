@@ -5,7 +5,7 @@
 > python3 tools/generate_mon_status.py
 > ```
 
-Generated: 2026-12-19
+Generated: 2026-12-21
 
 Status is taken from the authoritative registration table in `src/core/mon_registry.c` (the status the dispatcher acts on at runtime), cross-checked against each handler's C source.
 
@@ -32,6 +32,16 @@ Table columns:
 - **Code lines** - number of lines in the handler's `.c` file that are neither blank nor comment lines. It includes `#include` lines, declarations and braces, so it is only a rough size: the stubs have 5 to 15, and it says nothing about whether the code is correct.
 - **Handler** - the C function; its source is `src/handlers/<Handler>.c`.
 - **Notes** - problems the generator found by comparing the registered status with the handler source.
+
+## Built for the ND-100 only, not registered - 3
+
+Calls with an ND-100 calling form (`src/core/mon_calling_gen.c`) and no registry entry, because they have no ND-500 form. The call log names them from the calling table.
+
+| MON | Name | Source |
+|-----|------|--------|
+| `205B` | Debug | `src/handlers/mon_205B_Debug.c` |
+| `331B` | DiskMirroring | `src/handlers/mon_331B_DiskMirroring.c` |
+| `342B` | UELAMUFunction | `src/handlers/mon_342B_UELAMUFunction.c` |
 
 ## Validated - 19
 
@@ -83,8 +93,8 @@ Table columns:
 | `41B` | ReadObjectEntry (ROBJE) | In progress | 89 | `mon_41B_ReadObjectEntry` |  |
 | `42B` | OpenFromBuffer (-) | In progress | 42 | `mon_42B_OpenFromBuffer` |  |
 | `43B` | CloseFile (CLOSE) | In progress | 59 | `mon_43B_CloseFile` |  |
-| `44B` | GetUserEntry (RUSER) | In progress | 44 | `mon_44B_GetUserEntry` |  |
-| `50B` | OpenFile (OPEN) | In progress | 200 | `mon_50B_OpenFile` |  |
+| `44B` | GetUserEntry (RUSER) | In progress | 61 | `mon_44B_GetUserEntry` |  |
+| `50B` | OpenFile (OPEN) | In progress | 203 | `mon_50B_OpenFile` |  |
 | `52B` | TerminalMode (TERMO) | In progress | 52 | `mon_52B_TerminalMode` |  |
 | `54B` | DeleteFile (MDLFI) | In progress | 67 | `mon_54B_DeleteFile` |  |
 | `56B` | SetUserParam (PASET) | In progress | 13 | `mon_56B_SetUserParam` |  |
@@ -92,7 +102,7 @@ Table columns:
 | `60B` | N500M (N500M) | In progress | 111 | `mon_60B_N500M` |  |
 | `62B` | GetBytesInFile (RMAX) | In progress | 27 | `mon_62B_GetBytesInFile` |  |
 | `64B` | WarningMessage (ERMSG) | In progress | 22 | `mon_64B_WarningMessage` |  |
-| `65B` | ErrorMessage (QERMS) | In progress | 29 | `mon_65B_ErrorMessage` |  |
+| `65B` | ErrorMessage (QERMS) | In progress | 346 | `mon_65B_ErrorMessage` |  |
 | `66B` | InBufferSpace (ISIZE) | In progress | 40 | `mon_66B_InBufferSpace` |  |
 | `67B` | OutBufferSpace (OSIZE) | In progress | 34 | `mon_67B_OutBufferSpace` |  |
 | `70B` | CallCommand (COMMND) | In progress | 89 | `mon_70B_CallCommand` |  |
@@ -102,8 +112,8 @@ Table columns:
 | `74B` | SetStartByte (SETBT) | In progress | 63 | `mon_74B_SetStartByte` |  |
 | `75B` | GetStartByte (REABT) | In progress | 23 | `mon_75B_GetStartByte` |  |
 | `76B` | SetBlockSize (SETBS) | In progress | 44 | `mon_76B_SetBlockSize` |  |
-| `104B` | SuspendProgram (HOLD) | In progress | 91 | `mon_104B_SuspendProgram` |  |
-| `105B` | StopRTProgram (ABORT) | In progress | 44 | `mon_105B_StopRTProgram` |  |
+| `104B` | SuspendProgram (HOLD) | In progress | 107 | `mon_104B_SuspendProgram` |  |
+| `105B` | StopRTProgram (ABORT) | In progress | 40 | `mon_105B_StopRTProgram` |  |
 | `111B` | SetClock (UPDAT) | In progress | 34 | `mon_111B_SetClock` |  |
 | `117B` | ReadFromFile (RFILE) | In progress | 197 | `mon_117B_ReadFromFile` |  |
 | `120B` | WriteToFile (WFILE) | In progress | 170 | `mon_120B_WriteToFile` |  |
@@ -117,13 +127,13 @@ Table columns:
 | `140B` | ReservationInfo (WHDEV) | In progress | 85 | `mon_140B_ReservationInfo` |  |
 | `142B` | ToErrorDevice (ERMON) | In progress | 27 | `mon_142B_ToErrorDevice` |  |
 | `144B` | DeviceFunction (MAGTP) | In progress | 248 | `mon_144B_DeviceFunction` |  |
-| `151B` | GetRTAddress (GRTDA) | In progress | 48 | `mon_151B_GetRTAddress` |  |
+| `151B` | GetRTAddress (GRTDA) | In progress | 50 | `mon_151B_GetRTAddress` |  |
 | `152B` | GetRTName (GRTNA) | In progress | 59 | `mon_152B_GetRTName` |  |
 | `162B` | OutString (OUTST) | In progress | 104 | `mon_162B_OutString` |  |
 | `167B` | AttachSegment (REENT) | In progress | 27 | `mon_167B_AttachSegment` |  |
 | `200B` | XMSGFunction (XMSG) | In progress | 939 | `mon_200B_XMSGFunction` |  |
 | `201B` | HDLCfunction (MHDLC) | In progress | 34 | `mon_201B_HDLCfunction` | stale 'AUTO-GENERATED STUB' header comment (handler is implemented; comment can be removed) |
-| `206B` | TerminationHandling (EDTRM) | In progress | 26 | `mon_206B_TerminationHandling` |  |
+| `206B` | TerminationHandling (EDTRM) | In progress | 49 | `mon_206B_TerminationHandling` |  |
 | `212B` | ReentrantSegment (SREEN) | In progress | 15 | `mon_212B_ReentrantSegment` |  |
 | `213B` | GetDirUserIndexes (MUIDI) | In progress | 66 | `mon_213B_GetDirUserIndexes` |  |
 | `214B` | GetUserName (GUSNA) | In progress | 63 | `mon_214B_GetUserName` |  |
@@ -133,14 +143,14 @@ Table columns:
 | `221B` | CreateFile (CRALF) | In progress | 78 | `mon_221B_CreateFile` |  |
 | `227B` | SetEscLocalChars (MSDAE) | In progress | 25 | `mon_227B_SetEscLocalChars` |  |
 | `230B` | GetEscLocalChars (MGDAE) | In progress | 31 | `mon_230B_GetEscLocalChars` |  |
-| `232B` | RenameFile (MRNFI) | In progress | 59 | `mon_232B_RenameFile` |  |
+| `232B` | RenameFile (MRNFI) | In progress | 60 | `mon_232B_RenameFile` |  |
 | `233B` | SetTemporaryFile (STEFI) | In progress | 46 | `mon_233B_SetTemporaryFile` |  |
 | `237B` | SetFileAccess (SFACC) | In progress | 92 | `mon_237B_SetFileAccess` |  |
 | `241B` | NewUser (SUSCN) | In progress | 76 | `mon_241B_NewUser` |  |
 | `242B` | OldUser (RUSCN) | In progress | 18 | `mon_242B_OldUser` |  |
 | `243B` | GetDirNameIndex (FDINA) | In progress | 35 | `mon_243B_GetDirNameIndex` |  |
 | `244B` | GetDirEntry (GDIEN) | In progress | 39 | `mon_244B_GetDirEntry` |  |
-| `245B` | GetNameEntry (GNAEN) | In progress | 34 | `mon_245B_GetNameEntry` |  |
+| `245B` | GetNameEntry (GNAEN) | In progress | 63 | `mon_245B_GetNameEntry` |  |
 | `250B` | GetDefaultDir (FDFDI) | In progress | 48 | `mon_250B_GetDefaultDir` |  |
 | `254B` | GetErrorDevice (GERDV) | In progress | 38 | `mon_254B_GetErrorDevice` |  |
 | `255B` | PIOCFunction (PIOCM) | In progress | 25 | `mon_255B_PIOCFunction` |  |

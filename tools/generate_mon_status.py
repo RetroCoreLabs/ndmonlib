@@ -52,6 +52,7 @@ Usage:
   NDINSIGHT_DIR=<path> python3 tools/generate_mon_status.py --extract-groups
 """
 
+import glob
 import json
 import os
 import re
@@ -60,6 +61,9 @@ from datetime import date
 
 REPO = os.path.dirname(os.path.dirname(os.path.abspath(__file__)))
 REGISTRY = os.path.join(REPO, "src", "core", "mon_registry.c")
+# the ND-100 calling table: a call built there and not registered (205B, 331B, 342B: no ND-500
+# form, kept out of the registry so the ND-500 dispatcher does not take it) is listed on its own
+CALLING_GEN = os.path.join(REPO, "src", "core", "mon_calling_gen.c")
 HANDLER_DIR = os.path.join(REPO, "src", "handlers")
 JSON_OUT = os.path.join(REPO, "metadata", "mon_status.json")
 MD_OUT = os.path.join(REPO, "docs", "mon-implementation-status.md")
@@ -261,6 +265,22 @@ def build():
     return entries, counts, mismatches
 
 
+def nd100_only(entries):
+    """Calls with an ND-100 calling form (mon_nd100_call_names) that the registry does not hold."""
+    registered = {e["octal"] for e in entries}
+    text = open(CALLING_GEN, encoding="utf-8").read()
+    out = []
+    for m in re.finditer(r'\[0([0-7]+)\] = "(\w+)",', text):
+        octal = m.group(1) + "B"
+        if octal in registered:
+            continue
+        files = glob.glob(os.path.join(REPO, "src", "handlers", "mon_%s_*.c" % octal))
+        out.append({"octal": octal, "decimal": int(m.group(1), 8), "long_name": m.group(2),
+                    "source_file": os.path.relpath(files[0], REPO) if files else None})
+    out.sort(key=lambda e: e["decimal"])
+    return out
+
+
 def write_json(entries, counts, mismatches):
     os.makedirs(os.path.dirname(JSON_OUT), exist_ok=True)
     doc = {
@@ -271,6 +291,7 @@ def write_json(entries, counts, mismatches):
         "counts": counts,
         "mismatch_count": len(mismatches),
         "handlers": entries,
+        "nd100_only": nd100_only(entries),
     }
     with open(JSON_OUT, "w", encoding="utf-8") as f:
         json.dump(doc, f, indent=2)
@@ -355,6 +376,22 @@ def write_md(entries, counts, mismatches):
         lines.append("")
         lines.append(md_table(mismatches))
         lines.append("")
+
+    extra = nd100_only(entries)
+    lines.append("## Built for the ND-100 only, not registered - %d" % len(extra))
+    lines.append("")
+    lines.append("Calls with an ND-100 calling form (`src/core/mon_calling_gen.c`) and no "
+                 "registry entry, because they have no ND-500 form. The call log names "
+                 "them from the calling table.")
+    lines.append("")
+    if extra:
+        lines.append("| MON | Name | Source |")
+        lines.append("|-----|------|--------|")
+        for e in extra:
+            lines.append("| `%s` | %s | `%s` |" % (e["octal"], e["long_name"], e["source_file"] or "-"))
+    else:
+        lines.append("_none_")
+    lines.append("")
 
     for s in STATUS_ORDER:
         bucket = [e for e in entries if e["status"] == s]
@@ -524,6 +561,7 @@ def main():
     for s in STATUS_ORDER:
         print("  %-16s %3d" % (STATUS_LABEL[s], counts.get(s, 0)))
     print("  mismatches       %3d" % len(mismatches))
+    print("  ND-100 only, not registered: %s" % " ".join(e["octal"] for e in nd100_only(entries)))
     print("Wrote %s" % os.path.relpath(JSON_OUT, REPO))
     print("Wrote %s" % os.path.relpath(MD_OUT, REPO))
     if not os.path.exists(GROUPS_JSON):

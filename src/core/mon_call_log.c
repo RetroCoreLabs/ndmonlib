@@ -311,10 +311,13 @@ void mon_call_log_end(MonCallLogRecord *rec, MonResult result)
         free(rec->events);
         return;
     }
-    const bool nd100 = (c != NULL);
     Text t = { NULL, 0, 0 };
+    const bool nd100 = (c != NULL);
     const char *name = mon_get_long_name(ctx->mon_number);
     if (name == NULL || name[0] == '\0') name = mon_get_name(ctx->mon_number);
+    /* a call built for the ND-100 only and not in the registry (205B, 331B, 342B): its calling table name */
+    if ((name == NULL || name[0] == '\0') && nd100 && ctx->mon_number < MON_ND100_CALLS)
+        name = mon_nd100_call_names[ctx->mon_number];
     put(&t, "#%u %s MON %oB %s  return to ", (unsigned)++s->call_log_count, s->call_log_machine,
         (unsigned)ctx->mon_number, name ? name : "(not in the registry)");
     put_address(&t, ctx->return_address, nd100);

@@ -710,7 +710,7 @@ def generate(calls):
         "#include \"mon_calling_gen.h\"",
         "",
     ]
-    nd100, nd500 = {}, {}
+    nd100, nd500, nd100_names = {}, {}, {}
     for call in calls:
         t, nm = call["tag"], call["name"]
         S = f"MonArgs_{t}"
@@ -750,6 +750,7 @@ def generate(calls):
             h.append("    return r;")
             h.append("}")
             nd100[call["num"]] = f"mon_nd100_{t}"
+            nd100_names[call["num"]] = nm
         if call["calling"].get("nd500", {}).get("available"):
             h.append(f"static inline int mon_fetch_nd500_{t}(MonContext *ctx, {S} *a)")
             h.append("{")
@@ -785,6 +786,13 @@ def generate(calls):
             c.append(f"    [0{n:o}] = {entries[n]},")
         c.append("};")
         c.append("")
+    # the YAML name of each ND-100 entry: the call log names a call the registry does not hold
+    # (205B Debug, kept out of the registry on purpose, has no ND-500 form)
+    c.append("const char *const mon_nd100_call_names[MON_ND100_CALLS] = {")
+    for n in sorted(nd100_names):
+        c.append(f'    [0{n:o}] = "{nd100_names[n]}",')
+    c.append("};")
+    c.append("")
     # calls whose YAML has an ND-100 form but whose handler has no work part yet: the stop text
     # names that reason instead of a missing block (mon_nd100_no_form; sintranx BUGS S44)
     need(all(n < 256 for n in ND100_WAITING), "nd100", "a call above 377B has an ND-100 form")

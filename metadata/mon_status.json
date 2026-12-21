@@ -1,5 +1,5 @@
 {
-  "generated": "2026-12-19",
+  "generated": "2026-12-21",
   "generator": "tools/generate_mon_status.py",
   "source_of_truth": "src/core/mon_registry.c registration status",
   "total": 244,
@@ -636,10 +636,10 @@
       "param_count": null,
       "handler": "mon_44B_GetUserEntry",
       "source_file": "src/handlers/mon_44B_GetUserEntry.c",
-      "loc": 44,
+      "loc": 61,
       "has_stub_marker": false,
       "is_stub_body": false,
-      "has_evidence": false,
+      "has_evidence": true,
       "notes": [],
       "description": "Gets information about a user. The user entry in the directory is returned. It contains the user nam"
     },
@@ -670,7 +670,7 @@
       "param_count": null,
       "handler": "mon_50B_OpenFile",
       "source_file": "src/handlers/mon_50B_OpenFile.c",
-      "loc": 200,
+      "loc": 203,
       "has_stub_marker": false,
       "is_stub_body": false,
       "has_evidence": false,
@@ -874,7 +874,7 @@
       "param_count": null,
       "handler": "mon_65B_ErrorMessage",
       "source_file": "src/handlers/mon_65B_ErrorMessage.c",
-      "loc": 29,
+      "loc": 346,
       "has_stub_marker": false,
       "is_stub_body": false,
       "has_evidence": false,
@@ -1129,7 +1129,7 @@
       "param_count": null,
       "handler": "mon_104B_SuspendProgram",
       "source_file": "src/handlers/mon_104B_SuspendProgram.c",
-      "loc": 91,
+      "loc": 107,
       "has_stub_marker": false,
       "is_stub_body": false,
       "has_evidence": false,
@@ -1146,7 +1146,7 @@
       "param_count": null,
       "handler": "mon_105B_StopRTProgram",
       "source_file": "src/handlers/mon_105B_StopRTProgram.c",
-      "loc": 44,
+      "loc": 40,
       "has_stub_marker": false,
       "is_stub_body": false,
       "has_evidence": true,
@@ -1741,7 +1741,7 @@
       "param_count": null,
       "handler": "mon_151B_GetRTAddress",
       "source_file": "src/handlers/mon_151B_GetRTAddress.c",
-      "loc": 48,
+      "loc": 50,
       "has_stub_marker": false,
       "is_stub_body": false,
       "has_evidence": false,
@@ -2117,7 +2117,7 @@
       "param_count": null,
       "handler": "mon_206B_TerminationHandling",
       "source_file": "src/handlers/mon_206B_TerminationHandling.c",
-      "loc": 26,
+      "loc": 49,
       "has_stub_marker": false,
       "is_stub_body": false,
       "has_evidence": true,
@@ -2355,7 +2355,7 @@
       "param_count": null,
       "handler": "mon_232B_RenameFile",
       "source_file": "src/handlers/mon_232B_RenameFile.c",
-      "loc": 59,
+      "loc": 60,
       "has_stub_marker": false,
       "is_stub_body": false,
       "has_evidence": true,
@@ -2542,7 +2542,7 @@
       "param_count": null,
       "handler": "mon_245B_GetNameEntry",
       "source_file": "src/handlers/mon_245B_GetNameEntry.c",
-      "loc": 34,
+      "loc": 63,
       "has_stub_marker": false,
       "is_stub_body": false,
       "has_evidence": true,
@@ -4163,6 +4163,26 @@
       "has_evidence": false,
       "notes": [],
       "description": "Suspends the execution of an ND-500 program for a given time. The execution then continues after the"
+    }
+  ],
+  "nd100_only": [
+    {
+      "octal": "205B",
+      "decimal": 133,
+      "long_name": "Debug",
+      "source_file": "src/handlers/mon_205B_Debug.c"
+    },
+    {
+      "octal": "331B",
+      "decimal": 217,
+      "long_name": "DiskMirroring",
+      "source_file": "src/handlers/mon_331B_DiskMirroring.c"
+    },
+    {
+      "octal": "342B",
+      "decimal": 226,
+      "long_name": "UELAMUFunction",
+      "source_file": "src/handlers/mon_342B_UELAMUFunction.c"
     }
   ]
 }
