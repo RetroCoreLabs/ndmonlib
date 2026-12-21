@@ -7779,6 +7779,10 @@
        "evidence": "nd-lang tools/image/nd100-probes/RTSA.MAC, a background program of SYSTEM on terminal 1, SINTRAN III VSX/500 L on nd100x (lane 2), 2026-12-14 (nd-lang docs/measurements/core-round32-2026-12-14.md)"
       },
       {
+       "what": "From a background program of SYSTEM, the RT description address of BOPCOM (14671B, RTWAIT): the program ended with \"ERROR 00 AT 5; ILLEGAL MONITOR CALL\" and \"105\" and no return; the error device logged \"Illegal monitor call\", \"Monitor call number...105B\"; BOPCOM stayed in RTWAIT.",
+       "evidence": "nd-lang tools/image/nd100-probes/MSR1.MAC with tools/image/lane2-commands/MSR1T.cmds, a background program of SYSTEM, SINTRAN III VSX/500 L on nd100x (lane 2), 2026-12-21 (nd-lang docs/measurements/ue-installer-commands-lane2-2026-12-21.md section 5.17 (5))"
+      },
+      {
        "what": "TADADM calls it with A = 110634B, a list of one address (word 110410B, set at run time).",
        "evidence": "NDInsight tools/sintran-segment-carver/versions/L-VSX-500/re/segments-ref/036-S3TAD/036-S3TAD.asm (read, not run): the lists TADADM uses"
       }
@@ -7840,7 +7844,7 @@
    ],
    "variant_summary": null,
    "validated_problems": [],
-   "complexity": 10
+   "complexity": 11
   },
   {
    "octal": "106B",
