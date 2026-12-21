@@ -1740,6 +1740,172 @@ static void test_start_registers(void) {
     check(mon_session_set_user(NULL, "LANE2") == MON_PASSWORD_OK, "LANE2");
 }
 
+/* USER-STATISTICS through 70B from an ND-100 program (the UE installer: USER-STATISTICS,<<P1>>:<P0>,<TEMPFILE>, and
+ * XMSG-IN-L03: USER-STATISTICS,<P0>,<TEMPFILE>). Text and forms from lane 2 (nd-lang
+ * tools/image/lane2-commands/UST1.cmds, 2026-12-21, docs/measurements/test-system-layout-2026-12-13.md round 39); the
+ * users' entry values are the lane-2 pack's (users_json_from_pack.py). */
+static const char ust_system[] =
+    "USER 0 : PACK-ONE:SYSTEM\r\n"
+    "              CREATED 13.09.05  JULY 6, 1998\r\n"
+    "              LAST DATE ENTERED 09.34.38  DECEMBER 16, 1988\r\n"
+    "              DEFAULT PUBLIC ACCESS : READ\r\n"
+    "              DEFAULT FRIEND ACCESS : READ, WRITE, APPEND\r\n"
+    "              DEFAULT OWN ACCESS : READ, WRITE, APPEND, DIRECTORY\r\n"
+    "              17092 PAGES USED OUT OF 24750 PAGES\r\n"
+    "              MAXIMUM NUMBER OF FILES : 256\r\n";
+static const char ust_floppy[] =
+    "USER 1 : PACK-ONE:FLOPPY-USER\r\n"
+    "              CREATED 13.10.10  JULY 6, 1998\r\n"
+    "              DEFAULT PUBLIC ACCESS : READ\r\n"
+    "              DEFAULT FRIEND ACCESS : READ, WRITE, APPEND\r\n"
+    "              DEFAULT OWN ACCESS : READ, WRITE, APPEND, DIRECTORY\r\n"
+    "              0 PAGES USED OUT OF 0 PAGES\r\n"
+    "              MAXIMUM NUMBER OF FILES : 256\r\n";
+static const char ust_ronny[] =
+    "USER 7 : PACK-ONE:RONNY\r\n"
+    "              CREATED 20.07.27  SEPTEMBER 19, 1998\r\n"
+    "              LAST DATE ENTERED 09.55.29  DECEMBER 16, 1988\r\n"
+    "              DEFAULT PUBLIC ACCESS : NONE\r\n"
+    "              DEFAULT FRIEND ACCESS : READ, WRITE, APPEND, COMMON, DIRECTORY\r\n"
+    "              DEFAULT OWN ACCESS : READ, WRITE, APPEND, COMMON, DIRECTORY\r\n"
+    "              5 PAGES USED OUT OF 500 PAGES\r\n"
+    "              MAXIMUM NUMBER OF FILES : 256\r\n";
+
+static void test_user_statistics(void)
+{
+    printf("== USER-STATISTICS through 70B ==\n");
+    const MonCommandFn us = mon_command_at_door("USER-STATISTICS", MON_DOOR_70B_ND100);
+    check(us != NULL, "USER-STATISTICS has a 70B door");
+    if (!us)
+        return;
+    char path[512], why[300], saved[4096], all[2048];
+    snprintf(path, sizeof path, "%s/USERS.JSON", root);
+    FILE *f = fopen(path, "rb");
+    const size_t saved_len = f ? fread(saved, 1, sizeof saved, f) : 0;
+    if (f)
+        fclose(f);
+    f = fopen(path, "w");
+    fputs("{ \"users\": [\n"
+          " { \"name\": \"SYSTEM\", \"directory_index\": 0, \"user_index\": 0, "
+          "\"ndfs.enter_count\": 1,"
+          " \"ndfs.user_date_created\": 3251425861, \"ndfs.last_entered\": 2602604710,"
+          " \"ndfs.pages_reserved\": 24750, \"ndfs.pages_used\": 17092, "
+          "\"ndfs.default_file_access\": 1271 },\n"
+          " { \"name\": \"RONNY\", \"directory_index\": 0, \"user_index\": 7, "
+          "\"ndfs.enter_count\": 0,"
+          " \"ndfs.user_date_created\": 3261546971, \"ndfs.last_entered\": 2602606045,"
+          " \"ndfs.pages_reserved\": 500, \"ndfs.pages_used\": 5, \"ndfs.default_file_access\": "
+          "1023 },\n"
+          " { \"name\": \"FLOPPY-USER\", \"directory_index\": 0, \"user_index\": 1, "
+          "\"ndfs.enter_count\": 0,"
+          " \"ndfs.user_date_created\": 3251425930, \"ndfs.last_entered\": 0,"
+          " \"ndfs.pages_reserved\": 0, \"ndfs.pages_used\": 0, \"ndfs.default_file_access\": 1271 "
+          "},\n"
+          " { \"name\": \"SCRATCH\", \"directory_index\": 0, \"user_index\": 4 },\n"
+          " { \"name\": \"LANE2\", \"directory_index\": 0, \"user_index\": 8 }\n"
+          "] }\n",
+          f);
+    fclose(f);
+    static MonDirectoryHost disc;
+    disc = *mon_host_files_builtin();
+    disc.dir_entry = disc_dir_entry;
+    MonHostServices hs = {0};
+    hs.directories = &disc;
+    mon_host_services_set(&hs);
+    expect_text(us, " SYSTEM,TERMINAL", MON_COMMAND_DONE, ust_system,
+                "UST1: USER-STATISTICS SYSTEM,TERMINAL");
+    expect_text(us, ",PACK-ONE:SYSTEM,TERMINAL", MON_COMMAND_DONE, ust_system,
+                "UST1: the installer's form <dir>:<user> gives the same");
+    expect_text(us, ",:SYSTEM,TERMINAL", MON_COMMAND_DONE, ust_system,
+                "UST1: an empty directory name: the same");
+    expect_text(us, ",SYS,TERMINAL", MON_COMMAND_DONE, ust_system,
+                "UST1: the start of a name: SYS is SYSTEM");
+    expect_text(us, ",RONNY,TERMINAL", MON_COMMAND_DONE, ust_ronny, "UST1: RONNY, public NONE");
+    expect_text(us, ",FLOPPY-USER,TERMINAL", MON_COMMAND_DONE, ust_floppy,
+                "UST1: never entered (last entered 0): no LAST DATE ENTERED line");
+    expect_text(us, ",NOBODY,TERMINAL", MON_COMMAND_DONE, "",
+                "UST1: no such user: nothing printed");
+    check(run(us, ",LANE2,TERMINAL", why, sizeof why) == MON_COMMAND_NOT_SUPPORTED && out_len == 0,
+          "a user whose entry values are not known: stops by name, no number made up");
+    check(run(us, ",OTHER:SYSTEM,TERMINAL", why, sizeof why) == MON_COMMAND_NOT_SUPPORTED &&
+              out_len == 0,
+          "another directory name: not measured, stops by name");
+    check(run(us, ",S,TERMINAL", why, sizeof why) == MON_COMMAND_NOT_SUPPORTED && out_len == 0,
+          "the start of more than one name: not measured, stops by name");
+    check(run(us, "", why, sizeof why) == MON_COMMAND_NOT_SUPPORTED && out_len == 0,
+          "no parameters (lane 2 asks USER NAME:; the answers not measured): stops by name");
+    /* the output file: not there NO SUCH FILE NAME; there: nothing printed, the text in it with even parity */
+    expect_text(us, ",SYSTEM,UST9:TEMP", MON_COMMAND_DONE, "\r\nNO SUCH FILE NAME\r\n",
+                "UST1: UST-NOFILE: the file not there: NO SUCH FILE NAME");
+    file("LANE2", "UST9.TEMP", "OLD TEXT THAT IS LONGER");
+    expect_text(us, ",PACK-ONE:SYSTEM,UST9:TEMP", MON_COMMAND_DONE, "",
+                "UST1: to the temporary file: nothing printed");
+    {
+        char host[512];
+        unsigned char b[600];
+        (void)snprintf(host, sizeof host, "%s/LANE2/UST9.TEMP", root);
+        FILE *fp = fopen(host, "rb");
+        const size_t got = fp ? fread(b, 1, sizeof b, fp) : 0;
+        if (fp)
+            fclose(fp);
+        int same = got == sizeof ust_system - 1u;
+        for (size_t i = 0; same && i < got; i++)
+            same = (b[i] & 0177) == (unsigned char)ust_system[i] &&
+                   !(__builtin_parity(b[i] & 0377) & 1);
+        check(same, "UST1: the file holds the same text, even parity, nothing after it (399 bytes "
+                    "on lane 2)");
+    }
+    /* all users: an empty name lists every user in user-index order; LANE2 has no values, so stop by name */
+    check(run(us, ",,TERMINAL", why, sizeof why) == MON_COMMAND_NOT_SUPPORTED && out_len == 0,
+          "all users with one not known: stops before printing");
+    f = fopen(path, "w");
+    fputs("{ \"users\": [\n"
+          " { \"name\": \"RONNY\", \"directory_index\": 0, \"user_index\": 7, "
+          "\"ndfs.enter_count\": 0,"
+          " \"ndfs.user_date_created\": 3261546971, \"ndfs.last_entered\": 2602606045,"
+          " \"ndfs.pages_reserved\": 500, \"ndfs.pages_used\": 5, \"ndfs.default_file_access\": "
+          "1023 },\n"
+          " { \"name\": \"SYSTEM\", \"directory_index\": 0, \"user_index\": 0, "
+          "\"ndfs.enter_count\": 1,"
+          " \"ndfs.user_date_created\": 3251425861, \"ndfs.last_entered\": 2602604710,"
+          " \"ndfs.pages_reserved\": 24750, \"ndfs.pages_used\": 17092, "
+          "\"ndfs.default_file_access\": 1271 },\n"
+          " { \"name\": \"FLOPPY-USER\", \"directory_index\": 0, \"user_index\": 1, "
+          "\"ndfs.enter_count\": 0,"
+          " \"ndfs.user_date_created\": 3251425930, \"ndfs.last_entered\": 0,"
+          " \"ndfs.pages_reserved\": 0, \"ndfs.pages_used\": 0, \"ndfs.default_file_access\": 1271 "
+          "}\n"
+          "] }\n",
+          f);
+    fclose(f);
+    (void)snprintf(all, sizeof all, "%s%s%s", ust_system, ust_floppy, ust_ronny);
+    expect_text(us, ",,TERMINAL", MON_COMMAND_DONE, all,
+                "UST1: ,,TERMINAL lists every user by user index");
+    /* two object blocks: 512 files (OBL1: GIVE-OBJECT-BLOCKS SYSTEM,1, then USER-STATISTICS gave 512) */
+    check(mon_config_give_object_blocks("SYSTEM", 1u, why, sizeof why) == 0,
+          "SYSTEM given a second object block");
+    {
+        unsigned blocks = 0;
+        if (mon_config_get_object_blocks("SYSTEM", &blocks) == 1 && blocks == 2u)
+        {
+            run(us, ",SYSTEM,TERMINAL", why, sizeof why);
+            check(strstr(out, "MAXIMUM NUMBER OF FILES : 512\r\n") != NULL,
+                  "OBL1: two object blocks: MAXIMUM NUMBER OF FILES : 512");
+        }
+        else
+        {
+            check(0, "SYSTEM has two object blocks");
+        }
+    }
+    f = fopen(path, "wb");
+    if (f)
+    {
+        fwrite(saved, 1, saved_len, f);
+        fclose(f);
+    }
+    mon_host_services_set(NULL);
+}
+
 /* A host directory list with lane 2's disc and a size set for the root (DIRECTORY-STATISTICS). */
 static uint32_t sized_pages = 36945u; /* lane 2's PACK-ONE: OUT OF 36945 PAGES */
 static int sized_dir_entry(void *ctx, int i, MonDirectoryInfo *d)
@@ -1930,6 +2096,7 @@ int main(void) {
     test_prompt_ambiguous();
     test_capitals();
     test_directory_statistics();
+    test_user_statistics();
     teardown();
     printf("\n%s: %d failure(s)\n", failures ? "FAILED" : "passed", failures);
     return failures ? 1 : 0;

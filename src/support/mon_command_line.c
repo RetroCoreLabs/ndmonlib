@@ -2261,6 +2261,176 @@ static void friend_access_words(unsigned bits, char* out, size_t size) {
     if (n == 0u) snprintf(out, size, "NONE");
 }
 
+/* The time and date USER-STATISTICS prints for a packed ND date word: "13.09.05  JULY 6, 1998". */
+static void ust_date(uint32_t word, char *out, size_t size)
+{
+    static const char *const months[12] = {"JANUARY",   "FEBRUARY", "MARCH",    "APRIL",
+                                           "MAY",       "JUNE",     "JULY",     "AUGUST",
+                                           "SEPTEMBER", "OCTOBER",  "NOVEMBER", "DECEMBER"};
+    MonNdDate d;
+    mon_nd_date_unpack(word, &d);
+    const char *m = (d.month >= 1 && d.month <= 12) ? months[d.month - 1] : "?";
+    (void)snprintf(out, size, "%02d.%02d.%02d  %s %d, %d", d.hour, d.minute, d.second, m, d.day,
+                   d.year);
+}
+
+static uint32_t ust_u32(const uint8_t *e, size_t at)
+{
+    return ((uint32_t)e[at] << 24) | ((uint32_t)e[at + 1u] << 16) | ((uint32_t)e[at + 2u] << 8) |
+           e[at + 3u];
+}
+
+/* One user's block as USER-STATISTICS printed it on lane 2 (UST1): "USER n : DIR:NAME", then lines indented 14:
+ * CREATED, LAST DATE ENTERED (left out when the date is 0: FLOPPY-USER, never entered), the three default
+ * accesses (public bits 14-10, friend 9-5, own 4-0 of the access word, the LIST-FRIENDS words), "n PAGES USED OUT
+ * OF n PAGES" (used, reserved) and MAXIMUM NUMBER OF FILES (256 a object block, OBL1). Appended to text; 0, or -1
+ * with why when an entry value is not known (no number is made up). */
+static int ust_block(const char *user, const char *dir, char *text, size_t cap, size_t *len,
+                     char *why, size_t why_max)
+{
+    uint8_t e[64];
+    unsigned blocks = 0;
+    char created[48], entered[48], pub[64], fri[64], own[64], last[96] = "";
+    if (mon_config_user_entry(user, e, why, why_max) != 0)
+        return -1;
+    if (mon_config_get_object_blocks(user, &blocks) != 1)
+    {
+        (void)snprintf(why, why_max, "USER-STATISTICS: the object blocks of user %s are not known",
+                       user);
+        return -1;
+    }
+    const unsigned access = ((unsigned)e[40] << 8) | e[41];
+    ust_date(ust_u32(e, 20), created, sizeof created);
+    if (ust_u32(e, 24) != 0u)
+    {
+        ust_date(ust_u32(e, 24), entered, sizeof entered);
+        (void)snprintf(last, sizeof last, "              LAST DATE ENTERED %.47s\r\n", entered);
+    }
+    friend_access_words((access >> 10) & 037u, pub, sizeof pub);
+    friend_access_words((access >> 5) & 037u, fri, sizeof fri);
+    friend_access_words(access & 037u, own, sizeof own);
+    const int w = snprintf(text + *len, cap - *len,
+                           "USER %u : %s:%s\r\n"
+                           "              CREATED %s\r\n"
+                           "%s"
+                           "              DEFAULT PUBLIC ACCESS : %s\r\n"
+                           "              DEFAULT FRIEND ACCESS : %s\r\n"
+                           "              DEFAULT OWN ACCESS : %s\r\n"
+                           "              %lu PAGES USED OUT OF %lu PAGES\r\n"
+                           "              MAXIMUM NUMBER OF FILES : %u\r\n",
+                           (unsigned)e[37], dir, user, created, last, pub, fri, own,
+                           (unsigned long)ust_u32(e, 32), (unsigned long)ust_u32(e, 28),
+                           blocks * MON_CONFIG_OBJECT_BLOCK_FILES);
+    if (w < 0 || (size_t)w >= cap - *len)
+    {
+        (void)snprintf(why, why_max, "%s", "USER-STATISTICS: a listing this long");
+        return -1;
+    }
+    *len += (size_t)w;
+    return 0;
+}
+
+/* USER-STATISTICS through 70B from an ND-100 program (the UE installer's USER-STATISTICS,<<P1>>:<P0>,<TEMPFILE>,
+ * XMSG-IN-L03's USER-STATISTICS,<P0>,<TEMPFILE>). Measured on lane 2 (nd-lang tools/image/lane2-commands/UST1.cmds,
+ * 2026-12-21): the parameters are a user name, as DIR:NAME, :NAME or NAME, and the output unit; one comma or blanks
+ * after the command name. A start of a name is the user (SYS was SYSTEM); an empty name lists every user in
+ * user-index order; a name no user has prints nothing. No CR LF before the first block. To TERMINAL the blocks;
+ * to a file nothing on the terminal and the blocks in the file with even parity (399 bytes for SYSTEM, the same as
+ * the terminal's); a file not there: NO SUCH FILE NAME. The L07 routine is 145376B in 006-S3FS (a loop over the
+ * user entries, not carved further). Stops by name: no parameters (lane 2 asked USER NAME:, the rest not
+ * measured), another directory name, the start of more than one name, a user whose entry values are not known. */
+static int user_statistics_from_program(const char *params, char *why, size_t why_max)
+{
+    char want[FIELD_MAX], out[FIELD_MAX], name[64], dirname[64];
+    static char text[8192];
+    size_t len = 0;
+    text[0] = '\0';
+    Fields f;
+    MonDirectoryInfo d;
+    const char *p = params ? params : "";
+    memset(&f, 0, sizeof f);
+    while (*p == ' ')
+        p++;
+    if (*p == ',')
+        p++;
+    if (*p == '\0')
+        return no(why, why_max,
+                  "USER-STATISTICS through 70B with no parameters (the questions not measured)");
+    if (cut(p, &f) != 0 || f.n != 2)
+        return no(why, why_max,
+                  "USER-STATISTICS through 70B with other than a user name and an output unit: not "
+                  "measured");
+    upper(field(&f, 0), want, sizeof want);
+    upper(field(&f, 1), out, sizeof out);
+    if (mon_hf_dir_count() != 1 || mon_hf_dir_entry(0, &d) != 0)
+        return no(why, why_max,
+                  "USER-STATISTICS: other than one directory entered, or its entry not read");
+    (void)snprintf(dirname, sizeof dirname, "%s", d.name);
+    const char *colon = strchr(want, ':');
+    const char *who = want;
+    if (colon)
+    {
+        if (colon != want &&
+            (strncmp(want, dirname, (size_t)(colon - want)) != 0 || dirname[colon - want] != '\0'))
+            return no(
+                why, why_max,
+                "USER-STATISTICS with a directory name other than the entered one: not measured");
+        who = colon + 1;
+    }
+    const bool to_terminal = output_is_terminal(out);
+    if (to_terminal && strcmp(out, "TERMINAL") != 0)
+        return no(why, why_max,
+                  "USER-STATISTICS through 70B to another name for the terminal: not measured");
+    /* the users that fit, in user-index order (0 to 255) */
+    const size_t wl = strlen(who);
+    unsigned fits = 0;
+    for (size_t i = 0; mon_config_get_user_at(i, name, sizeof name) == 1; i++)
+        if (strncmp(name, who, wl) == 0)
+            fits++;
+    if (wl > 0u && fits > 1u)
+        return no(why, why_max,
+                  "USER-STATISTICS with the start of more than one user name: not measured");
+    for (unsigned idx = 0; idx < 256u; idx++)
+    {
+        for (size_t i = 0; mon_config_get_user_at(i, name, sizeof name) == 1; i++)
+        {
+            unsigned di = 0, ui = 0;
+            if (strncmp(name, who, wl) != 0)
+                continue;
+            if (mon_config_get_user_index(name, &di, &ui) != 1)
+                return no(why, why_max, "USER-STATISTICS: a user's index is not known");
+            if (ui != idx)
+                continue;
+            if (ust_block(name, dirname, text, sizeof text, &len, why, why_max) != 0)
+                return MON_COMMAND_NOT_SUPPORTED;
+        }
+    }
+    if (to_terminal)
+    {
+        mon_command_put_text(text);
+        return MON_COMMAND_DONE;
+    }
+    if (out[0] != '"')
+    {
+        char path[512], ftext[200];
+        if (mon_file_host_path(out, "SYMB", path, sizeof path, ftext, sizeof ftext) ==
+                MON_ERR_NO_SUCH_FILE_NAME &&
+            !mon_name_is_terminal(out))
+            return refuse(MON_ERR_NO_SUCH_FILE_NAME);
+    }
+    MonCommandLines lines;
+    memset(&lines, 0, sizeof lines);
+    lines.buf = text;
+    lines.n = len;
+    lines.cap = sizeof text;
+    const int r = output_write(out, &lines, why, why_max);
+    if (r == 0)
+        return MON_COMMAND_DONE;
+    if (r > 0)
+        return refuse((uint32_t)r);
+    return MON_COMMAND_NOT_SUPPORTED;
+}
+
 /* The user a friend command names: 0 and the name as USERS.JSON spells it; > 0 the code of a refusal (TOO LONG
  * PARAMETER for 17 characters or more, AMBIGUOUS USER NAME, `no_user` when none fits); -1 with why for a form not
  * measured. A start of a name that fits one user is that user (TE was TEST), a name typed in full wins over a longer
@@ -4785,6 +4955,8 @@ static const Row rows[] = {
     {"LIST-DIRECTORIES-ENTERED", MON_DOOR_70B_ND100, list_dirs_from_program, NULL, {NULL}, false, false, NULL,
      JOB_NOT_MEASURED, false},
     {"DIRECTORY-STATISTICS", MON_DOOR_70B_ND100, dirstat_from_program, NULL, {NULL}, false, false, NULL,
+     JOB_NOT_MEASURED, false},
+    {"USER-STATISTICS", MON_DOOR_70B_ND100, user_statistics_from_program, NULL, {NULL}, false, false, NULL,
      JOB_NOT_MEASURED, false},
     {"APPEND-SPOOLING-FILE", MON_DOOR_70B_ND100, append_spooling_from_program, NULL, {NULL}, false, false, NULL,
      JOB_NOT_MEASURED, false},

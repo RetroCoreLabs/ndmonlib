@@ -8,6 +8,18 @@ VSX/500 L on the nd100x emulator with its ND-5000 (both emulators, no real ND ha
 written up in nd-lang `docs/measurements/moncalls-lane2-2026-11-30.md` and
 `docs/measurements/moncalls-lane2-break-2026-11-30.md`.
 
+## M175 - USER-STATISTICS through 70B: the cases not measured (open, 2026-12-21)
+
+Built from lane 2 (nd-lang tools/image/lane2-commands/UST1.cmds): one block per user from the user entry in
+USERS.JSON, to TERMINAL or an output file (src/support/mon_command_line.c user_statistics_from_program). Each of
+these stops by name:
+- no parameters: lane 2 asked USER NAME:; what follows (the second question, the answers) was not measured;
+- a directory name other than the entered one;
+- the start of a name that fits more than one user (SINTRAN may list them all; not measured);
+- a user whose entry values (dates, pages, default access, object blocks) are not in USERS.JSON;
+- an output unit that is a terminal name other than TERMINAL.
+Typed at the @ prompt in sintranx it is not built (only the 70B door).
+
 ## M174 - DIRECTORY-STATISTICS: sintranx's own emulated counts for a folder root, not SINTRAN's bit-file counts (open, 2026-12-21)
 
 What SINTRAN III does (DIRST 141531B, L07 S3FS, carved in NDInsight `tools/sintran-segment-carver/versions/L-VSX-500/re/file-system-s3fs/routines/141531-DIRST/`; lane 2, nd-lang `docs/measurements/test-system-layout-2026-12-13.md` rounds 29 to 33): UNRESERVED is the count the directory keeps (field 23B), UNUSED the 0 bits of the bit file over pages 0 to size-1, OUT OF the directory's size, the largest area the longest run of 0 bits. Lane 2's pack: 4986, 19381 (DST2; 19371 in the DSTA run), 36945, 11756.
