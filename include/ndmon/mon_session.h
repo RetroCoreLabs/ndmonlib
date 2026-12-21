@@ -348,8 +348,14 @@ typedef struct MonSession {
     /* TERMINAL-STATUS's LAST COMMAND: "last SINTRAN command or last input line entered on terminal (only first 20
      * characters)" (ND-60.128.5, @TERMINAL-STATUS). Lane 2 showed the 70B line of the program itself, as given
      * (TERM-STAT,,,,; nd-lang probe MPEB, docs/measurements/lane-b-round12-2026-12-14.md section 2). Set by the
-     * 70B door of an ND-100 program (mon_command_line_nd100); the @ prompt does not set it yet. */
+     * 70B door of an ND-100 program (mon_command_line_nd100) and by a line given at the @ prompt
+     * (mon_command_begin): another terminal that typed WHO-IS-ON at @ showed WHO-IS-ON in its row (nd-lang probe
+     * TSTA, command file TST2, docs/measurements/test-system-layout-2026-12-13.md round 28). */
     char          last_command[21];
+    /* A question of that command was answered (mon_command_answer): the manual names "last input line entered"
+     * too, and the own row after TERMINAL-STATUS's questions answered with RETURN showed an empty LAST COMMAND
+     * (TSTA case 02), so what another terminal shows then is not known: TERMINAL-STATUS stops by name. */
+    bool last_command_answered;
     /* A line being read inside a monitor call (mon_call_line.c): EDIT begun on the own terminal and the
      * line not ended yet; kept across the waits for the next byte. */
     bool          call_line_on;

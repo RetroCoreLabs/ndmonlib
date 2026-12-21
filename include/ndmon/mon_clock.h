@@ -93,6 +93,17 @@ int mon_date_sintran_to_host(const struct tm* sintran, time_t* t);
 uint32_t mon_clock_tused_basic_units(void);
 uint32_t mon_clock_logged_on_seconds(void);
 
+struct MonSession;
+
+/**
+ * @brief The seconds a session (another terminal's too) has been logged on, as mon_clock_logged_on_seconds gives
+ *        them for the session served.
+ * @param s        the session
+ * @param seconds  out: 0 when the clock is pinned, else the whole seconds since its clock started
+ * @return 0; -1 when the session's clock has not started (nothing is known), *seconds left as it is
+ */
+int mon_clock_session_logged_on_seconds(const struct MonSession *s, uint32_t *seconds);
+
 /* Reset the TUSED session baseline to "now" (real-clock mode only). */
 void mon_clock_reset_session(void);
 

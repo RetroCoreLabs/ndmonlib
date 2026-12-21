@@ -624,6 +624,25 @@ void mon_clock_reset_session(void) {
 /* Whole seconds since the log-in of the session being served (TIME-USED: TIME LOGGED ON). Time
  * logged on is time of day, not CPU time: the host's monotonic clock from the log-in
  * (mon_session_set_user) measures it. 0 in deterministic runs. */
+int mon_clock_session_logged_on_seconds(const struct MonSession *s, uint32_t *seconds)
+{
+    if (s == NULL || seconds == NULL)
+        return -1;
+    if (mon_system()->clock_pinned)
+    {
+        *seconds = 0u;
+        return 0;
+    }
+    if (!s->clock_started)
+        return -1;
+    struct timespec now;
+    clock_gettime(CLOCK_MONOTONIC, &now);
+    const int64_t d = (int64_t)(now.tv_sec - s->clock_start.tv_sec) -
+                      (now.tv_nsec < s->clock_start.tv_nsec ? 1 : 0);
+    *seconds = d < 0 ? 0u : (uint32_t)d;
+    return 0;
+}
+
 uint32_t mon_clock_logged_on_seconds(void) {
     if (mon_system()->clock_pinned) return 0u;
     ensure_session();

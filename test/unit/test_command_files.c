@@ -1188,10 +1188,32 @@ static void test_capitals(void) {
                 memset(&other, 0, sizeof other);
                 mon_session_init(&other);
                 check(mon_session_add(&other, 0u) != 0u, "a second terminal");
-                (void)snprintf(other.user, sizeof other.user, "%s", "ZZ1");
+                (void)snprintf(other.user, sizeof other.user, "%s", "SYSTEM");
                 other.logged_in = true;
+                mon_session_set_terminal(&other, 047u);
+                (void)clock_gettime(CLOCK_MONOTONIC, &other.clock_start);
+                other.clock_started = true;
+                (void)snprintf(other.last_command, sizeof other.last_command, "%s", "WHO-IS-ON");
+                (void)snprintf(me->last_command, sizeof me->last_command, "%s", "TERM-STAT,,,,");
+                /* nd-lang probe TSTA with command file TST2 (lane 2, SYSTEM at terminal 1, SYSTEM logged in at
+                 * terminal 39 (47B) having typed WHO-IS-ON; docs/measurements/test-system-layout-2026-12-13.md round
+                 * 28): its row after the own one, in the order of the terminal numbers, mode COMMAND, the line it
+                 * typed last */
+                expect_text(
+                    ts, ",,,,", MON_COMMAND_DONE,
+                    "\r\n LOG.NO  USER            MODE    CPU-MIN OUT OF  LAST COMMAND\r\n"
+                    "      1 SYSTEM           COMMAND      0     0  TERM-STAT,,,,\r\n"
+                    "     39 SYSTEM           COMMAND      0     0  WHO-IS-ON\r\n",
+                    "TST2: another terminal at @ that typed WHO-IS-ON: its row after the own one");
+                other.last_command_answered = true;
                 check(run(ts, ",,,,", why, sizeof why) == MON_COMMAND_NOT_SUPPORTED,
-                      "another logged-in terminal in the list: stops by name");
+                      "another terminal whose last line answered a question: not measured, stops "
+                      "by name");
+                other.last_command_answered = false;
+                other.program.loaded = true;
+                check(run(ts, ",,,,", why, sizeof why) == MON_COMMAND_NOT_SUPPORTED,
+                      "another terminal running a program (its mode not measured): stops by name");
+                other.program.loaded = false;
                 mon_session_end(&other);
                 mon_session_remove(&other);
             }

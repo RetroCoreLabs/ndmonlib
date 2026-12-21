@@ -3969,10 +3969,55 @@ static int run_hold(const Fields* f, const char* text, char* why, size_t why_max
  * " HOLD   ", " USER   ", " RTWT   " at 114614B to 114637B, L07 carve), CPU minutes in 7 places, minutes logged on
  * (OUT OF) in 6, two spaces, the last command's first 20 characters. The own row's mode is COMMAND, since the 70B is
  * running a command; its last command is the 70B line (MonSession.last_command).
- * Built only for what was measured: the own terminal's row with less than a minute of CPU time and of time logged on
- * (both printed 0; how S3CP rounds was not carved), and the header alone for a known terminal nobody is logged in at.
- * Still stopped by name: another logged-in terminal or batch process in the list (its mode and last command are not
- * kept here), a minute or more, an interval other than empty (periodic output), other parameters. */
+ * Another terminal logged in at @ (nd-lang probe TSTA with command file TST2, SYSTEM at terminal 39 that had typed
+ * WHO-IS-ON, docs/measurements/test-system-layout-2026-12-13.md round 28): its row in the same layout after the own
+ * one, mode COMMAND, CPU-MIN and OUT OF 0, LAST COMMAND the line it typed (MonSession.last_command, set at @ too).
+ * Built only for what was measured: rows with less than a minute of CPU time and of time logged on (both printed
+ * 0; how S3CP rounds was not carved), another terminal at @ whose last line was a command, and the header alone for
+ * a known terminal nobody is logged in at. Still stopped by name: another terminal running a program or whose last
+ * line answered a question, a batch process running, a minute or more, an interval other than empty (periodic
+ * output), other parameters. */
+/* One row of TERMINAL-STATUS (the layout in the comment above): 0, or MON_COMMAND_NOT_SUPPORTED with why for what
+ * was not measured. own: the session served, whose mode is COMMAND since the 70B runs a command. */
+static int terminal_status_row(const MonSession *s, bool own, char *row, size_t row_max, char *why,
+                               size_t why_max)
+{
+    uint64_t units = 0;
+    uint32_t on = 0;
+    if (!own && s->program.loaded)
+        return no(
+            why, why_max,
+            "TERMINAL-STATUS through 70B with another terminal running a program: its mode was "
+            "not measured");
+    if (!own && s->last_command_answered)
+        return no(why, why_max,
+                  "TERMINAL-STATUS through 70B with another terminal whose last line answered a "
+                  "question: its LAST COMMAND was not measured");
+    for (int cpu = MON_CPU_ND100; cpu <= MON_CPU_ND500; cpu++)
+    {
+        uint64_t u = 0;
+        if (mon_cpu_time_units(s, (MonCpuKind)cpu, false, &u) != 0)
+            return no(
+                why, why_max,
+                "TERMINAL-STATUS through 70B: the host gives no instructions-a-second of this "
+                "machine's CPU");
+        units += u;
+    }
+    if (own)
+        on = mon_clock_logged_on_seconds();
+    else if (mon_clock_session_logged_on_seconds(s, &on) != 0)
+        return no(why, why_max,
+                  "TERMINAL-STATUS through 70B: another terminal's log-on time is not known");
+    if (units >= 50u * 60u || on >= 60u)
+        return no(
+            why, why_max,
+            "TERMINAL-STATUS through 70B with a minute or more of CPU time or time logged on: "
+            "how S3CP rounds it was not carved");
+    (void)snprintf(row, row_max, "%7u %-16.16s COMMAND%7u%6u  %.20s\r\n", (unsigned)s->terminal_no,
+                   s->user, 0u, 0u, s->last_command);
+    return 0;
+}
+
 static int terminal_status_from_program(const char* params, char* why, size_t why_max) {
     static const char head[] = "\r\n LOG.NO  USER            MODE    CPU-MIN OUT OF  LAST COMMAND\r\n";
     Fields f;
@@ -3992,40 +4037,64 @@ static int terminal_status_from_program(const char* params, char* why, size_t wh
         want = strtol(t, &end, 10);
         if (want < 0 || want > 65535) return no(why, why_max, "TERMINAL-STATUS through 70B: a number this large");
     }
+    const MonSystem *sys = mon_system();
+    /* A batch process: lane 2 listed 670 (SYSTEM) once as HOLD with (SYSTEM)ND-500-MON-J and once as COMMAND with
+     * an empty LAST COMMAND (TSTA, TST2); what decides its mode and line was not read, so it stops by name. */
+    for (size_t i = 0; i < sizeof sys->batch_running / sizeof sys->batch_running[0]; i++)
+        if (sys->batch_running[i])
+            return no(why, why_max,
+                      "TERMINAL-STATUS through 70B with a batch process running: its mode and last "
+                      "command were not measured");
     const MonSession* me = mon_session();
-    for (const MonSession* o = mon_system()->sessions; o; o = o->next) {
-        if (!o->logged_in || o->ended || o == me) continue;
-        if (want < 0 || (long)o->terminal_no == want)
-            return no(why, why_max, "TERMINAL-STATUS through 70B with another logged-in terminal or batch process "
-                                    "in the list: its mode and last command are not kept here");
-    }
-    const bool own = me != NULL && me->logged_in && (want < 0 || (long)me->terminal_no == want);
-    if (!own && want >= 0) {
-        bool known = false;
-        const MonSystem* sys = mon_system();
-        for (size_t i = 0; i < sys->terminal_count; i++)
-            if ((long)sys->terminals[i] == want) known = true;
-        if (!known)
-            return no(why, why_max, "TERMINAL-STATUS through 70B with a number that is not a terminal: not measured");
-    }
-    char row[120];
-    if (own) {
-        uint64_t units = 0;
-        for (int cpu = MON_CPU_ND100; cpu <= MON_CPU_ND500; cpu++) {
-            uint64_t u = 0;
-            if (mon_cpu_time_units(me, (MonCpuKind)cpu, false, &u) != 0)
-                return no(why, why_max, "TERMINAL-STATUS through 70B: the host gives no instructions-a-second of "
-                                        "this machine's CPU");
-            units += u;
+    /* the rows in the order of the terminal numbers (MPEB, TST2): the sessions taken lowest number first; pass 0
+     * checks every row (a stop prints nothing), pass 1 prints */
+    char row[96];
+    bool any = false;
+    for (int pass = 0; pass < 2; pass++)
+    {
+        if (pass == 1)
+        {
+            if (!any && want >= 0)
+            {
+                bool known = false;
+                for (size_t i = 0; i < sys->terminal_count; i++)
+                    if ((long)sys->terminals[i] == want)
+                        known = true;
+                if (!known)
+                    return no(why, why_max,
+                              "TERMINAL-STATUS through 70B with a number that is not a terminal: "
+                              "not measured");
+            }
+            mon_command_put_text(head);
         }
-        if (units >= 50u * 60u || mon_clock_logged_on_seconds() >= 60u)
-            return no(why, why_max, "TERMINAL-STATUS through 70B with a minute or more of CPU time or time logged "
-                                    "on: how S3CP rounds it was not carved");
-        (void)snprintf(row, sizeof row, "%7u %-16.16s COMMAND%7u%6u  %.20s\r\n", (unsigned)me->terminal_no, me->user,
-                       0u, 0u, me->last_command);
+        bool first = true;
+        uint32_t after = 0;
+        for (;;)
+        {
+            const MonSession *next = NULL;
+            for (const MonSession *o = sys->sessions; o; o = o->next)
+            {
+                if (!o->logged_in || o->ended)
+                    continue;
+                if (want >= 0 && (long)o->terminal_no != want)
+                    continue;
+                if (!first && o->terminal_no <= after)
+                    continue;
+                if (next == NULL || o->terminal_no < next->terminal_no)
+                    next = o;
+            }
+            if (next == NULL)
+                break;
+            first = false;
+            after = next->terminal_no;
+            const int r = terminal_status_row(next, next == me, row, sizeof row, why, why_max);
+            if (r != 0)
+                return r;
+            any = true;
+            if (pass == 1)
+                mon_command_put_text(row);
+        }
     }
-    mon_command_put_text(head);
-    if (own) mon_command_put_text(row);
     return MON_COMMAND_DONE;
 }
 
@@ -4787,6 +4856,10 @@ int mon_command_begin(const char* line, const char* const* own, size_t own_count
 
     memset(step, 0, sizeof *step);
     mon_command_cancel();
+    /* TERMINAL-STATUS's LAST COMMAND (MonSession.last_command): the line as given, its first 20 characters
+     * (another terminal's row showed WHO-IS-ON typed at @: nd-lang probe TSTA, command file TST2) */
+    (void)snprintf(mon_session()->last_command, sizeof mon_session()->last_command, "%.20s", p);
+    mon_session()->last_command_answered = false;
     if (!s3cp_line_set(&sl, p, mon_mode_running()))
         return no(step->why, sizeof step->why, "a line longer than the line buffer");
     /* SINCO 051611B (mon_s3cp.c): an empty or all-space line runs nothing; else the word from the line's first
@@ -4868,6 +4941,7 @@ int mon_command_answer(const char* answer, MonCommandStep* step) {
     struct MonCommandPending* p = mon_session()->pending_command;
     memset(step, 0, sizeof *step);
     if (!p) return no(step->why, sizeof step->why, "no question is open");
+    mon_session()->last_command_answered = true;
     step->command = p->row->name;
     if (p->job_open) {
         p->job_open = false;
