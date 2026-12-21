@@ -14,10 +14,21 @@ Built from lane 2 (nd-lang tools/image/lane2-commands/UST1.cmds): one block per 
 USERS.JSON, to TERMINAL or an output file (src/support/mon_command_line.c user_statistics_from_program). Each of
 these stops by name:
 - no parameters: lane 2 asked USER NAME:; what follows (the second question, the answers) was not measured;
-- a directory name other than the entered one;
+- the users of an entered directory other than the main one (DIR:NAME naming it, or a bare name, :NAME or an
+  empty name while it is also a default directory): only the main directory's entries are in USERS.JSON. Lane 2
+  (nd-lang UST2.cmds, UST3.cmds, the UE floppy entered) printed them as "USER 0 : 210518C03-SW-01D:FLOPPY-USER"
+  with no DEFAULT ... ACCESS lines; USEST (145376B, 006-S3FS) prints those lines only when word 0 bit 14 of the
+  user's directory entry is set (GDIRT at 145746B, BSKP ONE 160 DA at 145751B). That the bit means "main
+  directory" is a GUESS, NOT VALIDATED: lane 2 printed them for PACK-ONE (main and default) and not for the floppy
+  as default or not default, and SET-MAIN-DIRECTORY of the floppy gave ILLEGAL DEVICE TYPE;
+- an ambiguous directory name, and a directory name not entered with output to a file (to TERMINAL: nothing);
 - the start of a name that fits more than one user (SINTRAN may list them all; not measured);
 - a user whose entry values (dates, pages, default access, object blocks) are not in USERS.JSON;
 - an output unit that is a terminal name other than TERMINAL.
+With two directories entered (built 2026-12-21, UST2.cmds): a bare name, :NAME, PACK-ONE:NAME and an empty name
+read the main directory; a directory name not entered prints nothing. DIRECTORY-STATISTICS with two entered: a
+full name of the main directory prints its block; no name (lane 2 printed every directory, the floppy's without
+a "(... DIRECTORY)" line unless it was a default one) and another directory stop by name, their counts not kept.
 Typed at the @ prompt in sintranx it is not built (only the 70B door).
 
 ## M174 - DIRECTORY-STATISTICS: sintranx's own emulated counts for a folder root, not SINTRAN's bit-file counts (open, 2026-12-21)

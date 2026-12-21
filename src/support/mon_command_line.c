@@ -1453,15 +1453,26 @@ static int dirstat_from_program(const char *params, char *why, size_t why_max)
     const int n = mon_hf_dir_count();
     if (n < 0)
         return no(why, why_max, "DIRECTORY-STATISTICS: the host cannot list the directories");
-    if (n != 1)
+    /* Two directories entered (nd-lang UST2.cmds, the UE floppy as the second): a full directory name printed that
+     * directory's block alone; no name printed every directory's. Only the main directory's users are kept here
+     * (USERS.JSON), so another directory's counts, and the list of all with more than one entered, stop by name. */
+    if (n < 1)
+        return no(why, why_max, "DIRECTORY-STATISTICS: no directory entered");
+    bool found = false;
+    for (int i = 0; i < n && !found; i++)
+    {
+        if (mon_hf_dir_entry(i, &d) != 0)
+            return no(why, why_max, "DIRECTORY-STATISTICS: the directory entry not read");
+        found = dir[0] == '\0' ? n == 1 : strcmp(dir, d.name) == 0;
+    }
+    if (!found && dir[0] == '\0')
         return no(why, why_max,
-                  "DIRECTORY-STATISTICS with other than one directory entered: not measured");
-    if (mon_hf_dir_entry(0, &d) != 0)
-        return no(why, why_max, "DIRECTORY-STATISTICS: the directory entry not read");
-    if (dir[0] != '\0' && strcmp(dir, d.name) != 0)
+                  "DIRECTORY-STATISTICS of every directory with more than one entered: the other "
+                  "directories' counts are not kept");
+    if (!found)
         return no(
             why, why_max,
-            "DIRECTORY-STATISTICS with a directory name other than the entered one in full: not "
+            "DIRECTORY-STATISTICS with a directory name other than an entered one in full: not "
             "measured");
     if (d.device[0] == '\0')
         return no(why, why_max, "DIRECTORY-STATISTICS: no device name is known for the directory");
@@ -2362,25 +2373,71 @@ static int user_statistics_from_program(const char *params, char *why, size_t wh
                   "measured");
     upper(field(&f, 0), want, sizeof want);
     upper(field(&f, 1), out, sizeof out);
-    if (mon_hf_dir_count() != 1 || mon_hf_dir_entry(0, &d) != 0)
-        return no(why, why_max,
-                  "USER-STATISTICS: other than one directory entered, or its entry not read");
-    (void)snprintf(dirname, sizeof dirname, "%s", d.name);
-    const char *colon = strchr(want, ':');
-    const char *who = want;
-    if (colon)
+    /* The directories (nd-lang UST2.cmds and UST3.cmds, lane 2 with the UE floppy entered as a second directory): a
+     * bare name, :NAME and an empty name read the default directories (the main one first; the floppy's users came
+     * after PACK-ONE's once it was made a default directory); DIR:NAME reads the directory DIR names, short names
+     * as GDIRI takes them (2105:FLOPPY-USER was the floppy's); a directory name no directory has printed nothing.
+     * Only the main directory's user entries are kept here (USERS.JSON), so the users of any other directory stop
+     * by name. */
+    const int ndirs = mon_hf_dir_count();
+    if (ndirs < 1)
+        return no(why, why_max, "USER-STATISTICS: the host cannot list the directories");
+    bool have_main = false;
+    bool other_default = false;
+    for (int i = 0; i < ndirs; i++)
     {
-        if (colon != want &&
-            (strncmp(want, dirname, (size_t)(colon - want)) != 0 || dirname[colon - want] != '\0'))
-            return no(
-                why, why_max,
-                "USER-STATISTICS with a directory name other than the entered one: not measured");
-        who = colon + 1;
+        MonDirectoryInfo e;
+        if (mon_hf_dir_entry(i, &e) != 0)
+            return no(why, why_max, "USER-STATISTICS: a directory entry not read");
+        if (e.is_main && !have_main)
+        {
+            d = e;
+            have_main = true;
+        }
+        else if (e.is_default)
+        {
+            other_default = true;
+        }
     }
+    if (!have_main)
+        return no(why, why_max, "USER-STATISTICS: no main directory is entered");
     const bool to_terminal = output_is_terminal(out);
     if (to_terminal && strcmp(out, "TERMINAL") != 0)
         return no(why, why_max,
                   "USER-STATISTICS through 70B to another name for the terminal: not measured");
+    const char *colon = strchr(want, ':');
+    const char *who = want;
+    if (colon && colon != want)
+    {
+        char dirtext[FIELD_MAX];
+        MonDirectoryInfo named;
+        (void)snprintf(dirtext, sizeof dirtext, "%.*s", (int)(colon - want), want);
+        const int fr = mon_directory_find(dirtext, &named);
+        if (fr == 026)
+        {
+            if (!to_terminal)
+                return no(why, why_max,
+                          "USER-STATISTICS of a directory not entered to a file: not measured");
+            return MON_COMMAND_DONE; /* NOSUCHDIR:SYSTEM printed nothing (UST2) */
+        }
+        if (fr != 0)
+            return no(why, why_max,
+                      "USER-STATISTICS with an ambiguous directory name, or the list not read: not "
+                      "measured");
+        if (named.index != d.index)
+            return no(why, why_max,
+                      "USER-STATISTICS of the users of a directory other than the main one: their "
+                      "entries are not kept");
+    }
+    else if (other_default)
+    {
+        return no(why, why_max,
+                  "USER-STATISTICS with no directory name while another directory is a default one "
+                  "too: that directory's user entries are not kept");
+    }
+    if (colon)
+        who = colon + 1;
+    (void)snprintf(dirname, sizeof dirname, "%s", d.name);
     /* the users that fit, in user-index order (0 to 255) */
     const size_t wl = strlen(who);
     unsigned fits = 0;

@@ -184,6 +184,36 @@ static int disc_dir_entry(void* ctx, int i, MonDirectoryInfo* d) {
     return r;
 }
 
+/* Two entered directories as lane 2 had them in nd-lang UST2.cmds and UST3.cmds: PACK-ONE (index 0, main and default,
+ * DISC-75MB-1) and the UE floppy 210518C03-SW-01D (index 40, FLOPPY-DISC-1 unit 0, a folder of its own). floppy_default
+ * makes the floppy a default directory too (UST3: SET-DEFAULT-DIRECTORY). */
+static bool floppy_default = false;
+static int ust_dir_count(void *ctx)
+{
+    (void)ctx;
+    return 2;
+}
+static int ust_dir_entry(void *ctx, int i, MonDirectoryInfo *d)
+{
+    if (i == 0)
+    {
+        const int r = disc_dir_entry(ctx, 0, d);
+        if (r == 0)
+            d->size_pages = 36945u;
+        return r;
+    }
+    if (i != 1)
+        return -1;
+    memset(d, 0, sizeof *d);
+    (void)snprintf(d->name, sizeof d->name, "%s", "210518C03-SW-01D");
+    (void)snprintf(d->device, sizeof d->device, "%s", "FLOPPY-DISC-1");
+    (void)snprintf(d->host_root, sizeof d->host_root, "%s", "/nonexistent-floppy-folder");
+    d->index = 040;
+    d->is_default = floppy_default;
+    d->size_pages = 616u;
+    return 0;
+}
+
 static void test_list_files(void) {
     char why[300];
     printf("== LIST-FILES ==\n");
@@ -1827,9 +1857,8 @@ static void test_user_statistics(void)
                 "UST1: no such user: nothing printed");
     check(run(us, ",LANE2,TERMINAL", why, sizeof why) == MON_COMMAND_NOT_SUPPORTED && out_len == 0,
           "a user whose entry values are not known: stops by name, no number made up");
-    check(run(us, ",OTHER:SYSTEM,TERMINAL", why, sizeof why) == MON_COMMAND_NOT_SUPPORTED &&
-              out_len == 0,
-          "another directory name: not measured, stops by name");
+    expect_text(us, ",OTHER:SYSTEM,TERMINAL", MON_COMMAND_DONE, "",
+                "UST2: a directory name no directory has: nothing printed (one directory entered)");
     check(run(us, ",S,TERMINAL", why, sizeof why) == MON_COMMAND_NOT_SUPPORTED && out_len == 0,
           "the start of more than one name: not measured, stops by name");
     check(run(us, "", why, sizeof why) == MON_COMMAND_NOT_SUPPORTED && out_len == 0,
@@ -1881,6 +1910,42 @@ static void test_user_statistics(void)
     (void)snprintf(all, sizeof all, "%s%s%s", ust_system, ust_floppy, ust_ronny);
     expect_text(us, ",,TERMINAL", MON_COMMAND_DONE, all,
                 "UST1: ,,TERMINAL lists every user by user index");
+    /* Two directories entered (nd-lang UST2.cmds, lane 2 at 48 bits, 2026-12-21): a bare name, :NAME, PACK-ONE:NAME and
+     * an empty name read the main directory only; a directory name no directory has prints nothing; the floppy's own
+     * users (2105:FLOPPY-USER gave USER 0 : 210518C03-SW-01D:FLOPPY-USER with no access lines) are not kept here, so
+     * that stops by name, as does a bare name when the floppy is also a default directory (UST3: both blocks). */
+    {
+        static MonDirectoryHost two;
+        two = *mon_host_files_builtin();
+        two.dir_count = ust_dir_count;
+        two.dir_entry = ust_dir_entry;
+        MonHostServices hs2 = {0};
+        hs2.directories = &two;
+        mon_host_services_set(&hs2);
+        floppy_default = false;
+        expect_text(us, " SYSTEM,TERMINAL", MON_COMMAND_DONE, ust_system,
+                    "UST2: two directories, SYSTEM: the main directory's block");
+        expect_text(us, ",PACK-ONE:SYSTEM,TERMINAL", MON_COMMAND_DONE, ust_system,
+                    "UST2: PACK-ONE:SYSTEM the same");
+        expect_text(us, ",:FLOPPY-USER,TERMINAL", MON_COMMAND_DONE, ust_floppy,
+                    "UST2: :FLOPPY-USER: PACK-ONE's FLOPPY-USER");
+        expect_text(us, ",FLOPPY-USER,TERMINAL", MON_COMMAND_DONE, ust_floppy,
+                    "UST2: FLOPPY-USER: PACK-ONE's FLOPPY-USER only");
+        expect_text(us, ",,TERMINAL", MON_COMMAND_DONE, all,
+                    "UST2: an empty name: the main directory's users only");
+        expect_text(us, ",NOSUCHDIR:SYSTEM,TERMINAL", MON_COMMAND_DONE, "",
+                    "UST2: a directory name no directory has: nothing printed");
+        check(run(us, ",2105:FLOPPY-USER,TERMINAL", why, sizeof why) == MON_COMMAND_NOT_SUPPORTED &&
+                  out_len == 0,
+              "UST2: a user of the floppy: its entry is not kept, stops by name");
+        floppy_default = true;
+        check(
+            run(us, ",FLOPPY-USER,TERMINAL", why, sizeof why) == MON_COMMAND_NOT_SUPPORTED &&
+                out_len == 0,
+            "UST3: the floppy a default directory too: a bare name needs its users, stops by name");
+        floppy_default = false;
+        mon_host_services_set(&hs);
+    }
     /* two object blocks: 512 files (OBL1: GIVE-OBJECT-BLOCKS SYSTEM,1, then USER-STATISTICS gave 512) */
     check(mon_config_give_object_blocks("SYSTEM", 1u, why, sizeof why) == 0,
           "SYSTEM given a second object block");
@@ -2031,6 +2096,25 @@ static void test_directory_statistics(void)
     }
     /* The edges (the owner's rule 2026-12-21: every count kept to 0 .. what SINTRAN holds). The users above hold
      * 31952 reserved and 17506 used pages. */
+    /* Two directories entered (nd-lang UST2.cmds): DIRECTORY-STATISTICS PACK-ONE,TERMINAL printed PACK-ONE's block
+     * alone, as with one directory; with no name it printed both, and the floppy's counts are not kept here. */
+    {
+        static MonDirectoryHost two;
+        two = *mon_host_files_builtin();
+        two.dir_count = ust_dir_count;
+        two.dir_entry = ust_dir_entry;
+        MonHostServices hs2 = {0};
+        hs2.directories = &two;
+        mon_host_services_set(&hs2);
+        expect_text(ds, "PACK-ONE,TERMINAL", MON_COMMAND_DONE, text,
+                    "UST2: two directories, PACK-ONE,TERMINAL: PACK-ONE's block");
+        check(run(ds, ",TERMINAL", why, sizeof why) == MON_COMMAND_NOT_SUPPORTED && out_len == 0,
+              "UST2: every directory: the floppy's counts are not kept, stops by name");
+        check(run(ds, "2105,TERMINAL", why, sizeof why) == MON_COMMAND_NOT_SUPPORTED &&
+                  out_len == 0,
+              "UST2: the floppy: its counts are not kept, stops by name");
+        mon_host_services_set(&hs);
+    }
     sized_pages = MON_DIRECTORY_MAX_PAGES;
     expect_text(
         ds, ",TERMINAL", MON_COMMAND_DONE,
