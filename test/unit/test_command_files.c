@@ -7,6 +7,7 @@
  */
 
 #define _XOPEN_SOURCE 700
+#include "mon_timeq.h"
 #include "ndmon/mon.h"
 #include "ndmon/mon_command.h"
 #include "ndmon/mon_command_line.h"
@@ -1337,6 +1338,17 @@ static void test_capitals(void) {
                     "     39 SYSTEM           USER         0     0  FMAC-1408D\r\n",
                     "MTS1 a: another terminal whose program waits for terminal input: USER");
                 other.tin_reader_waits = false;
+                /* nd-lang lane B (D) b (2026-12-22): terminal 39 inside PMHLD's MON 104 HOLD of 60 seconds showed
+                 * "39 SYSTEM HOLD 2 5 PMHLD"; its RT description had word 0 (TLNK) 014465B and word 13B (WLINK) 0.
+                 * TERMS: WLINK 0 and TLNK not 0 give " HOLD". In ndmonlib the program's wait is in the time queue. */
+                (void)snprintf(other.last_command, sizeof other.last_command, "%s", "PMHLD");
+                mon_timeq_hold_begin(&other, NULL, 3000);
+                expect_text(ts, ",,,,", MON_COMMAND_DONE,
+                            "\r\n LOG.NO  USER            MODE    CPU-MIN OUT OF  LAST COMMAND\r\n"
+                            "      1 SYSTEM           COMMAND      0     0  TERM-STAT,,,,\r\n"
+                            "     39 SYSTEM           HOLD         0     0  PMHLD\r\n",
+                            "lane B (D) b: another terminal whose program is in a 104B HOLD: HOLD");
+                mon_timeq_hold_end(&other);
                 check(run(ts, ",,,,", why, sizeof why) == MON_COMMAND_NOT_SUPPORTED,
                       "another terminal whose program does not wait for terminal input (HOLD or "
                       "RTWT, word 13B not "

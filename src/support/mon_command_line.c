@@ -4649,7 +4649,7 @@ static int run_hold(const Fields* f, const char* text, char* why, size_t why_max
  * one, mode COMMAND, CPU-MIN and OUT OF 0, LAST COMMAND the line it typed (MonSession.last_command, set at @ too).
  * Built for what was measured: CPU-MIN and OUT OF in whole minutes rounded down (nd-lang probe MTS1 d), another
  * terminal at @ whose last line was a command or an answer (MTS1 c: the answer), another terminal whose program
- * waits for its terminal's input (MTS1 a: USER), and the header alone for a known terminal nobody is logged in at.
+ * waits for its terminal's input (MTS1 a: USER) or is inside a 104B HOLD (lane B (D) b: HOLD), and the header alone for a known terminal nobody is logged in at.
  * Still stopped by name: another terminal's program in any other state, a batch process running, a batch process of
  * a minute or more of CPU, an interval other than empty (periodic output), other parameters. */
 /* One row of TERMINAL-STATUS (the layout in the comment above): 0, or MON_COMMAND_NOT_SUPPORTED with why for what
@@ -4674,12 +4674,20 @@ static int terminal_status_row(const MonSession *s, bool own, char *row, size_t 
     const char *mode = "COMMAND";
     if (!own && s->program.loaded)
     {
-        if (!s->tin_reader_waits)
-            return no(why, why_max,
-                      "TERMINAL-STATUS through 70B with another terminal running a program that "
-                      "does not wait "
-                      "for its terminal's input: its mode (USER, HOLD or RTWT) was not measured");
-        mode = "USER   ";
+        /* A program inside a 104B HOLD is in the time queue (mon_timeq_hold_begin) and not in the execution
+         * queue: WLINK 0, TLNK not 0, " HOLD". Lane B (D) b, 2026-12-22: terminal 39 in PMHLD's MON 104 HOLD
+         * showed HOLD, word 0 014465B, word 13B 0. A program in a CPU loop showed USER (lane B (D) a, word 13B
+         * 030505B), but ndmonlib cannot tell a running program from one in another wait, so that stops. */
+        if (s->tin_reader_waits)
+            mode = "USER   ";
+        else if (mon_timeq_hold_left(s) > 0)
+            mode = "HOLD   ";
+        else
+            return no(
+                why, why_max,
+                "TERMINAL-STATUS through 70B with another terminal running a program that "
+                "neither waits for its terminal's input nor holds: running (USER) and other waits "
+                "(RTWT) are not told apart");
     }
     for (int cpu = MON_CPU_ND100; cpu <= MON_CPU_ND500; cpu++)
     {
