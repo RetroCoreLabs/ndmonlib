@@ -318,13 +318,24 @@ static int filesystem_report(uint32_t code, uint16_t address, char *report, size
                  (unsigned)dev);
         return 1;
     }
-    if (s->rt_program != NULL || s->background_no == 0u)
+    /* From an RT program the block names the RT program instead of BAKnn: RTP65.2B, the address after the MON
+     * (nd-lang probe MRT1, RT-LOADER, docs/measurements/ue-installer-commands-lane2-2026-12-21.md section 5.19 (4)) */
+    char who[MON_RT_NAME_MAX + 8];
+    if (s->rt_program != NULL)
+    {
+        snprintf(who, sizeof who, "%s", s->rt_program->name);
+    }
+    else if (s->background_no == 0u)
     {
         snprintf(why, why_max,
-                 "ErrorMessage (65B) from %s: the error device's report is not measured",
-                 s->rt_program != NULL ? "an RT program"
-                                       : "a program with no background program (batch or none)");
+                 "ErrorMessage (65B) from a program with no background program (batch or none): "
+                 "the error "
+                 "device's report is not measured");
         return 1;
+    }
+    else
+    {
+        snprintf(who, sizeof who, "BAK%02u", (unsigned)s->background_no);
     }
     (void)mon_error_text(code, text, sizeof text);
     if (text[0] == '\0')
@@ -348,12 +359,12 @@ static int filesystem_report(uint32_t code, uint16_t address, char *report, size
         return 1;
     }
     snprintf(report, report_max,
-             "\r\nERROR   * 15B:35B * %04d-%02d-%02d %02d:%02d:%02d * BAK%02u.%oB\r\n"
+             "\r\nERROR   * 15B:35B * %04d-%02d-%02d %02d:%02d:%02d * %s.%oB\r\n"
              "          SINTRAN III Runtime System\r\n"
              "          File-system error\r\n"
              "          %s\r\n",
-             t.tm_year + 1900, t.tm_mon + 1, t.tm_mday, t.tm_hour, t.tm_min, t.tm_sec,
-             (unsigned)s->background_no, (unsigned)address, text);
+             t.tm_year + 1900, t.tm_mon + 1, t.tm_mday, t.tm_hour, t.tm_min, t.tm_sec, who,
+             (unsigned)address, text);
     return 0;
 }
 

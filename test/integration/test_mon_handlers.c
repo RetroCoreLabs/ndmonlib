@@ -5059,6 +5059,40 @@ static void test_nd100_50B(void) {
                 check(r1 == MON_ERROR && ctx.halt_requested && !ctx.program_ended && out_text[0] == '\0',
                       "65B A 1000B: the report's text is not measured, stops by name");
             }
+            /* From an RT program (nd-lang probe MRT1, RT program RTP65 loaded with RT-LOADER,
+             * docs/measurements/ue-installer-commands-lane2-2026-12-21.md section 5.19 (4)): the same report with the
+             * RT program's name and the address after the MON, "RTP65.2B"; the program ended (PASSIVE after) */
+            {
+                MonRtProgram rp;
+                memset(&rp, 0, sizeof rp);
+                (void)snprintf(rp.name, sizeof rp.name, "%s", "RTP65");
+                MonSession *ses = mon_session();
+                MonRtProgram *was_rt = ses->rt_program;
+                ses->rt_program = &rp;
+                char report[512];
+                memset(&c, 0, sizeof c);
+                c.read_word = m50_read;
+                c.write_word = m50_write;
+                c.skip = -1;
+                c.a = 010066;
+                memset(&ctx, 0, sizeof ctx);
+                ctx.mon_number = 065;
+                ctx.return_address = 02;
+                (void)mon_error_report_take(report, sizeof report);
+                out_len = 0;
+                out_text[0] = '\0';
+                mon_file_table_set_console(&capture_console);
+                const MonResult r2 = mon_nd100_dispatch(&ctx, &c);
+                mon_file_table_set_console(NULL);
+                const size_t n2 = mon_error_report_take(report, sizeof report);
+                static const char tail[] = " * RTP65.2B\r\n          SINTRAN III Runtime System\r\n"
+                                           "          File-system error\r\n          10066B\r\n";
+                check(r2 == MON_SUCCESS && ctx.program_ended && n2 > sizeof tail &&
+                          strncmp(report, "\r\nERROR   * 15B:35B * ", 22) == 0 &&
+                          strcmp(report + n2 - (sizeof tail - 1u), tail) == 0,
+                      "65B A 10066B from an RT program: the report names it, RTP65.2B (MRT1)");
+                ses->rt_program = was_rt;
+            }
             /* a program on terminal 39: the block is the console's still, named by its own background program
              * (BAK02 for terminal 39, as OTH5 showed for 105B; new-planc 215b-105b-other-user-2026-12-18.md) */
             {
