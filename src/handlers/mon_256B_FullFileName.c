@@ -349,13 +349,17 @@ MonResult mon_work_256B_FullFileName(MonContext* ctx, MonArgs_256B* a) {
         terminal = true;
     }
 
-    /* A named user with 0 pages reserved and no such file: lane 2 gave 073B NO SPACE IN DEFAULT
-     * DIRECTORIES for (FLOPPY-USER)UNIQUE-- with type UTXT (MONFG d; FLOPPY-USER there has 0
-     * pages reserved and no files), not 056B. Why is not known, so it stops by name. */
+    /* A named user with 0 pages reserved and no such file: 073B NO SPACE IN DEFAULT DIRECTORIES, not 056B.
+     * Lane 2 as SYSTEM (nd-lang probe MUE9, docs/measurements/ue-installer-commands-lane2-2026-12-21.md section
+     * 5.15), each at P+1 with D and T as loaded and nothing put in the buffer: (USER-ENVIRONMENT)UE-A right after
+     * CREATE-USER (0 PAGES USED OUT OF 0 PAGES), (FLOPPY-USER)UE-A, both also with :DATA, and (FLOPPY-USER)
+     * UNIQUE-- (MONFG d) gave 073B; (SYSTEM)UE-A and (RONNY)UE-A, users with pages, 056B; (NOUSER)UE-A 047B. The
+     * code is set in GDEFD (006-S3FS 055263B, SAA 73 at 055372B); its two tests (055272B, and the entry loop
+     * 055307B-055371B) are not decoded, so the rule is the measured one: no pages reserved. */
     if (!exists && user[0] && mon_config_user_has_no_pages(user)) {
-        snprintf(reason, sizeof reason, "FullFileName (256B) '%.40s': no such file of a user with 0 pages "
-                 "reserved; SINTRAN III gave 073B for (FLOPPY-USER)UNIQUE--, the rule is not known", abbrev_name);
-        mon_request_halt(ctx, reason);
+        mon_log(MON_LOG_DEBUG, MON_ID_256B ": '%s' not found, user %s has 0 pages reserved -> 073B",
+                abbrev_name, user);
+        mon_set_error(ctx, MON_ERR_NO_SPACE_DEFAULT_DIR); /* 073B (59 dec) */
         return MON_ERROR;
     }
     if (!exists) {

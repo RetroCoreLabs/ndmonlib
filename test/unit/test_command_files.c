@@ -2358,6 +2358,42 @@ static void test_file_statistics(void)
     mon_host_services_set(NULL);
 }
 
+/* One 256B FullFileName call of name (ending in an apostrophe) with an empty default type; the error code, or 0. */
+static int full_name_error(const char *name, int *halted)
+{
+    MonContext ctx;
+    MonArgs_256B a;
+    memset(&ctx, 0, sizeof ctx);
+    memset(&a, 0, sizeof a);
+    a.AbbrevFileName_len = (uint32_t)strlen(name);
+    memcpy(a.AbbrevFileName, name, a.AbbrevFileName_len);
+    a.FileType[0] = '\'';
+    a.FileType_len = 1;
+    const MonResult r = mon_work_256B_FullFileName(&ctx, &a);
+    *halted = ctx.halt_requested;
+    return r == MON_ERROR ? ctx.error_code : 0;
+}
+
+/* 256B on a name that is not there: lane 2 as SYSTEM, nd-lang probe MUE9 (docs/measurements/
+ * ue-installer-commands-lane2-2026-12-21.md section 5.15), each at P+1: 047B for a user that is not there, 073B for
+ * a user with 0 pages reserved (USER-ENVIRONMENT right after CREATE-USER, FLOPPY-USER, with and without a type),
+ * 056B for a user with pages (SYSTEM, RONNY). Here RT has 0 pages reserved and LANE2 has pages. */
+static void test_full_name_missing(void)
+{
+    printf("== 256B FullFileName of a name that is not there ==\n");
+    int halted = 0;
+    check(mon_session_set_user(NULL, "SYSTEM") == MON_PASSWORD_OK, "SYSTEM");
+    check(full_name_error("(RT)UE-A'", &halted) == MON_ERR_NO_SPACE_DEFAULT_DIR && !halted,
+          "a user with 0 pages reserved: 073B NO SPACE IN DEFAULT DIRECTORIES");
+    check(full_name_error("(RT)UE-A:DATA'", &halted) == MON_ERR_NO_SPACE_DEFAULT_DIR && !halted,
+          "the same with a type: 073B");
+    check(full_name_error("(NOUSER)UE-A'", &halted) == MON_ERR_NO_SUCH_USER_MAIN && !halted,
+          "a user that is not there: 047B");
+    check(full_name_error("(LANE2)UE-A'", &halted) == MON_ERR_NO_SUCH_FILE_NAME && !halted,
+          "a user with pages: 056B");
+    check(mon_session_set_user(NULL, "LANE2") == MON_PASSWORD_OK, "back to LANE2");
+}
+
 int main(void) {
     setup();
     test_list_files();
@@ -2378,6 +2414,7 @@ int main(void) {
     test_directory_statistics();
     test_user_statistics();
     test_file_statistics();
+    test_full_name_missing();
     teardown();
     printf("\n%s: %d failure(s)\n", failures ? "FAILED" : "passed", failures);
     return failures ? 1 : 0;
