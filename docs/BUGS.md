@@ -8,7 +8,17 @@ VSX/500 L on the nd100x emulator with its ND-5000 (both emulators, no real ND ha
 written up in nd-lang `docs/measurements/moncalls-lane2-2026-11-30.md` and
 `docs/measurements/moncalls-lane2-break-2026-11-30.md`.
 
-## M176 - SET-DEFAULT-FILE-ACCESS has no row: where SINTRAN keeps the word is not known (open, 2026-12-21)
+## M176 - SET-DEFAULT-FILE-ACCESS had no row (fixed 2026-12-21)
+
+Fixed: lane B's runs (nd-lang docs/measurements/ue-installer-commands-lane2-2026-12-21.md sections 5.4 and 5.5)
+showed that the new word lasted over a log-out and over a cold boot of the pack, and new files took it. So it
+is kept per user on the pack. It is now written to the user's ndfs.default_file_access in USERS.JSON
+(src/support/mon_command_line.c set_default_access, mon_config_set_default_file_access), typed and through 70B.
+Still stopped by name: no parameters (its questions), more than four fields, N among other access letters.
+Where in the on-disc user entry SINTRAN puts the word was not read.
+
+The entry as it was opened:
+
 
 The UE installer gives SET-DEFAULT-FILE-ACCESS,N,RWAD,, (as USER-ENVIRONMENT) and SET-DEFAULT-FILE-ACCESS,,RWACD,,
 (as SCRATCH) in a MODE job; ndmonlib has no row, so both stop as an unknown command.

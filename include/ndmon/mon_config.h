@@ -236,6 +236,18 @@ int mon_config_get_default_file_access(const char* user, unsigned* word);
 int mon_config_get_friends(const char* user, char* text, size_t size);
 
 /**
+ * @brief Set a user's default file access word ("ndfs.default_file_access" in USERS.JSON), as
+ *        SET-DEFAULT-FILE-ACCESS does: SINTRAN keeps it with the user (lane 2: it lasted over a
+ *        log-out and a cold boot).
+ * @param user     the user's whole name
+ * @param word     own tier bits 0-4, friend 5-9, public 10-14 (at most 077777B)
+ * @param why      the reason on failure
+ * @param why_max  the size of why
+ * @return 0, or -1 with why set (no such user, USERS.JSON not written)
+ */
+int mon_config_set_default_file_access(const char *user, unsigned word, char *why, size_t why_max);
+
+/**
  * The eight friend slots of a user (user entry bytes 48-63), as CREATE-FRIEND, DELETE-FRIEND,
  * SET-FRIEND-ACCESS and LIST-FRIENDS use them. "ndfs.friends" holds the slots in order: an item
  * "NAME=LETTERS" is a slot in use, an EMPTY item a free slot ("RONNY=R,,UTILITY=R": slot 1 free).

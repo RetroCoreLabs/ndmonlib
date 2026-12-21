@@ -1441,6 +1441,73 @@ static void list_users_more(void)
     told("LIST-USERS R-W,,", NULL, NULL, "");
 }
 
+/* SET-DEFAULT-FILE-ACCESS <public>,<friend>,<own> (the UE installer's MODE job: ",N,RWAD,," as USER-ENVIRONMENT,
+ * ",,RWACD,," as SCRATCH). Lane 2 (nd-lang lane2-commands/SDF.cmds and probe SDFA, round 42 of
+ * docs/measurements/test-system-layout-2026-12-13.md; lane B's log-out and cold-boot runs,
+ * ue-installer-commands-lane2-2026-12-21.md sections 5.4 and 5.5): the current user's default access word, kept
+ * with the user (it lasts over a log-out and a cold boot); an empty field leaves that tier; a fourth field is not
+ * looked at; a bad letter: ILLEGAL CHARACTER IN PARAMETER; nothing printed; through 70B the same. */
+static unsigned default_access_of(const char *user)
+{
+    unsigned w = 0;
+    const int r = mon_config_get_default_file_access(user, &w);
+    check(r >= 0, "the user's default access word is not of a wrong form");
+    return r == 1 ? w : 0177777u; /* not there: the system default */
+}
+
+static void set_default_access(void)
+{
+    /* own bits 0-4, friend 5-9, public 10-14; R=1 W=2 A=4 C=8 D=16 */
+    const unsigned R = 1, W = 2, A = 4, C = 8, D = 16;
+    char user_was[sizeof mon_session()->user];
+    (void)snprintf(user_was, sizeof user_was, "%s", mon_session()->user);
+    check(mon_session_set_user(NULL, "SYSTEM") == MON_PASSWORD_OK, "SYSTEM");
+    const unsigned system_was = default_access_of("SYSTEM");
+    told("SET-DEFAULT-FILE-ACCESS R,RWA,RWAD", NULL, NULL, "");
+    check(default_access_of("SYSTEM") == ((R << 10) | ((R | W | A) << 5) | (R | W | A | D)),
+          "SDF: R,RWA,RWAD sets the three tiers (lane 2's SYSTEM before the run)");
+    told("SET-DEFAULT-FILE-ACCESS,N,RWAD,,", NULL, NULL, "");
+    check(default_access_of("SYSTEM") == (((R | W | A | D) << 5) | (R | W | A | D)),
+          "SDF: ,N,RWAD,, gives PUBLIC NONE, FRIEND RWAD, own as it was");
+    told("SET-DEFAULT-FILE-ACCESS,,RWACD,,", NULL, NULL, "");
+    check(default_access_of("SYSTEM") == (((R | W | A | C | D) << 5) | (R | W | A | D)),
+          "SDF: ,,RWACD,, gives FRIEND RWACD, the rest as it was");
+    told("SET-DEFAULT-FILE-ACCESS W,,,", NULL, NULL, "");
+    check(default_access_of("SYSTEM") == ((W << 10) | ((R | W | A | C | D) << 5) | (R | W | A | D)),
+          "SDF: W,,, gives PUBLIC WRITE");
+    const unsigned util = default_access_of("UTILITY");
+    told("SET-DEFAULT-FILE-ACCESS N,N,RWACD,UTILITY", NULL, NULL, "");
+    check(default_access_of("UTILITY") == util &&
+              default_access_of("SYSTEM") == (R | W | A | C | D),
+          "SDF: a fourth field (UTILITY) is not looked at: SYSTEM's own goes RWACD");
+    const unsigned before = default_access_of("SYSTEM");
+    told("SET-DEFAULT-FILE-ACCESS X,,,", NULL, NULL, NL "ILLEGAL CHARACTER IN PARAMETER" NL);
+    told("SET-DEFAULT-FILE-ACCESS,,,NOSUCHU", NULL, NULL, NL "ILLEGAL CHARACTER IN PARAMETER" NL);
+    told("SET-DEFAULT-FILE-ACCESS R,RX,R", NULL, NULL, NL "ILLEGAL CHARACTER IN PARAMETER" NL);
+    check(default_access_of("SYSTEM") == before,
+          "SDF: a bad letter changes nothing (SDFIA reads all three fields before it writes)");
+    stops("SET-DEFAULT-FILE-ACCESS", NULL);
+    /* through 70B (probe SDFA: ,R,RW,, printed nothing, P+1, then PUBLIC READ, FRIEND READ, WRITE) */
+    const MonCommandFn sd = mon_command_at_door("SET-DEFAULT-FILE-ACCESS", MON_DOOR_70B_ND100);
+    check(sd != NULL, "SDFA: SET-DEFAULT-FILE-ACCESS has a 70B door");
+    if (sd)
+    {
+        char why[200];
+        s_n = 0;
+        s_out[0] = '\0';
+        check(sd(",R,RW,,", why, sizeof why) == MON_COMMAND_DONE && s_out[0] == '\0' &&
+                  default_access_of("SYSTEM") == ((R << 10) | ((R | W) << 5) | (R | W | A | C | D)),
+              "SDFA: 70B ,R,RW,, sets public and friend, nothing printed");
+    }
+    /* SYSTEM's word put back for the tests after this one (not there before: the system default) */
+    char why2[200];
+    check(mon_config_set_default_file_access(
+              "SYSTEM", system_was == 0177777u ? MON_RIGHTS_SYSTEM_DEFAULT : system_was, why2,
+              sizeof why2) == 0,
+          "SYSTEM's default access word put back");
+    (void)snprintf(mon_session()->user, sizeof mon_session()->user, "%s", user_was);
+}
+
 static void user_space(void)
 {
     check(mon_session_set_user(NULL, "SYSTEM") == MON_PASSWORD_OK, "SYSTEM");
@@ -4058,6 +4125,7 @@ int main(void)
     users();
     list_users_more();
     user_space();
+    set_default_access();
     terminal();
     help();
     listing();

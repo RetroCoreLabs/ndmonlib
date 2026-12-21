@@ -16241,7 +16241,7 @@
     "listed": true,
     "mark": "-"
    },
-   "enabled": false,
+   "enabled": true,
    "help_file": {
     "description": "Set the default access permissions for files.",
     "format": "@SET-DEFAULT-FILE-ACCESS <access type>",

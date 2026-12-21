@@ -14,6 +14,7 @@
 #include "ndmon/mon.h"
 #include "ndmon/mon_clock.h"
 #include "ndmon/mon_config.h"
+#include "ndmon/mon_file_rights.h"
 #include "ndmon/mon_error_text.h"
 #include "ndmon/mon_errors.h"
 #include "ndmon/mon_file_table.h"
@@ -2293,6 +2294,77 @@ static int friend_access(const char* text, unsigned* bits, char* why, size_t why
     }
     *bits = b;
     return 0;
+}
+
+/* SET-DEFAULT-FILE-ACCESS <public>,<friend>,<own> (SDFIA, 006-S3FS 157247B): the current user's default access
+ * word, own bits 0-4, friend 5-9, public 10-14. The UE installer gives ",N,RWAD,," and ",,RWACD,," in a MODE job.
+ * Lane 2 (nd-lang lane2-commands/SDF.cmds and probe SDFA, round 42 of docs/measurements/test-system-layout-
+ * 2026-12-13.md; lane B, ue-installer-commands-lane2-2026-12-21.md sections 5.4 and 5.5): an empty field leaves
+ * its tier as it was; N none; a fourth field is not looked at (N,N,RWACD,UTILITY left UTILITY as it was and set
+ * the current user); a bad letter (X, NOSUCHU) CR LF ILLEGAL CHARACTER IN PARAMETER CR LF; nothing printed
+ * otherwise; through 70B the same, P+1. The word lasted over a log-out and a cold boot, so it is kept with the
+ * user in USERS.JSON. The carve: SDFIA reads all three fields (CLPAR) before it writes, and any failure leaves
+ * through the exit, so a bad field changes nothing. Not measured, so stopped by name: no parameters (it asks
+ * PUBLIC ACCESS (R,W,A,C,D IN COMBINATIONS OR N):), more than four fields, N with other letters. */
+static int set_default_access(const Fields *f, char *why, size_t why_max)
+{
+    const char *user = mon_session()->user;
+    unsigned word = 0, bits[3];
+    if (f->n < 1)
+        return no(why, why_max, "SET-DEFAULT-FILE-ACCESS without parameters (its questions)");
+    if (f->n > 4)
+        return no(why, why_max, "SET-DEFAULT-FILE-ACCESS with more than four fields");
+    int r = mon_config_get_default_file_access(user, &word);
+    if (r < 0)
+        return no(why, why_max,
+                  "SET-DEFAULT-FILE-ACCESS: the user's " MON_CONFIG_DEFAULT_ACCESS_KEY
+                  " is of a wrong form");
+    if (r == 0)
+        word = MON_RIGHTS_SYSTEM_DEFAULT;
+    for (unsigned i = 0; i < 3u; i++)
+    {
+        bits[i] = 0177777u; /* left as it was */
+        if ((int)i >= f->n || field(f, i)[0] == 0)
+            continue;
+        /* a letter other than R W A C D N: ILLEGAL CHARACTER IN PARAMETER (lane 2: X, NOSUCHU) */
+        if (field(f, i)[strspn(field(f, i), "RWACDNrwacdn")] != '\0')
+            return refuse(MON_ERR_ILLEGAL_CHARACTER);
+        r = friend_access(field(f, i), &bits[i], why, why_max);
+        if (r < 0)
+            return MON_COMMAND_NOT_SUPPORTED;
+        if (r > 0)
+            return refuse((uint32_t)r);
+    }
+    static const unsigned shift[3] = {10u, 5u, 0u}; /* public, friend, own */
+    for (unsigned i = 0; i < 3u; i++)
+    {
+        if (bits[i] == 0177777u)
+            continue;
+        word = (word & ~(037u << shift[i])) | (bits[i] << shift[i]);
+    }
+    if (mon_config_set_default_file_access(user, word & 077777u, why, why_max) != 0)
+        return MON_COMMAND_NOT_SUPPORTED;
+    return MON_COMMAND_DONE;
+}
+
+static int run_set_default_file_access(const Fields *f, const char *text, char *why, size_t why_max)
+{
+    (void)text;
+    return set_default_access(f, why, why_max);
+}
+
+static int set_default_access_from_program(const char *params, char *why, size_t why_max)
+{
+    Fields f;
+    const char *p = params ? params : "";
+    while (*p == ' ')
+        p++;
+    if (*p == ',')
+        p++; /* the comma that ends the command word (SDFA: ",R,RW,,") */
+    memset(&f, 0, sizeof f);
+    if (cut(p, &f) != 0)
+        return no(why, why_max, "SET-DEFAULT-FILE-ACCESS through 70B: a line not cut");
+    return set_default_access(&f, why, why_max);
 }
 
 /* The words LIST-FRIENDS prints for the bits: READ, WRITE, APPEND, COMMON, DIRECTORY, or NONE. */
@@ -4947,6 +5019,8 @@ static const Row rows[] = {
      false, NULL, JOB_NOT_ASKED, false},
     {"LIST-USERS", PROMPT, NULL, run_list_users, {"USER NAME: ", "OUTPUT FILE: "}, true, false, NULL, JOB_NOT_ASKED, true},
     {"CREATE-USER", PROMPT | MON_DOOR_70B_ND100, create_user_from_program, run_create_user, {"USER NAME: "}, false, false, NULL, JOB_NOT_MEASURED, false},
+    {"SET-DEFAULT-FILE-ACCESS", PROMPT | MON_DOOR_70B_ND100, set_default_access_from_program,
+     run_set_default_file_access, {NULL}, false, false, NULL, JOB_NOT_MEASURED, false},
     {"GIVE-USER-SPACE", PROMPT | MON_DOOR_70B_ND100, give_user_space_from_program, run_give_user_space, {"USER NAME: ", "NUMBER OF PAGES: "}, true, false,
      system_only, JOB_NOT_MEASURED, false},
     {"TAKE-USER-SPACE", PROMPT, NULL, run_take_user_space, {NULL}, false, false, NULL, JOB_NOT_MEASURED, false},

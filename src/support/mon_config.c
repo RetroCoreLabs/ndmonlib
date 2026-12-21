@@ -687,6 +687,37 @@ int mon_config_get_object_blocks(const char* user, unsigned* blocks) {
     return ok;
 }
 
+int mon_config_set_default_file_access(const char *user, unsigned word, char *why, size_t why_max)
+{
+    cJSON *root = load_user_file();
+    cJSON *entry = find_user(root, user);
+    cJSON *item;
+    int result = -1;
+    if (!entry || word > 077777u)
+    {
+        snprintf(why, why_max,
+                 "the user is not in " MON_CONFIG_USER_FILE " or the access word is above 077777B");
+        goto done;
+    }
+    item = cJSON_GetObjectItemCaseSensitive(entry, MON_CONFIG_DEFAULT_ACCESS_KEY);
+    if (item)
+        cJSON_SetNumberValue(item, (double)word);
+    else if (!cJSON_AddNumberToObject(entry, MON_CONFIG_DEFAULT_ACCESS_KEY, (double)word))
+    {
+        snprintf(why, why_max, "out of memory");
+        goto done;
+    }
+    if (!save_user_file(root))
+    {
+        snprintf(why, why_max, MON_CONFIG_USER_FILE " could not be written");
+        goto done;
+    }
+    result = 0;
+done:
+    cJSON_Delete(root);
+    return result;
+}
+
 int mon_config_give_object_blocks(const char* user, unsigned n, char* why, size_t why_max) {
     cJSON* root = load_user_file();
     cJSON* entry = find_user(root, user);
