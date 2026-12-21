@@ -46,6 +46,15 @@ typedef int (*MonHostListFn)(void* user, const char* name);
 typedef struct MonHostFile MonHostFile;
 
 /* One entered directory, as the host gives it (plan-host-services.md section 3.2). */
+/* The largest directory size the emulated counts allow, in pages: 2^30 - 1 = 07777777777B. Read in the L07 carve
+ * (NDInsight file-system-s3fs routines/141531-DIRST/README.md): DIRECTORY-STATISTICS keeps the size as a double
+ * word and finds its bit-file blocks by shifting it left 2 and taking the high word (141715B-141722B), so a size of
+ * 2^30 or more would wrap there. GetNameEntry (245B) gives the size as a double word (entry words 8 and 9). The
+ * numbers are printed by MDDEC (S3FS 040521B), which steps through nine double words (SAT 22, AAX 2); the words at
+ * DPT10 010034B in the S3IDPIT carve are 10^9 down to 10^1, so ten digits, and 2^30 - 1 has ten. NOT READ: which
+ * segment is mapped at 010034B while DIRST runs, and whether MDDEC prints the number as signed. */
+#define MON_DIRECTORY_MAX_PAGES 07777777777u
+
 typedef struct MonDirectoryInfo {
     char name[64];   /* the directory name, e.g. PACK-ONE */
     int  index;      /* the directory index SINTRAN gives it */
@@ -62,6 +71,11 @@ typedef struct MonDirectoryInfo {
      * root (mon_config_get_sintran_root), as for the main directory. A directory on a mounted disc image gets
      * a folder of its own from the host (nd-lang docs/entered-directories-2026-12-18.md section 4 (a)). */
     char host_root[256];
+    /* The directory's size in pages, as DIRECTORY-STATISTICS prints it after OUT OF (lane 2: 36945 for PACK-ONE on
+     * DISC-75MB-1). SINTRAN takes it from the directory (GSIZE, L07 S3FS DIRST 141665B). A folder root has no disc,
+     * so the host gives the size set for the root (sintranx: SINTRANX/settings/PACK.json, the owner's decision
+     * 2026-12-21). 0: the host gives none, and DIRECTORY-STATISTICS stops by name. */
+    uint32_t size_pages;
 } MonDirectoryInfo;
 
 /* The host's answers. Every function is needed when the entry is set; one left NULL makes that

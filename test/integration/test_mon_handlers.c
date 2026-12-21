@@ -11112,6 +11112,8 @@ static void test_nd100_206B_rt(void) {
 /* The main directory as a host gives it for 245B's index 0: on gnaen_device, unit gnaen_unit. */
 static char gnaen_device[32];
 static int gnaen_unit;
+static uint32_t gnaen_size =
+    36945u; /* the size the host sets for the main directory: lane 2's 110121B */
 static int gnaen_dir_count(void* ctx) { (void)ctx; return 1; }
 static int gnaen_dir_entry(void* ctx, int i, MonDirectoryInfo* out) {
     (void)ctx;
@@ -11120,6 +11122,7 @@ static int gnaen_dir_entry(void* ctx, int i, MonDirectoryInfo* out) {
     snprintf(out->name, sizeof out->name, "%s", "PACK-ONE");
     snprintf(out->device, sizeof out->device, "%s", gnaen_device);
     out->unit = gnaen_unit;
+    out->size_pages = gnaen_size;
     out->is_main = out->is_default = true;
     return 0;
 }
@@ -11200,6 +11203,20 @@ static void test_nd100_245B(void) {
           "ND-100 245B name index 0 on another drive: stops by name, buffer not written");
     check(gnaen_call(0, "DISC-75MB-1", 1, got) == 0, "ND-100 245B name index 0 on unit 1: stops by name");
     check(gnaen_call(0, "", 0, got) == 0, "ND-100 245B name index 0, no drive named: stops by name");
+    /* The capacity (words 8 and 9) is the size the host sets for the main directory, the same number
+     * DIRECTORY-STATISTICS prints after OUT OF (the owner's decision 2026-12-21, BUGS M174). At the edges: none set
+     * (0) and one above MON_DIRECTORY_MAX_PAGES stop by name; the largest gives 37777B 177777B. */
+    gnaen_size = MON_DIRECTORY_MAX_PAGES;
+    check(gnaen_call(0, "DISC-75MB-1", 0, got) == 1 && got[8] == 037777 && got[9] == 0177777 &&
+              got[10] == 01000,
+          "ND-100 245B name index 0, the largest size: words 8 and 9 hold 2^30 - 1");
+    gnaen_size = MON_DIRECTORY_MAX_PAGES + 1u;
+    check(gnaen_call(0, "DISC-75MB-1", 0, got) == 0,
+          "ND-100 245B name index 0, a size above the largest: stops");
+    gnaen_size = 0u;
+    check(gnaen_call(0, "DISC-75MB-1", 0, got) == 0,
+          "ND-100 245B name index 0, no size set: stops by name");
+    gnaen_size = 36945u;
 }
 
 int main(void) {

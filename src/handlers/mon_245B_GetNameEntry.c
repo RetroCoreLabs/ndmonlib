@@ -69,12 +69,28 @@ MonResult mon_work_245B_GetNameEntry(MonContext* ctx, MonArgs_245B* a) {
     if (index == 0u || index == 0100000u) {
         MonDirectoryInfo main_dir;
         memset(&main_dir, 0, sizeof main_dir);
-        if (mon_hf_dir_entry(0, &main_dir) == 0 && strcmp(main_dir.device, "DISC-75MB-1") == 0 &&
-            main_dir.unit == 0) {
-            /* name DISC-75MB-1' (16 bytes), capacity 110121B pages, sector size 1000B, flags 2001B, transfer
-             * routine 030346B, semaphore LDN 515B: lane 2's words as read */
-            static const uint16_t lane2[14] = { 042111, 051503, 026467, 032515, 041055, 030447, 0, 0, 0, 0110121,
-                                                01000, 02001, 030346, 0515 };
+        const int found = mon_hf_dir_entry(0, &main_dir);
+        if (found == 0 && strcmp(main_dir.device, "DISC-75MB-1") == 0 && main_dir.unit == 0 &&
+            (main_dir.size_pages == 0u || main_dir.size_pages > MON_DIRECTORY_MAX_PAGES))
+        {
+            snprintf(why, sizeof why,
+                     "GetNameEntry (245B) name index %oB: no size, or one larger than SINTRAN can "
+                     "hold, is set for the main directory",
+                     (unsigned)index); /* BUGS M174 */
+            mon_request_halt(ctx, why);
+            return MON_ERROR;
+        }
+        if (found == 0 && strcmp(main_dir.device, "DISC-75MB-1") == 0 && main_dir.unit == 0)
+        {
+            /* name DISC-75MB-1' (16 bytes), capacity (words 8 and 9, a double word: lane 2 gave 0 and 110121B =
+             * 36945 pages, the OUT OF of its DIRECTORY-STATISTICS), sector size 1000B, flags 2001B, transfer
+             * routine 030346B, semaphore LDN 515B: lane 2's words as read. The capacity is the size the host sets
+             * for the main directory, the same number DIRECTORY-STATISTICS prints (the owner's decision 2026-12-21,
+             * BUGS M174); 36945 gives lane 2's words. */
+            uint16_t lane2[14] = {042111, 051503, 026467,  032515, 041055, 030447, 0,
+                                  0,      0,      0110121, 01000,  02001,  030346, 0515};
+            lane2[8] = (uint16_t)(main_dir.size_pages >> 16);
+            lane2[9] = (uint16_t)(main_dir.size_pages & 0177777u);
             for (int w = 0; w < 14; w++) {
                 a->NameTableEntry[2 * w] = (uint8_t)(lane2[w] >> 8);
                 a->NameTableEntry[2 * w + 1] = (uint8_t)(lane2[w] & 0377u);

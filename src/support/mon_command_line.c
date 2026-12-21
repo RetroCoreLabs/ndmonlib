@@ -1352,6 +1352,186 @@ static int list_dirs_from_program(const char* params, char* why, size_t why_max)
     return MON_COMMAND_NOT_SUPPORTED;
 }
 
+/* The pages a directory takes for itself, by the L07 carve (NDInsight file-system-s3fs routines/141531-DIRST/
+ * README.md): CREATE-DIRECTORY page 0 and the bit file (3 pages for lane 2's 36945), WUSER the user file's index and
+ * data page, WOBJE the object file's index page. Taken off both counts below; the owner's decision 2026-12-21. */
+#define DIRSTAT_OWN_PAGES 7
+
+/* The marker command_ask's parameters start with once DIRECTORY-STATISTICS has asked (mon_command_ask_params_nd100):
+ * the answers come after it, an empty answer kept as an empty field. A program's own line cannot hold it. */
+#define DIRSTAT_ASKED '\001'
+
+/* DIRECTORY-STATISTICS <directory name>,<output file> through 70B from an ND-100 program (INST-BASY-I05 gives
+ * ",(SYSTEM)TEMP-FILE-37D:TEMP" through 317B). Lane 2, SYSTEM (nd-lang docs/measurements/test-system-layout-
+ * 2026-12-13.md rounds 29 to 31; probe DSTA, command files DST2, DST3), A D T X as loaded and P+1 after each:
+ * - the output file not there: CR LF, NO SUCH FILE NAME, CR LF;
+ * - no parameters: DIRECTORY NAME: and OUTPUT FILE: asked; both answered with RETURN: the text on the terminal;
+ * - an existing output file, with an empty name or PACK-ONE: nothing printed, the file holds the text, even parity:
+ *   CR LF CR LF, "DIR INDEX 0 : DISC-75MB-1 UNIT 0 : PACK-ONE", CR LF, six blanks, "(MAIN AND DEFAULT DIRECTORY)",
+ *   CR LF, six blanks, "n PAGES UNRESERVED AND n PAGES UNUSED OUT OF n PAGES", CR LF, six blanks, "MAXIMUM UNUSED
+ *   CONTIGUOUS AREA ON DIRECTORY n PAGES", CR LF. The numbers without padding (19381 between single blanks).
+ * The four numbers. SINTRAN (DIRST 141531B, L07 S3FS): UNRESERVED the count kept in the directory (field 23B),
+ * UNUSED the 0 bits of the bit file, OUT OF the directory's size, the largest area the longest run of 0 bits.
+ * A folder root has no bit file and no such count, so these are sintranx's own emulated counts for a folder root,
+ * the owner's decision 2026-12-21 (BUGS M174): OUT OF the size the host gives; UNRESERVED the size less every
+ * user's reserved pages less DIRSTAT_OWN_PAGES; UNUSED the size less every user's used pages less
+ * DIRSTAT_OWN_PAGES; the largest area = UNUSED (a folder has no gaps). They are not SINTRAN's bit-file counts: on
+ * the lane-2 pack UNUSED was 19381 (DST2) and 19371 (DSTA), these give 19432 with its users' counts.
+ * Each count is kept to 0 .. the size; the size is at most MON_DIRECTORY_MAX_PAGES (mon_host_files.h).
+ * Stops by name: no size from the host, a size above that, a user whose counts are not known, more than one
+ * directory, a directory that is not both main and default, an index or unit above 7, a directory name other
+ * than an entered one in full, other than two parameters, and an answer given to only one question. */
+static int dirstat_from_program(const char *params, char *why, size_t why_max)
+{
+    char dir[FIELD_MAX], out[FIELD_MAX], user[64];
+    MonDirectoryInfo d;
+    Fields f;
+    const char *p = params ? params : "";
+    memset(&f, 0, sizeof f);
+    if (p[0] == DIRSTAT_ASKED)
+    {
+        /* the answers typed so far, after the marker: none, one, or both */
+        const char *a = p + 1;
+        if (*a == ',')
+            a++;
+        size_t commas = 0; /* command_ask puts a comma before each answer */
+        for (const char *c = p + 1; *c; c++)
+            commas += (*c == ',');
+        if (commas == 0u)
+        {
+            snprintf(why, why_max, "%s", "DIRECTORY NAME: ");
+            return MON_COMMAND_ASK;
+        }
+        if (commas == 1u)
+        {
+            snprintf(why, why_max, "%s", "OUTPUT FILE: ");
+            return MON_COMMAND_ASK;
+        }
+        if (cut(a, &f) != 0 || f.n != 2)
+            return no(why, why_max,
+                      "DIRECTORY-STATISTICS through 70B: answers this "
+                      "long or with a comma: not measured");
+        upper(field(&f, 0), dir, sizeof dir);
+        upper(field(&f, 1), out, sizeof out);
+        if (out[0] == '\0')
+            (void)snprintf(out, sizeof out, "%s", "TERMINAL"); /* DSTA: RETURN at OUTPUT FILE: */
+    }
+    else
+    {
+        while (*p == ' ')
+            p++;
+        if (*p == '\0')
+        {
+            snprintf(why, why_max, "%s", "DIRECTORY NAME: ");
+            return MON_COMMAND_ASK;
+        }
+        if (cut(p, &f) != 0 || f.n != 2 || f.f[1][0] == '\0')
+            return no(why, why_max,
+                      "DIRECTORY-STATISTICS through 70B with other than a directory name and an "
+                      "output file: not measured");
+        upper(field(&f, 0), dir, sizeof dir);
+        upper(field(&f, 1), out, sizeof out);
+    }
+    /* the output file first: not there is NO SUCH FILE NAME (DSTA), as for LIST-DIRECTORIES-ENTERED */
+    const bool to_terminal = output_is_terminal(out);
+    if (to_terminal && strcmp(out, "TERMINAL") != 0)
+        return no(
+            why, why_max,
+            "DIRECTORY-STATISTICS through 70B to another name for the terminal: not measured");
+    if (!to_terminal)
+    {
+        char path[512], ftext[200];
+        if (out[0] == '"' || strcasecmp(out, "LINE-PRINTER") == 0)
+            return no(why, why_max,
+                      "DIRECTORY-STATISTICS through 70B to a quoted name or the line printer: not "
+                      "measured");
+        if (mon_file_host_path(out, "SYMB", path, sizeof path, ftext, sizeof ftext) ==
+                MON_ERR_NO_SUCH_FILE_NAME &&
+            !mon_name_is_terminal(out))
+            return refuse(MON_ERR_NO_SUCH_FILE_NAME);
+    }
+    const int n = mon_hf_dir_count();
+    if (n < 0)
+        return no(why, why_max, "DIRECTORY-STATISTICS: the host cannot list the directories");
+    if (n != 1)
+        return no(why, why_max,
+                  "DIRECTORY-STATISTICS with other than one directory entered: not measured");
+    if (mon_hf_dir_entry(0, &d) != 0)
+        return no(why, why_max, "DIRECTORY-STATISTICS: the directory entry not read");
+    if (dir[0] != '\0' && strcmp(dir, d.name) != 0)
+        return no(
+            why, why_max,
+            "DIRECTORY-STATISTICS with a directory name other than the entered one in full: not "
+            "measured");
+    if (d.device[0] == '\0')
+        return no(why, why_max, "DIRECTORY-STATISTICS: no device name is known for the directory");
+    if (d.index < 0 || d.index > 7 || d.unit < 0 || d.unit > 7)
+        return no(why, why_max,
+                  "DIRECTORY-STATISTICS: a directory index or unit above 7: not measured");
+    if (!d.is_main || !d.is_default)
+        return no(why, why_max,
+                  "DIRECTORY-STATISTICS of a directory that is not the main and default one: not "
+                  "measured");
+    if (d.size_pages == 0u)
+        return no(why, why_max,
+                  "DIRECTORY-STATISTICS: no size is set for the directory"); /* BUGS M174 */
+    if (d.size_pages > MON_DIRECTORY_MAX_PAGES)
+        return no(why, why_max,
+                  "DIRECTORY-STATISTICS: the size set for the directory is larger than SINTRAN can "
+                  "hold");
+    /* every user's counts; one not known stops by name, no number is made up */
+    int64_t reserved = 0;
+    int64_t used = 0;
+    for (size_t i = 0; mon_config_get_user_at(i, user, sizeof user) == 1; i++)
+    {
+        int64_t r = 0;
+        int64_t u = 0;
+        if (mon_config_get_user_pages(user, &r, &u) != MON_USER_PAGES_KNOWN)
+        {
+            snprintf(why, why_max, "DIRECTORY-STATISTICS: the page counts of user %s are not known",
+                     user);
+            return MON_COMMAND_NOT_SUPPORTED;
+        }
+        reserved += r;
+        used += u;
+    }
+    const int64_t size = (int64_t)d.size_pages;
+    /* Kept to 0 .. the size (the owner's decision 2026-12-21): users holding more than the size give 0, never a
+     * negative count; the size is at most MON_DIRECTORY_MAX_PAGES, so every number fits what SINTRAN prints. */
+    int64_t unreserved = size - reserved - DIRSTAT_OWN_PAGES;
+    int64_t unused = size - used - DIRSTAT_OWN_PAGES;
+    if (unreserved < 0)
+        unreserved = 0;
+    if (unused < 0)
+        unused = 0;
+    static char text[400];
+    const int w = snprintf(text, sizeof text,
+                           "\r\n\r\nDIR INDEX %d : %s UNIT %d : %s\r\n"
+                           "      (MAIN AND DEFAULT DIRECTORY)\r\n"
+                           "      %lld PAGES UNRESERVED AND %lld PAGES UNUSED OUT OF %lld PAGES\r\n"
+                           "      MAXIMUM UNUSED CONTIGUOUS AREA ON DIRECTORY %lld PAGES\r\n",
+                           d.index, d.device, d.unit, d.name, (long long)unreserved,
+                           (long long)unused, (long long)size, (long long)unused);
+    if (w < 0 || (size_t)w >= sizeof text)
+        return no(why, why_max, "DIRECTORY-STATISTICS: a text this long");
+    if (to_terminal)
+    {
+        mon_command_put_text(text);
+        return MON_COMMAND_DONE;
+    }
+    MonCommandLines lines;
+    memset(&lines, 0, sizeof lines);
+    lines.buf = text; /* output_write adds the parity bit in place */
+    lines.n = (size_t)w;
+    lines.cap = sizeof text;
+    const int r = output_write(out, &lines, why, why_max);
+    if (r == 0)
+        return MON_COMMAND_DONE;
+    if (r > 0)
+        return refuse((uint32_t)r);
+    return MON_COMMAND_NOT_SUPPORTED;
+}
+
 /* DELETE-USERS-FILES <file name>,<manual check?> through 70B, typed DELETE-USER-FILES (INSTALL-UNIQ gives it). Lane 2
  * (nd-lang probes MPBV, MPBY, MPBZ, docs/measurements/lane-b-round9-2026-12-14.md sections 3 and 5), A D T X as
  * loaded and P+1 after each:
@@ -4581,6 +4761,8 @@ static const Row rows[] = {
      JOB_NOT_MEASURED, false},
     {"LIST-DIRECTORIES-ENTERED", MON_DOOR_70B_ND100, list_dirs_from_program, NULL, {NULL}, false, false, NULL,
      JOB_NOT_MEASURED, false},
+    {"DIRECTORY-STATISTICS", MON_DOOR_70B_ND100, dirstat_from_program, NULL, {NULL}, false, false, NULL,
+     JOB_NOT_MEASURED, false},
     {"APPEND-SPOOLING-FILE", MON_DOOR_70B_ND100, append_spooling_from_program, NULL, {NULL}, false, false, NULL,
      JOB_NOT_MEASURED, false},
     {"DELETE-USERS-FILES", MON_DOOR_70B_ND100, delete_user_files_from_program, NULL, {NULL}, false, false, NULL,
@@ -4632,7 +4814,8 @@ int mon_command_empty_answer_nd100(const char* command, char* why, size_t why_ma
 
 int mon_command_empty_answer_is_parameter_nd100(const char* command) {
     const Row* r = row_of(command);
-    return r != NULL && r->program_fn == delete_user_files_from_program;
+    return r != NULL && (r->program_fn == delete_user_files_from_program ||
+                         r->program_fn == dirstat_from_program);
 }
 
 void mon_command_ask_params_nd100(const char* command, const char* given, char* out, size_t out_max) {
@@ -4641,6 +4824,9 @@ void mon_command_ask_params_nd100(const char* command, const char* given, char* 
     if (out == NULL || out_max == 0) return;
     if (r != NULL && r->program_fn == delete_user_files_from_program && strchr(g, ',') == NULL)
         (void)snprintf(out, out_max, "%s,", g);
+    else if (r != NULL && r->program_fn == dirstat_from_program && g[strspn(g, " ")] == '\0')
+        (void)snprintf(out, out_max, "%c",
+                       DIRSTAT_ASKED); /* the answers follow the marker (dirstat_from_program) */
     else
         (void)snprintf(out, out_max, "%s", g);
 }

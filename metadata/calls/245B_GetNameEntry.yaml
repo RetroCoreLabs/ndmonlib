@@ -127,3 +127,4 @@ calling:
 # Every change to this file since 2026-11-30: the field, the old and the new text, and why.
 changes:
   - {date: '2026-12-14', field: calling, old: '(none)', new: 'calling.nd100: T the name index, X the 14-word buffer, skip on success, 174B at P+1 past the table', why: 'INST-BASY-I05 stopped at 245B from an ND-100 program (test system round 15); measured on lane 2 with nd-lang probes MB9B, MB9C, MB9D (ndmonlib BUGS M153)'}
+  - {date: '2026-12-21', field: calling.nd100 (emulation), old: 'index 0 gave lane 2''s words with the capacity 110121B fixed', new: 'the capacity (words 8 and 9) is the size the host sets for the main directory, the number DIRECTORY-STATISTICS prints after OUT OF; no size or one above 2^30 - 1 stops by name', why: 'the owner''s decision 2026-12-21: all calls give the same emulated size for a folder root (ndmonlib BUGS M174)'}

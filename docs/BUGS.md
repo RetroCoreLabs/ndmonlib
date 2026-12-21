@@ -8,6 +8,16 @@ VSX/500 L on the nd100x emulator with its ND-5000 (both emulators, no real ND ha
 written up in nd-lang `docs/measurements/moncalls-lane2-2026-11-30.md` and
 `docs/measurements/moncalls-lane2-break-2026-11-30.md`.
 
+## M174 - DIRECTORY-STATISTICS: sintranx's own emulated counts for a folder root, not SINTRAN's bit-file counts (open, 2026-12-21)
+
+What SINTRAN III does (DIRST 141531B, L07 S3FS, carved in NDInsight `tools/sintran-segment-carver/versions/L-VSX-500/re/file-system-s3fs/routines/141531-DIRST/`; lane 2, nd-lang `docs/measurements/test-system-layout-2026-12-13.md` rounds 29 to 33): UNRESERVED is the count the directory keeps (field 23B), UNUSED the 0 bits of the bit file over pages 0 to size-1, OUT OF the directory's size, the largest area the longest run of 0 bits. Lane 2's pack: 4986, 19381 (DST2; 19371 in the DSTA run), 36945, 11756.
+
+What ndmonlib does (built 2026-12-21, `dirstat_from_program` in `src/support/mon_command_line.c`): a folder root has no bit file and no kept count, so the numbers are sintranx's OWN EMULATED counts for a folder root, the owner's decision 2026-12-21 (no page store; real page tracking belongs only to NDFS disc and floppy images): OUT OF the size the host sets for the root (`MonDirectoryInfo.size_pages`), UNRESERVED that size less every user's reserved pages less 7, UNUSED that size less every user's used pages less 7, the largest area = UNUSED. The 7 are the directory's own pages by the carve: page 0, the bit file (3 pages for 36945), the user file's index and data page, the object file's index page. Each count is kept to 0 .. the size; the size is at most 2^30 - 1 (`MON_DIRECTORY_MAX_PAGES`). GetNameEntry (245B) gives the same size in its capacity words. The text, the two questions and the output file are lane 2's.
+
+Not the same as SINTRAN: with lane 2's users and their counts the formula gives UNUSED 19432, where the bit file gave 19381 (DST2) and 19371 (DSTA); the lane-2 pack's users are not charged for every used page (see the plan page, round 33), and what makes up the whole difference is not read. The largest area on a disc is smaller than UNUSED.
+
+Still stops by name: no size set for the root (sintranx must read one from `PACK.json` and refuse one above 2^30 - 1 when the root is read: core lane), a user without page counts in USERS.JSON, more than one directory entered, another directory name, a directory that is not main and default, an index or unit above 7, an answer to only one question. NOT READ in the carve: DIRST's own parameter reading and error exits; which segment is mapped at DPT10 010034B while DIRST prints; whether MDDEC prints signed.
+
 ## M173 - 65B ErrorMessage: the error device's report, built for an ND-100 program on terminal 1; the rest not measured (open, 2026-12-20)
 
 Measured on lane 2 (new-planc `docs/measurements/p2-3-to-p2-7-lane2-2026-12-20.md`, P2-4, and lane B probes QERB,

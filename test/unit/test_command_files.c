@@ -1690,6 +1690,178 @@ static void test_start_registers(void) {
     check(mon_session_set_user(NULL, "LANE2") == MON_PASSWORD_OK, "LANE2");
 }
 
+/* A host directory list with lane 2's disc and a size set for the root (DIRECTORY-STATISTICS). */
+static uint32_t sized_pages = 36945u; /* lane 2's PACK-ONE: OUT OF 36945 PAGES */
+static int sized_dir_entry(void *ctx, int i, MonDirectoryInfo *d)
+{
+    const int r = disc_dir_entry(ctx, i, d);
+    if (r == 0)
+        d->size_pages = sized_pages;
+    return r;
+}
+
+/* DIRECTORY-STATISTICS through 70B from an ND-100 program (INST-BASY-I05). Text, questions and the output file from
+ * lane 2 (nd-lang docs/measurements/test-system-layout-2026-12-13.md rounds 29 to 31: probe DSTA, command files
+ * DST2, DST3); the four numbers are sintranx's own emulated counts for a folder root, the owner's decision
+ * 2026-12-21: OUT OF the size the host gives, UNRESERVED size - the users' reserved pages - 7, UNUSED size - the
+ * users' used pages - 7, the largest area = UNUSED (BUGS M174). The users here are lane 2's nine with their counts
+ * (ndtool -u of the lane-2 pack), so UNRESERVED comes out as lane 2's 4986. */
+static void test_directory_statistics(void)
+{
+    printf("== DIRECTORY-STATISTICS through 70B ==\n");
+    const MonCommandFn ds = mon_command_at_door("DIRECTORY-STATISTICS", MON_DOOR_70B_ND100);
+    check(ds != NULL, "DIRECTORY-STATISTICS has a 70B door");
+    if (!ds)
+        return;
+    char path[512], why[300], saved[4096];
+    snprintf(path, sizeof path, "%s/USERS.JSON", root);
+    FILE *f = fopen(path, "rb");
+    const size_t saved_len = f ? fread(saved, 1, sizeof saved, f) : 0;
+    if (f)
+        fclose(f);
+    f = fopen(path, "w");
+    fputs("{ \"users\": [\n"
+          " { \"name\": \"SYSTEM\", \"directory_index\": 0, \"user_index\": 0, "
+          "\"ndfs.pages_reserved\": 24750,"
+          " \"ndfs.pages_used\": 17091 },\n"
+          " { \"name\": \"FLOPPY-USER\", \"directory_index\": 0, \"user_index\": 1, "
+          "\"ndfs.pages_reserved\": 0,"
+          " \"ndfs.pages_used\": 0 },\n"
+          " { \"name\": \"UTILITY\", \"directory_index\": 0, \"user_index\": 2, "
+          "\"ndfs.pages_reserved\": 1002,"
+          " \"ndfs.pages_used\": 184 },\n"
+          " { \"name\": \"BPUN-FILES\", \"directory_index\": 0, \"user_index\": 3, "
+          "\"ndfs.pages_reserved\": 1000,"
+          " \"ndfs.pages_used\": 0 },\n"
+          " { \"name\": \"SCRATCH\", \"directory_index\": 0, \"user_index\": 4, "
+          "\"ndfs.pages_reserved\": 2500,"
+          " \"ndfs.pages_used\": 58 },\n"
+          " { \"name\": \"RT\", \"directory_index\": 0, \"user_index\": 5, "
+          "\"ndfs.pages_reserved\": 0,"
+          " \"ndfs.pages_used\": 0 },\n"
+          " { \"name\": \"DOMAIN-USER\", \"directory_index\": 0, \"user_index\": 6, "
+          "\"ndfs.pages_reserved\": 2000,"
+          " \"ndfs.pages_used\": 168 },\n"
+          " { \"name\": \"RONNY\", \"directory_index\": 0, \"user_index\": 7, "
+          "\"ndfs.pages_reserved\": 500,"
+          " \"ndfs.pages_used\": 5 },\n"
+          " { \"name\": \"LANE2\", \"directory_index\": 0, \"user_index\": 8, "
+          "\"ndfs.pages_reserved\": 200,"
+          " \"ndfs.pages_used\": 0 }\n"
+          "] }\n",
+          f);
+    fclose(f);
+    /* a host that names the disc but gives no size: stops by name */
+    static MonDirectoryHost unsized;
+    unsized = *mon_host_files_builtin();
+    unsized.dir_entry = disc_dir_entry;
+    MonHostServices hs0 = {0};
+    hs0.directories = &unsized;
+    mon_host_services_set(&hs0);
+    check(run(ds, ",TERMINAL", why, sizeof why) == MON_COMMAND_NOT_SUPPORTED && out_len == 0 &&
+              strstr(why, "size") != NULL,
+          "no size for the directory: stops by name");
+    static MonDirectoryHost sized;
+    sized = *mon_host_files_builtin();
+    sized.dir_entry = sized_dir_entry;
+    MonHostServices hs = {0};
+    hs.directories = &sized;
+    mon_host_services_set(&hs);
+    static const char text[] =
+        "\r\n\r\nDIR INDEX 0 : DISC-75MB-1 UNIT 0 : PACK-ONE\r\n"
+        "      (MAIN AND DEFAULT DIRECTORY)\r\n"
+        "      4986 PAGES UNRESERVED AND 19432 PAGES UNUSED OUT OF 36945 PAGES\r\n"
+        "      MAXIMUM UNUSED CONTIGUOUS AREA ON DIRECTORY 19432 PAGES\r\n";
+    expect_text(ds, ",TERMINAL", MON_COMMAND_DONE, text, "DST3: ,TERMINAL prints the statistics");
+    expect_text(ds, "PACK-ONE,TERMINAL", MON_COMMAND_DONE, text, "DST3: PACK-ONE,... the same");
+    check(run(ds, "OTHER,TERMINAL", why, sizeof why) == MON_COMMAND_NOT_SUPPORTED && out_len == 0,
+          "another directory name: not measured, stops by name");
+    expect_text(ds, ",QQD1:TEMP", MON_COMMAND_DONE, "\r\nNO SUCH FILE NAME\r\n",
+                "DSTA: the output file not there: NO SUCH FILE NAME");
+    file("LANE2", "QQD1.TEMP", "OLD TEXT");
+    expect_text(ds, ",QQD1:TEMP", MON_COMMAND_DONE, "", "DST3: the file there: nothing printed");
+    {
+        char host[512];
+        unsigned char b[300];
+        (void)snprintf(host, sizeof host, "%s/LANE2/QQD1.TEMP", root);
+        FILE *fp = fopen(host, "rb");
+        const size_t got = fp ? fread(b, 1, sizeof b, fp) : 0;
+        if (fp)
+            fclose(fp);
+        int same = got == sizeof text - 1u;
+        for (size_t i = 0; same && i < got; i++)
+            same = (b[i] & 0177) == (unsigned char)text[i] && !(__builtin_parity(b[i] & 0377) & 1);
+        check(same, "DST3: the file holds the same text, even parity");
+    }
+    /* the questions (DSTA, round 29): no parameters asks DIRECTORY NAME: then OUTPUT FILE:; both answered with
+     * RETURN: the statistics on the terminal. The answers are added as command_ask adds them. */
+    {
+        char params[160];
+        check(run(ds, "", why, sizeof why) == MON_COMMAND_ASK &&
+                  strcmp(why, "DIRECTORY NAME: ") == 0 && out_len == 0,
+              "DSTA: no parameters asks DIRECTORY NAME: ");
+        check(mon_command_empty_answer_is_parameter_nd100("DIRECTORY-STATISTICS") != 0,
+              "DSTA: an empty answer is an answer");
+        mon_command_ask_params_nd100("DIRECTORY-STATISTICS", "", params, sizeof params);
+        size_t have = strlen(params);
+        (void)snprintf(params + have, sizeof params - have, "%s%s", have ? "," : "", "");
+        check(run(ds, params, why, sizeof why) == MON_COMMAND_ASK &&
+                  strcmp(why, "OUTPUT FILE: ") == 0,
+              "DSTA: then OUTPUT FILE: ");
+        have = strlen(params);
+        (void)snprintf(params + have, sizeof params - have, "%s%s", have ? "," : "", "");
+        expect_text(ds, params, MON_COMMAND_DONE, text,
+                    "DSTA: two RETURNs: the statistics on the terminal");
+    }
+    /* The edges (the owner's rule 2026-12-21: every count kept to 0 .. what SINTRAN holds). The users above hold
+     * 31952 reserved and 17506 used pages. */
+    sized_pages = MON_DIRECTORY_MAX_PAGES;
+    expect_text(
+        ds, ",TERMINAL", MON_COMMAND_DONE,
+        "\r\n\r\nDIR INDEX 0 : DISC-75MB-1 UNIT 0 : PACK-ONE\r\n"
+        "      (MAIN AND DEFAULT DIRECTORY)\r\n"
+        "      1073709864 PAGES UNRESERVED AND 1073724310 PAGES UNUSED OUT OF 1073741823 PAGES\r\n"
+        "      MAXIMUM UNUSED CONTIGUOUS AREA ON DIRECTORY 1073724310 PAGES\r\n",
+        "the largest size, 2^30 - 1: ten digits");
+    sized_pages = MON_DIRECTORY_MAX_PAGES + 1u;
+    check(run(ds, ",TERMINAL", why, sizeof why) == MON_COMMAND_NOT_SUPPORTED && out_len == 0,
+          "a size above the largest: stops by name");
+    sized_pages = 20000u; /* less than the 31952 reserved, more than the 17506 used */
+    expect_text(ds, ",TERMINAL", MON_COMMAND_DONE,
+                "\r\n\r\nDIR INDEX 0 : DISC-75MB-1 UNIT 0 : PACK-ONE\r\n"
+                "      (MAIN AND DEFAULT DIRECTORY)\r\n"
+                "      0 PAGES UNRESERVED AND 2487 PAGES UNUSED OUT OF 20000 PAGES\r\n"
+                "      MAXIMUM UNUSED CONTIGUOUS AREA ON DIRECTORY 2487 PAGES\r\n",
+                "quotas larger than the size: UNRESERVED 0, never below");
+    sized_pages = 7u; /* only the directory's own pages: both counts 0 */
+    expect_text(ds, ",TERMINAL", MON_COMMAND_DONE,
+                "\r\n\r\nDIR INDEX 0 : DISC-75MB-1 UNIT 0 : PACK-ONE\r\n"
+                "      (MAIN AND DEFAULT DIRECTORY)\r\n"
+                "      0 PAGES UNRESERVED AND 0 PAGES UNUSED OUT OF 7 PAGES\r\n"
+                "      MAXIMUM UNUSED CONTIGUOUS AREA ON DIRECTORY 0 PAGES\r\n",
+                "used pages larger than the size: UNUSED 0, never below");
+    sized_pages = 0u;
+    check(run(ds, ",TERMINAL", why, sizeof why) == MON_COMMAND_NOT_SUPPORTED && out_len == 0 &&
+              strstr(why, "size") != NULL,
+          "a size of 0 (none set): stops by name");
+    sized_pages = 36945u;
+    /* a user whose counts are not known: no number is made up */
+    f = fopen(path, "w");
+    fputs("{ \"users\": [ { \"name\": \"LANE2\", \"directory_index\": 0, \"user_index\": 8 } ] }\n",
+          f);
+    fclose(f);
+    check(run(ds, ",TERMINAL", why, sizeof why) == MON_COMMAND_NOT_SUPPORTED && out_len == 0 &&
+              strstr(why, "LANE2") != NULL,
+          "a user without page counts: stops by name");
+    mon_host_services_set(NULL);
+    f = fopen(path, "wb");
+    if (f)
+    {
+        (void)fwrite(saved, 1, saved_len, f);
+        fclose(f);
+    }
+}
+
 int main(void) {
     setup();
     test_list_files();
@@ -1707,6 +1879,7 @@ int main(void) {
     test_start_registers();
     test_prompt_ambiguous();
     test_capitals();
+    test_directory_statistics();
     teardown();
     printf("\n%s: %d failure(s)\n", failures ? "FAILED" : "passed", failures);
     return failures ? 1 : 0;
