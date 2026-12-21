@@ -4286,6 +4286,26 @@ void mon_nd_date_unpack(uint32_t word, MonNdDate* out) {
     out->second = (int)(word & 0x3Fu);
 }
 
+/* 1 when the host serves the file's pages from a disc entry (MON_XAT_DISC_PAGES_KEY, a file on a mounted disc),
+ * with *pages; 0 when not; -1 with why set. A disc keeps the pages itself, and its entry has no place for
+ * ndmon.no_page_yet (sintranx sx_discs.c refuses such a key), so that mark is never written for such a file. */
+static int disc_pages(const char *host_path, uint32_t *pages, char *why, size_t why_max)
+{
+    return mon_xat_get_u32(host_path, MON_XAT_DISC_PAGES_KEY, pages, why, why_max);
+}
+
+/* Sets ndmon.no_page_yet unless the file is on a disc (disc_pages). 0, or -1 with why set. */
+static int set_no_page_yet(const char *host_path, int value, char *why, size_t why_max)
+{
+    uint32_t pages = 0;
+    const int d = disc_pages(host_path, &pages, why, why_max);
+    if (d < 0)
+        return -1;
+    if (d == 1)
+        return 0;
+    return mon_xat_set_bool(host_path, MON_XAT_NO_PAGE_YET_KEY, value, why, why_max) != 0 ? -1 : 0;
+}
+
 /* The keys of a file just made. CREATE-FILE gave OPENED 0 TIMES, CREATED with the clock's time,
  * and neither other date (nd-lang docs/measurements/sintran-commands-2026-12-02.md section 5,
  * run r1: NEW0:DATA and CONT:DATA). */
@@ -4302,7 +4322,7 @@ static int file_dates_new(const char* host_path, char* why, size_t why_max) {
         mon_xat_set_time(host_path, MON_XAT_HOST_CREATED_KEY, (int64_t)mon_clock_now(), why,
                          why_max) != 0 ||
         mon_xat_set_time(host_path, MON_XAT_HOST_WRITTEN_KEY, 0, why, why_max) != 0 ||
-        mon_xat_set_bool(host_path, MON_XAT_NO_PAGE_YET_KEY, 1, why, why_max) != 0)
+        set_no_page_yet(host_path, 1, why, why_max) != 0)
         return -1;
     return mon_xat_host_kept(host_path, why, why_max);
 }
@@ -4338,7 +4358,7 @@ static int file_dates_sync(const char* host_path, char* why, size_t why_max) {
     if (!k) return mon_xat_set_time(host_path, MON_XAT_HOST_WRITTEN_KEY, mtime, why, why_max);
     if (mtime <= kept || file_is_open_for_write(host_path)) return 0;
     if (mon_xat_set_u32(host_path, MON_XAT_LAST_WRITE_KEY, date, why, why_max) != 0 ||
-        mon_xat_set_bool(host_path, MON_XAT_NO_PAGE_YET_KEY, 0, why, why_max) != 0)
+        set_no_page_yet(host_path, 0, why, why_max) != 0)
         return -1;
     return mon_xat_set_time(host_path, MON_XAT_HOST_WRITTEN_KEY, mtime, why, why_max);
 }
@@ -4371,7 +4391,7 @@ static int file_dates_opened(const char* host_path, bool read, bool write, char*
         if (r < 0 || (r > 0 && mon_xat_set_u32(host_path, MON_XAT_LAST_WRITE_KEY, now, why, why_max) != 0))
             return -1;
         /* a write may give the file pages: from here its pages are not known (M48) */
-        if (mon_xat_set_bool(host_path, MON_XAT_NO_PAGE_YET_KEY, 0, why, why_max) != 0)
+        if (set_no_page_yet(host_path, 0, why, why_max) != 0)
             return -1;
     }
     {
@@ -5630,7 +5650,14 @@ static int file_info(const char* user, const char* name_type, int check_rights, 
     const int no_page_yet = mon_xat_get_bool(path, MON_XAT_NO_PAGE_YET_KEY, text, sizeof text);
     if (no_page_yet < 0)
         return delete_stop(why, why_max, text);
-    if (r == 1 && (uint64_t)st.st_size <= (uint64_t)v * SINTRAN_PAGE_SIZE)
+    uint32_t dpages = 0;
+    const int on_disc = disc_pages(path, &dpages, text, sizeof text);
+    if (on_disc < 0)
+        return delete_stop(why, why_max, text);
+    if (on_disc == 1)
+        /* a file on a mounted disc: the pages its entry holds, any type */
+        out->pages = fact_known(dpages);
+    else if (r == 1 && (uint64_t)st.st_size <= (uint64_t)v * SINTRAN_PAGE_SIZE)
         out->pages = fact_known(v);
     else if (r == 0 && no_page_yet == 1 && st.st_size == 0 && !(flags & FILETYPE_CONTIGUOUS))
         /* made here, never opened for write nor edited on the host, and empty: no page (QQF1:DATA after an open

@@ -2355,6 +2355,38 @@ static void test_file_statistics(void)
     char got[1024];
     content("LANE2", "QQFO.DATA", got, sizeof got);
     check(strcmp(got, b2) == 0, "the output file holds the block");
+    /* A file on a mounted disc: sintranx serves its entry's page count as ndfs.disc_pages_in_file (read only) and
+     * refuses keys the entry has no place for. ndmonlib takes the pages from there and never writes
+     * ndmon.no_page_yet for it. Here a host file stands for it, with the key set by hand. */
+    expect_text(mon_command_create_file, "QQD1:DATA,0", MON_COMMAND_DONE, "",
+                "CREATE-FILE QQD1:DATA,0");
+    fs_key("QQD1.DATA", MON_XAT_RIGHTS_KEY, 0x04F7u);
+    fs_key("QQD1.DATA", MON_XAT_DATE_CREATED_KEY, made);
+    fs_key("QQD1.DATA", MON_XAT_FILE_TYPE_FLAGS_KEY, FILETYPE_INDEXED);
+    fs_key("QQD1.DATA", MON_XAT_DISC_PAGES_KEY, 7u);
+    {
+        char dpath[512];
+        snprintf(dpath, sizeof dpath, "%s/LANE2/QQD1.DATA", root);
+        check(mon_xat_set_bool(dpath, MON_XAT_NO_PAGE_YET_KEY, 0, why, sizeof why) == 0,
+              "the made-here mark taken off");
+        const int dn = mon_file_open("QQD1", "DATA", ACCESS_SEQ_WRITE);
+        check(dn >= 0, "QQD1:DATA opened for write");
+        if (dn >= 0)
+            (void)mon_file_close(dn);
+        char xat[600], xtext[2048];
+        snprintf(xat, sizeof xat, "%s.xat", dpath);
+        FILE *xf = fopen(xat, "rb");
+        const size_t xn = xf ? fread(xtext, 1, sizeof xtext - 1, xf) : 0;
+        if (xf)
+            fclose(xf);
+        xtext[xn] = '\0';
+        check(strstr(xtext, MON_XAT_NO_PAGE_YET_KEY) == NULL,
+              "an open for write of a disc file writes no ndmon.no_page_yet (the disc has no place "
+              "for it)");
+    }
+    run(fs, "QQD1:DATA,TERMINAL", why, sizeof why);
+    check(strstr(out, "7 PAGES , 0 BYTES IN FILE") != NULL,
+          "a disc file's pages come from ndfs.disc_pages_in_file");
     mon_host_services_set(NULL);
 }
 

@@ -61,6 +61,10 @@ extern "C" {
  * edit on the host. While true, a file that is not contiguous and holds 0 bytes holds 0 pages: the one case where
  * an indexed file's pages are known (BUGS.md M48). */
 #define MON_XAT_NO_PAGE_YET_KEY "ndmon.no_page_yet"
+/* A file on a mounted disc (served by the host, sintranx sx_discs.c): the disc entry's pages in the file, in
+ * pages of 2048 bytes, any file type. Read only. Its presence marks the file as one whose pages the disc knows:
+ * ndmonlib takes them from here and writes no ndmon.no_page_yet for it. */
+#define MON_XAT_DISC_PAGES_KEY "ndfs.disc_pages_in_file"
 
 /* True for a host file name (with or without a folder part) that ends in .xat, .xat.bad or
  * .xat.tmp, in any case. */
