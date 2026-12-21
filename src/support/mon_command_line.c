@@ -559,8 +559,8 @@ static int run_release_directory(const Fields* f, const char* text, char* why, s
 /* RELEASE-DIRECTORY through 70B from an ND-100 program (INSTALL-GAMES-NO gives "RELEASE-DIRECTORY ND-10624A").
  * Lane 2, SYSTEM (nd-lang probe MPAZ case 02, docs/measurements/round31-lane2-2026-12-14.md): a directory that is
  * not entered printed CR LF, DIRECTORY NOT ENTERED, CR LF, as at the @ prompt, and came back at P+1 with A D T X
- * as loaded. An entered directory from a program was not measured and stops by name, as do no name and more than
- * one parameter. */
+ * as loaded. No name asks DIRECTORY NAME: (probe RLDN, below). An entered directory from a program was not measured
+ * and stops by name, as does more than one parameter. */
 static int release_directory_from_program(const char* params, char* why, size_t why_max) {
     Fields f;
     char caps[FIELD_MAX * 2];
@@ -572,8 +572,18 @@ static int release_directory_from_program(const char* params, char* why, size_t 
         caps[i++] = (char)toupper((unsigned char)*q);
     }
     caps[i] = '\0';
-    if (cut(caps, &f) != 0 || f.n != 1 || f.f[0][0] == '\0')
-        return no(why, why_max, "RELEASE-DIRECTORY through 70B without one directory name (not measured)");
+    if (cut(caps, &f) != 0 || f.n > 1)
+        return no(why, why_max,
+                  "RELEASE-DIRECTORY through 70B with more than one parameter (not measured)");
+    if (f.n == 0 || f.f[0][0] == '\0')
+    {
+        /* no name, with a blank after the command word or without (UE-INST-C07 gives "RELEASE-DIRECTORY "): lane 2,
+         * SYSTEM (nd-lang probe RLDN, docs/measurements/test-system-layout-2026-12-13.md round 28) asked DIRECTORY
+         * NAME: at the terminal, as at the @ prompt; the answer is the name (command_ask, mon_command.c), an empty
+         * one mon_command_empty_answer_nd100 below */
+        snprintf(why, why_max, "%s", "DIRECTORY NAME: ");
+        return MON_COMMAND_ASK;
+    }
     const int n = mon_hf_dir_count();
     if (n < 0) return no(why, why_max, "RELEASE-DIRECTORY: the host cannot list the directories");
     for (int k = 0; k < n; k++) {
@@ -4514,6 +4524,10 @@ MonCommandFn mon_command_at_door(const char* command, unsigned door) {
 int mon_command_empty_answer_nd100(const char* command, char* why, size_t why_max) {
     const Row* r = row_of(command);
     if (r && r->program_fn == operator_from_program) return operator_print("", true, why, why_max);
+    /* RELEASE-DIRECTORY, an empty answer to DIRECTORY NAME: (nd-lang probe RLDN 01, lane 2, SYSTEM): CR LF, FILES OPEN
+     * ON THIS DIRECTORY (041B), CR LF, P+1, as an empty answer at the @ prompt (the main directory) */
+    if (r && r->program_fn == release_directory_from_program)
+        return refuse(041);
     snprintf(why, why_max, "an empty answer to the question of %s (not measured)", command);
     return MON_COMMAND_NOT_SUPPORTED;
 }

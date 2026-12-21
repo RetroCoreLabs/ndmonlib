@@ -6335,7 +6335,8 @@
     "test_callcommand_70B_create_file_M10",
     "test_callcommand_70B_record",
     "test_delete_file_70B_54B_as_sintran",
-    "test_nd100_70B_questions"
+    "test_nd100_70B_questions",
+    "test_nd100_70B_release_directory_asks"
    ],
    "variants": null,
    "changes": [

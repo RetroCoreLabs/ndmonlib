@@ -6136,6 +6136,48 @@ static MonResult nd100_70B_at(MonContext* ctx, MonNd100* c, const char* text, in
     return mon_nd100_dispatch(ctx, c);
 }
 
+/* RELEASE-DIRECTORY through 70B with no directory name, as UE-INST-C07 gives it ("RELEASE-DIRECTORY " with a blank;
+ * nd-lang probe RLDN on lane 2, as SYSTEM, docs/measurements/test-system-layout-2026-12-13.md round 28): SINTRAN
+ * asks DIRECTORY NAME: at the terminal, as at the @ prompt. A name not entered answered: CR LF, DIRECTORY NOT
+ * ENTERED, CR LF; an empty answer: CR LF, FILES OPEN ON THIS DIRECTORY, CR LF; each back at P+1 with A D T X as
+ * loaded. With no blank the same question. */
+static void test_nd100_70B_release_directory_asks(void)
+{
+    MonContext ctx;
+    MonNd100 c;
+    printf("== 70B RELEASE-DIRECTORY with no name asks DIRECTORY NAME: (RLDN, lane 2) ==\n");
+    mon_terminal_state_reset();
+    mon_file_table_set_console(&in503_console);
+    out_len = 0;
+    out_text[0] = '\0';
+    in503_text = "";
+    in503_pos = 0;
+    MonResult r = nd100_70B_at(&ctx, &c, "RELEASE-DIRECTORY '", 0);
+    check(r == MON_SUCCESS && ctx.wait_requested && !ctx.halt_requested && c.skip == -1 &&
+              strcmp(out_text, "DIRECTORY NAME: ") == 0,
+          "RLDN 01: 70B RELEASE-DIRECTORY with a blank and no name asks DIRECTORY NAME: and waits");
+    in503_text = "\r";
+    in503_pos = 0;
+    r = nd100_70B_at(&ctx, &c, "RELEASE-DIRECTORY '", 1);
+    check(r == MON_SUCCESS && !ctx.wait_requested && !ctx.halt_requested && c.skip == 0 &&
+              c.a == 03200 && c.d == 1 && c.t == 2 && c.x == 3 &&
+              strcmp(out_text, "DIRECTORY NAME: \r\n\r\nFILES OPEN ON THIS DIRECTORY\r\n") == 0 &&
+              !mon_session()->command_ask_on,
+          "RLDN 01: an empty answer: CR LF, FILES OPEN ON THIS DIRECTORY, CR LF; P+1, A D T X as "
+          "loaded");
+    out_len = 0;
+    out_text[0] = '\0';
+    in503_text = "ND-10624A\r";
+    in503_pos = 0;
+    r = nd100_70B_at(&ctx, &c, "RELEASE-DIRECTORY'", 0);
+    check(r == MON_SUCCESS && !ctx.halt_requested && c.skip == 0 && c.a == 03200 && c.d == 1 &&
+              c.t == 2 && c.x == 3 &&
+              strcmp(out_text, "DIRECTORY NAME: ND-10624A\r\n\r\nDIRECTORY NOT ENTERED\r\n") == 0 &&
+              !mon_session()->command_ask_on,
+          "RLDN 02: no blank, the answer ND-10624A: CR LF, DIRECTORY NOT ENTERED, CR LF; P+1, A D "
+          "T X as loaded");
+}
+
 /* Round 31: two 70B command lines of installation programs and 67B of the own terminal by its number (nd-lang
  * probe MPAZ on lane 2, as SYSTEM, docs/measurements/round31-lane2-2026-12-14.md). */
 static void test_nd100_round31(void) {
@@ -6738,6 +6780,7 @@ static void test_503B_as_sintran(void) {
     test_nd100_167B();
     test_nd100_70B_questions();
     test_nd100_round31();
+    test_nd100_70B_release_directory_asks();
     test_nd100_msed();
     test_nd100_monb1_round1();
     test_nd100_120B_at_pointer_sets_end();
