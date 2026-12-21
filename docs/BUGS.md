@@ -8,6 +8,30 @@ VSX/500 L on the nd100x emulator with its ND-5000 (both emulators, no real ND ha
 written up in nd-lang `docs/measurements/moncalls-lane2-2026-11-30.md` and
 `docs/measurements/moncalls-lane2-break-2026-11-30.md`.
 
+## M178 - FILE-STATISTICS has no row (open, 2026-12-21)
+
+The UE installer's COPY_NEW_FILE gives FILE-STATISTICS <source>,<file> through 70B. ndmonlib has no row, so it
+stops as an unknown command.
+
+Measured on lane 2 (nd-lang probe MUE1 cases 10 and 11, docs/measurements/ue-installer-commands-lane2-2026-12-21.md
+section 1): FILE-STATISTICS (210518C02-EN:FLOPPY-USER)UE-RSTAT-EN-C02:TEXT,TERMINAL printed 404 bytes, each line
+ending CR LF, an indent of 11 blanks:
+FILE 11 : (210518C02-EN-01D:FLOPPY-USER)UE-RSTAT-EN-C02:TEXT;1, (INDEXED FILE), PUBLIC / FRIEND / OWN ACCESS :
+READ, OPENED 3 TIMES, CREATED 17.16.29  JUNE 24, 1987, OPENED FOR READ ..., OPENED FOR WRITE ...,
+6 PAGES , 10361 BYTES IN FILE. To a quoted file it wrote the same bytes and printed nothing.
+
+Not built because the rules for each line are spread over several measurements, and not all of them have been
+read for this command yet. Building only the lines of one example would print wrong blocks for other files.
+The open rules: when (INDEXED FILE), (CONTIGUOUS FILE) and (TEMPORARY FILE) appear; when the OPENED FOR READ and
+OPENED FOR WRITE lines are left out; the object number and version; a name that matches more than one file; and
+a file on another entered directory, which needs that directory's files (the same open question as the user
+entries of a second directory, Ronny's a/b/c).
+
+Plan: carve the routine (006-S3FS 155500B), collect the FILE-STATISTICS lines already measured in nd-lang
+docs/measurements (215b, command-params, cosmos-user-commands, create-file-user-prefix-70b and others), then a
+test that fails first. The values are in the side file already: ndfs.date_created, ndfs.last_read_date,
+ndfs.last_write_date, ndfs.total_open_count, ndfs.file_type_flags, ndfs.pages_in_file.
+
 ## M177 - ENTER-DIRECTORY, RENAME-FILE and LIST-USERS through 70B: the forms not measured (open, 2026-12-21)
 
 Built from lane 2 (nd-lang probe MUE1, docs/measurements/ue-installer-commands-lane2-2026-12-21.md section 1):
@@ -30,7 +54,9 @@ showed that the new word lasted over a log-out and over a cold boot of the pack,
 is kept per user on the pack. It is now written to the user's ndfs.default_file_access in USERS.JSON
 (src/support/mon_command_line.c set_default_access, mon_config_set_default_file_access), typed and through 70B.
 Still stopped by name: no parameters (its questions), more than four fields, N among other access letters.
-Where in the on-disc user entry SINTRAN puts the word was not read.
+Where SINTRAN puts it: bytes 40-41 of the user entry (lane B compared SYSTEM's entry on the pack, 04 f7 before,
+02 f7 after ,N,RWAD,,; nd-lang ue-installer-commands-lane2-2026-12-21.md section 5.5), the field ndfs.default_file_access
+stands for.
 
 The entry as it was opened:
 
