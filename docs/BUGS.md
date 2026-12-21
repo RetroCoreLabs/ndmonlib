@@ -27,6 +27,22 @@ OPENED FOR WRITE lines are left out; the object number and version; a name that 
 a file on another entered directory, which needs that directory's files (the same open question as the user
 entries of a second directory, Ronny's a/b/c).
 
+The carve so far (FILST, 006-S3FS 155500B; the texts are inline after each OUTRC call, 156240B-156630B), for a
+local file:
+- REMCH (061451B) marks a remote name, B147 = 1 (handled through FILUS); a local file has B147 = 0;
+- after the FILE line: 11 blanks, then a text for each set bit of object word 044B, in this order: bit 0
+  (TERMINAL), bit 1 (PERIPHERAL), bit 3 (INDEXED FILE), bit 4 (CONTIGUOUS FILE), bit 5 (ALLOCATED FILE),
+  bit 2 (SPOOLING FILE), bit 8 (TEMPORARY FILE). A file with none of them gets a blank line;
+- PUBLIC / FRIEND / OWN ACCESS : from object word 043B, bits 14-10, 9-5, 4-0;
+- OPENED n TIME, plus S unless the count (word 051B) is 1;
+- CREATED <date> (words 052B-053B), with no condition found;
+- OPENED FOR READ <date> only when words 054B-055B are not 0; OPENED FOR WRITE when 056B-057B are not 0;
+- for a terminal or peripheral file (bit 0 or 1): DEVICE NUMBER: <word 045B in octal>; otherwise
+  n PAGE(S) , m BYTE(S) IN FILE, the pages from 060B-061B and the bytes 062B-063B plus 1, with no S for 1.
+Two measured blocks disagree: create-file-friend-access CFX1 has no blank second line and no CREATED, and
+file-in-another-users-area AFILE has no blank second line. The branch on B174 = -2 before the type line
+(156207B-156220B) is not decoded. Raw terminal bytes were asked from lane B (2026-12-21) before building.
+
 Plan: carve the routine (006-S3FS 155500B), collect the FILE-STATISTICS lines already measured in nd-lang
 docs/measurements (215b, command-params, cosmos-user-commands, create-file-user-prefix-70b and others), then a
 test that fails first. The values are in the side file already: ndfs.date_created, ndfs.last_read_date,
