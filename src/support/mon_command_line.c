@@ -2166,6 +2166,27 @@ static int run_give_user_space(const Fields* f, const char* text, char* why, siz
     return MON_COMMAND_DONE;   /* the number is added to the user's reserve */
 }
 
+/* GIVE-USER-SPACE through 70B from an ND-100 program (the UE installer's GIVE_USER_SPACE, "<dir>:<user> <n>").
+ * nd-lang probes GUSA, GUSB, GUSC on lane 2 as SYSTEM (lane2-commands/GUS.cmds, round 42 of
+ * docs/measurements/test-system-layout-2026-12-13.md), each back at P+1 with A D T X as loaded:
+ * PACK-ONE:QQGU 5 gave 5 pages and printed nothing; QQGU 999999 printed CR LF, NOT SO MUCH SPACE UNRESERVED IN
+ * DIRECTORY, CR LF; QQGU,-1 printed ILLEGAL PARAMETER the same way. So the pages are given and the errors printed
+ * as at the @ prompt (run_give_user_space). The carve: the command table row of GIVE-USER-SPACE points at GIUSE
+ * (006-S3FS 144612B) for both doors. Not measured from a program, so stopped by name: a user other than SYSTEM,
+ * and no page count (the @ prompt asks NUMBER OF PAGES:). */
+static int give_user_space_from_program(const char *params, char *why, size_t why_max)
+{
+    Fields f;
+    memset(&f, 0, sizeof f);
+    if (strcmp(mon_session()->user, "SYSTEM") != 0)
+        return no(why, why_max,
+                  "GIVE-USER-SPACE through 70B by a user other than SYSTEM: not measured");
+    if (cut(params ? params : "", &f) != 0 || f.n < 2 || field(&f, 1)[0] == '\0')
+        return no(why, why_max,
+                  "GIVE-USER-SPACE through 70B without a page count (its question): not measured");
+    return run_give_user_space(&f, NULL, why, why_max);
+}
+
 /* GIVE-OBJECT-BLOCKS <user>,<blocks>: lane 2 as SYSTEM (nd-lang docs/measurements/user-file-limit-2026-12-18.md):
  * GIVE-OBJECT-BLOCKS SYSTEM,1 printed nothing, USER-STATISTICS then gave MAXIMUM NUMBER OF FILES : 512 and the next
  * file took object index 400B. The manual (ND-60.128.5 p. 152): 1-15 more blocks, decimal, 16 at most, SYSTEM only
@@ -4912,7 +4933,7 @@ static const Row rows[] = {
      false, NULL, JOB_NOT_ASKED, false},
     {"LIST-USERS", PROMPT, NULL, run_list_users, {"USER NAME: ", "OUTPUT FILE: "}, true, false, NULL, JOB_NOT_ASKED, true},
     {"CREATE-USER", PROMPT | MON_DOOR_70B_ND100, create_user_from_program, run_create_user, {"USER NAME: "}, false, false, NULL, JOB_NOT_MEASURED, false},
-    {"GIVE-USER-SPACE", PROMPT, NULL, run_give_user_space, {"USER NAME: ", "NUMBER OF PAGES: "}, true, false,
+    {"GIVE-USER-SPACE", PROMPT | MON_DOOR_70B_ND100, give_user_space_from_program, run_give_user_space, {"USER NAME: ", "NUMBER OF PAGES: "}, true, false,
      system_only, JOB_NOT_MEASURED, false},
     {"TAKE-USER-SPACE", PROMPT, NULL, run_take_user_space, {NULL}, false, false, NULL, JOB_NOT_MEASURED, false},
     {"GIVE-OBJECT-BLOCKS", PROMPT, NULL, run_give_object_blocks, {NULL}, false, false, NULL, JOB_NOT_MEASURED, false},

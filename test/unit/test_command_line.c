@@ -1473,6 +1473,45 @@ static void user_space(void)
     check(reserved_of("ZZ2") == 98 && free_pages() == 2, "1 more: added, 98 reserved");
     told("GIVE-USER-SPACE ZZ2,3", NULL, NULL, NL "NOT SO MUCH SPACE UNRESERVED IN DIRECTORY" NL);
     told("GIVE-USER-SPACE ZZ2,2", NULL, NULL, NL "TWO PAGES MUST BE LEFT UNRESERVED" NL);
+    /* GIVE-USER-SPACE through 70B from an ND-100 program (the UE installer's GIVE_USER_SPACE). nd-lang probes GUSA,
+     * GUSB and GUSC on lane 2 as SYSTEM (lane2-commands/GUS.cmds, round 42 of
+     * docs/measurements/test-system-layout-2026-12-13.md): PACK-ONE:QQGU 5 gave 5 pages and printed nothing;
+     * QQGU 999999 printed NOT SO MUCH SPACE UNRESERVED IN DIRECTORY; QQGU,-1 printed ILLEGAL PARAMETER; each back at
+     * P+1 with A D T X as loaded. The carve: GIUSE (006-S3FS 144612B) is the routine for both doors. */
+    {
+        const MonCommandFn gu = mon_command_at_door("GIVE-USER-SPACE", MON_DOOR_70B_ND100);
+        check(gu != NULL, "GUSA: GIVE-USER-SPACE has a 70B door");
+        if (gu)
+        {
+            char why[200];
+            s_n = 0;
+            s_out[0] = '\0';
+            check(gu(" PACK-ONE:ZZ2 3", why, sizeof why) == MON_COMMAND_DONE &&
+                      strcmp(s_out, NL "NOT SO MUCH SPACE UNRESERVED IN DIRECTORY" NL) == 0,
+                  "GUSB: 70B GIVE-USER-SPACE past the unreserved pages: NOT SO MUCH SPACE");
+            s_n = 0;
+            s_out[0] = '\0';
+            check(gu(" ZZ2,-1", why, sizeof why) == MON_COMMAND_DONE &&
+                      strcmp(s_out, NL "ILLEGAL PARAMETER" NL) == 0,
+                  "GUSC: 70B GIVE-USER-SPACE ZZ2,-1: ILLEGAL PARAMETER");
+            check(mon_config_set_unreserved_pages(7) == 1, "the directory: 7 pages unreserved");
+            s_n = 0;
+            s_out[0] = '\0';
+            check(gu(" PACK-ONE:ZZ2 5", why, sizeof why) == MON_COMMAND_DONE && s_out[0] == '\0' &&
+                      reserved_of("ZZ2") == 103 && free_pages() == 2,
+                  "GUSA: 70B GIVE-USER-SPACE PACK-ONE:ZZ2 5: given, nothing printed");
+            told("TAKE-USER-SPACE ZZ2,5", NULL, NULL, "");
+            check(mon_config_set_unreserved_pages(2) == 1,
+                  "the directory: back to 2 pages unreserved");
+            check(gu(" ZZ2", why, sizeof why) == MON_COMMAND_NOT_SUPPORTED,
+                  "70B GIVE-USER-SPACE without a page count (its question): not measured, stops by "
+                  "name");
+            check(mon_session_set_user(NULL, "LANE2") == MON_PASSWORD_OK, "LANE2");
+            check(gu(" ZZ2,1", why, sizeof why) == MON_COMMAND_NOT_SUPPORTED,
+                  "70B GIVE-USER-SPACE by a user other than SYSTEM: not measured, stops by name");
+            check(mon_session_set_user(NULL, "SYSTEM") == MON_PASSWORD_OK, "SYSTEM again");
+        }
+    }
     told("TAKE-USER-SPACE ZZ2,8", NULL, NULL, "");
     check(reserved_of("ZZ2") == 90 && free_pages() == 10, "TAKE-USER-SPACE: the pages go back");
     stops("TAKE-USER-SPACE ZZ2,91", NULL);
