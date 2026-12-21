@@ -1312,15 +1312,58 @@ static void test_capitals(void) {
                     "      1 SYSTEM           COMMAND      0     0  TERM-STAT,,,,\r\n"
                     "     39 SYSTEM           COMMAND      0     0  WHO-IS-ON\r\n",
                     "TST2: another terminal at @ that typed WHO-IS-ON: its row after the own one");
+                /* nd-lang probe MTS1 (docs/measurements/ue-installer-commands-lane2-2026-12-21.md section 5.17 (1)).
+                 * c: terminal 39 after CREATE-FILE's two questions answered QQT:DATA and 0: MODE COMMAND, LAST COMMAND
+                 * 0, the line typed last (the answer stored by mon_command_answer, tested in test_command_line) */
                 other.last_command_answered = true;
-                check(run(ts, ",,,,", why, sizeof why) == MON_COMMAND_NOT_SUPPORTED,
-                      "another terminal whose last line answered a question: not measured, stops "
-                      "by name");
+                (void)snprintf(other.last_command, sizeof other.last_command, "%s", "0");
+                expect_text(
+                    ts, ",,,,", MON_COMMAND_DONE,
+                    "\r\n LOG.NO  USER            MODE    CPU-MIN OUT OF  LAST COMMAND\r\n"
+                    "      1 SYSTEM           COMMAND      0     0  TERM-STAT,,,,\r\n"
+                    "     39 SYSTEM           COMMAND      0     0  0\r\n",
+                    "MTS1 c: another terminal whose last line answered a question: that answer");
                 other.last_command_answered = false;
+                /* a: terminal 39 inside FMAC-1408D, waiting at IMAGE-FILE: MODE USER, LAST COMMAND FMAC-1408D. TERMS
+                 * (L07 S3CP 115100B-115117B): RT description word 13B (WLINK) 0 and the terminal's word 22B 2 give
+                 * " USER" */
+                (void)snprintf(other.last_command, sizeof other.last_command, "%s", "FMAC-1408D");
                 other.program.loaded = true;
+                other.tin_reader_waits = true;
+                expect_text(
+                    ts, ",,,,", MON_COMMAND_DONE,
+                    "\r\n LOG.NO  USER            MODE    CPU-MIN OUT OF  LAST COMMAND\r\n"
+                    "      1 SYSTEM           COMMAND      0     0  TERM-STAT,,,,\r\n"
+                    "     39 SYSTEM           USER         0     0  FMAC-1408D\r\n",
+                    "MTS1 a: another terminal whose program waits for terminal input: USER");
+                other.tin_reader_waits = false;
                 check(run(ts, ",,,,", why, sizeof why) == MON_COMMAND_NOT_SUPPORTED,
-                      "another terminal running a program (its mode not measured): stops by name");
+                      "another terminal whose program does not wait for terminal input (HOLD or "
+                      "RTWT, word 13B not "
+                      "kept): stops by name");
                 other.program.loaded = false;
+                /* d: 2 min 2 s of CPU and 3 min 21 s logged on printed CPU-MIN 2, OUT OF 3: whole minutes, rounded
+                 * down (TERMS divides with RDIV, 115126B-115135B and 115156B-115161B) */
+                {
+                    MonSystem *msys = mon_system();
+                    const bool was_pinned = msys->clock_pinned;
+                    const uint64_t was_rate = msys->cpu_per_second[MON_CPU_ND100];
+                    msys->clock_pinned = false;
+                    msys->cpu_per_second[MON_CPU_ND100] = 1000u;
+                    other.cpu_instructions[MON_CPU_ND100] = 122u * 1000u;
+                    other.clock_start.tv_sec -= 201;
+                    (void)snprintf(other.last_command, sizeof other.last_command, "%s",
+                                   "WHO-IS-ON");
+                    expect_text(
+                        ts, " 39,,,", MON_COMMAND_DONE,
+                        "\r\n LOG.NO  USER            MODE    CPU-MIN OUT OF  LAST COMMAND\r\n"
+                        "     39 SYSTEM           COMMAND      2     3  WHO-IS-ON\r\n",
+                        "MTS1 d: 2 min 2 s of CPU, 3 min 21 s logged on: CPU-MIN 2, OUT OF 3");
+                    other.cpu_instructions[MON_CPU_ND100] = 0u;
+                    other.clock_start.tv_sec += 201;
+                    msys->cpu_per_second[MON_CPU_ND100] = was_rate;
+                    msys->clock_pinned = was_pinned;
+                }
                 mon_session_end(&other);
                 mon_session_remove(&other);
             }

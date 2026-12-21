@@ -299,6 +299,11 @@ static void create_delete(void)
     asked("CREATE-FILE", "CFA:DATA", NULL, "FILE NAME: CFA:DATA" NL "NUMBER OF PAGES: ");
     told("CREATE-FILE", "CFA:DATA", "", "FILE NAME: CFA:DATA" NL "NUMBER OF PAGES: " NL);
     check(there("LANE2/CFA.DATA"), "CFA:DATA made");
+    /* nd-lang probe MTS1 c (docs/measurements/ue-installer-commands-lane2-2026-12-21.md section 5.17 (1)): after
+     * CREATE-FILE's questions answered, TERMINAL-STATUS shows the answer typed last as the LAST COMMAND */
+    told("CREATE-FILE", "CFD:DATA", "0", "FILE NAME: CFD:DATA" NL "NUMBER OF PAGES: 0" NL);
+    check(strcmp(mon_session()->last_command, "0") == 0,
+          "MTS1 c: the answer typed last is the last command");
     told("CREATE-FILE CFA:DATA,0", NULL, NULL, NL "FILE ALREADY EXISTS" NL);
     told("CREATE-FILE,CFC:DATA,0", NULL, NULL, "");
     told("create-file cfb:data 0", NULL, NULL, "");

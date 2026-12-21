@@ -352,9 +352,10 @@ typedef struct MonSession {
      * (mon_command_begin): another terminal that typed WHO-IS-ON at @ showed WHO-IS-ON in its row (nd-lang probe
      * TSTA, command file TST2, docs/measurements/test-system-layout-2026-12-13.md round 28). */
     char          last_command[21];
-    /* A question of that command was answered (mon_command_answer): the manual names "last input line entered"
-     * too, and the own row after TERMINAL-STATUS's questions answered with RETURN showed an empty LAST COMMAND
-     * (TSTA case 02), so what another terminal shows then is not known: TERMINAL-STATUS stops by name. */
+    /* A question of that command was answered (mon_command_answer, which also puts the answer in last_command): the
+     * manual names "last input line entered" too; the own row after TERMINAL-STATUS's questions answered with RETURN
+     * showed an empty LAST COMMAND (TSTA case 02), and another terminal after CREATE-FILE answered QQT:DATA and 0
+     * showed 0 (nd-lang probe MTS1 c). */
     bool last_command_answered;
     /* A line being read inside a monitor call (mon_call_line.c): EDIT begun on the own terminal and the
      * line not ended yet; kept across the waits for the next byte. */

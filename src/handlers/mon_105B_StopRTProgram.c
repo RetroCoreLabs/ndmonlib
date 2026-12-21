@@ -42,14 +42,24 @@ MonResult mon_work_105B_StopRTProgram(MonContext* ctx, MonArgs_105B* a) {
          * and the error device logged "Illegal monitor call", "Monitor call number...105B"; the program ended.
          * UE-PSERVER-C03 gives this call at 146251B. User LANE2 got the same (nd-lang probe MOTHU row j, runs OTH1
          * and OTH3, docs/measurements/215b-105b-other-user-2026-12-18.md): SYSTEM, which has every privilege, and a
-         * plain user both, so the user is not what decides it. An RT description's address is not measured. */
-        if (address == 0u) {
-            mon_nd100_illegal_monitor_call(ctx, 0105u, "StopRTProgram (105B) with RTProgram 0 from a background "
-                                                       "program: ILLEGAL MONITOR CALL, the program ends");
+         * plain user both, so the user is not what decides it. nd-lang probe MSR1
+         * (docs/measurements/ue-installer-commands-lane2-2026-12-21.md section 5.17 (5)): BOPCOM's RT description
+         * (14671B, RTWAIT) gave the same lines and the program ended with no return; BOPCOM stayed in RTWAIT.
+         * An address that is no RT description is not measured and stops by name. The worker is MCTAB[105B] =
+         * 036721B (ABORT in SINTRAN's symbol list); which page table maps it at that point is not known, so the
+         * check that gives ILLEGAL MONITOR CALL has not been read in the code. */
+        if (address == 0u || mon_rt_by_address(address) != NULL)
+        {
+            mon_nd100_illegal_monitor_call(
+                ctx, 0105u,
+                "StopRTProgram (105B) from a background program: ILLEGAL "
+                "MONITOR CALL, the program ends");
             return MON_SUCCESS;
         }
-        mon_request_halt(ctx, "StopRTProgram (105B) of an RT description from a program that is not an RT program: "
-                              "only RTProgram 0 was measured");
+        mon_request_halt(
+            ctx,
+            "StopRTProgram (105B) of an address that is no RT description, from a program that "
+            "is not an RT program: not measured");
         return MON_ERROR;
     }
     if (address == 0u || address == self->address) {

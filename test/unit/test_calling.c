@@ -3960,8 +3960,19 @@ static void test_105B_124B(void)
     ses->rt_program = NULL;
     nd100_list(0300, stop_regsa, 1);
     nd100_init(&c); c.a = 0300;
-    check(run_nd100(&ctx, &c, 0105) != MON_SUCCESS && ctx.halt_requested,
-          "105B of an RT description from a program that is not an RT program stops by name (not measured)");
+    /* nd-lang probe MSR1 on lane 2 (docs/measurements/ue-installer-commands-lane2-2026-12-21.md section 5.17 (5)):
+     * 105B of BOPCOM's RT description (14671B, RTWAIT) from a background program: ERROR 00 ILLEGAL MONITOR CALL,
+     * the program ends with no return, and BOPCOM stays as it was */
+    check(run_nd100(&ctx, &c, 0105) == MON_SUCCESS && ctx.program_ended,
+          "105B of an RT description from a background program: ILLEGAL MONITOR CALL, the program "
+          "ends (MSR1)");
+    const uint16_t no_rt[1] = {(uint16_t)0177000u};
+    nd100_list(0300, no_rt, 1);
+    nd100_init(&c);
+    c.a = 0300;
+    check(run_nd100(&ctx, &c, 0105) != MON_SUCCESS && ctx.halt_requested && !ctx.program_ended,
+          "105B of an address that is no RT description from a background program stops by name "
+          "(not measured)");
     /* nd-lang probe RTSA on lane 2 (SYSTEM, docs/measurements/core-round32-2026-12-14.md): 105B with
      * RTProgram 0 from a background program ends it with ERROR 00 ILLEGAL MONITOR CALL; the call of
      * UE-PSERVER-C03 at 146251B. User LANE2 (not SYSTEM, probe MOTHU row j, lane2-commands OTH1,

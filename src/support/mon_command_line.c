@@ -4647,11 +4647,11 @@ static int run_hold(const Fields* f, const char* text, char* why, size_t why_max
  * Another terminal logged in at @ (nd-lang probe TSTA with command file TST2, SYSTEM at terminal 39 that had typed
  * WHO-IS-ON, docs/measurements/test-system-layout-2026-12-13.md round 28): its row in the same layout after the own
  * one, mode COMMAND, CPU-MIN and OUT OF 0, LAST COMMAND the line it typed (MonSession.last_command, set at @ too).
- * Built only for what was measured: rows with less than a minute of CPU time and of time logged on (both printed
- * 0; how S3CP rounds was not carved), another terminal at @ whose last line was a command, and the header alone for
- * a known terminal nobody is logged in at. Still stopped by name: another terminal running a program or whose last
- * line answered a question, a batch process running, a minute or more, an interval other than empty (periodic
- * output), other parameters. */
+ * Built for what was measured: CPU-MIN and OUT OF in whole minutes rounded down (nd-lang probe MTS1 d), another
+ * terminal at @ whose last line was a command or an answer (MTS1 c: the answer), another terminal whose program
+ * waits for its terminal's input (MTS1 a: USER), and the header alone for a known terminal nobody is logged in at.
+ * Still stopped by name: another terminal's program in any other state, a batch process running, a batch process of
+ * a minute or more of CPU, an interval other than empty (periodic output), other parameters. */
 /* One row of TERMINAL-STATUS (the layout in the comment above): 0, or MON_COMMAND_NOT_SUPPORTED with why for what
  * was not measured. own: the session served, whose mode is COMMAND since the 70B runs a command. */
 static int terminal_status_row(const MonSession *s, bool own, char *row, size_t row_max, char *why,
@@ -4665,15 +4665,21 @@ static int terminal_status_row(const MonSession *s, bool own, char *row, size_t 
             why, why_max,
             "TERMINAL-STATUS through 70B with a batch process running a job: its mode and last "
             "command were not read");
+    /* The MODE text (TERMS, L07 S3CP 115100B-115117B): the RT description's word 13B (WLINK) 0 gives " USER" when
+     * the terminal's word 22B is 2, else " COMMAND"; WLINK not 0 gives " RTWT" when word 0 is not 0, else " HOLD".
+     * Lane 2 (nd-lang probe MTS1 a, ue-installer-commands-lane2-2026-12-21.md section 5.17): terminal 39 inside
+     * FMAC-1408D, waiting at IMAGE-FILE, showed USER and FMAC-1408D. What stores 2 in word 22B was not read, and
+     * ndmonlib keeps no WLINK of a background program: only a program waiting for its terminal's input is built. */
+    const char *mode = "COMMAND";
     if (!own && s->program.loaded)
-        return no(
-            why, why_max,
-            "TERMINAL-STATUS through 70B with another terminal running a program: its mode was "
-            "not measured");
-    if (!own && s->last_command_answered)
-        return no(why, why_max,
-                  "TERMINAL-STATUS through 70B with another terminal whose last line answered a "
-                  "question: its LAST COMMAND was not measured");
+    {
+        if (!s->tin_reader_waits)
+            return no(why, why_max,
+                      "TERMINAL-STATUS through 70B with another terminal running a program that "
+                      "does not wait "
+                      "for its terminal's input: its mode (USER, HOLD or RTWT) was not measured");
+        mode = "USER   ";
+    }
     for (int cpu = MON_CPU_ND100; cpu <= MON_CPU_ND500; cpu++)
     {
         uint64_t u = 0;
@@ -4711,13 +4717,12 @@ static int terminal_status_row(const MonSession *s, bool own, char *row, size_t 
     else if (mon_clock_session_logged_on_seconds(s, &on) != 0)
         return no(why, why_max,
                   "TERMINAL-STATUS through 70B: another terminal's log-on time is not known");
-    if (units >= 50u * 60u || on >= 60u)
-        return no(
-            why, why_max,
-            "TERMINAL-STATUS through 70B with a minute or more of CPU time or time logged on: "
-            "how S3CP rounds it was not carved");
-    (void)snprintf(row, row_max, "%7u %-16.16s COMMAND%7u%6u  %.20s\r\n", (unsigned)s->terminal_no,
-                   s->user, 0u, 0u, s->last_command);
+    /* CPU-MIN and OUT OF: whole minutes, rounded down. TERMS divides with RDIV by 9TIM2 (115126B-115135B,
+     * 115156B-115161B; NDInsight command-processor/TERMINAL-STATUS-ROW.md). 9TIM2's value was not read: lane 2
+     * counted one a minute (MTS1 d: 2 min 2 s of CPU printed 2, 3 min 21 s logged on printed 3). 3000 basic time
+     * units of 20 ms are a minute. */
+    (void)snprintf(row, row_max, "%7u %-16.16s %s%7u%6u  %.20s\r\n", (unsigned)s->terminal_no,
+                   s->user, mode, (unsigned)(units / 3000u), (unsigned)(on / 60u), s->last_command);
     return 0;
 }
 
@@ -5652,6 +5657,11 @@ int mon_command_answer(const char* answer, MonCommandStep* step) {
     memset(step, 0, sizeof *step);
     if (!p) return no(step->why, sizeof step->why, "no question is open");
     mon_session()->last_command_answered = true;
+    /* TERMINAL-STATUS's LAST COMMAND is the line typed last, an answer too (nd-lang probe MTS1 c: CREATE-FILE answered
+     * QQT:DATA and 0 showed 0) */
+    if (answer)
+        (void)snprintf(mon_session()->last_command, sizeof mon_session()->last_command, "%.20s",
+                       answer);
     step->command = p->row->name;
     if (p->job_open) {
         p->job_open = false;

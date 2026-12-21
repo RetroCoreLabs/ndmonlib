@@ -4002,6 +4002,61 @@ static void test_nd100_50B(void) {
             }
             check(ok6, "ND-100 120B with access 0, 4 and 5, count 4: P+1, A 125B, T X as loaded (MB6B)");
         }
+        /* nd-lang probe MWF1 on lane 2 (docs/measurements/ue-installer-commands-lane2-2026-12-21.md
+         * section 5.17 (2)): 50B access 7 took the error return with A 114B (no C right, the MONDB answer in
+         * mon_rights_open_error; QQW's rights were not read); 120B on file number 114B came back at P+1 with A 132B; 50B access 11B gave file 101B, and
+         * 120B block 0 COUNT 20B wrote the 20B words (the file 40B bytes), A 0. */
+        {
+            const uint16_t fm =
+                (uint16_t)(nd100_open(&ctx, &c, "\"MWF1-W\"'", "DATA'", 2) == MON_SUCCESS ? c.a
+                                                                                          : 0);
+            mon_file_close(fm);
+            check(fm >= 0100, "ND-100 50B MWF1-W, access 2");
+            m50_mem[03010] = 0114;
+            m50_mem[03011] = 0;
+            m50_mem[03012] = 0;
+            m50_mem[03013] = 020;
+            m50_mem[03014] = 0;
+            for (size_t i = 0; i < 5; i++)
+                m50_mem[03000 + i] = list[i];
+            memset(&c, 0, sizeof c);
+            c.read_word = m50_read;
+            c.write_word = m50_write;
+            c.skip = -1;
+            c.a = 03000;
+            memset(&ctx, 0, sizeof ctx);
+            ctx.mon_number = 0120;
+            check(mon_nd100_dispatch(&ctx, &c) == MON_ERROR && !ctx.halt_requested && c.skip == 0 &&
+                      c.a == 0132,
+                  "ND-100 120B on file number 114B, not open: P+1, A 132B (MWF1 03)");
+            const uint16_t fx =
+                (uint16_t)(nd100_open(&ctx, &c, "\"MWF1-X\"'", "DATA'", 2) == MON_SUCCESS ? c.a
+                                                                                          : 0);
+            mon_file_close(fx);
+            const uint16_t f11 =
+                (uint16_t)(nd100_open(&ctx, &c, "MWF1-X'", "DATA'", 011) == MON_SUCCESS ? c.a : 0);
+            for (uint16_t w = 0; w < 040; w++)
+                m50_mem[04000 + w] = (uint16_t)(0101 + w);
+            m50_mem[03010] = f11;
+            m50_mem[03012] = 0;
+            m50_mem[03013] = 020;
+            m50_mem[03014] = 0;
+            for (size_t i = 0; i < 5; i++)
+                m50_mem[03000 + i] = list[i];
+            memset(&c, 0, sizeof c);
+            c.read_word = m50_read;
+            c.write_word = m50_write;
+            c.skip = -1;
+            c.a = 03000;
+            memset(&ctx, 0, sizeof ctx);
+            ctx.mon_number = 0120;
+            check(f11 >= 0100 && mon_nd100_dispatch(&ctx, &c) == MON_SUCCESS && c.skip == 0 &&
+                      c.a == 0,
+                  "ND-100 120B access 11B, block 0, COUNT 20B: P+1, A 0 (MWF1 07, 08)");
+            mon_file_close(f11);
+            check(size_of("MWF1-X.DATA") == 040,
+                  "ND-100 120B access 11B: the file holds the 20B words (MWF1)");
+        }
         const uint16_t fr = (uint16_t)(nd100_open(&ctx, &c, "MPR-A'", "DATA'", 3) == MON_SUCCESS ? c.a : 0);
         for (uint16_t w = 0; w < 02000; w++) m50_mem[04000 + w] = 07777;
         m50_mem[03010] = fr; m50_mem[03012] = 0; m50_mem[03013] = 02000; m50_mem[03014] = 0;
