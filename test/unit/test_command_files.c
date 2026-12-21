@@ -208,7 +208,8 @@ static int ust_dir_entry(void *ctx, int i, MonDirectoryInfo *d)
     (void)snprintf(d->name, sizeof d->name, "%s", "210518C03-SW-01D");
     (void)snprintf(d->device, sizeof d->device, "%s", "FLOPPY-DISC-1");
     (void)snprintf(d->host_root, sizeof d->host_root, "%s", "/nonexistent-floppy-folder");
-    d->index = 040;
+    d->index =
+        40; /* lane 2 printed DIR INDEX 40; DIRST prints the index with DECIM (decimal), 006-S3FS 142073B */
     d->is_default = floppy_default;
     d->size_pages = 616u;
     return 0;
@@ -1076,6 +1077,60 @@ static void test_capitals(void) {
                 char why4[300];
                 check(run(ld, ",,", why4, sizeof why4) == MON_COMMAND_NOT_SUPPORTED && why4[0],
                       "MPEJ 02: ,, (OUTPUT FILE: asked): not built, stops by name");
+            }
+            /* The UE installer's FIND_DIR: LIST-DIRECTORIES <directory start>,<file> through 70B, LIST-DIRECTORIES
+             * being the short form of LIST-DIRECTORIES-ENTERED (no other command starts so). nd-lang probe MUE1 on
+             * lane 2, SYSTEM, the UE floppy entered at index 40 (docs/measurements/
+             * ue-installer-commands-lane2-2026-12-21.md section 1, cases 04 06 07; section 2 for ,,TERMINAL):
+             * the start of the name finds the directory and its full name is printed; not entered: CR LF CR LF only,
+             * no error; to a file the same bytes and nothing on the terminal; an empty name lists every one. */
+            {
+                static MonDirectoryHost two_ld;
+                two_ld = *mon_host_files_builtin();
+                two_ld.dir_count = ust_dir_count;
+                two_ld.dir_entry = ust_dir_entry;
+                MonHostServices hs3 = {0};
+                hs3.directories = &two_ld;
+                mon_host_services_set(&hs3);
+                static const char floppy_line[] =
+                    "\r\n\r\nDIR INDEX 40 : FLOPPY-DISC-1 UNIT 0 : 210518C03-SW-01D\r\n";
+                expect_text(
+                    ld, " 210518C03-SW,TERMINAL", MON_COMMAND_DONE, floppy_line,
+                    "MUE1 06: the start of an entered directory's name: its line, the full name");
+                expect_text(ld, " 210518C02-EN,TERMINAL", MON_COMMAND_DONE, "\r\n\r\n",
+                            "MUE1 04: a directory not entered: CR LF CR LF, no error");
+                {
+                    /* the installer's own word, LIST-DIRECTORIES, through the 70B line path (MUE1 06) */
+                    MonContext lctx;
+                    memset(&lctx, 0, sizeof lctx);
+                    out_len = 0;
+                    out[0] = '\0';
+                    mon_file_table_set_console(&console);
+                    const MonResult lr = mon_command_line_nd100(
+                        &lctx, "LIST-DIRECTORIES 210518C03-SW,TERMINAL", 1, "CallCommand (70B)");
+                    mon_file_table_set_console(NULL);
+                    check(lr == MON_SUCCESS && strcmp(out, floppy_line) == 0,
+                          "MUE1 06: LIST-DIRECTORIES (the short form) through 70B: the floppy's "
+                          "line");
+                }
+                expect_text(ld, ",,TERMINAL", MON_COMMAND_DONE,
+                            "\r\n\r\nDIR INDEX 0 : DISC-75MB-1 UNIT 0 : PACK-ONE\r\n"
+                            "DIR INDEX 40 : FLOPPY-DISC-1 UNIT 0 : 210518C03-SW-01D\r\n",
+                            "MUE1T: ,,TERMINAL with two entered: both lines, in index order");
+                expect_text(ld, " 210518C03-SW,\"QQLD:DATA\"", MON_COMMAND_DONE, "",
+                            "MUE1 07: to a quoted new file: nothing on the terminal");
+                (void)snprintf(host, sizeof host, "%s/LANE2/QQLD.DATA", root);
+                fp = fopen(host, "rb");
+                unsigned char l7[80];
+                const size_t lgot = fp ? fread(l7, 1, sizeof l7, fp) : 0;
+                if (fp)
+                    fclose(fp);
+                /* A new file is kept on the host with bit 7 clear and its parity flag set (file_put); SINTRAN's
+                 * even parity comes back on a read. Lane 2's file: 8d 0a 8d 0a 44 c9 d2 a0 ... (60 bytes). */
+                char whyp[200];
+                check(lgot == sizeof floppy_line - 1u && memcmp(l7, floppy_line, lgot) == 0 &&
+                          mon_xat_get_bool(host, MON_XAT_PARITY_KEY, whyp, sizeof whyp) == 1,
+                      "MUE1 07: the file holds the terminal's 60 bytes, flagged even parity");
             }
             mon_host_services_set(NULL);
             {

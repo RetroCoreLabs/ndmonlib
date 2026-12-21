@@ -1267,9 +1267,14 @@ static int append_spooling_from_program(const char* params, char* why, size_t wh
  * printed, and the file held CR LF CR LF, "DIR INDEX 0 : DISC-75MB-1 UNIT 0 : PACK-ONE", CR LF, even parity, 49
  * bytes - every entered directory (lane 2 had one). The device name and unit come from the host's directory list
  * (MonDirectoryInfo.device); a host that gives none stops by name (what sintranx's pack is called is the owner's
- * decision, BUGS M153). Not measured, each stops by name: a name that is, or could be a short form of, an entered
- * directory, an empty name with more than one directory entered, an index or unit above 7 (octal or decimal not
- * told apart by 0), the terminal as output file, and other than two parameters. */
+ * decision, BUGS M153). The UE installer's FIND_DIR gives LIST-DIRECTORIES <directory start>,<file>, the short
+ * form (no other command starts so). Lane 2, SYSTEM, the UE floppy entered at index 40 (nd-lang probe MUE1, docs/
+ * measurements/ue-installer-commands-lane2-2026-12-21.md section 1 cases 04 06 07, section 2 for ,,TERMINAL): the
+ * start of an entered directory's name gives its line with the full name; a name no entered directory starts with
+ * gives CR LF CR LF only, no error; an empty name lists every entered directory; TERMINAL or a file alike. DIRST
+ * (006-S3FS 141531B, 142073B and 142114B) prints the index and the unit with DECIM, so both are decimal. Not
+ * measured, each stops by name: a start that more than one entered directory has, another name for the terminal,
+ * and other than two parameters. */
 static int list_dirs_from_program(const char* params, char* why, size_t why_max) {
     Fields f;
     char dir[FIELD_MAX], out[FIELD_MAX], line[160];
@@ -1294,9 +1299,10 @@ static int list_dirs_from_program(const char* params, char* why, size_t why_max)
     upper(field(&f, 0), dir, sizeof dir);
     upper(field(&f, 1), out, sizeof out);
     if (!to_terminal && output_is_terminal(out)) {
-        if (dir[0] != '\0' || strcmp(out, "TERMINAL") != 0)
-            return no(why, why_max, "LIST-DIRECTORIES-ENTERED through 70B to the terminal with a directory name or "
-                                    "another name for the terminal: not measured");
+        if (strcmp(out, "TERMINAL") != 0)
+            return no(why, why_max,
+                      "LIST-DIRECTORIES-ENTERED through 70B to another name for the terminal: not "
+                      "measured");
         to_terminal = true;
     }
     const int n = mon_hf_dir_count();
@@ -1305,18 +1311,26 @@ static int list_dirs_from_program(const char* params, char* why, size_t why_max)
     size_t len = 4u;
     memcpy(text, "\r\n\r\n", 4u);
     const char* stop = NULL;
-    if (dir[0] == '\0' && n > 1) stop = "LIST-DIRECTORIES-ENTERED through 70B of every directory with more than one entered: "
-                                       "not measured";
+    int found = 0;
     for (int i = 0; i < n && stop == NULL; i++) {
         if (mon_hf_dir_entry(i, &d) != 0) return no(why, why_max, "LIST-DIRECTORIES-ENTERED: a directory entry not read");
         if (strncmp(d.name, dir, strlen(dir)) != 0) continue;
-        if (dir[0] != '\0') {
-            stop = "LIST-DIRECTORIES-ENTERED through 70B of an entered directory by its name: not measured";
-        } else if (d.device[0] == '\0') {
+        if (dir[0] != '\0' && ++found > 1)
+        {
+            stop = "LIST-DIRECTORIES-ENTERED through 70B of a start more than one entered "
+                   "directory has: not measured";
+        }
+        else if (d.device[0] == '\0')
+        {
             stop = "LIST-DIRECTORIES-ENTERED through 70B: no device name is known for the directory";
-        } else if (d.index < 0 || d.index > 7 || d.unit < 0 || d.unit > 7) {
-            stop = "LIST-DIRECTORIES-ENTERED through 70B: a directory index or unit above 7: not measured";
-        } else {
+        }
+        else if (d.index < 0 || d.unit < 0)
+        {
+            stop = "LIST-DIRECTORIES-ENTERED through 70B: the host gave a negative directory index "
+                   "or unit";
+        }
+        else
+        {
             const int w = snprintf(line, sizeof line, "DIR INDEX %d : %s UNIT %d : %s\r\n", d.index, d.device, d.unit,
                                    d.name);
             if (w < 0 || (size_t)w >= sizeof line || len + (size_t)w > sizeof text)
