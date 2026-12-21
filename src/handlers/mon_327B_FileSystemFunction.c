@@ -196,7 +196,7 @@ MonResult mon_327B_FileSystemFunction(MonContext* ctx) {
  *   size (512 bytes here);
  *   function 2 with A 0 132B, A 1 133B, A 2 133B, A 77B 133B, A 116B (not open) 132B, the
  *   numbers the ND-500 measurement G32C gave and mon_logical_device_defined holds;
- *   function 1 with A 0 132B.
+ *   function 1 with A 0 132B, A 1 and A 73B 133B (lane B MF327, 2026-12-22).
  * Function 3 on QQWA:DATA (MONWA row i): skip, A D T X as loaded, "(PACK-ONE:SYSTEM)QQWA:DATA;1" and
  * an apostrophe byte by byte at X, the byte after it kept. Every case not listed stops by name
  * (BUGS M103). */
@@ -228,7 +228,11 @@ MonResult mon_work_327B_FileSystemFunction(MonContext* ctx, MonArgs_327B* a) {
             mon_set_error(ctx, MON_ERR_FILE_NOT_OPEN);   /* 132B */
             return MON_ERROR;
         }
-        if (func == 2u && u < 0100u) {   /* MONWA row k, MONWB rows h and i; G32C on the ND-500 */
+        /* Functions 1 and 2 below 100B: MFFSC (006-S3FS 111640B) sends functions 1 to 3 the same
+         * way through LOGPH. Function 2: MONWA row k, MONWB rows h and i, G32C on the ND-500;
+         * function 1: 133B on 1 and 73B (nd-lang lane B MF327, 2026-12-22). */
+        if (u < 0100u)
+        {
             mon_set_error(ctx, mon_logical_device_defined(u) ? MON_ERR_NOT_MASS_STORAGE   /* 133B */
                                                              : MON_ERR_FILE_NOT_OPEN);    /* 132B */
             return MON_ERROR;

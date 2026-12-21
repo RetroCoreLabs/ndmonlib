@@ -2414,6 +2414,14 @@ static void test_nd100_327B(void) {
     check(nd100_327(&ctx, &c, 2, 077) == MON_ERROR && c.skip == 0 && c.a == 0133, "ND-100 327B function 2, A 77B: 133B (MONWB i)");
     check(nd100_327(&ctx, &c, 2, 0116) == MON_ERROR && c.skip == 0 && c.a == 0132, "ND-100 327B function 2, A 116B not open: 132B (MONWB g)");
     check(nd100_327(&ctx, &c, 1, 0) == MON_ERROR && c.skip == 0 && c.a == 0132, "ND-100 327B function 1, A 0: 132B (MONWA l)");
+    /* nd-lang lane B MF327 (2026-12-22, ue-installer-commands-lane2 item 2a), as SYSTEM with
+     * T 1, X 33B, D 22B: function 1 on a logical device that is not a mass-storage file gives
+     * 133B at P+1, D T X as loaded - the same LOGPH path as function 2 (MFFSC 111640B). */
+    check(nd100_327(&ctx, &c, 1, 073) == MON_ERROR && c.skip == 0 && c.a == 0133 && c.d == 022 &&
+              c.t == 1,
+          "ND-100 327B function 1, A 73B: 133B (MF327)");
+    check(nd100_327(&ctx, &c, 1, 1) == MON_ERROR && c.skip == 0 && c.a == 0133,
+          "ND-100 327B function 1, A 1: 133B (MF327)");
     /* MONWA row i: function 3 skipped, A D T X as loaded, and the 16 words at X (all 177777B
      * before) held "(PACK-ONE:SYSTEM)QQWA:DATA;1" and an apostrophe, the byte after it kept:
      * 024120 040503 045455 047516 042472 051531 051524 042515 024521 050527 040472 042101
