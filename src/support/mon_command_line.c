@@ -4665,8 +4665,9 @@ static int terminal_status_row(const MonSession *s, bool own, char *row, size_t 
             why, why_max,
             "TERMINAL-STATUS through 70B with a batch process running a job: its mode and last "
             "command were not read");
-    /* The MODE text (TERMS, L07 S3CP 115100B-115117B): the RT description's word 13B (WLINK) 0 gives " USER" when
-     * the terminal's word 22B is 2, else " COMMAND"; WLINK not 0 gives " RTWT" when word 0 is not 0, else " HOLD".
+    /* The MODE text (TERMS, L07 S3CP 115100B-115117B): the RT description's word 13B (WLINK) not 0 gives " USER" when
+     * the terminal's word 22B is 2, else " COMMAND"; WLINK 0 gives " HOLD" when word 0 (TLNK) is not 0, else " RTWT"
+     * (JAF jumps when A is not 0; lane 2 section 5.21: batch process 1 in @HOLD had word 0 177777B, word 13B 0, HOLD).
      * Lane 2 (nd-lang probe MTS1 a, ue-installer-commands-lane2-2026-12-21.md section 5.17): terminal 39 inside
      * FMAC-1408D, waiting at IMAGE-FILE, showed USER and FMAC-1408D. What stores 2 in word 22B was not read, and
      * ndmonlib keeps no WLINK of a background program: only a program waiting for its terminal's input is built. */

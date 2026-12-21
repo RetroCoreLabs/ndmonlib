@@ -1325,7 +1325,7 @@ static void test_capitals(void) {
                     "MTS1 c: another terminal whose last line answered a question: that answer");
                 other.last_command_answered = false;
                 /* a: terminal 39 inside FMAC-1408D, waiting at IMAGE-FILE: MODE USER, LAST COMMAND FMAC-1408D. TERMS
-                 * (L07 S3CP 115100B-115117B): RT description word 13B (WLINK) 0 and the terminal's word 22B 2 give
+                 * (L07 S3CP 115100B-115117B): RT description word 13B (WLINK) not 0 and the terminal's word 22B 2 give
                  * " USER" */
                 (void)snprintf(other.last_command, sizeof other.last_command, "%s", "FMAC-1408D");
                 other.program.loaded = true;
