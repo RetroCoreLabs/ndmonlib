@@ -13450,7 +13450,7 @@
     "listed": true,
     "mark": "-"
    },
-   "enabled": false,
+   "enabled": true,
    "help_file": {
     "description": "Displays statistics for a file",
     "format": "@FILE-STATISTICS file_name",

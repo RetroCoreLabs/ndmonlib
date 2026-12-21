@@ -4299,8 +4299,10 @@ static int file_dates_new(const char* host_path, char* why, size_t why_max) {
         /* The PC time of the making from the same clock as CREATED: the pinned instant when the clock is
          * pinned (owner's decision 2026-12-19, sintranx BUGS S111: a disc keeps no PC times, it turns this
          * one into its created date, which must not be the real clock's while SINTRAN's dates are pinned) */
-        mon_xat_set_time(host_path, MON_XAT_HOST_CREATED_KEY, (int64_t)mon_clock_now(), why, why_max) != 0 ||
-        mon_xat_set_time(host_path, MON_XAT_HOST_WRITTEN_KEY, 0, why, why_max) != 0)
+        mon_xat_set_time(host_path, MON_XAT_HOST_CREATED_KEY, (int64_t)mon_clock_now(), why,
+                         why_max) != 0 ||
+        mon_xat_set_time(host_path, MON_XAT_HOST_WRITTEN_KEY, 0, why, why_max) != 0 ||
+        mon_xat_set_bool(host_path, MON_XAT_NO_PAGE_YET_KEY, 1, why, why_max) != 0)
         return -1;
     return mon_xat_host_kept(host_path, why, why_max);
 }
@@ -4335,7 +4337,9 @@ static int file_dates_sync(const char* host_path, char* why, size_t why_max) {
     if (!w && mon_xat_set_u32(host_path, MON_XAT_LAST_WRITE_KEY, date, why, why_max) != 0) return -1;
     if (!k) return mon_xat_set_time(host_path, MON_XAT_HOST_WRITTEN_KEY, mtime, why, why_max);
     if (mtime <= kept || file_is_open_for_write(host_path)) return 0;
-    if (mon_xat_set_u32(host_path, MON_XAT_LAST_WRITE_KEY, date, why, why_max) != 0) return -1;
+    if (mon_xat_set_u32(host_path, MON_XAT_LAST_WRITE_KEY, date, why, why_max) != 0 ||
+        mon_xat_set_bool(host_path, MON_XAT_NO_PAGE_YET_KEY, 0, why, why_max) != 0)
+        return -1;
     return mon_xat_set_time(host_path, MON_XAT_HOST_WRITTEN_KEY, mtime, why, why_max);
 }
 
@@ -4365,6 +4369,23 @@ static int file_dates_opened(const char* host_path, bool read, bool write, char*
     if (write) {
         r = mon_xat_get_u32(host_path, MON_XAT_LAST_WRITE_KEY, &v, why, why_max);
         if (r < 0 || (r > 0 && mon_xat_set_u32(host_path, MON_XAT_LAST_WRITE_KEY, now, why, why_max) != 0))
+            return -1;
+        /* a write may give the file pages: from here its pages are not known (M48) */
+        if (mon_xat_set_bool(host_path, MON_XAT_NO_PAGE_YET_KEY, 0, why, why_max) != 0)
+            return -1;
+    }
+    {
+        /* The first open, also for read, makes a file with no type indexed: CREATE-FILE NAME,0 showed no type, and
+         * after one open (INDEXED FILE) (lane 2, nd-lang docs/measurements/sintran-commands-2026-12-02.md section 5;
+         * ue-installer-commands-lane2-2026-12-21.md section 5.12 case 2, where SET-TEMPORARY-FILE then gave FILE
+         * TYPE ALREADY DEFINED). */
+        uint32_t flags = 0;
+        r = mon_xat_get_u32(host_path, MON_XAT_FILE_TYPE_FLAGS_KEY, &flags, why, why_max);
+        if (r < 0)
+            return -1;
+        if ((r == 0 || flags == 0u) &&
+            mon_xat_set_number(host_path, MON_XAT_FILE_TYPE_FLAGS_KEY, (long)FILETYPE_INDEXED, why,
+                               why_max) != 0)
             return -1;
     }
     if (!counted) return 0;
@@ -5606,8 +5627,15 @@ static int file_info(const char* user, const char* name_type, int check_rights, 
     } else {
         r = 0;
     }
+    const int no_page_yet = mon_xat_get_bool(path, MON_XAT_NO_PAGE_YET_KEY, text, sizeof text);
+    if (no_page_yet < 0)
+        return delete_stop(why, why_max, text);
     if (r == 1 && (uint64_t)st.st_size <= (uint64_t)v * SINTRAN_PAGE_SIZE)
         out->pages = fact_known(v);
+    else if (r == 0 && no_page_yet == 1 && st.st_size == 0 && !(flags & FILETYPE_CONTIGUOUS))
+        /* made here, never opened for write nor edited on the host, and empty: no page (QQF1:DATA after an open
+         * for read showed 0 PAGES , 0 BYTES IN FILE; ue-installer-commands-lane2-2026-12-21.md section 5.12) */
+        out->pages = fact_known(0u);
     else if (r == 1)
         out->pages = fact_unknown("the host file is longer than the pages the contiguous file was "
                                   "made with");
@@ -6219,4 +6247,173 @@ int mon_file_name_at(unsigned dir_index, unsigned user_index, unsigned object_in
     if (n < 0 || (size_t)n >= out_max) return delete_stop(why, why_max, "273B: the name does not fit the buffer");
     *out_len = (size_t)n;
     return 0;
+}
+
+/* ------------------------------------------------------------------
+ * FILE-STATISTICS: one file's block (mon_file_table.h).
+ * ------------------------------------------------------------------ */
+
+/* The type texts of FILST (006-S3FS 156247B-156365B, the texts inline after each OUTRC call), in the order it
+ * tests the bits of object word 044B: 0, 1, 3, 4, 5, 2, 8. */
+static const struct
+{
+    uint32_t bit;
+    const char *text;
+} fs_types[] = {
+    {FILETYPE_TERMINAL, "(TERMINAL)"},        {FILETYPE_PERIPHERAL, "(PERIPHERAL)"},
+    {FILETYPE_INDEXED, "(INDEXED FILE)"},     {FILETYPE_CONTIGUOUS, "(CONTIGUOUS FILE)"},
+    {FILETYPE_ALLOCATED, "(ALLOCATED FILE)"}, {FILETYPE_SPOOLING, "(SPOOLING FILE)"},
+    {FILETYPE_TEMPORARY, "(TEMPORARY FILE)"},
+};
+
+/* The 11 blanks every line after the FILE line starts with (MUE1 case 10). */
+#define FS_INDENT "           "
+
+/* Appends text to out; 0, or -1 when it does not fit. */
+static int fs_put(char *out, size_t out_max, size_t *len, const char *text)
+{
+    const size_t n = strlen(text);
+    if (*len + n + 1u > out_max)
+        return -1;
+    memcpy(out + *len, text, n + 1u);
+    *len += n;
+    return 0;
+}
+
+/* The access letters of one tier in words, "NONE" for none (lane 2: READ; READ, WRITE, APPEND; READ, WRITE,
+ * APPEND, COMMON, DIRECTORY; NONE - nd-lang docs/measurements/sintran-commands-2026-12-02.md section 5 and
+ * ue-installer-commands-lane2-2026-12-21.md section 5.12). */
+static void fs_letters(unsigned tier, char *text, size_t text_max)
+{
+    static const char *const words[5] = {"READ", "WRITE", "APPEND", "COMMON", "DIRECTORY"};
+    size_t len = 0;
+    text[0] = '\0';
+    for (unsigned i = 0; i < 5u; i++)
+    {
+        if (!(tier & (1u << i)))
+            continue;
+        const int w = snprintf(text + len, text_max - len, "%s%s", len ? ", " : "", words[i]);
+        if (w < 0 || (size_t)w >= text_max - len)
+            return;
+        len += (size_t)w;
+    }
+    if (len == 0)
+        snprintf(text, text_max, "NONE");
+}
+
+/* A date line "hh.mm.ss  MONTH d, yyyy" (two blanks after the time); 0, or -1 for a month outside 1-12, which
+ * was not measured (CREATED 0 printed "?0", sintranx src/docs/analysis-sintran-dates.md section 1). */
+static int fs_date(const char *what, uint32_t word, char *line, size_t line_max)
+{
+    static const char *const months[12] = {"JANUARY",   "FEBRUARY", "MARCH",    "APRIL",
+                                           "MAY",       "JUNE",     "JULY",     "AUGUST",
+                                           "SEPTEMBER", "OCTOBER",  "NOVEMBER", "DECEMBER"};
+    MonNdDate d;
+    mon_nd_date_unpack(word, &d);
+    if (d.month < 1 || d.month > 12)
+        return -1;
+    snprintf(line, line_max, FS_INDENT "%s %02d.%02d.%02d  %s %d, %d\r\n", what, d.hour, d.minute,
+             d.second, months[d.month - 1], d.day, d.year);
+    return 0;
+}
+
+int mon_file_statistics_block(const char *user, const char *name_type, char *out, size_t out_max,
+                              size_t *out_len, char *why, size_t why_max)
+{
+    MonFileInfo info;
+    MonDirectoryInfo dir;
+    char path[1024], owner[64], text[300], line[256], letters[64];
+    unsigned word = 0, di = 0, ui = 0, oi = 0;
+    uint32_t type = 0;
+    size_t len = 0;
+    *out_len = 0;
+    if (out_max)
+        out[0] = '\0';
+    int r = mon_file_info(user, name_type, &info, why, why_max);
+    if (r)
+        return r;
+    if (info_host_path(user, name_type, path, sizeof path) != 0)
+        return delete_stop(why, why_max, "FILE-STATISTICS: the file's host path not found");
+    if (file_type_word(path, &type, text, sizeof text) != 0)
+        return delete_stop(why, why_max, text);
+    /* bit 0 or 1: DEVICE NUMBER: <word 045B> in place of the size line (FILST 156571B); not measured */
+    if (type & (FILETYPE_TERMINAL | FILETYPE_PERIPHERAL))
+        return delete_stop(why, why_max,
+                           "FILE-STATISTICS of a terminal or peripheral file: not measured");
+    if (mon_rights_of_file(path, &word, owner, sizeof owner, text, sizeof text) != 0)
+        return delete_stop(why, why_max, text);
+    if (!mon_config_get_object_index(user, name_type, &di, &ui, &oi))
+        return delete_stop(why, why_max, "FILE-STATISTICS: the file has no object index");
+    /* The directory's name, as the host lists it (PACK-ONE on lane 2). Only the main directory: FILST masks the
+     * access word for some directories (156371B-156403B, after a routine about the directory; not decoded), and
+     * the measured blocks of PACK-ONE printed the word as it is. */
+    {
+        int found = 0;
+        const int n = mon_hf_dir_count();
+        for (int i = 0; i < n && !found; i++)
+            found = mon_hf_dir_entry(i, &dir) == 0 && dir.index >= 0 && (unsigned)dir.index == di;
+        if (!found || di != 0u)
+            return delete_stop(why, why_max,
+                               "FILE-STATISTICS of a file on another directory than the main one: "
+                               "not measured");
+    }
+    const MonFileFact *const need[] = {&info.bytes,     &info.pages,        &info.created,
+                                       &info.last_read, &info.last_written, &info.times_opened};
+    for (size_t i = 0; i < sizeof need / sizeof need[0]; i++)
+        if (need[i]->state == MON_FACT_UNKNOWN)
+            return delete_stop(why, why_max, need[i]->why);
+    if (info.created.state == MON_FACT_NEVER)
+        return delete_stop(why, why_max,
+                           "FILE-STATISTICS of a file with CREATED 0: not measured here");
+    /* FILE n : (DIRECTORY:USER)NAME:TYPE;v - the object index in decimal, at the left */
+    snprintf(line, sizeof line, "FILE %u : (%s:%s)%s;%u\r\n", oi, dir.name, user, name_type,
+             info.version);
+    if (fs_put(out, out_max, &len, line))
+        goto full;
+    /* the type line is always there: the 11 blanks, then the texts with no blank between (5.12 cases 1 and 6) */
+    if (fs_put(out, out_max, &len, FS_INDENT))
+        goto full;
+    for (size_t i = 0; i < sizeof fs_types / sizeof fs_types[0]; i++)
+        if ((type & fs_types[i].bit) && fs_put(out, out_max, &len, fs_types[i].text))
+            goto full;
+    if (fs_put(out, out_max, &len, "\r\n"))
+        goto full;
+    /* PUBLIC / FRIEND / OWN from bits 14-10, 9-5, 4-0 of object word 043B */
+    static const char *const tiers[3] = {"PUBLIC", "FRIEND", "OWN"};
+    for (unsigned t = 0; t < 3u; t++)
+    {
+        fs_letters((word >> (10u - 5u * t)) & 0x1Fu, letters, sizeof letters);
+        snprintf(line, sizeof line, FS_INDENT "%s ACCESS : %s\r\n", tiers[t], letters);
+        if (fs_put(out, out_max, &len, line))
+            goto full;
+    }
+    /* OPENED n TIME, S unless the count is 1 */
+    snprintf(line, sizeof line, FS_INDENT "OPENED %u TIME%s\r\n", (unsigned)info.times_opened.value,
+             info.times_opened.value == 1u ? "" : "S");
+    if (fs_put(out, out_max, &len, line))
+        goto full;
+    if (fs_date("CREATED", info.created.value, line, sizeof line) ||
+        fs_put(out, out_max, &len, line))
+        goto bad_date;
+    if (info.last_read.state == MON_FACT_KNOWN &&
+        (fs_date("OPENED FOR READ", info.last_read.value, line, sizeof line) ||
+         fs_put(out, out_max, &len, line)))
+        goto bad_date;
+    if (info.last_written.state == MON_FACT_KNOWN &&
+        (fs_date("OPENED FOR WRITE", info.last_written.value, line, sizeof line) ||
+         fs_put(out, out_max, &len, line)))
+        goto bad_date;
+    /* n PAGE(S) , m BYTE(S) IN FILE */
+    snprintf(line, sizeof line, FS_INDENT "%u PAGE%s , %u BYTE%s IN FILE\r\n",
+             (unsigned)info.pages.value, info.pages.value == 1u ? "" : "S",
+             (unsigned)info.bytes.value, info.bytes.value == 1u ? "" : "S");
+    if (fs_put(out, out_max, &len, line))
+        goto full;
+    *out_len = len;
+    return 0;
+bad_date:
+    return delete_stop(why, why_max,
+                       "FILE-STATISTICS: a date with a month outside 1-12 (not measured)");
+full:
+    return delete_stop(why, why_max, "FILE-STATISTICS: the block does not fit");
 }

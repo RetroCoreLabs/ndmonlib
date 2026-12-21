@@ -1270,7 +1270,29 @@ int mon_command_list_files(const char* params, char* why, size_t why_max) {
     return mon_command_list_files_to(params, NULL, why, why_max);
 }
 
+static int list_files_core(const char *params, MonCommandLines *lines, bool stats, char *why,
+                           size_t why_max);
+
 int mon_command_list_files_to(const char* params, MonCommandLines* lines, char* why, size_t why_max) {
+    return list_files_core(params, lines, false, why, why_max);
+}
+
+/* FILE-STATISTICS <file>,TERMINAL: the files LIST-FILES would list, each with its block in place of the one line
+ * (FILST and LIFIL share the parameter read, S3FS 155476B and 155500B; lane 2: QQF gave every file it starts, no
+ * question, and a file the caller may not read nothing at all, nd-lang docs/measurements/
+ * ue-installer-commands-lane2-2026-12-21.md sections 5.12 and 5.14). */
+int mon_command_file_statistics_to(const char *params, MonCommandLines *lines, char *why,
+                                   size_t why_max)
+{
+    return list_files_core(params, lines, true, why, why_max);
+}
+
+/* stats: FILE-STATISTICS in place of LIST-FILES (the stop texts name the command). */
+static int list_files_core(const char *params, MonCommandLines *lines, bool stats, char *why,
+                           size_t why_max)
+{
+    const char *const cmd = stats ? "FILE-STATISTICS" : "LIST-FILES";
+    char stop[200];
     char caps[CAPS_MAX];
     params = names_in_capitals(params, caps, sizeof caps);
     if (!params) return not_measured(why, why_max, "a parameter text this long");
@@ -1304,6 +1326,8 @@ int mon_command_list_files_to(const char* params, MonCommandLines* lines, char* 
                             "(only a name that is no file was measured: NO SUCH FILE NAME)");
 
     p = f[0];
+    if (stats && is_remote_name(p))
+        return not_measured(why, why_max, "FILE-STATISTICS of a remote file: not measured");
     if (is_remote_name(p)) return remote_files(MON_COMMAND_REMOTE_LIST, p, lines, why, why_max);
     /* The file name: [(USER)][NAME][:TYPE][;VERSION], each part may be empty. */
     if (*p == '"') {                     /* LIST-FILES "ABC",TERMINAL (r3) */
@@ -1330,14 +1354,19 @@ int mon_command_list_files_to(const char* params, MonCommandLines* lines, char* 
             }
             given_user[k] = '\0';
         }
-        if (*p != ')' || k == 0) return not_measured(why, why_max, "LIST-FILES with a user part "
-                                                    "other than (A-Z, 0-9, -)");
+        if (*p != ')' || k == 0)
+        {
+            snprintf(stop, sizeof stop, "%s with a user part other than (A-Z, 0-9, -)", cmd);
+            return not_measured(why, why_max, stop);
+        }
         p++;
         if (*p == '.') {
             /* (SYS). : a remote form with no system name in front. Lane 2, where the remote file-access
              * programs are not loaded, asked OUTPUT FILE: and printed FILE-ACCESS REENTRANT SEGMENTS NOT LOADED
              * (260B; nd-lang docs/measurements/command-params-lane2-2026-12-09.md). With a COSMOS file-access client
              * in this host it was not measured, and it is not the client's SYS(USER). form (is_remote_name). */
+            if (stats)
+                return not_measured(why, why_max, "FILE-STATISTICS (USER). : not measured");
             if (!s_remote_set) return list_refuse(lines, 0260u /* mon_error_text.c */);
             return not_measured(why, why_max, "LIST-FILES (USER). with no system name while a COSMOS "
                                 "file-access client is there (not measured)");
@@ -1361,10 +1390,18 @@ int mon_command_list_files_to(const char* params, MonCommandLines* lines, char* 
         if (*p < '0' || *p > '9') return not_measured(why, why_max, "a version that is not a number");
         while (*p >= '0' && *p <= '9') p++;
         if (!(p[-1] == '1' && p[-2] == ';'))
-            return not_measured(why, why_max, "LIST-FILES with a version other than ;1");
+        {
+            snprintf(stop, sizeof stop, "%s with a version other than ;1", cmd);
+            return not_measured(why, why_max, stop);
+        }
     }
-    if (*p) return not_measured(why, why_max, "LIST-FILES with a character other than A-Z, 0-9, "
-                                "-, :, ; and brackets in the file name");
+    if (*p)
+    {
+        snprintf(stop, sizeof stop,
+                 "%s with a character other than A-Z, 0-9, -, :, ; and brackets in the file name",
+                 cmd);
+        return not_measured(why, why_max, stop);
+    }
 
     if (given_user[0]) {
         /* The directory and user, whole or short, as every command finds them (mon_name_owner): (UT)LIN and
@@ -1381,7 +1418,11 @@ int mon_command_list_files_to(const char* params, MonCommandLines* lines, char* 
         if (r < 0) return MON_COMMAND_NOT_SUPPORTED;
         if (r) return list_refuse(lines, (uint32_t)r);
         if (owner.dir[0])
-            return not_measured(why, why_max, "LIST-FILES of another directory than the main one (not measured)");
+        {
+            snprintf(stop, sizeof stop, "%s of another directory than the main one (not measured)",
+                     cmd);
+            return not_measured(why, why_max, stop);
+        }
         if (strlen(owner.user) >= sizeof user) return not_measured(why, why_max, "a user name this long");
         memcpy(user, owner.user, strlen(owner.user) + 1u);
     } else {
@@ -1402,6 +1443,9 @@ int mon_command_list_files_to(const char* params, MonCommandLines* lines, char* 
      * (FLOPPY-USER)X,TERMINAL on lane 2, short-names-lane2-2026-12-19.md section 5, BUGS M170) */
     if (count == 0 && mon_config_user_has_no_pages(user)) {
         free(list);
+        if (stats)
+            return not_measured(why, why_max,
+                                "FILE-STATISTICS of a user with no pages reserved: not measured");
         return list_refuse(lines, (uint32_t)MON_ERR_NO_SPACE_DEFAULT_DIR);
     }
     /* One line a file, CR LF after each, nothing before the first and nothing when no file
@@ -1411,6 +1455,22 @@ int mon_command_list_files_to(const char* params, MonCommandLines* lines, char* 
      * lane 2, as 327B gives it) and version 1 (the host keeps one version). */
     for (i = 0; i < count; i++) {
         char line[256];
+        if (stats)
+        {
+            /* the blocks back to back, no line between them (5.12 case 5) */
+            static char block[2048];
+            size_t len = 0;
+            r = mon_file_statistics_block(user, list[i].name_type, block, sizeof block, &len, why,
+                                          why_max);
+            if (r)
+            {
+                free(list);
+                return r == MON_FILE_DELETE_STOP ? MON_COMMAND_NOT_SUPPORTED
+                                                 : list_refuse(lines, (uint32_t)r);
+            }
+            mon_command_put_line(lines, block);
+            continue;
+        }
         snprintf(line, sizeof line, "FILE %u : (PACK-ONE:%s)%s;1\r\n", list[i].object_index, user,
                  list[i].name_type);
         mon_command_put_line(lines, line);

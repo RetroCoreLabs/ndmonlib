@@ -57,6 +57,10 @@ extern "C" {
 /* RetroIO NdfsPropertyBagKeys.FileTypeFlags: object entry bytes 28-29 (FILETYPE_ bits). Read
  * only; ndmonlib does not write it. */
 #define MON_XAT_FILE_TYPE_FLAGS_KEY "ndfs.file_type_flags"
+/* ndmonlib's own: true from the making of a file (which holds no page yet) until its first open for write or an
+ * edit on the host. While true, a file that is not contiguous and holds 0 bytes holds 0 pages: the one case where
+ * an indexed file's pages are known (BUGS.md M48). */
+#define MON_XAT_NO_PAGE_YET_KEY "ndmon.no_page_yet"
 
 /* True for a host file name (with or without a folder part) that ends in .xat, .xat.bad or
  * .xat.tmp, in any case. */

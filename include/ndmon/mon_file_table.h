@@ -394,6 +394,21 @@ typedef struct {
  * held is MON_FACT_UNKNOWN in its field and does not fail the call. A file put in by
  * hand has its dates and count from its first open on (they are stored then); last_written shows
  * an edit on the host before an open has counted it. */
+/**
+ * @brief One file's block as FILE-STATISTICS prints it (lane 2, nd-lang docs/measurements/
+ *        ue-installer-commands-lane2-2026-12-21.md sections 1 and 5.12; FILST, 006-S3FS 155500B).
+ * @param user      the owner, in capitals
+ * @param name_type "NAME:TYPE" in full
+ * @param out       the block, each line ending CR LF
+ * @param out_max   the size of out
+ * @param out_len   the bytes put in out
+ * @param why       the reason of a stop
+ * @param why_max   the size of why
+ * @return 0; a SINTRAN error number; or MON_FILE_DELETE_STOP with why set for a case not measured.
+ */
+int mon_file_statistics_block(const char *user, const char *name_type, char *out, size_t out_max,
+                              size_t *out_len, char *why, size_t why_max);
+
 int mon_file_info(const char* user, const char* name_type, MonFileInfo* out, char* why,
                   size_t why_max);
 

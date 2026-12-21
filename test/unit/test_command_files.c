@@ -2238,6 +2238,126 @@ static void test_directory_statistics(void)
     }
 }
 
+/* A packed ND date word (mon_nd_date_unpack): year - 1950, month, day, hour, minute, second. */
+static uint32_t nd_date(int y, int mo, int d, int h, int mi, int se)
+{
+    return ((uint32_t)(y - 1950) << 26) | ((uint32_t)mo << 22) | ((uint32_t)d << 17) |
+           ((uint32_t)h << 12) | ((uint32_t)mi << 6) | (uint32_t)se;
+}
+
+/* One key of LANE2's file host_name, set as a test fixture (the date lane 2 printed, the access word it had). */
+static void fs_key(const char *host_name, const char *key, uint32_t v)
+{
+    char path[512], why[200];
+    snprintf(path, sizeof path, "%s/LANE2/%s", root, host_name);
+    if (mon_xat_set_u32(path, key, v, why, sizeof why) != 0)
+    {
+        printf("FAIL %s: %s\n", host_name, why);
+        failures++;
+    }
+}
+
+/* FILE-STATISTICS <file>,<output file>: lane 2, typed as SYSTEM (nd-lang probe FSTAT1/FSTAT2/FSTAT3, docs/
+ * measurements/ue-installer-commands-lane2-2026-12-21.md sections 5.12 and 5.14; the line layout from MUE1 case 10,
+ * section 1: the FILE line at the left, every other line 11 blanks in, CR LF after each, 404 bytes with nothing
+ * before or after). Here as LANE2, with the access word SYSTEM's files had on lane 2 (04F7). */
+static void test_file_statistics(void)
+{
+    printf("== FILE-STATISTICS ==\n");
+    const MonCommandFn fs = mon_command_at_door("FILE-STATISTICS", MON_DOOR_70B_ND100);
+    check(fs != NULL, "FILE-STATISTICS has a row with a 70B door");
+    if (!fs)
+        return;
+    static MonDirectoryHost disc;
+    disc = *mon_host_files_builtin();
+    disc.dir_entry = disc_dir_entry;
+    MonHostServices hs = {0};
+    hs.directories = &disc;
+    mon_host_services_set(&hs);
+    char why[300], b1[1024], b2[1024], b3[1024], b4[1024], both[3200];
+    unsigned di, ui, o1 = 0, o2 = 0, o3 = 0;
+    const char *const blank = "           ";
+    const uint32_t made = nd_date(1988, 12, 16, 9, 34, 39);
+    expect_text(mon_command_create_file, "QQF1:DATA,0", MON_COMMAND_DONE, "",
+                "CREATE-FILE QQF1:DATA,0");
+    /* QQF2:DATA as CREATE-FILE QQF2:DATA,5 leaves it (LANE2 has no page quota in this root): contiguous, 5 pages */
+    expect_text(mon_command_create_file, "QQF2:DATA,0", MON_COMMAND_DONE, "",
+                "CREATE-FILE QQF2:DATA,0");
+    fs_key("QQF2.DATA", MON_XAT_FILE_TYPE_FLAGS_KEY, FILETYPE_CONTIGUOUS);
+    fs_key("QQF2.DATA", MON_XAT_PAGES_IN_FILE_KEY, 5u);
+    expect_text(mon_command_create_file, "QQF3:DATA,0", MON_COMMAND_DONE, "",
+                "CREATE-FILE QQF3:DATA,0");
+    fs_key("QQF1.DATA", MON_XAT_RIGHTS_KEY, 0x04F7u);
+    fs_key("QQF2.DATA", MON_XAT_RIGHTS_KEY, 0x04F7u);
+    fs_key("QQF3.DATA", MON_XAT_RIGHTS_KEY, 0x04F7u);
+    fs_key("QQF1.DATA", MON_XAT_DATE_CREATED_KEY, made);
+    fs_key("QQF2.DATA", MON_XAT_DATE_CREATED_KEY, made);
+    fs_key("QQF3.DATA", MON_XAT_DATE_CREATED_KEY, made);
+    check(mon_config_get_object_index("LANE2", "QQF1:DATA", &di, &ui, &o1) &&
+              mon_config_get_object_index("LANE2", "QQF2:DATA", &di, &ui, &o2) &&
+              mon_config_get_object_index("LANE2", "QQF3:DATA", &di, &ui, &o3),
+          "the three files have object indexes");
+    const char *const access = "%sPUBLIC ACCESS : READ\r\n%sFRIEND ACCESS : READ, WRITE, APPEND\r\n"
+                               "%sOWN ACCESS : READ, WRITE, APPEND, DIRECTORY\r\n";
+    char acc[300];
+    snprintf(acc, sizeof acc, access, blank, blank, blank);
+    /* case 1: a new file; the second line is the 11 blanks only, CREATED always there */
+    snprintf(b1, sizeof b1,
+             "FILE %u : (PACK-ONE:LANE2)QQF1:DATA;1\r\n%s\r\n%s%sOPENED 0 TIMES\r\n"
+             "%sCREATED 09.34.39  DECEMBER 16, 1988\r\n%s0 PAGES , 0 BYTES IN FILE\r\n",
+             o1, blank, acc, blank, blank, blank);
+    expect_text(fs, "QQF1:DATA,TERMINAL", MON_COMMAND_DONE, b1, "case 1: a new file");
+    /* case 3: CREATE-FILE NAME,5 is contiguous */
+    snprintf(
+        b2, sizeof b2,
+        "FILE %u : (PACK-ONE:LANE2)QQF2:DATA;1\r\n%s(CONTIGUOUS FILE)\r\n%s%sOPENED 0 TIMES\r\n"
+        "%sCREATED 09.34.39  DECEMBER 16, 1988\r\n%s5 PAGES , 0 BYTES IN FILE\r\n",
+        o2, blank, acc, blank, blank, blank);
+    expect_text(fs, "QQF2:DATA,TERMINAL", MON_COMMAND_DONE, b2, "case 3: a contiguous file");
+    /* case 6: SET-TEMPORARY-FILE on a new file: the two texts with no space between */
+    check(mon_file_set_temporary("QQF3:DATA", why, sizeof why) == 0,
+          "SET-TEMPORARY-FILE QQF3:DATA");
+    snprintf(b3, sizeof b3,
+             "FILE %u : (PACK-ONE:LANE2)QQF3:DATA;1\r\n%s(INDEXED FILE)(TEMPORARY "
+             "FILE)\r\n%s%sOPENED 0 TIMES\r\n"
+             "%sCREATED 09.34.39  DECEMBER 16, 1988\r\n%s0 PAGES , 0 BYTES IN FILE\r\n",
+             o3, blank, acc, blank, blank, blank);
+    expect_text(fs, "QQF3:DATA,TERMINAL", MON_COMMAND_DONE, b3, "case 6: a temporary file");
+    /* case 5: a name more than one file starts with: the blocks back to back, no question */
+    snprintf(both, sizeof both, "%s%s%s", b1, b2, b3);
+    expect_text(fs, "QQF,TERMINAL", MON_COMMAND_DONE, both, "case 5: QQF gives each block in turn");
+    /* case 2: one open for read makes the new file indexed, OPENED 1 TIME, and an OPENED FOR READ line */
+    const int n = mon_file_open("QQF1", "DATA", ACCESS_SEQ_READ);
+    check(n >= 0, "QQF1:DATA opened for read");
+    if (n >= 0)
+        (void)mon_file_close(n);
+    fs_key("QQF1.DATA", MON_XAT_LAST_READ_KEY, nd_date(1988, 12, 16, 9, 34, 43));
+    snprintf(
+        b4, sizeof b4,
+        "FILE %u : (PACK-ONE:LANE2)QQF1:DATA;1\r\n%s(INDEXED FILE)\r\n%s%sOPENED 1 TIME\r\n"
+        "%sCREATED 09.34.39  DECEMBER 16, 1988\r\n%sOPENED FOR READ 09.34.43  DECEMBER 16, 1988\r\n"
+        "%s0 PAGES , 0 BYTES IN FILE\r\n",
+        o1, blank, acc, blank, blank, blank, blank);
+    expect_text(fs, "QQF1:DATA,TERMINAL", MON_COMMAND_DONE, b4, "case 2: after one open for read");
+    check(mon_file_set_temporary("QQF1:DATA", why, sizeof why) == MON_ERR_FILE_TYPE_DEFINED,
+          "case 6: SET-TEMPORARY-FILE on the file that was opened: FILE TYPE ALREADY DEFINED");
+    /* case 4 and 5.14: a file of another user the caller has no access to prints nothing, no error */
+    expect_text(fs, "(RONNY)TEST:SYMB,TERMINAL", MON_COMMAND_DONE, "",
+                "5.14: no access: nothing at all");
+    expect_text(fs, "NOSUCH:DATA,TERMINAL", MON_COMMAND_DONE, "", "no such file: nothing");
+    expect_text(fs, "(NOUSER)X:DATA,TERMINAL", MON_COMMAND_DONE,
+                "\r\nNO SUCH USER NAME IN MAIN DIRECTORY\r\n", "(NOUSER)X:DATA");
+    expect_text(fs, "\"HELLO\",TERMINAL", MON_COMMAND_DONE,
+                "\r\nILLEGAL CHARACTER IN PARAMETER\r\n", "a name in quotes");
+    /* to a file: the same bytes, nothing on the terminal (MUE1 case 11) */
+    expect_text(fs, "QQF2:DATA,\"QQFO:DATA\"", MON_COMMAND_DONE, "",
+                "to a new file: nothing on the terminal");
+    char got[1024];
+    content("LANE2", "QQFO.DATA", got, sizeof got);
+    check(strcmp(got, b2) == 0, "the output file holds the block");
+    mon_host_services_set(NULL);
+}
+
 int main(void) {
     setup();
     test_list_files();
@@ -2257,6 +2377,7 @@ int main(void) {
     test_capitals();
     test_directory_statistics();
     test_user_statistics();
+    test_file_statistics();
     teardown();
     printf("\n%s: %d failure(s)\n", failures ? "FAILED" : "passed", failures);
     return failures ? 1 : 0;

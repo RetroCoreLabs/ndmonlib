@@ -46,45 +46,36 @@ Not built: printing CR LF CR LF from no table would be an answer made up, not SI
 decision on where the RT file table lives (which opens go into it, how sintranx's RT programs fill it), then
 the carve of LIRTO and RTCLOSE-FILE and a test that fails first.
 
-## M178 - FILE-STATISTICS has no row (open, 2026-12-21)
+## M178 - FILE-STATISTICS has no row (fixed 2026-12-21)
 
-The UE installer's COPY_NEW_FILE gives FILE-STATISTICS <source>,<file> through 70B. ndmonlib has no row, so it
-stops as an unknown command.
+The UE installer's COPY_NEW_FILE gives FILE-STATISTICS <source>,<file> through 70B. ndmonlib had no row, so it
+stopped as an unknown command.
 
-Measured on lane 2 (nd-lang probe MUE1 cases 10 and 11, docs/measurements/ue-installer-commands-lane2-2026-12-21.md
-section 1): FILE-STATISTICS (210518C02-EN:FLOPPY-USER)UE-RSTAT-EN-C02:TEXT,TERMINAL printed 404 bytes, each line
-ending CR LF, an indent of 11 blanks:
-FILE 11 : (210518C02-EN-01D:FLOPPY-USER)UE-RSTAT-EN-C02:TEXT;1, (INDEXED FILE), PUBLIC / FRIEND / OWN ACCESS :
-READ, OPENED 3 TIMES, CREATED 17.16.29  JUNE 24, 1987, OPENED FOR READ ..., OPENED FOR WRITE ...,
-6 PAGES , 10361 BYTES IN FILE. To a quoted file it wrote the same bytes and printed nothing.
+**Fixed:** the row FILE-STATISTICS (typed, and the 70B door with both parameters) selects the files as LIST-FILES
+does (the same parameter read, S3FS LIFIL 155476B and FILST 155500B) and prints each file's block
+(`mon_file_statistics_block`, mon_file_table.c), the blocks back to back; to a file the same bytes and nothing on
+the terminal. Measured on lane 2 (nd-lang docs/measurements/ue-installer-commands-lane2-2026-12-21.md section 1
+case 10, the layout and 404 bytes; sections 5.12 and 5.14, six cases; sintran-commands-2026-12-02.md section 5):
+- the FILE line at the left, `FILE n : (DIRECTORY:USER)NAME:TYPE;1`; every other line 11 blanks in; CR LF each;
+- the type line always: the blanks, then the texts of the set bits of the type word in FILST's order (bits 0, 1,
+  3, 4, 5, 2, 8; the texts read from the carve, 156247B-156365B), no blank between them; a new file has none;
+- PUBLIC / FRIEND / OWN ACCESS from the access word, the letters in words, NONE for none;
+- OPENED n TIMES (TIME for 1); CREATED always; OPENED FOR READ and OPENED FOR WRITE only when set;
+- n PAGES , m BYTES IN FILE (PAGE, BYTE for 1);
+- a file of another user the caller may not read prints nothing, also for SYSTEM (5.14: RONNY's TEST:SYMB, public
+  NONE, printed nothing for SYSTEM and the whole block for RONNY).
+The first open of a file with no type now makes it indexed (5.12 case 2: (INDEXED FILE) after one open for read,
+then SET-TEMPORARY-FILE gave FILE TYPE ALREADY DEFINED).
 
-Not built because the rules for each line are spread over several measurements, and not all of them have been
-read for this command yet. Building only the lines of one example would print wrong blocks for other files.
-The open rules: when (INDEXED FILE), (CONTIGUOUS FILE) and (TEMPORARY FILE) appear; when the OPENED FOR READ and
-OPENED FOR WRITE lines are left out; the object number and version; a name that matches more than one file; and
-a file on another entered directory, which needs that directory's files (the same open question as the user
-entries of a second directory, Ronny's a/b/c).
-
-The carve so far (FILST, 006-S3FS 155500B; the texts are inline after each OUTRC call, 156240B-156630B), for a
-local file:
-- REMCH (061451B) marks a remote name, B147 = 1 (handled through FILUS); a local file has B147 = 0;
-- after the FILE line: 11 blanks, then a text for each set bit of object word 044B, in this order: bit 0
-  (TERMINAL), bit 1 (PERIPHERAL), bit 3 (INDEXED FILE), bit 4 (CONTIGUOUS FILE), bit 5 (ALLOCATED FILE),
-  bit 2 (SPOOLING FILE), bit 8 (TEMPORARY FILE). A file with none of them gets a blank line;
-- PUBLIC / FRIEND / OWN ACCESS : from object word 043B, bits 14-10, 9-5, 4-0;
-- OPENED n TIME, plus S unless the count (word 051B) is 1;
-- CREATED <date> (words 052B-053B), with no condition found;
-- OPENED FOR READ <date> only when words 054B-055B are not 0; OPENED FOR WRITE when 056B-057B are not 0;
-- for a terminal or peripheral file (bit 0 or 1): DEVICE NUMBER: <word 045B in octal>; otherwise
-  n PAGE(S) , m BYTE(S) IN FILE, the pages from 060B-061B and the bytes 062B-063B plus 1, with no S for 1.
-Two measured blocks disagree: create-file-friend-access CFX1 has no blank second line and no CREATED, and
-file-in-another-users-area AFILE has no blank second line. The branch on B174 = -2 before the type line
-(156207B-156220B) is not decoded. Raw terminal bytes were asked from lane B (2026-12-21) before building.
-
-Plan: carve the routine (006-S3FS 155500B), collect the FILE-STATISTICS lines already measured in nd-lang
-docs/measurements (215b, command-params, cosmos-user-commands, create-file-user-prefix-70b and others), then a
-test that fails first. The values are in the side file already: ndfs.date_created, ndfs.last_read_date,
-ndfs.last_write_date, ndfs.total_open_count, ndfs.file_type_flags, ndfs.pages_in_file.
+Still stopped by name (not measured or not decoded):
+- a file on another directory than the main one: FILST masks the access word after a routine about the directory
+  (156371B-156403B, not decoded); the mask keeps READ and COMMON of each tier. This is the UE installer's own case
+  (its source is on the entered floppy) and the same open question as the user entries of a second directory
+  (Ronny's a/b/c), so COPY_NEW_FILE still stops, now with this reason;
+- a terminal or peripheral file (DEVICE NUMBER line, FILST 156571B);
+- an indexed file whose pages are not known (M48): only a file made here with 0 pages, never opened for write
+  nor edited on the host, and empty is known to hold 0 pages (ndmon.no_page_yet);
+- a version other than ;1, a remote name, CREATED 0, and a user with no pages reserved and no file.
 
 ## M177 - ENTER-DIRECTORY, RENAME-FILE and LIST-USERS through 70B: the forms not measured (open, 2026-12-21)
 
@@ -4609,7 +4600,9 @@ create, a quoted open and COPY-FILE and kept by every open. Open:
   but no open count, as ndtool takes it off a pack, keeps an unknown count; 41B gives 1 for it.)
 - The pages of an indexed file are not kept (SINTRAN III keeps 3 PAGES for a file of 5000 bytes set
   to 0 bytes by an open with W; a file with holes has fewer pages than its bytes fill). Only a
-  contiguous file's pages are given.
+  contiguous file's pages are given. Since 2026-12-21 also 0 pages for a file made here with no page, while the side file's
+  ndmon.no_page_yet is true (cleared by the first open for write and by an edit on the host) and it holds 0 bytes
+  (M178: FILE-STATISTICS of a new file that was opened for read).
 - A program load is an open for read in SINTRAN III. Measured 2026-12-09 on lane 2 as SYSTEM with 215B
   before and after each load (nd-lang probes MONWI and MONWK, command files PLE1 to PLE3,
   `docs/measurements/program-load-object-entry-2026-12-09.md`): a :PROG started by its name, as

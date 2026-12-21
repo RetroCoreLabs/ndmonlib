@@ -1174,6 +1174,57 @@ static int run_list_files(const Fields* f, const char* text, char* why, size_t w
     return r;
 }
 
+/* FILE-STATISTICS <file name>,<output file> (FILST, 006-S3FS 155500B; nd-lang docs/measurements/
+ * sintran-commands-2026-12-02.md section 5 and ue-installer-commands-lane2-2026-12-21.md sections 1, 5.12 and
+ * 5.14, lane 2). The file name is read as LIST-FILES reads it (CLPAR with descriptor SS, 60 characters), so the
+ * files are the ones LIST-FILES selects; each gets its block (mon_file_statistics_block). To a file the same
+ * bytes and nothing on the terminal (MUE1 case 11). Not measured, so stopped by name: a version other than ;1, a
+ * file on another directory than the main one, and a terminal or peripheral file. */
+static int run_file_statistics(const Fields *f, const char *text, char *why, size_t why_max)
+{
+    char name[FIELD_MAX], params[2 * FIELD_MAX];
+    const char *out = field(f, 1);
+    (void)text;
+    {
+        S3cpOut o;
+        if (s3cp_clpar_string(field(f, 0), 'S', 074u, &o) != S3CP_OK)
+            return refuse(o.err);
+    }
+    upper(field(f, 0), name, sizeof name);
+    const bool to_file = out[0] && !output_is_terminal(out);
+    MonCommandLines lines = {0};
+    snprintf(params, sizeof params, "%s,TERMINAL", name);
+    if (!to_file)
+        return mon_command_file_statistics_to(params, NULL, why, why_max);
+    int r = mon_command_file_statistics_to(params, &lines, why, why_max);
+    if (r == MON_COMMAND_DONE)
+    {
+        const int w = output_write(out, &lines, why, why_max);
+        if (w < 0)
+            r = MON_COMMAND_NOT_SUPPORTED;
+        else if (w > 0)
+            (void)refuse((uint32_t)w);
+        else if (lines.error)
+            (void)refuse(lines.error);
+    }
+    free(lines.buf);
+    return r;
+}
+
+/* FILE-STATISTICS through 70B from an ND-100 program (the UE installer's COPY_NEW_FILE gives FILE-STATISTICS
+ * <source>,<file>). nd-lang probe MUE1 cases 10 and 11 on lane 2, SYSTEM: the block on the terminal or the same
+ * bytes in the file, back at P+1, as at the @ prompt. Without both parameters SINTRAN asks; not built. */
+static int file_statistics_from_program(const char *params, char *why, size_t why_max)
+{
+    Fields f;
+    memset(&f, 0, sizeof f);
+    if (cut(params ? params : "", &f) != 0 || f.n != 2 || field(&f, 1)[0] == '\0')
+        return no(why, why_max,
+                  "FILE-STATISTICS through 70B with other than a file name and an output file: not "
+                  "measured");
+    return run_file_statistics(&f, NULL, why, why_max);
+}
+
 /* Through 70B from an ND-100 program (nd-lang probe MOYP, lane 2, SYSTEM, docs/measurements/
  * set-temporary-file-lane2-2026-12-13.md section 5): LIST-FILES MOY,TERMINAL listed the files that start MOY, one
  * line each ending CR LF and nothing before the first, and came back at P+1 with A D T X as loaded
@@ -5091,6 +5142,8 @@ static const Row rows[] = {
     {"CC", PROMPT | MON_DOOR_70B_ND100, cc_from_program, run_cc, {NULL}, false, true, NULL, JOB_NOT_MEASURED, false},
     {"LIST-FILES", PROMPT | MON_DOOR_70B_ND100, list_files_from_program, run_list_files, {"FILE NAME: ", "OUTPUT FILE: "}, true, false, NULL, JOB_NOT_ASKED,
      true},
+    {"FILE-STATISTICS", PROMPT | MON_DOOR_70B_ND100, file_statistics_from_program, run_file_statistics,
+     {"FILE NAME: ", "OUTPUT FILE: "}, true, false, NULL, JOB_NOT_ASKED, true},
     {"COPY-FILE", PROMPT | MON_DOOR_70B_ND100, copy_file_from_program, run_copy_file, {"DESTINATION FILE: ", "SOURCE FILE: "}, true, false,
      NULL, JOB_NOT_MEASURED, true},
     {"SET-FILE-ACCESS", PROMPT | MON_DOOR_70B_ND100, set_file_access_from_program, run_set_file_access,

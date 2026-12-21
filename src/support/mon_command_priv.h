@@ -39,6 +39,17 @@ void mon_command_remote_drop(MonSession *s);
 /* mon_command_list_files with its lines, and its refusal, kept in lines; at the console when NULL. */
 int mon_command_list_files_to(const char *params, MonCommandLines *lines, char *why, size_t why_max);
 
+/**
+ * @brief FILE-STATISTICS <file>,TERMINAL: each file the name selects (as LIST-FILES selects) with its block.
+ * @param params  "<file>,TERMINAL"
+ * @param lines   NULL for the terminal, else the lines for an output file (an error goes to lines->error)
+ * @param why     the reason of a stop
+ * @param why_max the size of why
+ * @return MON_COMMAND_DONE, or MON_COMMAND_NOT_SUPPORTED with why set.
+ */
+int mon_command_file_statistics_to(const char *params, MonCommandLines *lines, char *why,
+                                   size_t why_max);
+
 /* 1 when a file name starts with a system name: A-Z, 0-9, - and then ( or . (SYS(USER).NAME, SYS.NAME), the form
  * of a file on another system (COSMOS User Guide ND-60.163.4 page 25). A local file name has neither there. */
 int mon_command_is_remote_name(const char* name);
