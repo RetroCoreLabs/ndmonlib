@@ -4036,7 +4036,7 @@
    },
    "state": "in progress",
    "handler_file": "src/handlers/mon_44B_GetUserEntry.c",
-   "stop_sites": 4,
+   "stop_sites": 5,
    "forms": {
     "nd100": {
      "has_form": true,
@@ -4107,7 +4107,7 @@
    ],
    "variant_summary": null,
    "validated_problems": [],
-   "complexity": 7
+   "complexity": 8
   },
   {
    "octal": "45B",

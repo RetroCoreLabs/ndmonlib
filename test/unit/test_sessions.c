@@ -1193,6 +1193,16 @@ static void user_entry(void)
         call(&b, 044, "USER-ENVIRONMENTXY", 0300, 0);
         check(answered(0, 044) && untouched(-1),
               "44B with 18 characters: 44B, buffer untouched (UE44 5)");
+        /* 19 characters: not measured, and the carve does not show FLPAR's limit (NDInsight
+         * mon-analysis/44B-GetUserEntry/CARVE-2026-12-21-MRUSE.md section 3): stops by name */
+        /* With the directory before it, the 16 characters are counted after the colon (not measured with a
+         * 16-character name: the directory form is in the manual's example, PACK-ONE:P-HANSEN) */
+        call(&b, 044, "PACK-ONE:USER-ENVIRONMENT", 0300, 0);
+        check(answered(1, 0300) && entry_is(ue_entry, 0),
+              "44B PACK-ONE:USER-ENVIRONMENT: the same entry");
+        call(&b, 044, "USER-ENVIRONMENTXYZ", 0300, 0);
+        check(s_ctx.halt_requested && strstr(s_ctx.halt_reason, "19") != NULL && untouched(-1),
+              "44B with 19 characters: stops by name, the length named");
     }
 
     check(mon_session_set_user(&a, NULL) == MON_PASSWORD_OK && user_key("LANE2", "ndfs.enter_count") == 0,
