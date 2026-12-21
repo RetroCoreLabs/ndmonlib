@@ -17090,7 +17090,7 @@
    },
    "state": "validated",
    "handler_file": "src/handlers/mon_256B_FullFileName.c",
-   "stop_sites": 5,
+   "stop_sites": 4,
    "forms": {
     "nd100": {
      "has_form": true,
@@ -17101,8 +17101,12 @@
        "evidence": "nd-lang tools/image/nd100-probes/MONFF.MAC, SINTRAN III VSX/500 L on nd100x (lane 2, a private copy of the pack), as SYSTEM (tools/image/lane2-nd100.sh) and as LANE2 (tools/image/lane2-commands/FFN1.cmds); access words read off the pack's object entries; nd-lang docs/measurements/moncall-256b-nd100-2026-12-09.md"
       },
       {
-       "what": "As SYSTEM: (211100005C--0:FLOPPY-USER)UNIQUE-- with type UTXT (TEXT-SYS-IN's call) 026B; (NODIR:SYSTEM)SINTRAN:DATA 026B; (PACK-ONE:NOUSER)X:DATA 046B (not 047B); (FLOPPY-USER)UNIQUE-- with type UTXT 073B (FLOPPY-USER has 0 pages reserved and no files; why 073B is not known, ndmonlib stops by name there).",
+       "what": "As SYSTEM: (211100005C--0:FLOPPY-USER)UNIQUE-- with type UTXT (TEXT-SYS-IN's call) 026B; (NODIR:SYSTEM)SINTRAN:DATA 026B; (PACK-ONE:NOUSER)X:DATA 046B (not 047B); (FLOPPY-USER)UNIQUE-- with type UTXT 073B (FLOPPY-USER has 0 pages reserved and no files).",
        "evidence": "nd-lang tools/image/nd100-probes/MONFG.MAC, lane 2 as SYSTEM; nd-lang docs/measurements/moncall-256b-nd100-2026-12-09.md section 2"
+      },
+      {
+       "what": "As SYSTEM, X the name, T an empty default type, A the buffer; each at P+1, D and T as loaded, nothing put in the buffer: (USER-ENVIRONMENT)UE-A and UE-A:DATA 047B before CREATE-USER and 073B right after it (0 PAGES USED OUT OF 0 PAGES); (FLOPPY-USER)UE-A, UE-A:DATA and UNIQUE-- 073B; (SYSTEM)UE-A and (RONNY)UE-A 056B; (NOUSER)UE-A 047B. So a name that is not there gives 073B for a user with 0 pages reserved, 056B for a user with pages. GDEFD (006-S3FS 055263B) sets 073 at 055372B; its tests are not decoded.",
+       "evidence": "nd-lang tools/image/nd100-probes/MUE9.MAC, lane 2 as SYSTEM; nd-lang docs/measurements/ue-installer-commands-lane2-2026-12-21.md section 5.15"
       }
      ],
      "note": null
