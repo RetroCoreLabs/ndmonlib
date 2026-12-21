@@ -29,6 +29,34 @@ Needed:
 - a lane-2 run of the installer's own lines with the raw terminal bytes, and the :PROG before and after,
   compared byte by byte.
 
+Done 2026-12-21:
+- The lane-2 run (nd-lang docs/measurements/ue-installer-commands-lane2-2026-12-21.md section 5.13). The
+  installer's lines 1267-1276, run in a mode job on a copy of UE-PSERVER-C02:PROG, changed 8 words:
+  - file words 0 and 1 became 0 0;
+  - addresses 1..6 of ALT-MEMORY are file words 200401..200406 octal, and the typed values were read as octal.
+- How LOOK-AT answers each `N/` line: a blank, the old word in six octal digits, a blank, then the echo of
+  the typed value. After the CR it prints a blank and the word at the next address. `.` ends it with -END.
+- DUMP's carve (S3CP 070646B; B is fixed at 144200B, NDInsight command-processor/S3CP-PARSER/
+  RECOVER-AND-CC.md section 2b):
+  - it opens the file (MON 50) and reads two numbers;
+  - it stores them at B-115 and B-114, which are 144063B and 144064B, labels BSTAR and BREST in
+    SYMBOL-1-LIST: the start and the restart address;
+  - it calls MON 120 with the parameter list at 145767B (label RC1PL; filled at run time, zero in the
+    image), then the resident routine 013631 (state 3, the MON 120 word), then MON 43.
+  - So the meaning of file words 0 and 1 (start, restart) is validated from labels plus the measured run.
+  - Not read: who fills RC1PL, and so how the MON 120 block maps onto the file. The bank layout (a header
+    block of 0x200 bytes, bank 1, then the alternate bank at byte 0x20200) comes from NDInsight
+    SINTRAN/File-Formats/prog-fileformat.md and agrees with the measured word 200401; it is not carved.
+
+Still needed before a build:
+- a placed-program image per terminal (its two banks and the start and restart words): PLACE-PROGRAM fills
+  it, LOOK-AT ALT-MEMORY changes it, DUMP writes it;
+- LOOK-AT takes the lines after it as a dialogue. Like the RT LOADER (MON_COMMAND_RT_LOADER), that needs a
+  new command answer, and the front ends (sintranx, nd100x) must pass the following lines to it. Those are
+  other repositories, so their owners must be told;
+- the carve of LOOK-AT 112134B (where ALT-MEMORY addresses go, the end at `.`) and PLACE-PROGRAM's state 1
+  (013641B, "load, do not start", inferred).
+
 ## M179 - LIST-RTOPEN-FILES and RTCLOSE-FILE have no rows: ndmonlib keeps no RT file table (open, 2026-12-21)
 
 The UE installer's RTCLOSE_DB (UE-INSTAL-EN-C02:COM line 1497 on) lists the files RT programs hold open with
