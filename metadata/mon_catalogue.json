@@ -52,7 +52,7 @@
    {
     "octal": "70B",
     "name": "CallCommand",
-    "score": 55
+    "score": 59
    },
    {
     "octal": "1B",
@@ -6223,6 +6223,18 @@
        "evidence": "nd-lang tools/image/nd100-probes/SDFA.MAC and lane2-commands/SDF.cmds, SINTRAN III VSX/500 L on nd100x (lane 2, fpp 48), 2026-12-21 (nd-lang docs/measurements/test-system-layout-2026-12-13.md round 42; ue-installer-commands-lane2-2026-12-21.md sections 5.4 and 5.5)"
       },
       {
+       "what": "ENTER-DIRECTORY <dir>,FLOPPY-DISC-1,0 through 70B (the UE installer, line 1799), as SYSTEM, the UE floppy in unit 0: entered, nothing printed, P+1 with D T X as loaded. Built (ndmonlib, 2026-12-21) with the host's enter_dir as at the @ prompt. Stops by name: any error answer (not measured through 70B, BUGS M177), other than three parameters, a unit that is not decimal",
+       "evidence": "nd-lang tools/image/nd100-probes/MUE1.MAC case 05, SINTRAN III VSX/500 L on nd100x (lane 2, fpp 48), as SYSTEM, 2026-12-21 (nd-lang docs/measurements/ue-installer-commands-lane2-2026-12-21.md section 1)"
+      },
+      {
+       "what": "RENAME-FILE <a> <b> through 70B (the UE installer, lines 963 and 1011), as SYSTEM: MUE1A:DATA MUE1B:DATA renamed the file, printed nothing, P+1 with D T X as loaded. Built (ndmonlib, 2026-12-21) with the @ prompt's rename. Stops by name: any error answer (not measured through 70B, BUGS M177), other than two names",
+       "evidence": "nd-lang tools/image/nd100-probes/MUE1.MAC case 13, SINTRAN III VSX/500 L on nd100x (lane 2, fpp 48), as SYSTEM, 2026-12-21 (nd-lang docs/measurements/ue-installer-commands-lane2-2026-12-21.md section 1)"
+      },
+      {
+       "what": "LIST-USERS ,<file> through 70B (the UE installer's FIND_NO_USERS, line 2244), as SYSTEM: ,TERMINAL printed USER n : PACK-ONE:NAME CR LF for each user, no blank line before (269 bytes); to a quoted new file the same bytes and nothing on the terminal; P+1 with D T X as loaded. Built (ndmonlib, 2026-12-21) as the @ prompt's listing. Stops by name: a user name given, no output file (BUGS M177)",
+       "evidence": "nd-lang tools/image/nd100-probes/MUE1.MAC cases 14 and 15, SINTRAN III VSX/500 L on nd100x (lane 2, fpp 48), as SYSTEM, 2026-12-21 (nd-lang docs/measurements/ue-installer-commands-lane2-2026-12-21.md section 1)"
+      },
+      {
        "what": "D T X loaded 1 2 3, A the text, in this order: CREATE-FILE QQV1:TEMP,0 and QQV12:TEMP,0 printed nothing, P+1; DELETE-USER-FILES QQV1,N (DELETE-USERS-FILES, shortened) printed FILE 99 : (PACK-ONE:SYSTEM)QQV1:TEMP;1 and took the N as its answer (the file kept), then printed FILE 100 : (PACK-ONE:SYSTEM)QQV12:TEMP;1? and waited for the terminal (a typed Y deleted it; with nothing typed ESCAPE gave USER BREAK); DELETE-USER-FILES QQV1,N again printed FILE 99 : (PACK-ONE:SYSTEM)QQV1:TEMP;1, P+1; DELETE-USER-FILES QQVX,N (no file starting QQVX) printed nothing, P+1; each with A D T X as loaded (MPBV). For SYSTEM the check of each file is compulsory (manual rule 2). Built: no file matching, SYSTEM only; files matching (the question on the terminal) and other users stop by name",
        "evidence": "nd-lang tools/image/nd100-probes/MPBV.MAC, SINTRAN III VSX/500 L on nd100x (lane 2), as SYSTEM, the first program of the log-in, 2026-12-14 (nd-lang docs/measurements/lane-b-round9-2026-12-14.md section 3); INSTALL-UNIQ gives the command"
       },
@@ -6308,6 +6320,11 @@
     "shell_mode_only": null
    },
    "bugs": [
+    {
+     "id": "M177",
+     "title": "ENTER-DIRECTORY, RENAME-FILE and LIST-USERS through 70B: the forms not measured (open, 2026-12-21)",
+     "state": "open"
+    },
     {
      "id": "M175",
      "title": "USER-STATISTICS through 70B: the cases not measured (open, 2026-12-21)",
@@ -6577,11 +6594,16 @@
      "date": "2026-12-21",
      "what": null,
      "by": null
+    },
+    {
+     "date": "2026-12-21",
+     "what": null,
+     "by": null
     }
    ],
    "variant_summary": null,
    "validated_problems": [],
-   "complexity": 55
+   "complexity": 59
   },
   {
    "octal": "71B",
