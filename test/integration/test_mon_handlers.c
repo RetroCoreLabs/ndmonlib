@@ -9174,8 +9174,8 @@ static void test_nd100_256B(void) {
                     "  { \"name\": \"OTHER\", \"directory_index\": 0, \"user_index\": 7 }\n"
                     "] }\n");
     m50_text(0100, "(NOPAGES)UNIQUE--'");
-    check(nd100_256B(&ctx, &c, 0100, 0200) == MON_ERROR && ctx.halt_requested,
-          "ND-100 256B no such file of a user with 0 pages reserved: stops by name (MONFG d gave 073B)");
+    check(nd100_256B(&ctx, &c, 0100, 0200) == MON_ERROR && !ctx.halt_requested && c.skip == 0 && c.a == 073,
+          "ND-100 256B no such file of a user with 0 pages reserved: 073B at P+1 (MONFG d, MUE9)");
     /* own access READ only and WRITE only: found (MONFF A, B as LANE2) */
     make_file("G56R.DATA", 0);
     host_path_of(hp, sizeof hp, "G56R.DATA");
