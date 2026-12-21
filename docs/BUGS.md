@@ -8,6 +8,44 @@ VSX/500 L on the nd100x emulator with its ND-5000 (both emulators, no real ND ha
 written up in nd-lang `docs/measurements/moncalls-lane2-2026-11-30.md` and
 `docs/measurements/moncalls-lane2-break-2026-11-30.md`.
 
+## M180 - PLACE-PROGRAM, LOOK-AT ALT-MEMORY and DUMP in a MODE job have no rows (open, 2026-12-21)
+
+The UE installer's PATCH_SERVER (UE-INSTAL-EN-C02:COM lines 1267-1291) runs, in a MODE job:
+PLACE-PROGRAM (USER-ENVIRONMENT)UE-PSERVER-C:PROG, then LOOK-AT ALT-MEMORY with <n>/<value> lines and ".", then
+DUMP <file> 0 0. It does the same for UE-FUNC-C, UE-LOGIN-C and UE-RUN-C. ndmonlib has no rows for these.
+
+Measured, typed (nd-lang docs/measurements/ue-installer-commands-lane2-2026-12-21.md section 2):
+- PLACE-PROGRAM: one empty line;
+- LOOK-AT ALT-MEMORY: READY:;
+- 1/: "1/ 000000 ", then " 000000 " on the next line;
+- ".": -END;
+- DUMP "f" 0 0: made a :PROG of 1668 bytes.
+What LOOK-AT expects after "<n>/" is not fully read: the second line came before any value was typed.
+
+Needed:
+- a model of the placed program image of the terminal: where PLACE-PROGRAM puts it, what LOOK-AT ALT-MEMORY
+  reads and changes, and what DUMP writes;
+- the carves: PLACE-PROGRAM 070124B, LOOK-AT 112134B and DUMP 070646B in S3CP;
+- a lane-2 run of the installer's own lines with the raw terminal bytes, and the :PROG before and after,
+  compared byte by byte.
+
+## M179 - LIST-RTOPEN-FILES and RTCLOSE-FILE have no rows: ndmonlib keeps no RT file table (open, 2026-12-21)
+
+The UE installer's RTCLOSE_DB (UE-INSTAL-EN-C02:COM line 1497 on) lists the files RT programs hold open with
+LIST-RTOPEN-FILES <file>, then closes each with RTCLOSE-FILE <n>. Measured through 70B and typed (nd-lang
+ue-installer-commands-lane2-2026-12-21.md sections 1, 2 and 4.5):
+- with one RT file open: CR LF, "FILE NUMBER 000100 : (PACK-ONE:SYSTEM)PMA-ERS-BUFFER:DATA;1", CR LF, CR LF;
+- with none: CR LF CR LF only. To a file: the same bytes;
+- RTCLOSE-FILE 100: nothing printed.
+PMA-ERS-BUFFER is PROMAN's event-log file (S3IPRMA).
+
+The carve: LIRTO (006-S3FS 124002B) walks SINTRAN's RT file table in resident memory (M2MEX). RTCLOSE-FILE is
+126104B. ndmonlib has no such table: the files an RT program opens go into that program's own session table.
+
+Not built: printing CR LF CR LF from no table would be an answer made up, not SINTRAN's list. Needed: a
+decision on where the RT file table lives (which opens go into it, how sintranx's RT programs fill it), then
+the carve of LIRTO and RTCLOSE-FILE and a test that fails first.
+
 ## M178 - FILE-STATISTICS has no row (open, 2026-12-21)
 
 The UE installer's COPY_NEW_FILE gives FILE-STATISTICS <source>,<file> through 70B. ndmonlib has no row, so it
