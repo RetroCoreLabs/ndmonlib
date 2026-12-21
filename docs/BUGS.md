@@ -96,8 +96,15 @@ The first open of a file with no type now makes it indexed (5.12 case 2: (INDEXE
 then SET-TEMPORARY-FILE gave FILE TYPE ALREADY DEFINED).
 
 Still stopped by name (not measured or not decoded):
-- a file on another directory than the main one: FILST masks the access word after a routine about the directory
-  (156371B-156403B, not decoded); the mask keeps READ and COMMON of each tier. This is the UE installer's own case
+- a file on another directory than the main one. The mask at FILST 156371B-156403B is decoded (2026-12-21): for a
+  local file it calls GNFLA (050323B), which reads field 13B of the device's NAME-table entry; when bit 3 is set
+  the access word is ANDed with 022451B (READ and COMMON of each tier), as GFIAC does for an open (NDInsight
+  file-system-s3fs/routines/057771-GFIAC/README.md, rule 6). On lane 2 that field was 002001B for DISC-75MB-1 and
+  020401B for FLOPPY-DISC-1, so bit 3 was clear on both and no mask applies there; what sets bit 3 is not known.
+  What is still missing for a file on the entered floppy is the file's facts on the disc: its FILE number, its
+  pages and its version. The core lane is adding the read-only side-file keys ndfs.file_number,
+  ndfs.disc_pages_in_file, ndfs.next_version, ndfs.prev_version and ndfs.object_slot in sintranx (a single
+  version has next = prev = its own slot, nd-lang ue-installer-commands-lane2-2026-12-21.md section 5.16). This is the UE installer's own case
   (its source is on the entered floppy) and the same open question as the user entries of a second directory
   (Ronny's a/b/c), so COPY_NEW_FILE still stops, now with this reason;
 - a terminal or peripheral file (DEVICE NUMBER line, FILST 156571B);
