@@ -538,11 +538,17 @@ static int set_user(MonSession *s, const char *user, bool enter)
             mon_slicer_log_in(rt); /* into RTSLI's list, escape wanted, started (mon_slicer.h) */
         }
     }
-    /* TIME-USED counts from the log-in: the CPU of each machine and the time logged on */
-    memset(s->cpu_instructions, 0, sizeof s->cpu_instructions);
-    memset(s->cpu_used, 0, sizeof s->cpu_used);
-    clock_gettime(CLOCK_MONOTONIC, &s->clock_start);
-    s->clock_started = true;
+    /* TIME-USED counts from the log-in: the CPU of each machine and the time logged on. A switch of
+     * user (MON 241B NewUser, mon_session_switch_user) keeps both running: nd-lang probe MUE6 on lane 2
+     * (XCOM's ^ENTER, MON 242B then 241B) gave CPU 3 and logged on 16 before the switch, 3 and 17 after
+     * (docs/measurements/ue-installer-commands-lane2-2026-12-21.md section 5.10). */
+    if (enter || !s->clock_started)
+    {
+        memset(s->cpu_instructions, 0, sizeof s->cpu_instructions);
+        memset(s->cpu_used, 0, sizeof s->cpu_used);
+        clock_gettime(CLOCK_MONOTONIC, &s->clock_start);
+        s->clock_started = true;
+    }
     return MON_PASSWORD_OK;
 }
 

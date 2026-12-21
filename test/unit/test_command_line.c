@@ -742,6 +742,21 @@ static void terminal(void)
     check(mon_session_set_user(mon_session(), "LANE2") == MON_PASSWORD_OK &&
           mon_session()->cpu_instructions[MON_CPU_ND500] == 0u && !mon_session()->cpu_used[MON_CPU_ND500],
           "a log-in starts the CPU time again");
+    /* MON 241B NewUser switches the user and keeps both counts running from the log-in: nd-lang probe MUE6 on
+     * lane 2 (XCOM's ^ENTER: MON 242B, then 241B to SYSTEM), TIME-USED CPU 3 and logged on 16 before, 3 and 17
+     * after, 8 and 21 after another loop (docs/measurements/ue-installer-commands-lane2-2026-12-21.md 5.10). */
+    {
+        mon_cpu_executed(MON_CPU_ND100, 3019u);
+        const uint64_t ran = mon_session()->cpu_instructions[MON_CPU_ND100];
+        const struct timespec began = mon_session()->clock_start;
+        check(ran != 0u && mon_session_switch_user(mon_session(), "SYSTEM") == MON_PASSWORD_OK &&
+                  mon_session()->cpu_instructions[MON_CPU_ND100] == ran &&
+                  mon_session()->cpu_used[MON_CPU_ND100] &&
+                  mon_session()->clock_start.tv_sec == began.tv_sec &&
+                  mon_session()->clock_start.tv_nsec == began.tv_nsec,
+              "MUE6: 241B's switch of user keeps the CPU time and the time logged on");
+        check(mon_session_set_user(mon_session(), "LANE2") == MON_PASSWORD_OK, "LANE2 again");
+    }
     mon_cpu_rate_set(MON_CPU_ND100, 0u);
     mon_cpu_rate_set(MON_CPU_ND500, 0u);
 }
