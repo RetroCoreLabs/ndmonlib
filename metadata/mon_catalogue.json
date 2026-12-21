@@ -14641,6 +14641,10 @@
       {
        "what": "Bytes 0 in the name (the names DS-BSSEG-D04 gives), as SYSTEM: 22 bytes 0 then the apostrophe (type 023400B, T 3), a quote, 18 bytes 0, a quote, the apostrophe (T 2), and 20 bytes 0 then the apostrophe (T 2 and T 3) each gave P+1 with 021B (ILLEGAL CHARACTER IN PARAMETER) in A. A 0 byte after other characters was not measured (ndmonlib BUGS M156)",
        "evidence": "nd-lang tools/image/nd100-probes/MDSB.MAC, run with tools/image/lane2-nd100.sh (SINTRAN III VSX/500 L on nd100x, 2026-12-17); nd-lang docs/measurements/220b-dsbsseg-lane2-2026-12-17.md"
+      },
+      {
+       "what": "A file not there of a user with no pages, as SYSTEM: SSY-SERVER-A05 after CREATE-USER ND-OPERATIONS (0 pages used out of 0) gave 220B with X (ND-OPERATIONS)SSY-SYSF-A05:DATA, A DATA, D 6, T 2: 073B (NO SPACE IN DEFAULT DIRECTORIES) at P+1, D T X as loaded, and printed SPRINT server error:  73  (octal). Carved: the lookup (GFILI, SEPOB) asks GDEFD (055263B, 006-S3FS), which gives SAA 73 at 055372B when no entered directory holds the user with pages.",
+       "evidence": "nd-lang tools/image/lane2-commands/R232.cmds run with ND100X_GUEST_MON_TRACE (nd100x guest MON trace), SINTRAN III VSX/500 L on nd100x (lane 2, fpp 48), 2026-12-21; nd-lang docs/measurements/test-system-layout-2026-12-13.md round 40"
       }
      ],
      "note": null
@@ -14723,11 +14727,16 @@
      "date": "2026-12-17",
      "what": null,
      "by": null
+    },
+    {
+     "date": "2026-12-21",
+     "what": null,
+     "by": null
     }
    ],
    "variant_summary": null,
    "validated_problems": [],
-   "complexity": 10
+   "complexity": 11
   },
   {
    "octal": "221B",
@@ -15255,8 +15264,8 @@
        "evidence": "nd-lang tools/image/nd100-probes/MBC1.MAC with tools/image/lane2-commands/MBC1.cmds, SINTRAN III VSX/500 L on nd100x (lane 2), nd-lang docs/measurements/monb12-2026-12-14.md section 1"
       },
       {
-       "what": "As SYSTEM, a file not there of a user with no pages: after CREATE-USER ND-OPERATIONS (USER-STATISTICS: 0 PAGES USED OUT OF 0 PAGES), SSY-SERVER-A05 run by SYSTEM printed SPRINT server error:  73  (octal) as its first line (NO SPACE IN DEFAULT DIRECTORIES), and RENAME-FILE (ND-OPERATIONS)SSY-SYSF-A04:DATA,X:DATA at the @ prompt printed NO SPACE IN DEFAULT DIRECTORIES. Before CREATE-USER the same RENAME-FILE printed NO SUCH USER NAME IN MAIN DIRECTORY. Where SINTRAN raises 073B for a user with no pages is not carved.",
-       "evidence": "nd-lang tools/image/lane2-commands/R232.cmds, SINTRAN III VSX/500 L on nd100x (lane 2, fpp 48), nd-lang docs/measurements/test-system-layout-2026-12-13.md round 40"
+       "what": "As SYSTEM, a file not there of a user with no pages: after CREATE-USER ND-OPERATIONS (USER-STATISTICS: 0 PAGES USED OUT OF 0 PAGES), X (ND-OPERATIONS)SSY-SYSF-A04:DATA, A ZZA:DATA, D 22B T 33B: 073B (NO SPACE IN DEFAULT DIRECTORIES) at P+1, D T X as loaded; (UTILITY)NOSUCH:DATA in the same run 056B. RENAME-FILE (ND-OPERATIONS)SSY-SYSF-A04:DATA,X:DATA at the @ prompt printed NO SPACE IN DEFAULT DIRECTORIES; before CREATE-USER it printed NO SUCH USER NAME IN MAIN DIRECTORY. SSY-SERVER-A05 itself does not reach 232B in this state on lane 2: its 220B DirectOpen of (ND-OPERATIONS)SSY-SYSF-A05:DATA gives 073B first (see 220B). Carved: GDEFD (055263B, 006-S3FS), asked through GFILI and SEPOB, gives SAA 73 at 055372B.",
+       "evidence": "nd-lang tools/image/nd100-probes/MB73.MAC with tools/image/lane2-commands/MB73.cmds, and tools/image/lane2-commands/R232.cmds (run with ND100X_GUEST_MON_TRACE), SINTRAN III VSX/500 L on nd100x (lane 2, fpp 48), nd-lang docs/measurements/test-system-layout-2026-12-13.md round 40"
       }
      ],
      "note": null
