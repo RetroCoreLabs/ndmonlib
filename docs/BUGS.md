@@ -8,6 +8,34 @@ VSX/500 L on the nd100x emulator with its ND-5000 (both emulators, no real ND ha
 written up in nd-lang `docs/measurements/moncalls-lane2-2026-11-30.md` and
 `docs/measurements/moncalls-lane2-break-2026-11-30.md`.
 
+## M176 - SET-DEFAULT-FILE-ACCESS has no row: where SINTRAN keeps the word is not known (open, 2026-12-21)
+
+The UE installer gives SET-DEFAULT-FILE-ACCESS,N,RWAD,, (as USER-ENVIRONMENT) and SET-DEFAULT-FILE-ACCESS,,RWACD,,
+(as SCRATCH) in a MODE job; ndmonlib has no row, so both stop as an unknown command.
+
+Measured on lane 2 as SYSTEM (nd-lang tools/image/lane2-commands/SDF.cmds and probe SDFA, round 42 of
+docs/measurements/test-system-layout-2026-12-13.md), with USER-STATISTICS SYSTEM after each:
+- the three fields are public, friend and own. An empty field leaves that one as it was. N is none. Letters
+  are R W A C D in any combination. ,N,RWAD,, gave PUBLIC NONE and FRIEND READ, WRITE, APPEND, DIRECTORY;
+- a fourth field (UTILITY) did not change UTILITY, and the own field went to SYSTEM;
+- X,,, and ,,,NOSUCHU printed CR LF, ILLEGAL CHARACTER IN PARAMETER, CR LF;
+- typed, it printed nothing; through 70B (,R,RW,,) it printed nothing too, back at P+1 with A D T X as they
+  were loaded;
+- with no parameters it asks PUBLIC ACCESS (R,W,A,C,D IN COMBINATIONS OR N):.
+
+The carve (NDInsight 006-S3FS): SDFIA 157247B parses the three fields with CLPAR. It calls RUSER and WUSER (the
+user entry) only on the SET-INITIAL-FILE-ACCESS path (SIFIA 157245B, which takes a user name). For
+SET-DEFAULT-FILE-ACCESS it reads the old word through pointer 65 and writes the new one through pointer 24 and
+PUT1L (T=44). Which word that is (this log-in only, or the user entry later) is NOT VALIDATED.
+USER-STATISTICS in the same log-in showed the new value.
+
+Not built: if the word were written into USERS.JSON's ndfs.default_file_access and SINTRAN keeps it for the
+log-in only, every later log-in would get the wrong default.
+
+Needed: the word behind SDFIA's pointers 24 and 65 and the PUT1L target, from the resident carve. Or a lane-2
+run that logs out and back in after SET-DEFAULT-FILE-ACCESS, then reads USER-STATISTICS and a new file's
+access. Then a test that fails first.
+
 ## M175 - USER-STATISTICS through 70B: the cases not measured (open, 2026-12-21)
 
 Built from lane 2 (nd-lang tools/image/lane2-commands/UST1.cmds): one block per user from the user entry in
