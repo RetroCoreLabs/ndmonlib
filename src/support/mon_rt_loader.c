@@ -317,6 +317,35 @@ static unsigned segment_upper(const MonRtSegment* s) {
     return s->image.high | 01777u;
 }
 
+/* Pages a segment takes in the segment file: its words from 0 to its upper address, 1K words a page (lane 2: 0 to
+ * 3777B 2 pages, 0 to 5777B 3 pages; lane B qsegfil). */
+static unsigned segment_pages(const MonRtSegment* s) {
+    return (segment_upper(s) >> 10) + 1u;
+}
+
+/* First-fit from page 0 over the pages the segments hold (mon_rt.h). The bitmap SINTRAN keeps for this is not
+ * kept: it is the same set of pages, made again here from the segments; where SINTRAN stores it on the pack was
+ * not found (lane B qsegfil). The segment file's own size (10000 pages on the L pack) is not a limit here, as
+ * sintranx's file is its own. */
+unsigned mon_rt_segfile_first_fit(unsigned pages) {
+    const MonRtTable* t = &mon_system()->rt;
+    unsigned at = 0u;
+    bool moved = true;
+    while (moved) {
+        moved = false;
+        for (size_t i = 0; i < t->segment_count; i++) {
+            const MonRtSegment* s = &t->segments[i];
+            if (!s->mass_set) continue;
+            const unsigned end = s->mass + segment_pages(s);
+            if (s->mass < at + pages && at < end) {
+                at = end;
+                moved = true;
+            }
+        }
+    }
+    return at;
+}
+
 /* A loader segment nothing was loaded on (by LOAD, READ-BINARY or READ-PROGFILE). */
 static bool empty_segment(unsigned n) {
     const MonRtSegment* s = mon_rt_segment(n);
@@ -513,7 +542,8 @@ static MonRtLoaderNext release_segment(const char* params, char* why, size_t why
 }
 
 /* Closes the open load operation as END-LOAD does: each segment with words gets its first page in the segment file in
- * load order (MonRtSegment.mass; sintranx's own count, Ronny 2026-12-18), and the load's segments and links are let go.
+ * load order, first-fit from page 0 (mon_rt_segfile_first_fit; MonRtSegment.mass, sintranx's own count, Ronny
+ * 2026-12-18), and the load's segments and links are let go. mass_next keeps the end of the highest page given.
  * The page table is left as it is (END-LOAD itself sets it back to 1). */
 static void finish_load(MonRtLoader *l)
 {
@@ -523,9 +553,9 @@ static void finish_load(MonRtLoader *l)
         if (!s || !s->image.loaded || s->mass_set)
             continue;
         MonRtTable *t = &mon_system()->rt;
-        s->mass = t->mass_next;
+        s->mass = mon_rt_segfile_first_fit(segment_pages(s));
         s->mass_set = 1;
-        t->mass_next += (segment_upper(s) >> 10) + 1u;
+        if (s->mass + segment_pages(s) > t->mass_next) t->mass_next = s->mass + segment_pages(s);
     }
     l->load_open = false;
     l->load_count = 0;

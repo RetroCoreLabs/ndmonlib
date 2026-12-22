@@ -220,6 +220,10 @@ int mon_rt_segment_add_brf(unsigned number, const char* file, char* why, size_t 
 
 /* RELEASE-SEGMENT: 0 when freed, -1 when no loader segment has that number (SEGMENT NOT USED). */
 int mon_rt_segment_release(unsigned number);
+/* The first page of the lowest run of `pages` free pages in the segment file, first-fit from page 0 as RT-LOADER
+ * gives them (lane 2, lane B 2026-12-22, DUMP-SEGFILE-BITMAP). A page is in use while a segment with mass_set
+ * covers it; a segment let go (CLEAR-SEGMENT) frees its pages. sintranx's own count from 0 (mon_rt_loader.c). */
+unsigned mon_rt_segfile_first_fit(unsigned pages);
 
 /* Forgets every RT description and loader segment (a new start). The next use of the table reads
  * what the root keeps (MON_RT_STORE_FILE) again, as SINTRAN III finds the loader's work on its pack

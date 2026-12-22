@@ -1410,6 +1410,30 @@ done:
     if (system(path) != 0) printf("could not remove %s\n", root);
 }
 
+/* The segment file's pages are given first-fit from page 0 (lane 2, lane B 2026-12-22, WSL ~/laneB-keep/qsegfil,
+ * RT-LOADER DUMP-SEGFILE-BITMAP before and after): a 2-page segment got 17763B, a 3-page one 17765B after it; after
+ * CLEAR-SEGMENT of the 2-page one its pages were free again, and a 1-page segment then went into the lowest free
+ * run long enough for it (the one free page at 77B), not into the freed 17763B. Here on sintranx's own count from 0
+ * (Ronny, 2026-12-18, question 11). */
+static void segfile_first_fit(void) {
+    MonRtTable* t = &mon_system()->rt;
+    mon_rt_forget();
+    t->segment_count = 3;
+    memset(t->segments, 0, 3u * sizeof t->segments[0]);
+    t->segments[0].number = 0135u; t->segments[0].mass = 0u;  t->segments[0].mass_set = 1;
+    t->segments[0].image.loaded = 1; t->segments[0].image.high = 03777u;        /* pages 0-1 */
+    t->segments[1].number = 0136u; t->segments[1].mass = 3u;  t->segments[1].mass_set = 1;
+    t->segments[1].image.loaded = 1; t->segments[1].image.high = 05777u;        /* pages 3-5 */
+    t->segments[2].number = 0137u; t->segments[2].mass = 0u;  t->segments[2].mass_set = 0;  /* no page yet */
+    check(mon_rt_segfile_first_fit(1u) == 2u, "segment file first-fit: 1 page goes into the hole at page 2");
+    check(mon_rt_segfile_first_fit(2u) == 6u, "segment file first-fit: 2 pages do not fit the hole, go after page 5");
+    t->segments[0].mass_set = 0;                                                /* as CLEAR-SEGMENT lets it go */
+    check(mon_rt_segfile_first_fit(3u) == 0u, "segment file first-fit: the freed pages 0-2 take 3 pages");
+    check(mon_rt_segfile_first_fit(4u) == 6u, "segment file first-fit: 4 pages go after the last used page");
+    t->segment_count = 0;
+    mon_rt_forget();
+}
+
 int main(void) {
     /* An empty root of the tests' own: the loader writes its work to the root after each line
      * (kept_between_starts), and a root that does not exist stops the line by name. */
@@ -1440,6 +1464,7 @@ int main(void) {
     unfix();
     page_table_two();
     kept_between_starts();
+    segfile_first_fit();
     mon_file_table_set_console(NULL);
     snprintf(rm, sizeof rm, "rm -rf '%s'", root);
     if (system(rm) != 0) printf("could not remove %s\n", root);
