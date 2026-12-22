@@ -74,6 +74,12 @@ Not built: printing CR LF CR LF from no table would be an answer made up, not SI
 decision on where the RT file table lives (which opens go into it, how sintranx's RT programs fill it), then
 the carve of LIRTO and RTCLOSE-FILE and a test that fails first.
 
+2026-12-22: the UE installer now stops here, through 317B ExecuteCommand (`LIST-RTOPEN-FILES
+(SYSTEM)TEMP-FILE-36D:TEMP`, call #81 of the application lane's run, at "Type RETURN when the UE system can be
+stopped"). Through 317B the command was not measured on lane 2. Also read: sintranx gives each RT program a
+session record of its own and does not put it on ndmonlib's session list, so ndmonlib cannot walk the RT
+programs' files today. The decision is question 31 of nd-lang docs/measurements/test-system-layout-2026-12-13.md.
+
 ## M178 - FILE-STATISTICS has no row (fixed 2026-12-21)
 
 The UE installer's COPY_NEW_FILE gives FILE-STATISTICS <source>,<file> through 70B. ndmonlib had no row, so it
