@@ -1693,6 +1693,34 @@ an address, so its functions were other words. Built: function 0 or above 17B gi
 (the DIMIR functions) stop by name, so ER-S3WD-MANA-D01 (17B) now stops by name instead of getting a wrong answer.
 Still open: what the DIMIR functions do (ER-S3WD-MANA-D01's 17B reported SEC 117000B to the ERS watchdog).
 
+**2026-12-22, function 17B built for 2 words (ndmonlib 1495fd0).** The nd100x debugger on lane 2, ER-S3WD-MANA-D01's
+call (A 66B, T 117000B, amount word 2): stops at D9FLE 132720B, FIN 132723B, OUT2 132724B (MIN ZPREG) and OUT1
+132726B, with A 0 at OUT2 and OUT1. Built: the amount word set to 0, A 0, the skip return (the YAML return form is now
+skip_on_ok). Another word count still stops by name: D9FLE refuses a count above SYUWL (UKPAR), and SYUWL is not
+known here.
+
+**What 17B hands on, and what prints the warning (carved 2026-12-22; open, nothing more built).**
+- Read in RP-P2-MSYSU.NPL (an older revision than L; L's DFLEA is at 132767B, SYMBOL-2-LIST): D9FLE is
+  `CALL DFLEA; GO OUT1; GO FIN`. DFLEA reads D3 (the amount word) words of the user's parameter array one at a time
+  (R1USR) into PARAM in the MSYSU work area, then `CALL 9FLEA` with the two words that follow it, PARAD (the address of
+  PARAM) and NWORD (the count). Its return skips, so FIN gives A 0.
+- 9FLEA's own code is not in the NPL tree (NDInsight SINTRAN/NPL-SOURCE/NPL). SYMBOL-1-LIST puts 9FLEA at 012315B
+  in L07 next to 9FLEX 012074B, 9FLEB 012243B and 9FLER 012325B. MP-P2-DIMIR.NPL (DMEMS) calls
+  `9FLEX(ERMSA,3)` with the comment "SEND ERROR MESSAGE THROUGH 9FLEA", so 9FLEA is where error messages to ERS go.
+  NOT VALIDATED: whether 9FLEA is a routine or an RT program's description. The 044-S3IDPIT carve shows zero words
+  at 012315B, which fits a description better than code. A debugger stop at 133024B, the call site L pointed at,
+  caught other code (B 4004B), so the call itself was not caught.
+- The texts are not in SINTRAN's own segments. They are in the ERS watchdog's data, segment 116 S3SERWD ("Save of
+  ERS Watchdog data") of the L-VSX-500 carve, from word 154047B on: "$WARNING * 1170B:", "ERS3WD",
+  "ERS/SINTRAN III Watchdog", "SEC number has been reported for which no SSI is defined", "SEC.....", and the next
+  messages ("SEC number has been reported which is not defined", "Protocol error when reading internal device").
+  The watchdog's code is segment 114 S3SERWC / 115 S3IERWC ("ERS Watchdog program"). The routine that formats and
+  prints the warning is not carved.
+- Where it goes: on lane 2 the warning came on the console, and the program also ran on the console (terminal 1),
+  so the run cannot say whether ERS prints on the console or on the caller's terminal.
+- Printing it would need an ERS watchdog in ndmonlib: a new service that keeps the SSI table and the message texts.
+  Put to Ronny as Question 39 on nd-lang's plan page (docs/measurements/test-system-layout-2026-12-13.md); not built.
+
 205B (DEBUG, 025-S3IRPIT 105075B): function 0 and functions above 17B are built (below).
 Measured 2026-12-13 on lane 2 with DAP breakpoints in the worker while DEBUGGER:PROG ran (NDInsight
 tools/sintran-segment-carver/versions/L-VSX-500/re/mon-analysis/205B-Debug/README.md, "Measured on
