@@ -761,3 +761,8 @@ changes:
     old: 23B and 170B stop by name
     new: '23B, 25B and 170B answered from the ND-500 machine setting (model, microprogram number); list entries 1 to 3 read as areas (Area1, Area2, Area3).'
     why: 'Ronny 2026-12-18 (M167/M168): high level, version only. Probe MRVK, nd-lang docs/measurements/xmsg-200b-plan-2026-12-18.md section 16.'
+  - date: '2026-12-22'
+    field: calling
+    old: 160B, 56B, 10B, 1B and 12B stop by name
+    new: 'From an ND-100 program: 130B keeps the domain name, 160B and 56B answer P+2 A 0 (56B keeps the start address), 10B places the domain through the host (mon_nd500_domain.h) and writes its 53 registers, 1B writes a register, 12B RUNN runs the domain through the host and waits until it stops (stop reason 0 0).'
+    why: 'ND NC-A06 through ND-500-MON-J on lane 2 (lane B 2026-12-22, the debugger at the MON 60); nd-lang plan page question 42. Open parts in ndmonlib BUGS M186.'

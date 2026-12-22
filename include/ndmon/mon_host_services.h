@@ -27,6 +27,7 @@ struct MonSession;
 struct MonSessionHooks;  /* mon_session.h */
 struct MonFaClientHost;  /* src/cosmos/mon_fa_client.h (library mon_fa_client) */
 struct MonDirectoryHost; /* the directory and file entry, docs/plan-host-services.md section 3 */
+struct MonNd500DomainHost; /* mon_nd500_domain.h: 60B places and runs an ND-500 domain through it */
 
 typedef struct MonHostServices {
     const struct MonSessionHooks*  session;     /* NULL: the process-wide functions (mon.h) */
@@ -35,6 +36,7 @@ typedef struct MonHostServices {
     void*                          slicer_ctx;
     const struct MonFaClientHost*  fa_client;   /* NULL: no remote file access; read by mon_fa_client */
     const struct MonDirectoryHost* directories; /* NULL: the built-in lookup (shell mode) */
+    const struct MonNd500DomainHost* nd500_domain; /* NULL: 60B 10B and 12B from an ND-100 program stop by name */
 } MonHostServices;
 
 /* Sets the table (copied; the entries it points at must outlive it) and hands rt and slicer to

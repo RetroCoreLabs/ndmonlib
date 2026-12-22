@@ -8,6 +8,23 @@ VSX/500 L on the nd100x emulator with its ND-5000 (both emulators, no real ND ha
 written up in nd-lang `docs/measurements/moncalls-lane2-2026-11-30.md` and
 `docs/measurements/moncalls-lane2-break-2026-11-30.md`.
 
+## M186 - 60B from ND-500-MON-J (`ND NC-A06`): what the place calls and RUNN give that is not used or not written (open, 2026-12-22)
+
+Measured on lane 2 (lane B, the debugger at the MON 60 146256B, WSL `~/laneB-keep/q42/laneB-q42-calls.txt`): after
+15B, 130B and 55B, ND-500-MON-J calls 160B twice, 56B, 10B, 1B (register 47B := 0), 142B and 12B RUNN; each comes
+back at P+2 with A 0. Built (`mon_60B_N500M.c`, host calls `mon_nd500_domain.h`): 130B keeps the name, 56B keeps
+the start address from its first area, 10B asks the host to place the domain and writes its 53 registers, 1B
+writes one, 12B starts it through the host and waits until it stops, then writes the stop reason 0 0. Open:
+
+- **160B's words are not used.** Its areas (053432B: 000101 000000 040000 000002 166276 ...; 001254B: 004000 ...)
+  describe the segments to place; the host places the domain from its name instead, the one placing sintranx
+  already has. What the words mean was not read.
+- **RUNN's second area is not written.** On lane 2 RUNN wrote 40 words at 000306B: `SCRATCH-0001:NRF' ` and
+  then binary words. What they are was not read.
+- **Only an end by the program itself was measured** (NC-A06's EXIT: stop reason 0 0). Any other end stops by name.
+- **The count in 10B's list (77B)** was not seen to cut the 53-register block; NOT VALIDATED.
+- **10B after RUNN** was not called by NC-A06, so the registers at the stop are kept but not measured.
+
 ## M185 - 257B OpenFileInfo from an ND-100 program: a type, the own user or a shortened part in the name, and SYSTEM's files (built, 2026-12-22)
 
 Round 51 (sintranx): XIN0001U-A00 (user UTILITY) stopped at 257B on UE-ERMSG--C:ERR with A the type ERR, and

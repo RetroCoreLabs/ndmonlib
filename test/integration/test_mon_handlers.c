@@ -35,6 +35,8 @@
 #include "mon_terminal_input.h"
 #include "mon_host_files.h"
 #include "mon_host_services.h"
+#include "mon_nd500_domain.h"
+#include "mon_nd500_state.h"
 #include "ndmon/mon_command_line.h"
 #include "mon_timeq.h"
 #include <ftw.h>
@@ -2770,7 +2772,7 @@ static void test_nd100_60B(void) {
     check(nd100_n500m(&ctx, &c, 0, 5) == MON_SUCCESS && c.skip == 0 && c.a == 02007 && c.d == 02007 &&
               out_len == 0,
           "60B 0B register 5 after 15B and 16B: P+1, A D 002007B (MRVB run 1)");
-    check(nd100_n500m(&ctx, &c, 1, 0) == MON_ERROR && ctx.halt_requested, "60B function 1: not measured, stops by name");
+    check(nd100_n500m(&ctx, &c, 2, 0) == MON_ERROR && ctx.halt_requested, "60B function 2: not measured, stops by name");
     /* ND-500-MON-J's calls for ND TEST-REAL, ND BM-FILERE-B02 and ND NC-A06 on lane 2 (lane B 2026-12-22, debugger at
      * its MON 60 146256B, WSL ~/laneB-keep/nd60dbg3): 130B PLADOM gave P+1 with A 002113B, 142B DEFINF and 55B SPLAC
      * the skip return with A 0; D T X came back as loaded every time, and no parameter area was written. */
@@ -2801,6 +2803,126 @@ static void test_nd100_60B(void) {
     mon_nd500_forget();
     check(nd100_n500m(&ctx, &c, 016, 0) == MON_ERROR && ctx.halt_requested,
           "60B 16B as the first ND-500 use: not measured, stops by name");
+    mon_nd500_forget();
+}
+
+/* ND NC-A06 through ND-500-MON-J on lane 2 (lane B 2026-12-22, the debugger at the MON 60 146256B, WSL
+ * ~/laneB-keep/q42/laneB-q42-calls.txt): 130B, 160B twice, 56B, 10B, 1B, 12B RUNN, with a pretend host in place of
+ * sintranx's domain placing (mon_nd500_domain.h). */
+static struct {
+    char     name[32];
+    uint32_t start;
+    uint32_t run_regs[MON_ND500_REGS];
+    int      places, runs, polls;
+} d60;
+
+static int d60_place(void* ctx, MonSession* s, const char* name, uint32_t start, uint32_t regs[MON_ND500_REGS],
+                     char* why, size_t whyn) {
+    (void)ctx; (void)s; (void)why; (void)whyn;
+    snprintf(d60.name, sizeof d60.name, "%s", name);
+    d60.start = start;
+    d60.places++;
+    memset(regs, 0, MON_ND500_REGS * sizeof regs[0]);
+    regs[0] = 0x08000004u;    /* P and PS as lane 2's 10B gave them for NC-A06 */
+    regs[18] = 0x4C48000Au;
+    return 0;
+}
+
+static int d60_run(void* ctx, MonSession* s, const uint32_t regs[MON_ND500_REGS], char* why, size_t whyn) {
+    (void)ctx; (void)s; (void)why; (void)whyn;
+    memcpy(d60.run_regs, regs, sizeof d60.run_regs);
+    d60.runs++;
+    return 0;
+}
+
+static MonWaitResult d60_wait(void* context, uint64_t ticket, int64_t timeout_ms) {
+    (void)context; (void)ticket; (void)timeout_ms;
+    return MON_WAIT_WOKEN;
+}
+
+static MonNd500DomainState d60_poll(void* ctx, MonSession* s, uint32_t regs[MON_ND500_REGS], MonNd500DomainEnd* how,
+                                    MonCallWait* wait, char* why, size_t whyn) {
+    (void)ctx; (void)s; (void)why; (void)whyn;
+    if (d60.polls++ == 0) {
+        const MonCallWait w = {d60_wait, NULL, 0u, "test domain", -1};
+        *wait = w;
+        return MON_ND500_DOMAIN_RUNNING;
+    }
+    regs[0] = 0x08001234u;
+    *how = MON_ND500_END_PROGRAM;
+    return MON_ND500_DOMAIN_STOPPED;
+}
+
+static const MonNd500DomainHost d60_host = {NULL, d60_place, d60_run, d60_poll};
+
+/* The list at 300B: 310B (the function) and the three entries given. Memory is left as the caller set it. */
+static MonResult n500_raw(MonContext* ctx, MonNd100* c, uint16_t func, uint16_t e1, uint16_t e2, uint16_t e3,
+                          uint16_t d) {
+    memset(c, 0, sizeof *c);
+    c->read_word = m50_read; c->write_word = m50_write; c->skip = -1;
+    m50_mem[0300] = 0310; m50_mem[0301] = e1; m50_mem[0302] = e2; m50_mem[0303] = e3;
+    m50_mem[0310] = func;
+    c->a = 0300; c->d = d; c->t = 052100; c->x = 4;
+    memset(ctx, 0, sizeof *ctx);
+    ctx->mon_number = 060;
+    return mon_nd100_dispatch(ctx, c);
+}
+
+static void test_nd100_60B_domain_nca06(void) {
+    MonContext ctx; MonNd100 c;
+    printf("== 60B N500M, ND NC-A06: place, registers, RUNN through the domain host ==\n");
+    mon_nd500_forget();
+    memset(&d60, 0, sizeof d60);
+    memset(m50_mem, 0, sizeof m50_mem);
+    /* no host: 10B and 12B stop by name */
+    check(n500_raw(&ctx, &c, 010, 01000, 0, 0, 077) == MON_ERROR && ctx.halt_requested,
+          "60B 10B with no domain host: stops by name");
+    MonHostServices hs;
+    memset(&hs, 0, sizeof hs);
+    hs.nd500_domain = &d60_host;
+    mon_host_services_set(&hs);
+    /* 130B: the name "NC-A06'" (lane 2: 047103 026501 030066 023455 ...) */
+    m50_mem[0400] = 047103; m50_mem[0401] = 026501; m50_mem[0402] = 030066; m50_mem[0403] = 023455;
+    check(n500_raw(&ctx, &c, 0130, 0400, 0, 0, 5) == MON_SUCCESS && c.skip == 0 && c.a == 02113 &&
+              strcmp(mon_nd500_cpu(0)->domain, "NC-A06") == 0,
+          "60B 130B: P+1, A 002113B; the name NC-A06 kept");
+    /* 160B twice: the skip return, A 0, D as loaded, its areas not written */
+    m50_mem[0500] = 0101; m50_mem[0501] = 0; m50_mem[0502] = 040000;
+    check(n500_raw(&ctx, &c, 0160, 0500, 0510, 0, 036) == MON_SUCCESS && c.skip == 1 && c.a == 0 && c.d == 036 &&
+              m50_mem[0500] == 0101 && m50_mem[0502] == 040000,
+          "60B 160B: P+2, A 0, nothing written");
+    /* 56B: its area holds the start address 004000 000004 */
+    m50_mem[0600] = 004000; m50_mem[0601] = 000004;
+    check(n500_raw(&ctx, &c, 056, 0600, 0, 077, 077) == MON_SUCCESS && c.skip == 1 && c.a == 0 &&
+              mon_nd500_cpu(0)->have_start && mon_nd500_cpu(0)->start == 0x08000004u,
+          "60B 56B: P+2, A 0, the start address kept");
+    /* 10B: the block at 052100-style buffer (here 01000): 53 registers, high word first */
+    for (unsigned i = 0; i < 0160u; i++) m50_mem[01000 + i] = 0125252;
+    check(n500_raw(&ctx, &c, 010, 01000, 0, 077, 077) == MON_SUCCESS && c.skip == 1 && c.a == 0 &&
+              d60.places == 1 && strcmp(d60.name, "NC-A06") == 0 && d60.start == 0x08000004u &&
+              m50_mem[01000] == 004000 && m50_mem[01001] == 000004 && m50_mem[01044] == 046110 &&
+              m50_mem[01045] == 000012 && m50_mem[01002] == 0 && m50_mem[01151] == 0 &&
+              m50_mem[01152] == 0125252,
+          "60B 10B: the placed domain's block, 53 registers of two words (P 004000 000004, PS 046110 000012)");
+    /* 1B: register 47B := 5 (lane 2's ND-500-MON-J writes 0) */
+    m50_mem[0700] = 0; m50_mem[0701] = 047; m50_mem[0710] = 0; m50_mem[0711] = 5;
+    check(n500_raw(&ctx, &c, 1, 0700, 0710, 0, 047) == MON_SUCCESS && c.skip == 1 && c.a == 0 &&
+              mon_nd500_cpu(0)->regs[047] == 5u,
+          "60B 1B: register 47B written");
+    /* 12B RUNN: started with the block, the call waits; made again after the wait, the skip return, A 0, the stop
+     * reason 0 0 */
+    m50_mem[0720] = 015331; m50_mem[0721] = 031;
+    check(n500_raw(&ctx, &c, 012, 0720, 0730, 0, 0) == MON_SUCCESS && ctx.wait_requested == 1 && d60.runs == 1 &&
+              d60.run_regs[0] == 0x08000004u && d60.run_regs[047] == 5u && m50_mem[0720] == 015331,
+          "60B 12B RUNN: the domain started with the block, the call waits");
+    memset(&c, 0, sizeof c);
+    c.read_word = m50_read; c.write_word = m50_write; c.skip = -1; c.a = 0300;
+    memset(&ctx, 0, sizeof ctx);
+    ctx.mon_number = 060; ctx.wait_retry = 1;
+    check(mon_nd100_dispatch(&ctx, &c) == MON_SUCCESS && !ctx.wait_requested && c.skip == 1 && c.a == 0 &&
+              m50_mem[0720] == 0 && m50_mem[0721] == 0 && d60.runs == 1 && mon_nd500_cpu(0)->regs[0] == 0x08001234u,
+          "60B 12B RUNN after the domain ended: P+2, A 0, stop reason 0 0");
+    mon_host_services_set(NULL);
     mon_nd500_forget();
 }
 
@@ -13405,6 +13527,7 @@ int main(void) {
     test_nd100_27B();
     test_nd100_323B();
     test_nd100_60B();
+    test_nd100_60B_domain_nca06();
     test_nd100_164B();
     test_nd100_205B();
     test_nd100_205B_slots();

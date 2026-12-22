@@ -65,6 +65,11 @@
     "score": 34
    },
    {
+    "octal": "60B",
+    "name": "N500M",
+    "score": 31
+   },
+   {
     "octal": "343B",
     "name": "Configuration",
     "score": 29
@@ -73,11 +78,6 @@
     "octal": "50B",
     "name": "OpenFile",
     "score": 24
-   },
-   {
-    "octal": "60B",
-    "name": "N500M",
-    "score": 20
    },
    {
     "octal": "122B",
@@ -5220,7 +5220,7 @@
    },
    "state": "in progress",
    "handler_file": "src/handlers/mon_60B_N500M.c",
-   "stop_sites": 8,
+   "stop_sites": 18,
    "forms": {
     "nd100": {
      "has_form": true,
@@ -5276,6 +5276,11 @@
    },
    "bugs": [
     {
+     "id": "M186",
+     "title": "60B from ND-500-MON-J (`ND NC-A06`): what the place calls and RUNN give that is not used or not written (open, 2026-12-22)",
+     "state": "open"
+    },
+    {
      "id": "M168",
      "title": "60B N500M function 170B from an ND-100 program (built for the measured machine, 2026-12-18)",
      "state": "not stated"
@@ -5297,7 +5302,8 @@
     }
    ],
    "tests": [
-    "test_nd100_60B"
+    "test_nd100_60B",
+    "test_nd100_60B_domain_nca06"
    ],
    "variants": null,
    "changes": [
@@ -5320,11 +5326,16 @@
      "date": "2026-12-18",
      "what": null,
      "by": null
+    },
+    {
+     "date": "2026-12-22",
+     "what": null,
+     "by": null
     }
    ],
    "variant_summary": null,
    "validated_problems": [],
-   "complexity": 20
+   "complexity": 31
   },
   {
    "octal": "61B",

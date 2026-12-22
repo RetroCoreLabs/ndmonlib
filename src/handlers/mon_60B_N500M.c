@@ -35,9 +35,14 @@
 #include "mon_config.h"
 #include "mon_calling_gen.h"
 #include "mon_nd500_state.h"
+#include "mon_host_services.h"
+#include "mon_nd500_domain.h"
+#include "mon_wait.h"
+#include "mon_session.h"
 #include "mon_terminal_state.h"
 
 #include <stdio.h>
+#include <string.h>
 
 MonResult mon_60B_N500M(MonContext* ctx) {
     /* The manual's compatibility box: called from the ND-100 to control the ND-500. */
@@ -47,6 +52,33 @@ MonResult mon_60B_N500M(MonContext* ctx) {
 
 static void put_text(const char* s) {
     for (; *s; s++) mon_terminal_put_byte(1u, (uint8_t)*s);
+}
+
+/* A double word of a parameter area, high 16 bits first (the 10B block's order). */
+static uint32_t get_double(MonArea* area) {
+    uint8_t w[4];
+    mon_area_get(area, w, 4u);
+    return ((uint32_t)w[0] << 24) | ((uint32_t)w[1] << 16) | ((uint32_t)w[2] << 8) | w[3];
+}
+
+static void put_double(MonArea* area, unsigned index, uint32_t v) {
+    MonArea at = *area;
+    at.addr += 2u * index;   /* ND-100: a word address */
+    const uint8_t w[4] = {(uint8_t)(v >> 24), (uint8_t)(v >> 16), (uint8_t)(v >> 8), (uint8_t)v};
+    mon_area_put(&at, w, 4u);
+}
+
+/* The domain host (mon_nd500_domain.h); a stop by name when there is none. */
+static const MonNd500DomainHost* domain_host(MonContext* ctx, const char* call) {
+    const MonNd500DomainHost* h = mon_host_services()->nd500_domain;
+    if (h == NULL || h->place == NULL || h->run == NULL || h->poll == NULL) {
+        static char why[120];
+        snprintf(why, sizeof why, "N500M (60B) function %s from an ND-100 program: this host runs no ND-500 domain "
+                 "for it", call);
+        mon_request_halt(ctx, why);
+        return NULL;
+    }
+    return h;
 }
 
 MonResult mon_work_60B_N500M(MonContext* ctx, MonArgs_60B* a) {
@@ -167,11 +199,127 @@ MonResult mon_work_60B_N500M(MonContext* ctx, MonArgs_60B* a) {
         /* sintranx defines no standard domain (127B DEFDOM stops by name), so no name is one. What 002113B
          * means, and the answer for a name that IS a standard domain, are NOT VALIDATED. */
         a->ValueA = 02113u; a->ValueD = a->Area1.c ? a->Area1.c->d : 0u; a->Skip = 0u;
+        /* The name is kept for the place (10B): lane 2's NC-A06 gave "NC-A06'" (047103 026501 030066 023455), the
+         * apostrophe ending it; the bytes after it are not part of the name. */
+        {
+            uint8_t name[sizeof cpu->domain];
+            mon_area_get(&a->Area1, name, sizeof name);
+            size_t n = 0;
+            while (n + 1u < sizeof name && name[n] != '\'' && name[n] != 0u) n++;
+            memcpy(cpu->domain, name, n);
+            cpu->domain[n] = '\0';
+            cpu->placed = false; cpu->have_start = false; cpu->running = false;
+        }
         break;
     case 0142u:   /* DEFINF: the skip return, A 0 (TEST-REAL, BM-FILERE-B02, NC-A06 after its RUNN too) */
     case 055u:    /* SPLAC, start place: the skip return, A 0 (BM-FILERE-B02, NC-A06) */
         a->ValueA = 0u; a->ValueD = a->Area1.c ? a->Area1.c->d : 0u; a->Skip = 1u;
         break;
+    /* ND NC-A06 on lane 2 (lane B 2026-12-22, the debugger at the MON 60 146256B, WSL
+     * ~/laneB-keep/q42/laneB-q42-calls.txt): every one of these came back at P+2 with A 0 and D T X as loaded. */
+    case 0160u:   /* place a segment: two calls; neither area changed */
+        /* The segment words 160B is given (at 053432B: 000101 000000 040000 000002 166276 ...) are not used: the
+         * domain is placed by the host from its name at the first 10B (the Q42 design, nd-lang plan page). What
+         * the words mean was not read (ndmonlib BUGS M184). */
+        a->ValueA = 0u; a->ValueD = a->Area1.c ? a->Area1.c->d : 0u; a->Skip = 1u;
+        break;
+    case 056u:    /* end the place: its first area holds the start address (004000 000004 for NC-A06) */
+        cpu->start = get_double(&a->Area1);
+        cpu->have_start = true;
+        a->ValueA = 0u; a->ValueD = a->Area1.c ? a->Area1.c->d : 0u; a->Skip = 1u;
+        break;
+    case 010u: {  /* read the register block into the first area: 53 registers, high word first */
+        const MonNd500DomainHost* h = domain_host(ctx, "10B");
+        if (h == NULL) return MON_ERROR;
+        if (!cpu->placed) {
+            if (cpu->domain[0] == '\0' || !cpu->have_start) {
+                mon_request_halt(ctx, "N500M (60B) function 10B before 130B and 56B named the domain and its start: "
+                                      "not measured");
+                return MON_ERROR;
+            }
+            char hw[160] = "";
+            if (h->place(h->ctx, mon_session(), cpu->domain, cpu->start, cpu->regs, hw, sizeof hw) != 0) {
+                snprintf(why, sizeof why, "N500M (60B) function 10B: the domain %s could not be placed: %.60s",
+                         cpu->domain, hw);
+                mon_request_halt(ctx, why);
+                return MON_ERROR;
+            }
+            if (cpu->regs[0] != cpu->start) {
+                snprintf(why, sizeof why, "N500M (60B) function 10B: the domain %s starts at %08lX, 56B gave %08lX",
+                         cpu->domain, (unsigned long)cpu->regs[0], (unsigned long)cpu->start);
+                mon_request_halt(ctx, why);
+                return MON_ERROR;
+            }
+            cpu->placed = true;
+        }
+        /* Lane 2 wrote P (004000 000004) and PS (046110 000012) there and left the zero words zero; lane B's earlier
+         * read (WSL ~/laneB-keep/q10b) gave the whole 53 registers. That the count in the list (77B) does not cut
+         * the block was NOT VALIDATED. */
+        for (unsigned i = 0; i < MON_ND500_REGS; i++) put_double(&a->Area1, i, cpu->regs[i]);
+        a->ValueA = 0u; a->ValueD = a->Area1.c ? a->Area1.c->d : 0u; a->Skip = 1u;
+        break;
+    }
+    case 1u: {    /* write a register: the register number, then the value, both double words */
+        const uint32_t n = get_double(&a->Area1);
+        if (n >= MON_ND500_REGS) {
+            snprintf(why, sizeof why, "N500M (60B) function 1B, register %lo: there are 65B registers",
+                     (unsigned long)n);
+            mon_request_halt(ctx, why);
+            return MON_ERROR;
+        }
+        /* NC-A06 wrote register 47B := 0; a value written comes back in the next 10B (lane B q39). What it does
+         * to the run is the host's: the block goes to it at 12B. */
+        cpu->regs[n] = get_double(&a->Area2);
+        a->ValueA = 0u; a->ValueD = a->Area1.c ? a->Area1.c->d : 0u; a->Skip = 1u;
+        break;
+    }
+    case 012u: {  /* RUNN: start the domain and wait until it stops */
+        const MonNd500DomainHost* h = domain_host(ctx, "12B");
+        if (h == NULL) return MON_ERROR;
+        char hw[160] = "";
+        if (!cpu->running) {
+            if (!cpu->placed) {
+                mon_request_halt(ctx, "N500M (60B) function 12B before the domain was placed (10B): not measured");
+                return MON_ERROR;
+            }
+            if (h->run(h->ctx, mon_session(), cpu->regs, hw, sizeof hw) != 0) {
+                snprintf(why, sizeof why, "N500M (60B) function 12B: the domain %s could not be started: %.60s",
+                         cpu->domain, hw);
+                mon_request_halt(ctx, why);
+                return MON_ERROR;
+            }
+            cpu->running = true;
+        }
+        uint32_t regs[MON_ND500_REGS];
+        memcpy(regs, cpu->regs, sizeof regs);
+        MonNd500DomainEnd how = MON_ND500_END_OTHER;
+        MonCallWait w;
+        memset(&w, 0, sizeof w);
+        const MonNd500DomainState st = h->poll(h->ctx, mon_session(), regs, &how, &w, hw, sizeof hw);
+        if (st == MON_ND500_DOMAIN_RUNNING) {
+            mon_request_wait(ctx, &w);   /* made again when the host wakes it */
+            return MON_SUCCESS;
+        }
+        cpu->running = false;
+        if (st != MON_ND500_DOMAIN_STOPPED) {
+            snprintf(why, sizeof why, "N500M (60B) function 12B: the domain %s: %.80s", cpu->domain, hw);
+            mon_request_halt(ctx, why);
+            return MON_ERROR;
+        }
+        memcpy(cpu->regs, regs, 37u * sizeof regs[0]);   /* 37 to 52 stay as the program wrote them */
+        if (how != MON_ND500_END_PROGRAM) {
+            snprintf(why, sizeof why, "N500M (60B) function 12B: the domain %s stopped other than by its own end: "
+                     "not measured", cpu->domain);
+            mon_request_halt(ctx, why);
+            return MON_ERROR;
+        }
+        /* Lane 2, NC-A06 ended by EXIT: the stop reason (first area) 0 0. RUNN also wrote 40 words of its second
+         * area (000306B: "SCRATCH-0001:NRF' " and then binary words); what they are was not read, so nothing is
+         * written there (ndmonlib BUGS M184). */
+        put_double(&a->Area1, 0u, 0u);
+        a->ValueA = 0u; a->ValueD = a->Area1.c ? a->Area1.c->d : 0u; a->Skip = 1u;
+        break;
+    }
     default:
         snprintf(why, sizeof why, "N500M (60B) function %oB from an ND-100 program: not measured",
                  (unsigned)a->FuncCode);
