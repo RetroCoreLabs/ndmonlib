@@ -4877,6 +4877,31 @@ static int prls_from_program(const char* params, char* why, size_t why_max) {
     return MON_COMMAND_DONE;
 }
 
+/* UE-AUTOMATIC-LOGIN through 70B (L07 S3CP 115537B, command table row 239). The questions are ALL TERMINALS ? (Y or
+ * N), ENABLE=1/DISABLE=0: and, after N, TERMINAL NUMBER: (nd-lang lane B section 5.25, 2026-12-22). The carve sets or
+ * clears one bit in each terminal's datafield word 25B and in a second table entry, then saves the segment (MON
+ * 164B). Lane 2: Y 0 and N 0 n leave the log-in as it is (the greeting and ENTER); Y 1 and N 1 n make the next
+ * log-in at that terminal go into user USER-ENVIRONMENT. ndmonlib never logs in into UE by itself, so turning it
+ * off for all terminals (the UE installer's Y 0, probe MUAL: nothing printed, P+1) leaves nothing to change. Turning
+ * it on, one terminal, and the other forms were not built and stop by name. */
+static int ue_automatic_login_from_program(const char *params, char *why, size_t why_max)
+{
+    Fields f;
+    memset(&f, 0, sizeof f);
+    if (cut(params ? params : "", &f) != 0 || f.n != 2)
+        return no(why, why_max,
+                  "UE-AUTOMATIC-LOGIN through 70B with other than two parameters (one terminal) is "
+                  "not built");
+    const char *all = field(&f, 0);
+    const char *on = field(&f, 1);
+    if (strcasecmp(all, "Y") != 0 || strcmp(on, "0") != 0)
+        return no(why, why_max,
+                  "UE-AUTOMATIC-LOGIN through 70B: only Y 0 (all terminals, off) is built; turning "
+                  "the log-in into "
+                  "UE on is not carried out");
+    return MON_COMMAND_DONE;
+}
+
 long long mon_command_hold_wait_ms(void) {
     return s_hold_ms;
 }
@@ -5257,6 +5282,8 @@ static const Row rows[] = {
     {"DELETE-REENTRANT", PROMPT, NULL, run_delete_reentrant, {"NAME: "}, false, false, NULL, JOB_NOT_MEASURED, false},
     {"HOLD", PROMPT | MON_DOOR_70B_ND100, hold_from_program, run_hold, {"NO. OF UNITS: ", "TIME UNIT: "}, false, false, NULL, JOB_ASKS, false},
     {"PRLS", MON_DOOR_70B_ND100, prls_from_program, NULL, {NULL}, false, false, NULL, JOB_NOT_MEASURED, false},
+    {"UE-AUTOMATIC-LOGIN", MON_DOOR_70B_ND100, ue_automatic_login_from_program, NULL, {NULL}, false, false, NULL,
+     JOB_NOT_MEASURED, false},
     {"TERMINAL-STATUS", MON_DOOR_70B_ND100, terminal_status_from_program, NULL, {NULL}, false, false, NULL,
      JOB_NOT_MEASURED, false},
     {"DEFINE-TERMINATION-HANDLING", PROMPT | MON_DOOR_70B_ND100, define_termination_from_program, run_define_termination, {NULL}, false, true, NULL, JOB_NOT_MEASURED,

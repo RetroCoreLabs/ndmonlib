@@ -4269,6 +4269,45 @@ static void test_nd100_50B(void) {
             }
             snprintf(mon_session()->user, sizeof mon_session()->user, "%s", user_was);
         }
+        /* nd-lang probe MUAL on lane 2 (2026-12-22, ue-installer-commands-lane2-2026-12-21.md section 5.25), as SYSTEM:
+         * UE-AUTO-LOGIN Y 0 (the UE installer's line: all terminals, automatic log-in off) through 70B printed nothing,
+         * P+1, A D T X as loaded. Y 1 turns the log-in into UE on, which ndmonlib does not carry out: stops by name. */
+        {
+            char user_was[sizeof mon_session()->user];
+            snprintf(user_was, sizeof user_was, "%s", mon_session()->user);
+            snprintf(mon_session()->user, sizeof mon_session()->user, "%s", "SYSTEM");
+            m50_text(03200, "UE-AUTO-LOGIN Y 0'");
+            memset(&c, 0, sizeof c);
+            c.read_word = m50_read;
+            c.write_word = m50_write;
+            c.skip = -1;
+            c.a = 03200;
+            c.d = 1;
+            c.t = 2;
+            c.x = 3;
+            memset(&ctx, 0, sizeof ctx);
+            ctx.mon_number = 070;
+            out_len = 0;
+            out_text[0] = '\0';
+            mon_file_table_set_console(&capture_console);
+            MonResult rua = mon_nd100_dispatch(&ctx, &c);
+            mon_file_table_set_console(NULL);
+            check(rua == MON_SUCCESS && c.skip == 0 && !ctx.halt_requested && c.a == 03200 &&
+                      c.d == 1 && c.t == 2 && c.x == 3 && out_text[0] == '\0',
+                  "ND-100 70B UE-AUTO-LOGIN Y 0: nothing printed, P+1, A D T X as loaded (MUAL)");
+            m50_text(03200, "UE-AUTO-LOGIN Y 1'");
+            memset(&c, 0, sizeof c);
+            c.read_word = m50_read;
+            c.write_word = m50_write;
+            c.skip = -1;
+            c.a = 03200;
+            memset(&ctx, 0, sizeof ctx);
+            ctx.mon_number = 070;
+            check(mon_nd100_dispatch(&ctx, &c) == MON_ERROR && ctx.halt_requested,
+                  "ND-100 70B UE-AUTO-LOGIN Y 1: the log-in into UE is not carried out, stops by "
+                  "name");
+            snprintf(mon_session()->user, sizeof mon_session()->user, "%s", user_was);
+        }
         /* nd-lang probe MPBM on lane 2 (2026-12-14, docs/measurements/lane-b-round6-2026-12-14.md): an empty text (the
          * apostrophe alone) and three spaces; probe MPBN: seven 0 bytes and the apostrophe (words 0 0 0 47B), the
          * 70B text of UE-LOGIN-NO-B00 (read in its call on sintranx). Each printed nothing, P+1, A D T X as loaded,
