@@ -5369,9 +5369,10 @@ int mon_file_find_program(const char* spec, char* path, size_t path_max, char* w
     if (fn.user[0]) {
         /* (LANE2)MYPROG and (SYSTEM)FMAC-1408D ran, (RONNY)TEST (only TEST:SYMB) gave NO SUCH
          * FILE NAME (r2, r3): the named user only. */
+        /* A user that is not there: 047B NO SUCH USER NAME IN MAIN DIRECTORY, at @ and through 317B (nd-lang probe
+         * M2CU, lane2-commands/M2CU.cmds, lane 2 as SYSTEM, 2026-12-22: "(QQNOUSER)ABC") */
         if (!mon_config_get_user_index(fn.user, NULL, NULL))
-            return delete_stop(why, why_max, "a program name with a user that is not there "
-                               "(not measured)");
+            return MON_ERR_NO_SUCH_USER_MAIN;
         users[nusers++] = fn.user;
     } else {
         /* The own user, then SYSTEM: MYPR ran the own MYPROG:PROG, FMAC and FMAC-1408D ran

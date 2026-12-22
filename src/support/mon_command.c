@@ -796,6 +796,17 @@ MonResult mon_command_line_nd100(MonContext* ctx, const char* line, int allow_co
             mon_set_success(ctx);
             return MON_SUCCESS;
         }
+        /* A user that is not there, (QQNOUSER)ABC through 317B from an ND-100 program as SYSTEM (nd-lang probe M2CU,
+         * lane 2, 2026-12-22): "(QQNOUSER)ABC", CR LF, NO SUCH USER NAME IN MAIN DIRECTORY, CR LF, back at P+1, the
+         * program goes on, nothing started. */
+        if (fr == MON_ERR_NO_SUCH_USER_MAIN)
+        {
+            mon_command_put_text("\"");
+            mon_command_put_text(name);
+            mon_command_put_text("\"\r\nNO SUCH USER NAME IN MAIN DIRECTORY\r\n");
+            mon_set_success(ctx);
+            return MON_SUCCESS;
+        }
         /* A program file of no pages: CR LF, NO SUCH PAGE, CR LF, nothing started, back at P+1, the caller goes on, and
          * the next program after its end reads 0 0 with 321B function 7 (no error kept). Lane 2 as SYSTEM, nd-lang probe
          * M2CE with "EMPTYP" made by CREATE-FILE EMPTYP:PROG,0 (BUGS M42, lane2-commands/M2C.cmds, session log

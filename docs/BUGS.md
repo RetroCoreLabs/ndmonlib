@@ -717,6 +717,15 @@ block. Probe MB8E (lane 2, SYSTEM, a fresh pack, docs/measurements/monb8-2026-12
 
 ## M149 - a shortened program name: several :PROG of SYSTEM, and one own :PROG against several of SYSTEM, built; the rest open (part open, 2026-12-14)
 
+**2026-12-22, a program name with a user that is not there** (ADA-INST-DD-A00 on sintranx: its MODE file
+X-COM-36:MODE names (ADA-COMMON)ADA-INST-DD-A00:PROG, and the test root has no ADA-COMMON). Lane 2 as SYSTEM, nd-lang
+probe M2CU and lane2-commands/M2CU.cmds: "(QQNOUSER)ABC" at @ gave the name in quotes, CR LF, NO SUCH USER NAME IN
+MAIN DIRECTORY, CR LF, an empty line; through 317B from an ND-100 program the same two lines and back at P+1, the
+program going on. Built (mon_file_find_program gives 047B; mon_command_line_nd100 prints it; test
+test_command_files). Measured, not built here: "@(QQNOUSER)ABC" at @ printed nothing (only @);
+DEFINE-TERMINATION-HANDLING,B,(QQNOUSER)ABC:PROG ?/CONT printed nothing (lane2-commands/M2TH.cmds), as ndmonlib does.
+Open: the ND-500 317B path through the host's start_program (sintranx run.c gives -1 for any answer but 056B).
+
 UE-MENU-C00 (test system, user USER-ENVIRONMENT) makes 70B "UE-RUN'"; the owner's root has UE-RUN-C03:PROG and
 UE-RUN-NO-B02:PROG under SYSTEM. mon_file_find_program stopped by name on a shortened name that fits more than one
 :PROG of SYSTEM. Measured on lane 2 (nd-lang run MB63, `docs/measurements/monb6-2026-12-14.md` section 3): as

@@ -642,6 +642,29 @@ static void test_program_names(void) {
         mon_set_start_program(NULL);
         snprintf(p2, sizeof p2, "%s/SYSTEM/QQS-A.PROG", root);
         unlink(p2);
+        /* A program name with a user that is not there (ADA-INST-DD-A00's MODE file names (ADA-COMMON)...): lane 2 as
+         * SYSTEM, nd-lang probe M2CU and lane2-commands/M2CU.cmds (2026-12-22). At @: the name in quotes, CR LF, NO SUCH
+         * USER NAME IN MAIN DIRECTORY, CR LF, an empty line. Through 317B from an ND-100 program: the name in quotes,
+         * CR LF, the text, CR LF, back at P+1, the program goes on, nothing started. */
+        check(program("(QQNOUSER)ABC", path, sizeof path, why, sizeof why) == MON_COMMAND_DONE &&
+                  strcmp(out, "\"(QQNOUSER)ABC\"\r\nNO SUCH USER NAME IN MAIN DIRECTORY\r\n\r\n") ==
+                      0,
+              "(QQNOUSER)ABC at @: NO SUCH USER NAME IN MAIN DIRECTORY (M2CU)");
+        g_started = 0;
+        mon_set_start_program(count_start);
+        memset(&ctx, 0, sizeof ctx);
+        out_len = 0;
+        out[0] = '\0';
+        mon_file_table_set_console(&console);
+        const MonResult ru =
+            mon_command_line_nd100(&ctx, "(QQNOUSER)ABC", 1, "ExecuteCommand (317B)");
+        mon_file_table_set_console(NULL);
+        if (strcmp(out, "\"(QQNOUSER)ABC\"\r\nNO SUCH USER NAME IN MAIN DIRECTORY\r\n") != 0)
+            printf("     got %d '%s'\n", (int)ru, out);
+        check(ru == MON_SUCCESS && !ctx.halt_requested && !ctx.program_ended && g_started == 0 &&
+                  strcmp(out, "\"(QQNOUSER)ABC\"\r\nNO SUCH USER NAME IN MAIN DIRECTORY\r\n") == 0,
+              "317B (QQNOUSER)ABC from an ND-100 program: the text, P+1, nothing started (M2CU)");
+        mon_set_start_program(NULL);
         /* 317B of an empty :PROG (BUGS M42; nd-lang probe M2CE, lane2-commands/M2C.cmds, lane 2 as SYSTEM, rerun
          * 2026-12-22, session log): "EMPTYP", made by CREATE-FILE EMPTYP:PROG,0, printed CR LF, NO SUCH PAGE, CR LF;
          * 317B came back at P+1 and the caller went on; the next program after its MON 0 read 0 0 with 321B function
