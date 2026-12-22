@@ -435,6 +435,7 @@ typedef struct MonSession {
      * (the call made again after its wait, or any other) and when a program is loaded. TERMINAL-STATUS
      * for another terminal tells "running" (USER) from "inside such a wait" with it. */
     bool mon_call_waits;
+    uint32_t mon_call_waits_number; /* the monitor call that waits, while mon_call_waits */
     /* An escape character typed while 5IESC was clear (escape on) that is still in the console when
      * 5IESC is set: SINTRAN III decided break when it was typed (CALL ESCAPE, MP-P2-TERM-DRIV 054756B,
      * on every byte as it comes in), so it stays a break whatever 5IESC is when it is taken (BUGS M128).

@@ -91,7 +91,10 @@ MonResult mon_nd100_dispatch_call(MonContext *ctx, MonNd100 *cpu)
     {
         MonSession *served = mon_session();
         if (served != NULL)
+        {
             served->mon_call_waits = (r == MON_SUCCESS && ctx->wait_requested != 0);
+            served->mon_call_waits_number = served->mon_call_waits ? ctx->mon_number : 0u;
+        }
     }
     (void)mon_session_serve(before);
     return r;

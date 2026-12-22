@@ -1833,7 +1833,7 @@ static void test_200B(void)
                   && ctx.call_wait.timeout_ms == -1 && !ctx.halt_requested && c.t == 0100015 && c.a == lport
                   && c.d == 01777 && c.x == 1,
               "ND-100 200B XFRCV with XFWTF, nothing queued: a wait of its own, no limit, registers untouched");
-        check(mon_session()->mon_call_waits,
+        check(mon_session()->mon_call_waits && mon_session()->mon_call_waits_number == 0200u,
               "the session is marked as inside a monitor call that waits (question 30)");
         const MonCallWait w = ctx.call_wait;
         check(w.wait && w.wait(w.context, w.ticket, 0) == MON_WAIT_TIMEOUT, "the XFWTF wait: nothing came yet");

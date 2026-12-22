@@ -4896,11 +4896,15 @@ static int terminal_status_row(const MonSession *s, bool own, char *row, size_t 
          * showed HOLD, word 0 014465B, word 13B 0. A program in a CPU loop showed USER (lane B (D) a, word 13B
          * 030505B). A program inside another monitor call that waits (135B, 122B, XMSG, a full output
          * buffer) is marked (MonSession.mon_call_waits, Ronny's answer to question 30): what such a wait
-         * shows was not measured, so it stops by name; a program not in a wait is running: USER. */
+         * shows was not measured, so it stops by name; a program not in a wait is running: USER. Lane B
+         * (2026-12-22, probe PQWB on terminal 39, ~/laneB-keep/q30): a program waiting in 122B
+         * ReserveResource for its terminal's input part showed "39 SYSTEM USER 0 4 PQWB": USER. */
         if (s->tin_reader_waits)
             mode = "USER   ";
         else if (mon_timeq_hold_left(s) > 0)
             mode = "HOLD   ";
+        else if (s->mon_call_waits && s->mon_call_waits_number == 0122u)
+            mode = "USER   ";
         else if (s->mon_call_waits)
             return no(
                 why, why_max,

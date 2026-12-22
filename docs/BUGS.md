@@ -126,7 +126,7 @@ file with data under type 0). PLANC-500 has no checked way to read at a computed
 inline ND-500 assembler lines (), which no probe here has used yet. A C probe (NC-A06, a cast from int) would
 do it but needs its own compile and link job on lane 2 (nd-lang docs/measurements/stdio-fs-2026-12-01.md).
 
-## M181 - 164B SaveSegment from an ND-100 program is not built; DMAC-1915E's )9TSS stops on it (open, 2026-12-22)
+## M181 - 164B SaveSegment from an ND-100 program is not built; DMAC-1915E's )9TSS stops on it (fixed for segment 7, 2026-12-22)
 
 Seen on sintranx (application lane, ndmonlib aed5e22): DMAC-1915E, after `)9ASSM APPM1:MAC,,"APPM1:BRF"`,
 stops at `)9TSS` on call #493, ND-100 MON 164B at P=136711B, A=136723B D=042323B T=0 X=0 L=136703B
@@ -169,6 +169,12 @@ Segment 7 on lane 2 is S3DMAC, SINTRAN's own segment for DMAC (lane B, RT-LOADER
 back to disc. sintranx runs DMAC from a :PROG file and has no S3DMAC segment, so there is nothing in ndmonlib
 that this call could write. How to give it a meaning is a question for Ronny (nd-lang plan page, Questions for
 Ronny 32). Until then it stops by name.
+
+Fixed for segment 7, 2026-12-22 (MON lane low; Ronny's question 32, answered through the coordinator: answer as
+lane 2 did): 164B from an ND-100 program now has its calling block (A the list, word 0 the address of the segment
+number; back at P+1). Segment 7 comes back at P+1 with the registers as loaded and nothing written, since sintranx
+has no S3DMAC to write (src/handlers/mon_164B_SaveSegment.c; test_nd100_164B). Still open: any other segment,
+and 164B from an ND-500 program, stop by name; neither was measured.
 
 ## M180 - PLACE-PROGRAM, LOOK-AT ALT-MEMORY and DUMP in a MODE job have no rows (open, 2026-12-21)
 
@@ -752,7 +758,10 @@ for the header alone (a known terminal nobody uses). Still stopped by name:
   not inside a monitor call that waits, is built (USER, HOLD, USER). ndmonlib marks a session as inside a monitor call
   that waits when a call asked for a wait (MonSession.mon_call_waits, set by both dispatchers, cleared by the next call
   and at program load). A program inside such a wait (135B, 122B, XMSG, a full output buffer) still stops by name until
-  its row is measured (lane B measures the 135B wait). Checked 2026-12-22: no file under src calls a wait itself;
+  its row is measured. Lane B (2026-12-22, probe PQWB, terminal 39): a program waiting in 122B ReserveResource
+  shows USER, built (the session keeps the waiting call's number, MonSession.mon_call_waits_number). 135B from a
+  background program does not wait on lane 2 (probe PQWA: USER BREAK AT 1B at once); an RT program's 135B wait is
+  not measured and stops by name. Checked 2026-12-22: no file under src calls a wait itself;
   mon_wait_time and the console's wait_for_input_until are only called from the wait functions handed to the run
   library (mon_clock.c), so every wait goes through mon_request_wait;
 - a batch process running a job (lane 2 showed 670 as HOLD with (SYSTEM)ND-500-MON-J): its mode and last command;
