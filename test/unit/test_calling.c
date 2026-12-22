@@ -1833,6 +1833,8 @@ static void test_200B(void)
                   && ctx.call_wait.timeout_ms == -1 && !ctx.halt_requested && c.t == 0100015 && c.a == lport
                   && c.d == 01777 && c.x == 1,
               "ND-100 200B XFRCV with XFWTF, nothing queued: a wait of its own, no limit, registers untouched");
+        check(mon_session()->mon_call_waits,
+              "the session is marked as inside a monitor call that waits (question 30)");
         const MonCallWait w = ctx.call_wait;
         check(w.wait && w.wait(w.context, w.ticket, 0) == MON_WAIT_TIMEOUT, "the XFWTF wait: nothing came yet");
         const MonXmsgTask task = mon_xmsg_session_task(mon_session());
@@ -1854,6 +1856,7 @@ static void test_200B(void)
         check(mon_nd100_dispatch(&ctx, &c) == MON_SUCCESS && !ctx.wait_requested && c.t == 1 && c.x == 0
                   && c.skip == 0,
               "ND-100 200B XFRCV with XFWTF made again: the message received, T 1 (normal), X 0 bytes");
+        check(!mon_session()->mon_call_waits, "made again and answered: the wait mark is gone");
         check(mon_xmsg_release(mon_xmsg_system(), task) == 1 && mon_xmsg_close(mon_xmsg_system(), task, p2) == 1,
               "the message released, the second port closed");
     }

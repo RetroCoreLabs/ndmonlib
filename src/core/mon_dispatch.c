@@ -308,6 +308,13 @@ MonResult mon_dispatch(MonContext* ctx) {
     MonResult r = dispatch_call(ctx);
     mon_call_ring_end(kept, ctx, (int)r, NULL);
     mon_call_log_end(&log, r);
+    /* Question 30: a call that asked for a wait leaves the session marked as inside a monitor call
+     * that waits, until its next call is taken (MonSession.mon_call_waits). */
+    {
+        MonSession *served = mon_session();
+        if (served != NULL)
+            served->mon_call_waits = (r == MON_SUCCESS && ctx->wait_requested != 0);
+    }
     (void)mon_session_serve(before);
     return r;
 }

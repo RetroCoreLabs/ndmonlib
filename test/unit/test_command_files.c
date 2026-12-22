@@ -1503,10 +1503,18 @@ static void test_capitals(void) {
                             "     39 SYSTEM           HOLD         0     0  PMHLD\r\n",
                             "lane B (D) b: another terminal whose program is in a 104B HOLD: HOLD");
                 mon_timeq_hold_end(&other);
+                /* lane B (D) a (2026-12-22): terminal 39's program in a CPU loop showed USER (word 13B 030505B).
+                 * Ronny's answer to question 30: running and not inside a monitor call that waits is USER. */
+                expect_text(ts, ",,,,", MON_COMMAND_DONE,
+                            "\r\n LOG.NO  USER            MODE    CPU-MIN OUT OF  LAST COMMAND\r\n"
+                            "      1 SYSTEM           COMMAND      0     0  TERM-STAT,,,,\r\n"
+                            "     39 SYSTEM           USER         0     0  PMHLD\r\n",
+                            "lane B (D) a: another terminal whose program runs: USER");
+                other.mon_call_waits = true;
                 check(run(ts, ",,,,", why, sizeof why) == MON_COMMAND_NOT_SUPPORTED,
-                      "another terminal whose program does not wait for terminal input (HOLD or "
-                      "RTWT, word 13B not "
-                      "kept): stops by name");
+                      "another terminal whose program is inside a monitor call that waits (not "
+                      "measured): stops by name");
+                other.mon_call_waits = false;
                 other.program.loaded = false;
                 /* nd-lang lane B (2026-12-22): terminal 39 ran PGTPD (no input read, MON 0) and, again, PECHB answered
                  * with Q; back at @ each time, TERMINAL-STATUS showed "     39 SYSTEM           COMMAND      0     0  ",

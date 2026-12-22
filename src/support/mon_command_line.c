@@ -4894,17 +4894,20 @@ static int terminal_status_row(const MonSession *s, bool own, char *row, size_t 
         /* A program inside a 104B HOLD is in the time queue (mon_timeq_hold_begin) and not in the execution
          * queue: WLINK 0, TLNK not 0, " HOLD". Lane B (D) b, 2026-12-22: terminal 39 in PMHLD's MON 104 HOLD
          * showed HOLD, word 0 014465B, word 13B 0. A program in a CPU loop showed USER (lane B (D) a, word 13B
-         * 030505B), but ndmonlib cannot tell a running program from one in another wait, so that stops. */
+         * 030505B). A program inside another monitor call that waits (135B, 122B, XMSG, a full output
+         * buffer) is marked (MonSession.mon_call_waits, Ronny's answer to question 30): what such a wait
+         * shows was not measured, so it stops by name; a program not in a wait is running: USER. */
         if (s->tin_reader_waits)
             mode = "USER   ";
         else if (mon_timeq_hold_left(s) > 0)
             mode = "HOLD   ";
-        else
+        else if (s->mon_call_waits)
             return no(
                 why, why_max,
-                "TERMINAL-STATUS through 70B with another terminal running a program that "
-                "neither waits for its terminal's input nor holds: running (USER) and other waits "
-                "(RTWT) are not told apart");
+                "TERMINAL-STATUS through 70B with another terminal's program inside a monitor "
+                "call that waits (not measured)");
+        else
+            mode = "USER   ";
     }
     for (int cpu = MON_CPU_ND100; cpu <= MON_CPU_ND500; cpu++)
     {

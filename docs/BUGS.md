@@ -748,6 +748,13 @@ TERMINAL-STATUS through 70B (INSTALL-FH-C01, probe MPEB, same page section 2): b
 the 70B line as last command, MonSession.last_command) with under a minute of CPU time and of time logged on, and
 for the header alone (a known terminal nobody uses). Still stopped by name:
 - another terminal running a program, or whose last line answered a question: its mode and last command;
+  (2026-12-22, Ronny's answer to question 30) a program that waits for its terminal's input, or holds, or runs and is
+  not inside a monitor call that waits, is built (USER, HOLD, USER). ndmonlib marks a session as inside a monitor call
+  that waits when a call asked for a wait (MonSession.mon_call_waits, set by both dispatchers, cleared by the next call
+  and at program load). A program inside such a wait (135B, 122B, XMSG, a full output buffer) still stops by name until
+  its row is measured (lane B measures the 135B wait). Checked 2026-12-22: no file under src calls a wait itself;
+  mon_wait_time and the console's wait_for_input_until are only called from the wait functions handed to the run
+  library (mon_clock.c), so every wait goes through mon_request_wait;
 - a batch process running a job (lane 2 showed 670 as HOLD with (SYSTEM)ND-500-MON-J): its mode and last command;
 - a minute or more of CPU time, and for a terminal of time logged on. S3CP divides both with RDIV (truncates) by the
   word 9TIM2 (004122B, its value not read), OUT OF from TIMON (144115B, whose writer is in no segment carve).

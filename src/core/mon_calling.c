@@ -86,6 +86,13 @@ MonResult mon_nd100_dispatch_call(MonContext *ctx, MonNd100 *cpu)
     const uint16_t after_regs[6] = { cpu->t, cpu->a, cpu->d, cpu->x, cpu->l, cpu->b };
     mon_call_ring_end(kept, ctx, (int)r, after_regs);
     mon_call_log_end(&log, r);
+    /* Question 30: a call that asked for a wait leaves the session marked as inside a monitor call
+     * that waits, until its next call is taken (MonSession.mon_call_waits). */
+    {
+        MonSession *served = mon_session();
+        if (served != NULL)
+            served->mon_call_waits = (r == MON_SUCCESS && ctx->wait_requested != 0);
+    }
     (void)mon_session_serve(before);
     return r;
 }

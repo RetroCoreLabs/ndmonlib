@@ -423,6 +423,7 @@ void mon_program_load(MonCpuKind cpu, const char* name, uint32_t start_address) 
     p->domain = domain;
     p->cpu = cpu;
     p->loaded = true;
+    mon_session()->mon_call_waits = false;
     mon_session()->ended = false;
     /* a wait of the session's last program is over (nd500x's run library has no end call): out of the queue */
     mon_timeq_hold_end(mon_session());

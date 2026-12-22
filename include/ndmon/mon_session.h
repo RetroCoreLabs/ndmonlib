@@ -430,6 +430,11 @@ typedef struct MonSession {
      * set when a read found the buffer empty and goes to wait, cleared when a read takes a byte.
      * TSTBA gives the time slicer's break bit only while it is set (mon_slicer.h). */
     bool          tin_reader_waits;
+    /* The program is inside a monitor call that waits (Ronny's answer to question 30, 2026-12-22): set
+     * when a call of this session asked for a wait (mon_request_wait), cleared by the next call taken
+     * (the call made again after its wait, or any other) and when a program is loaded. TERMINAL-STATUS
+     * for another terminal tells "running" (USER) from "inside such a wait" with it. */
+    bool mon_call_waits;
     /* An escape character typed while 5IESC was clear (escape on) that is still in the console when
      * 5IESC is set: SINTRAN III decided break when it was typed (CALL ESCAPE, MP-P2-TERM-DRIV 054756B,
      * on every byte as it comes in), so it stays a break whatever 5IESC is when it is taken (BUGS M128).
