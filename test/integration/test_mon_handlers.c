@@ -3063,6 +3063,11 @@ static void test_nd100_327B(void) {
           "ND-100 327B function 2, A 0: P+1, 132B (MONWA j)");
     check(nd100_327(&ctx, &c, 2, 1) == MON_ERROR && c.skip == 0 && c.a == 0133, "ND-100 327B function 2, A 1: 133B (MONWA k)");
     check(nd100_327(&ctx, &c, 2, 2) == MON_ERROR && c.skip == 0 && c.a == 0133, "ND-100 327B function 2, A 2: 133B (MONWB h)");
+    /* (UTILITY)ZSB0001 on lane 2 as SYSTEM (MON lane high, 2026-12-22, guest MON trace): after its 1B on 101B gave
+     * end of file, 327B at 15141B with A 2, D 7000B, T 2, X 44714B came back at P+1 with A 133B and D T X kept */
+    check(nd100_327(&ctx, &c, 2, 2) == MON_ERROR && c.skip == 0 && c.a == 0133 && c.d == 022 &&
+              c.t == 2 && c.x == 0556,
+          "ND-100 327B function 2, A 2: D T X kept (ZSB0001 on lane 2)");
     check(nd100_327(&ctx, &c, 2, 077) == MON_ERROR && c.skip == 0 && c.a == 0133, "ND-100 327B function 2, A 77B: 133B (MONWB i)");
     check(nd100_327(&ctx, &c, 2, 0116) == MON_ERROR && c.skip == 0 && c.a == 0132, "ND-100 327B function 2, A 116B not open: 132B (MONWB g)");
     check(nd100_327(&ctx, &c, 1, 0) == MON_ERROR && c.skip == 0 && c.a == 0132, "ND-100 327B function 1, A 0: 132B (MONWA l)");
