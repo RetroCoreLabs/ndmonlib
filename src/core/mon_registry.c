@@ -1091,16 +1091,18 @@ void mon_register_all_handlers(void) {
         MON_STATUS_IN_PROGRESS,    /* Status */
         6             /* Param count */
     );
-    mon_register_ex(
-        134,           /* MON number (decimal) */
-        "206B",         /* Octal string */
-        "EDTRM",    /* Short name */
-        "TerminationHandling",          /* Long name */
-        "Switches termination handling on and off.",  /* Description */
-        "[I] EnDisFlag (INTEGER): On or off flag. Use 1 for on and 0 for off.\\n[I] Flag (INTEGER): Circumstances for termination handling. Use 1 for termination handling on user break. Use 2 for fatal errors. Specify 0 for both. Always use 0 for RT programs.",  /* Parameter details */
-        mon_206B_TerminationHandling,  /* Handler */
-        MON_STATUS_IN_PROGRESS,    /* Status */
-        2             /* Param count */
+    mon_register_ex(134,                                         /* MON number (decimal) */
+                    "206B",                                      /* Octal string */
+                    "EDTRM",                                     /* Short name */
+                    "TerminationHandling",                       /* Long name */
+                    "Switches termination handling on and off.", /* Description */
+                    "[I] EnDisFlag (INTEGER): On or off flag. Use 1 for on and 0 for off.\\n[I] "
+                    "Flag (INTEGER): Circumstances for termination handling. Use 1 for termination "
+                    "handling on user break. Use 2 for fatal errors. Specify 0 for both. Always "
+                    "use 0 for RT programs.",     /* Parameter details */
+                    mon_206B_TerminationHandling, /* Handler */
+                    MON_STATUS_VALIDATED, /* Status: background with and without a termination defined, and RT, measured on lane 2 (MB8B, MB9A, TRM2) */
+                    2                     /* Param count */
     );
     mon_register_ex(
         135,           /* MON number (decimal) */
@@ -1125,15 +1127,18 @@ void mon_register_all_handlers(void) {
         1             /* Param count */
     );
     mon_register_ex(
-        139,           /* MON number (decimal) */
-        "213B",         /* Octal string */
-        "MUIDI",    /* Short name */
-        "GetDirUserIndexes",          /* Long name */
-        "Gets a directory index and a user index. You have to specify a directory name and a user name.\n\n- Us",  /* Description */
-        "[I] UserName (STRING): Directory and user name string (up to 16 chars), e.g. 'A-HANSEN'.\\n[O] DirIndex (INTEGER): Directory index.\\n[O] UserIndex (INTEGER): User index.",  /* Parameter details */
-        mon_213B_GetDirUserIndexes,  /* Handler */
-        MON_STATUS_IN_PROGRESS,    /* Status */
-        3             /* Param count */
+        139,                 /* MON number (decimal) */
+        "213B",              /* Octal string */
+        "MUIDI",             /* Short name */
+        "GetDirUserIndexes", /* Long name */
+        "Gets a directory index and a user index. You have to specify a directory name and a user "
+        "name.\n\n- Us", /* Description */
+        "[I] UserName (STRING): Directory and user name string (up to 16 chars), e.g. "
+        "'A-HANSEN'.\\n[O] DirIndex (INTEGER): Directory index.\\n[O] UserIndex (INTEGER): User "
+        "index.",                   /* Parameter details */
+        mon_213B_GetDirUserIndexes, /* Handler */
+        MON_STATUS_VALIDATED, /* Status: PACK-ONE:USER, USER and the not-found forms measured on lane 2 (MONFH) */
+        3                     /* Param count */
     );
     mon_register_ex(
         140,           /* MON number (decimal) */
@@ -1379,15 +1384,17 @@ void mon_register_all_handlers(void) {
         0             /* Param count */
     );
     mon_register_ex(
-        163,           /* MON number (decimal) */
-        "243B",         /* Octal string */
-        "FDINA",    /* Short name */
-        "GetDirNameIndex",          /* Long name */
-        "Gets directory index and name index. The name index identifies the device description of the disk. Y",  /* Description */
-        "[I] DirName (STRING): Directory name string (1-16 characters).\\n[O] DirIndex (INTEGER)\\n[O] NameIndex (INTEGER)",  /* Parameter details */
-        mon_243B_GetDirNameIndex,  /* Handler */
-        MON_STATUS_IN_PROGRESS,    /* Status */
-        3             /* Param count */
+        163,               /* MON number (decimal) */
+        "243B",            /* Octal string */
+        "FDINA",           /* Short name */
+        "GetDirNameIndex", /* Long name */
+        "Gets directory index and name index. The name index identifies the device description of "
+        "the disk. Y", /* Description */
+        "[I] DirName (STRING): Directory name string (1-16 characters).\\n[O] DirIndex "
+        "(INTEGER)\\n[O] NameIndex (INTEGER)", /* Parameter details */
+        mon_243B_GetDirNameIndex,              /* Handler */
+        MON_STATUS_VALIDATED, /* Status: PACK-ONE and other names measured on lane 2 (MONFH, MONFI), ND-10624A included */
+        3 /* Param count */
     );
     mon_register_ex(
         164,           /* MON number (decimal) */
@@ -1517,15 +1524,23 @@ void mon_register_all_handlers(void) {
         2             /* Param count */
     );
     mon_register_ex(
-        173,           /* MON number (decimal) */
+        173,            /* MON number (decimal) */
         "255B",         /* Octal string */
-        "PIOCM",    /* Short name */
-        "PIOCFunction",          /* Long name */
-        "PIOC is a programmable input and output processor primarily used in data communication to handle net",  /* Description */
-        "[I] DeviceNo (INTEGER): Logical Device number. Specifies which PIOC module to access.\\n[I] SlotNo (INTEGER): Slot number (1-8). Refers to the PIOC kick channel. Not applicable for functions 4, 5, 6, or 7.\\n[I] FuncNo (INTEGER): Function number (0-7). Further details are on the following page.\\n[I] Message (INTEGER): The message itself (2 bytes of information). Used by functions 2 and 3.\\n[I] SegNo (INTEGER): Segment number to be loaded. Applicable for function 4.\\n[I] PageNo (INTEGER): Page number where the loading should start. Applicable for function 4.\\n[O] Status (INTEGER): Status code (octal). Further details are on the following page.",  /* Parameter details */
-        mon_255B_PIOCFunction,  /* Handler */
-        MON_STATUS_IN_PROGRESS,    /* Status */
-        7             /* Param count */
+        "PIOCM",        /* Short name */
+        "PIOCFunction", /* Long name */
+        "PIOC is a programmable input and output processor primarily used in data communication to "
+        "handle net", /* Description */
+        "[I] DeviceNo (INTEGER): Logical Device number. Specifies which PIOC module to "
+        "access.\\n[I] SlotNo (INTEGER): Slot number (1-8). Refers to the PIOC kick channel. Not "
+        "applicable for functions 4, 5, 6, or 7.\\n[I] FuncNo (INTEGER): Function number (0-7). "
+        "Further details are on the following page.\\n[I] Message (INTEGER): The message itself (2 "
+        "bytes of information). Used by functions 2 and 3.\\n[I] SegNo (INTEGER): Segment number "
+        "to be loaded. Applicable for function 4.\\n[I] PageNo (INTEGER): Page number where the "
+        "loading should start. Applicable for function 4.\\n[O] Status (INTEGER): Status code "
+        "(octal). Further details are on the following page.", /* Parameter details */
+        mon_255B_PIOCFunction,                                 /* Handler */
+        MON_STATUS_VALIDATED, /* Status: the two calls of PO-STOP-D02 measured on lane 2 (MPIO); other forms stop by name */
+        7 /* Param count */
     );
     mon_register_ex(
         174,           /* MON number (decimal) */
@@ -1904,15 +1919,16 @@ void mon_register_all_handlers(void) {
         3             /* Param count */
     );
     mon_register_ex(
-        210,           /* MON number (decimal) */
+        210,            /* MON number (decimal) */
         "322B",         /* Octal string */
-        "GSGNO",    /* Short name */
-        "GetSegmentNo",          /* Long name */
-        "Gets the number of a segment in the ND-100. You specify the segment name. Segment names are created ",  /* Description */
-        "[I] SegmentName (STRING): Segment name (6 characters).",  /* Parameter details */
-        mon_322B_GetSegmentNo,  /* Handler */
-        MON_STATUS_IN_PROGRESS,    /* Status */
-        1             /* Param count */
+        "GSGNO",        /* Short name */
+        "GetSegmentNo", /* Long name */
+        "Gets the number of a segment in the ND-100. You specify the segment name. Segment names "
+        "are created ",                                           /* Description */
+        "[I] SegmentName (STRING): Segment name (6 characters).", /* Parameter details */
+        mon_322B_GetSegmentNo,                                    /* Handler */
+        MON_STATUS_VALIDATED, /* Status: names found and not found measured on lane 2 (MONSG to MONSG5); the programs ask only found names */
+        1                     /* Param count */
     );
     mon_register_ex(
         211,           /* MON number (decimal) */

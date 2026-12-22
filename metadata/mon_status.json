@@ -4,8 +4,8 @@
   "source_of_truth": "src/core/mon_registry.c registration status",
   "total": 244,
   "counts": {
-    "VALIDATED": 23,
-    "IN_PROGRESS": 118,
+    "VALIDATED": 28,
+    "IN_PROGRESS": 113,
     "NOT_IMPLEMENTED": 103
   },
   "mismatch_count": 0,
@@ -2112,8 +2112,8 @@
       "decimal": 134,
       "short_name": "EDTRM",
       "long_name": "TerminationHandling",
-      "status": "IN_PROGRESS",
-      "registry_status": "IN_PROGRESS",
+      "status": "VALIDATED",
+      "registry_status": "VALIDATED",
       "param_count": null,
       "handler": "mon_206B_TerminationHandling",
       "source_file": "src/handlers/mon_206B_TerminationHandling.c",
@@ -2163,8 +2163,8 @@
       "decimal": 139,
       "short_name": "MUIDI",
       "long_name": "GetDirUserIndexes",
-      "status": "IN_PROGRESS",
-      "registry_status": "IN_PROGRESS",
+      "status": "VALIDATED",
+      "registry_status": "VALIDATED",
       "param_count": null,
       "handler": "mon_213B_GetDirUserIndexes",
       "source_file": "src/handlers/mon_213B_GetDirUserIndexes.c",
@@ -2173,7 +2173,7 @@
       "is_stub_body": false,
       "has_evidence": false,
       "notes": [],
-      "description": "Gets a directory index and a user index. You have to specify a directory name and a user name.  - Us"
+      "description": "Gets a directory index and a user index. You have to specify a directory name and a user"
     },
     {
       "octal": "214B",
@@ -2503,8 +2503,8 @@
       "decimal": 163,
       "short_name": "FDINA",
       "long_name": "GetDirNameIndex",
-      "status": "IN_PROGRESS",
-      "registry_status": "IN_PROGRESS",
+      "status": "VALIDATED",
+      "registry_status": "VALIDATED",
       "param_count": null,
       "handler": "mon_243B_GetDirNameIndex",
       "source_file": "src/handlers/mon_243B_GetDirNameIndex.c",
@@ -2513,7 +2513,7 @@
       "is_stub_body": false,
       "has_evidence": false,
       "notes": [],
-      "description": "Gets directory index and name index. The name index identifies the device description of the disk. Y"
+      "description": "Gets directory index and name index. The name index identifies the device description of"
     },
     {
       "octal": "244B",
@@ -2673,8 +2673,8 @@
       "decimal": 173,
       "short_name": "PIOCM",
       "long_name": "PIOCFunction",
-      "status": "IN_PROGRESS",
-      "registry_status": "IN_PROGRESS",
+      "status": "VALIDATED",
+      "registry_status": "VALIDATED",
       "param_count": null,
       "handler": "mon_255B_PIOCFunction",
       "source_file": "src/handlers/mon_255B_PIOCFunction.c",
@@ -2683,7 +2683,7 @@
       "is_stub_body": false,
       "has_evidence": false,
       "notes": [],
-      "description": "PIOC is a programmable input and output processor primarily used in data communication to handle net"
+      "description": "PIOC is a programmable input and output processor primarily used in data communication to"
     },
     {
       "octal": "256B",
@@ -3200,8 +3200,8 @@
       "decimal": 210,
       "short_name": "GSGNO",
       "long_name": "GetSegmentNo",
-      "status": "IN_PROGRESS",
-      "registry_status": "IN_PROGRESS",
+      "status": "VALIDATED",
+      "registry_status": "VALIDATED",
       "param_count": null,
       "handler": "mon_322B_GetSegmentNo",
       "source_file": "src/handlers/mon_322B_GetSegmentNo.c",
@@ -3210,7 +3210,7 @@
       "is_stub_body": false,
       "has_evidence": true,
       "notes": [],
-      "description": "Gets the number of a segment in the ND-100. You specify the segment name. Segment names are created"
+      "description": "Gets the number of a segment in the ND-100. You specify the segment name. Segment names"
     },
     {
       "octal": "323B",

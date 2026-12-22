@@ -6,8 +6,8 @@
   "registered": 244,
   "not_started": 25,
   "state": {
-   "validated": 23,
-   "in progress": 118,
+   "validated": 28,
+   "in progress": 113,
    "stub": 103,
    "not started": 25
   },
@@ -13857,10 +13857,10 @@
    "yaml": "metadata/calls/206B_TerminationHandling.yaml",
    "registry": {
     "registered": true,
-    "status": "IN_PROGRESS",
+    "status": "VALIDATED",
     "handler": "mon_206B_TerminationHandling"
    },
-   "state": "in progress",
+   "state": "validated",
    "handler_file": "src/handlers/mon_206B_TerminationHandling.c",
    "stop_sites": 1,
    "forms": {
@@ -14116,10 +14116,10 @@
    "yaml": "metadata/calls/213B_GetDirUserIndexes.yaml",
    "registry": {
     "registered": true,
-    "status": "IN_PROGRESS",
+    "status": "VALIDATED",
     "handler": "mon_213B_GetDirUserIndexes"
    },
-   "state": "in progress",
+   "state": "validated",
    "handler_file": "src/handlers/mon_213B_GetDirUserIndexes.c",
    "stop_sites": 5,
    "forms": {
@@ -16185,10 +16185,10 @@
    "yaml": "metadata/calls/243B_GetDirNameIndex.yaml",
    "registry": {
     "registered": true,
-    "status": "IN_PROGRESS",
+    "status": "VALIDATED",
     "handler": "mon_243B_GetDirNameIndex"
    },
-   "state": "in progress",
+   "state": "validated",
    "handler_file": "src/handlers/mon_243B_GetDirNameIndex.c",
    "stop_sites": 2,
    "forms": {
@@ -17099,10 +17099,10 @@
    "yaml": "metadata/calls/255B_PIOCCFunction.yaml",
    "registry": {
     "registered": true,
-    "status": "IN_PROGRESS",
+    "status": "VALIDATED",
     "handler": "mon_255B_PIOCFunction"
    },
-   "state": "in progress",
+   "state": "validated",
    "handler_file": "src/handlers/mon_255B_PIOCFunction.c",
    "stop_sites": 2,
    "forms": {
@@ -20535,10 +20535,10 @@
    "yaml": "metadata/calls/322B_GetSegmentNo.yaml",
    "registry": {
     "registered": true,
-    "status": "IN_PROGRESS",
+    "status": "VALIDATED",
     "handler": "mon_322B_GetSegmentNo"
    },
-   "state": "in progress",
+   "state": "validated",
    "handler_file": "src/handlers/mon_322B_GetSegmentNo.c",
    "stop_sites": 1,
    "forms": {

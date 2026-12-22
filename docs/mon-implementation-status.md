@@ -13,8 +13,8 @@ Status is taken from the authoritative registration table in `src/core/mon_regis
 
 | Status | Count | Share |
 |--------|-------|-------|
-| Validated | 23 | 9.4% |
-| In progress | 118 | 48.4% |
+| Validated | 28 | 11.5% |
+| In progress | 113 | 46.3% |
 | Stub | 103 | 42.2% |
 | **Total** | **244** | 100% |
 
@@ -43,7 +43,7 @@ Calls with an ND-100 calling form (`src/core/mon_calling_gen.c`) and no registry
 | `331B` | DiskMirroring | `src/handlers/mon_331B_DiskMirroring.c` |
 | `342B` | UELAMUFunction | `src/handlers/mon_342B_UELAMUFunction.c` |
 
-## Validated - 23
+## Validated - 28
 
 | MON | Name | Status | Code lines | Handler | Notes |
 |-----|------|--------|------------|---------|-------|
@@ -60,7 +60,11 @@ Calls with an ND-100 calling form (`src/core/mon_calling_gen.c`) and no registry
 | `114B` | GetTimeUsed (TUSED) | Validated | 24 | `mon_114B_GetTimeUsed` |  |
 | `122B` | ReserveResource (RESRV) | Validated | 159 | `mon_122B_ReserveResource` |  |
 | `143B` | ExecutionInfo (RSIO) | Validated | 50 | `mon_143B_ExecutionInfo` |  |
+| `206B` | TerminationHandling (EDTRM) | Validated | 49 | `mon_206B_TerminationHandling` |  |
+| `213B` | GetDirUserIndexes (MUIDI) | Validated | 66 | `mon_213B_GetDirUserIndexes` |  |
+| `243B` | GetDirNameIndex (FDINA) | Validated | 35 | `mon_243B_GetDirNameIndex` |  |
 | `245B` | GetNameEntry (GNAEN) | Validated | 63 | `mon_245B_GetNameEntry` |  |
+| `255B` | PIOCFunction (PIOCM) | Validated | 25 | `mon_255B_PIOCFunction` |  |
 | `256B` | FullFileName (DEABF) | Validated | 281 | `mon_256B_FullFileName` |  |
 | `262B` | GetSystemInfo (CPUST) | Validated | 50 | `mon_262B_GetSystemInfo` |  |
 | `310B` | In8AndFlag (TBIN8) | Validated | 117 | `mon_310B_In8AndFlag` |  |
@@ -68,10 +72,11 @@ Calls with an ND-100 calling form (`src/core/mon_calling_gen.c`) and no registry
 | `313B` | InBufferState (IBRISZ) | Validated | 75 | `mon_313B_InBufferState` |  |
 | `317B` | ExecuteCommand (UECOM) | Validated | 106 | `mon_317B_ExecuteCommand` |  |
 | `320B` | UELogin (UELOG) | Validated | 13 | `mon_320B_UELogin` |  |
+| `322B` | GetSegmentNo (GSGNO) | Validated | 27 | `mon_322B_GetSegmentNo` |  |
 | `422B` | GetScratchSegment (GSWSP) | Validated | 41 | `mon_422B_GetScratchSegment` |  |
 | `503B` | InputString (DVINST) | Validated | 320 | `mon_503B_InputString` |  |
 
-## In progress - 118
+## In progress - 113
 
 | MON | Name | Status | Code lines | Handler | Notes |
 |-----|------|--------|------------|---------|-------|
@@ -137,9 +142,7 @@ Calls with an ND-100 calling form (`src/core/mon_calling_gen.c`) and no registry
 | `167B` | AttachSegment (REENT) | In progress | 27 | `mon_167B_AttachSegment` |  |
 | `200B` | XMSGFunction (XMSG) | In progress | 939 | `mon_200B_XMSGFunction` |  |
 | `201B` | HDLCfunction (MHDLC) | In progress | 34 | `mon_201B_HDLCfunction` | stale 'AUTO-GENERATED STUB' header comment (handler is implemented; comment can be removed) |
-| `206B` | TerminationHandling (EDTRM) | In progress | 49 | `mon_206B_TerminationHandling` |  |
 | `212B` | ReentrantSegment (SREEN) | In progress | 15 | `mon_212B_ReentrantSegment` |  |
-| `213B` | GetDirUserIndexes (MUIDI) | In progress | 66 | `mon_213B_GetDirUserIndexes` |  |
 | `214B` | GetUserName (GUSNA) | In progress | 63 | `mon_214B_GetUserName` |  |
 | `215B` | GetObjectEntry (DROBJ) | In progress | 29 | `mon_215B_GetObjectEntry` |  |
 | `217B` | GetAllFileIndexes (GUIOI) | In progress | 63 | `mon_217B_GetAllFileIndexes` |  |
@@ -152,11 +155,9 @@ Calls with an ND-100 calling form (`src/core/mon_calling_gen.c`) and no registry
 | `237B` | SetFileAccess (SFACC) | In progress | 92 | `mon_237B_SetFileAccess` |  |
 | `241B` | NewUser (SUSCN) | In progress | 76 | `mon_241B_NewUser` |  |
 | `242B` | OldUser (RUSCN) | In progress | 18 | `mon_242B_OldUser` |  |
-| `243B` | GetDirNameIndex (FDINA) | In progress | 35 | `mon_243B_GetDirNameIndex` |  |
 | `244B` | GetDirEntry (GDIEN) | In progress | 39 | `mon_244B_GetDirEntry` |  |
 | `250B` | GetDefaultDir (FDFDI) | In progress | 48 | `mon_250B_GetDefaultDir` |  |
 | `254B` | GetErrorDevice (GERDV) | In progress | 38 | `mon_254B_GetErrorDevice` |  |
-| `255B` | PIOCFunction (PIOCM) | In progress | 25 | `mon_255B_PIOCFunction` |  |
 | `257B` | OpenFileInfo (FOPEN) | In progress | 170 | `mon_257B_OpenFileInfo` |  |
 | `260B` | UserControl (USCNT) | In progress | 18 | `mon_260B_UserControl` |  |
 | `263B` | GetDeviceType (GDEVT) | In progress | 85 | `mon_263B_GetDeviceType` |  |
@@ -173,7 +174,6 @@ Calls with an ND-100 calling form (`src/core/mon_calling_gen.c`) and no registry
 | `307B` | TerminalNoWait (TNOWAI) | In progress | 38 | `mon_307B_TerminalNoWait` |  |
 | `315B` | LAMUFunction (MLAMU) | In progress | 82 | `mon_315B_LAMUFunction` |  |
 | `321B` | UEAdministrator (UEADM) | In progress | 319 | `mon_321B_UEAdministrator` |  |
-| `322B` | GetSegmentNo (GSGNO) | In progress | 27 | `mon_322B_GetSegmentNo` |  |
 | `323B` | SegmentOverlay (SPLRE) | In progress | 313 | `mon_323B_SegmentOverlay` |  |
 | `325B` | BatchModeEcho (MBECH) | In progress | 29 | `mon_325B_BatchModeEcho` |  |
 | `327B` | FileSystemFunction (FSMTY) | In progress | 175 | `mon_327B_FileSystemFunction` |  |
