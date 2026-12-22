@@ -1659,6 +1659,18 @@ Open, and stopped by name:
 - 331B from an RT program, and from a background program of a user other than SYSTEM (PASSTYPE is
   not kept here). The 16 DIMIR functions themselves are never reached on lane 2 by such a program.
 
+**2026-12-22, ER-S3WD-MANA-D01 is let through on lane 2 (open, the answer ndmonlib gives is wrong for it).** The
+application lane: on sintranx the program gets 106160B from its 331B (A 66B, D 0, T 117000B, X 66B), prints it with
+65B and ends; on lane 2 it goes on to its "WD-MAN: " prompt. Measured on lane 2 as SYSTEM, one session, typed one
+after another: PMONHA (rows a to e, row e with the program's registers) gave 106160B each time; then
+ER-S3WD-MANA-D01 passed 331B (the ERS watchdog printed WARNING 1170B:1B "SEC number has been reported for which no
+SSI is defined, SEC 117000B" and the program printed WD-MAN:); then PMONHA again gave 106160B. Before its 331B the
+program makes only 34B (ALTOFF), 2B and 143B, the same on both sides. So SINTRAN's test (BACKGROUND, BFIELD.PASSTYPE
+in RP-P2-MSYSU.NPL) comes out differently for the two programs in the same session. Why is not known: the two :PROG
+headers look alike; what sets PASSTYPE was not found in the NPL sources. Not fixed: ndmonlib cannot tell the two
+programs apart. Next: a lane-2 debugger run with a stop at MSYSU's test (132444B in the S2 copy) for both programs,
+reading BACKGROUND and the datafield's PASSTYPE.
+
 205B (DEBUG, 025-S3IRPIT 105075B): function 0 and functions above 17B are built (below).
 Measured 2026-12-13 on lane 2 with DAP breakpoints in the worker while DEBUGGER:PROG ran (NDInsight
 tools/sintran-segment-carver/versions/L-VSX-500/re/mon-analysis/205B-Debug/README.md, "Measured on
