@@ -8,6 +8,34 @@ VSX/500 L on the nd100x emulator with its ND-5000 (both emulators, no real ND ha
 written up in nd-lang `docs/measurements/moncalls-lane2-2026-11-30.md` and
 `docs/measurements/moncalls-lane2-break-2026-11-30.md`.
 
+## M181 - 164B SaveSegment from an ND-100 program is not built; DMAC-1915E's )9TSS stops on it (open, 2026-12-22)
+
+Seen on sintranx (application lane, ndmonlib aed5e22): DMAC-1915E, after `)9ASSM APPM1:MAC,,"APPM1:BRF"`,
+stops at `)9TSS` on call #493, ND-100 MON 164B at P=136711B, A=136723B D=042323B T=0 X=0 L=136703B
+(log ~/app-ue/logs-5/DMAC-1915E-20261222-035318-T36-1.LOG, outside the repository). The stop comes from
+mon_nd100_no_form: 164B has no calling block, and `src/handlers/mon_164B_SaveSegment.c` is the generated
+stub (it sets error -1). APPM1:BRF is left open, so a later LOAD APPM1 answers FILE ALREADY OPENED FOR WRITE BY YOU.
+
+What SINTRAN III does, read in the NPL (NDInsight `SINTRAN/NPL-SOURCE/NPL/RP-P2-SEGADM.NPL`, WSEG 071537B,
+the address the L07 index gives for MCTAB[164B]; no carve folder yet): GET1 takes the one parameter, the
+segment number, and clears its bit 17B; 0LEGSEG (066714B) gives error 15 ILLEGAL SEGMENT NUMBER for 0, 1 or
+above SGMAX, and error 16 SEGMENT NOT LOADED when the segment table entry's status word is 0 or the inhibit
+bit 5INHB is set (9ERRA); a segment fixed in memory (5SPTFIXED) returns at once; else the swapping resources are
+reserved (SRESER), the changed pages are written back on the segment administration level (SMWSEG), the flag word
+is put back and the resources released. Nothing is returned in a register or parameter (from the NPL; not
+measured).
+
+Not known: which segment DMAC passes (the parameter cell was not read; the manual's MAC form is a list whose
+first word is the address of SEGNO), and whether ndmonlib's segment model has it (the program's swap copy,
+host hook nd100_swap_write, or a SEGMENTS/<n>.SEG reentrant segment, see M45). Not measured on lane 2: the
+answer for DMAC's segment, and what 9ERRA's errors 15 and 16 do to a background program.
+
+To measure: lane 2, DMAC-1915E:PROG put on the pack (it has DMAC-1915G:BPUN only), the 7-line input file of the
+application lane (`)9BEG`, `% APPM1 - a loop`, `START,  JMP     START`, `)FILL`, `)9END`, `)9EOF`, `)LINE`), then
+`)9ASSM APPM1:MAC,,"APPM1:BRF"` and `)9TSS`; nd100x debugger: break on the MON 164B at P=136711B, read A, the
+words at A, the segment number they lead to, the registers after the call, and whether the program comes back
+to @ with APPM1:BRF closed.
+
 ## M180 - PLACE-PROGRAM, LOOK-AT ALT-MEMORY and DUMP in a MODE job have no rows (open, 2026-12-21)
 
 The UE installer's PATCH_SERVER (UE-INSTAL-EN-C02:COM lines 1267-1291) runs, in a MODE job:
