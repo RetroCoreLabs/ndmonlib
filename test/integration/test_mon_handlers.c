@@ -6290,6 +6290,9 @@ static void test_nd100_50B(void) {
              * (24B,2) after 1750B, 20 s; both P+1, A 0, D T X kept */
             check(mon_clock_hold_ms(5, 2) == 5000, "267B (5,2): five seconds (LBTU)");
             check(mon_clock_hold_ms(024, 2) == 20000, "267B (24B,2): twenty seconds (LBTU)");
+            /* nd-lang probe M2T4 on lane 2 (2026-12-22): (1,4) back at P+1, A 0, D T X kept, after a basic time
+             * of 2:137440B less 0:000000 = 180000 units of 20 ms, one hour of the machine's own clock */
+            check(mon_clock_hold_ms(1, 4) == 3600000, "267B (1,4): one hour, 180000 basic units (M2T4)");
             check(mon_clock_hold_ms(077777, 4) == 077777LL * 3600000LL,
                   "267B (77777B,4): the manual's 32767 hours, far past the 90 s M2TU 3 waited");
         }
