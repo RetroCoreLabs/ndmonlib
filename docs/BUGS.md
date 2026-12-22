@@ -31,6 +31,16 @@ the line on every MONED ESCAPE would be wrong. The rule between the two cases is
   - `LDA ,X 42`, `BSKP ZRO 150 DA`: when that bit is 1, the jump goes to 067101 and no text is printed.
   - That this bit is what tells GREP and COS-CONN-TO-E02 apart is NOT VALIDATED. The datafield at 142045B could not be read through the debugger.
 
+**Who sets CMDFF** (read 2026-12-23 in the L07 carve; NOT VALIDATED on lane 2):
+- The NPL source sets `CMDFFIELD` in three places: UDMA (RP-P2-MONCALLS 111115) and C3OUTX (112232), both for InString/OutString, and 3OUTX (11-CDR3 071423).
+- In lane-2 traces neither GREP's nor COS-CONN-TO-E02's run calls 161B, 162B or UDMA. So for GREP, CMDFF comes from somewhere else.
+- In the carve, every write of a value to the word that points at 144326B uses the same code: test a state word for 2, and if it is 2, save the level's registers into the escape block 144330B (`LRB`/`SRB`), then `CMDFF := B`. The places are:
+  - S3FS and S3SFS at 027076-027110: the state word is COBST, through pointer 027202;
+  - commoncode at 013106-013120: COBST, through pointer 013224;
+  - commoncode at 017051-017063: the input datafield word 22;
+  - S3IRPIT at 111015 and 112142: UDMA and C3OUTX.
+- So CMDFF is set when COBST (or input datafield word 22) is 2 at one of those places. GREP had COBST 2; COS-CONN-TO-E02 had 0. Which call reaches 027076 or 013106, and what sets COBST to 2 when 047363 did not run, are not read.
+
 **Next.**
 1. Read input datafield word 42 at the ESCAPE in both programs, either by a physical address or at a stop on 050120.
 2. Carve who sets CMDFF. The NPL callers are UDMA (RP-P2-MONCALLS 111113-111115) and C3OUTX (112230-112232).
