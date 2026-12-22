@@ -1674,17 +1674,20 @@ Open, and stopped by name:
 - 331B from an RT program, and from a background program of a user other than SYSTEM (PASSTYPE is
   not kept here). The 16 DIMIR functions themselves are never reached on lane 2 by such a program.
 
-**2026-12-22, ER-S3WD-MANA-D01 is let through on lane 2 (open, the answer ndmonlib gives is wrong for it).** The
-application lane: on sintranx the program gets 106160B from its 331B (A 66B, D 0, T 117000B, X 66B), prints it with
-65B and ends; on lane 2 it goes on to its "WD-MAN: " prompt. Measured on lane 2 as SYSTEM, one session, typed one
-after another: PMONHA (rows a to e, row e with the program's registers) gave 106160B each time; then
+**2026-12-22, ER-S3WD-MANA-D01 is let through on lane 2 (open; ndmonlib's answer is wrong for it, and its reading of
+106160B as NAUT is wrong).** The application lane: on sintranx the program gets 106160B from its 331B (A 66B, D 0, T
+117000B, X 66B), prints it with 65B and ends; on lane 2 it goes on to its "WD-MAN: " prompt. Measured on lane 2 as
+SYSTEM, one session: PMONHA (rows a to e, row e with the program's registers) gave 106160B each time; then
 ER-S3WD-MANA-D01 passed 331B (the ERS watchdog printed WARNING 1170B:1B "SEC number has been reported for which no
-SSI is defined, SEC 117000B" and the program printed WD-MAN:); then PMONHA again gave 106160B. Before its 331B the
-program makes only 34B (ALTOFF), 2B and 143B, the same on both sides. So SINTRAN's test (BACKGROUND, BFIELD.PASSTYPE
-in RP-P2-MSYSU.NPL) comes out differently for the two programs in the same session. Why is not known: the two :PROG
-headers look alike; what sets PASSTYPE was not found in the NPL sources. Not fixed: ndmonlib cannot tell the two
-programs apart. Next: a lane-2 debugger run with a stop at MSYSU's test (132444B in the S2 copy) for both programs,
-reading BACKGROUND and the datafield's PASSTYPE.
+SSI is defined, SEC 117000B"); then PMONHA again gave 106160B.
+Then the nd100x debugger, stops in MSYSU (L entry 132567B, NDInsight SINTRAN/OS/31-MON-CALL-HANDLER-TABLE.md). The
+test is at 132602B-132611B: LDA I 135 (BACKGROUND), JAZ; LDX 134 (BFIELD); LDA ,X -141 (PASSTYPE); JAF to 132612B;
+else LDA 132 (NAUT), STA ,B 12 at 132607B. For every PMONHA row and for ER-S3WD-MANA-D01 the stops read BACKGROUND 1,
+BFIELD 144200B, PASSTYPE 2, and 132607B was never reached. So both programs pass the rights test, and the 106160B
+that PMONHA gets comes from a later step of MSYSU, not from NAUT. Where it comes from is not traced yet: the
+function word (D0, read through the list) is the next thing MSYSU looks at (132613B on). ndmonlib's 331B always
+answers 106160B and its comment calls it NAUT: both are wrong in general, measured only for PMONHA's lists. Next: a
+stop at 132613B and on, for PMONHA row e and for ER-S3WD-MANA-D01 (function 17B), to see the path to 106160B.
 
 205B (DEBUG, 025-S3IRPIT 105075B): function 0 and functions above 17B are built (below).
 Measured 2026-12-13 on lane 2 with DAP breakpoints in the worker while DEBUGGER:PROG ran (NDInsight
