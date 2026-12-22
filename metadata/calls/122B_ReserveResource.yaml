@@ -121,6 +121,8 @@ examples:
 calling:
   nd100:
     measured:
+      - what: 'SERVER-ADM''s call: its list holds the own terminal number, 0, 0, so SINTRAN reads the device from the word at that address and the part and wait flag from word 0 (113004B in that program). Part and wait flag 113004B on device 0 (SERVER-ADM on lane 2) and 135004B (its word 44B under sintranx): P+1 at once, A 177777B, and SERVER-ADM went on to Server system. Devices 44B and 1 with that part: A 0 (which part was reserved was not seen; stopped by name). Own terminal 1 and device 44B, input part, wait flag 1 and 0: A 0; 123B after each A 0.'
+        evidence: 'nd-lang tools/image/nd100-probes/MRSV.MAC and MRSW.MAC, and SERVER-ADM under the debugger, SYSTEM on terminal 1, SINTRAN III VSX/500 L on nd100x (lane 2), 2026-12-22 (nd-lang docs/measurements/moncall-122b-own-terminal-lane2-2026-12-22.md)'
       - what: 'A the address of a list of three addresses, wait flag 1, output part: device 60B (connected, nobody logged in) A 0; device 1 (the console, a user logged in there) A 177777B. Back at P+1 both times.'
         evidence: 'nd-lang tools/image/nd100-probes/MONOV.MAC, SINTRAN III VSX/500 L on nd100x (lane 2), at terminal 47B by LANE2, one run 2026-12-03 (nd-lang docs/measurements/terminal-numbers-2026-12-02.md section 9)'
       - what: 'From an RT program (no terminal of its own), device 1, output part then input part, wait flag 1, the console logged in: A 177777B both times. With nobody logged in on the console: not measured, stopped by name.'
@@ -359,6 +361,10 @@ emulation:
         (BUGS.md M2).'
 # Every change to this file since 2026-11-30: the field, the old and the new text, and why.
 changes:
+  - date: '2026-12-22'
+    field: calling.nd100.measured
+    old: ''
+    new: "SERVER-ADM's form (MRSV, MRSW): part and wait flag 113004B on device 0 and 135004B give A 177777B"
   - date: '2026-11-30'
     field: emulation.parameter_notes[0].note
     old: 'OUT parameter, and CONDITIONAL: the manual says it is only used when WaitFlag=1, and nd500x writes

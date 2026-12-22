@@ -220,6 +220,18 @@ MonResult mon_work_122B_ReserveResource(MonContext* ctx, MonArgs_122B* a) {
         mon_set_success(ctx);
         return MON_SUCCESS;
     }
+    /* Part and wait flag 113004B, SERVER-ADM's call: its list holds the addresses (own terminal), 0, 0, so SINTRAN
+     * reads the device from the word at the terminal number and the part and wait flag from word 0, 113004B in that
+     * program (nd-lang probe MRSW and SERVER-ADM under the debugger, lane 2, SYSTEM on terminal 1, 2026-12-22;
+     * docs/measurements/moncall-122b-own-terminal-lane2-2026-12-22.md). Device 0 (word 1 there) and 135004B (word 44B
+     * under sintranx) came back at once at P+1 with A 177777B, and SERVER-ADM went on to "Server system   :". 44B and 1
+     * with that part gave A 0, but which part they reserved was not seen, so they stop below. */
+    if (io_flag == 0113004u && a->WaitFlag == 0113004u && (device_no == 0u || device_no == 0135004u) &&
+        mon_session()->rt_program == NULL) {
+        a->Status = 0177777u;
+        mon_set_success(ctx);
+        return MON_SUCCESS;
+    }
     if (a->WaitFlag != 1u || io_flag > 1u || measured_device(device_no, io_flag) < 0) {
         mon_request_halt(ctx, "ReserveResource (122B) from an ND-100 program: this device, part or wait "
                               "flag was not measured");

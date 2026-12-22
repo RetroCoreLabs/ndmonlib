@@ -1281,6 +1281,18 @@ static int list_files_from_program(const char* params, char* why, size_t why_max
     }
     caps[i] = 0;
     if (cut(caps, &f) != 0) return no(why, why_max, "LIST-FILES with parameters that do not fit");
+    /* Three fields with the second and third empty, FIND-FILE's "LIST-FILE ()GREP,," (nd-lang probe M70LF, lane 2,
+     * SYSTEM, docs/measurements/moncall-70b-list-files-find-file-lane2-2026-12-22.md): listed to the terminal at
+     * once, the same lines as MOYP, and back at P+1; a name no file fits printed nothing. Two fields with the
+     * second empty (MOYN) waited for a key: that one still stops below. Why the two differ was not followed. */
+    if (f.n == 3 && f.f[1][0] == '\0' && f.f[2][0] == '\0') {
+        /* "()NAME": the empty user part listed the logged-in user's own files there (M70LF case 04, SYSTEM's
+         * M70LF:MAC and :BRF). It is taken off only in this form; "()" at the @ prompt was not measured. */
+        if (f.f[0][0] == '(' && f.f[0][1] == ')') memmove(f.f[0], f.f[0] + 2, strlen(f.f[0] + 2) + 1u);
+        f.n = 2;
+        snprintf(f.f[1], sizeof f.f[1], "%s", "TERMINAL");
+        return run_list_files(&f, NULL, why, why_max);
+    }
     if (f.n != 2 || f.f[1][0] == '\0')
         return no(why, why_max, "LIST-FILES from an ND-100 program without an output file (SINTRAN III waits for the "
                                 "terminal): not measured");

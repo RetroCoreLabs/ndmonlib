@@ -52,7 +52,7 @@
    {
     "octal": "70B",
     "name": "CallCommand",
-    "score": 60
+    "score": 61
    },
    {
     "octal": "1B",
@@ -80,14 +80,14 @@
     "score": 20
    },
    {
-    "octal": "336B",
-    "name": "Terminal",
+    "octal": "122B",
+    "name": "ReserveResource",
     "score": 18
    },
    {
-    "octal": "122B",
-    "name": "ReserveResource",
-    "score": 17
+    "octal": "336B",
+    "name": "Terminal",
+    "score": 18
    },
    {
     "octal": "267B",
@@ -6134,6 +6134,10 @@
      "available": true,
      "measured": [
       {
+       "what": "LIST-FILE ()GREP,, and LIST-FILE ()M70LF,, (FIND-FILE's line: three fields, the output file and the third empty) listed to the terminal at once, one line per file and nothing before the first (nothing for GREP, no such file), the empty user part as the own user; back at P+1 with A D T X as loaded.",
+       "evidence": "nd-lang tools/image/nd100-probes/M70LF.MAC, SYSTEM on terminal 1, SINTRAN III VSX/500 L on nd100x (lane 2), 2026-12-22 (nd-lang docs/measurements/moncall-70b-list-files-find-file-lane2-2026-12-22.md)"
+      },
+      {
        "what": "OPERATOR HELLO FROM MPAF: CR LF, ***hh.mm.ss TERMINAL      1:, CR LF, the text, one CR LF (two at the @ prompt); HOLD 1,1 and HOLD 2,2: nothing printed; SET-TEMPORARY-FILE \"(SYSTEM)MPAE:BRF\" and \"MPAE:MAC\" (files there): FILE ALREADY EXISTS; \"(SYSTEM)TEMP-FILE-MPAE:TEMP\" (no such file): nothing printed, the file made with 0 pages and marked; M5MACIMG:DATA: FILE TYPE ALREADY DEFINED; (SYSTEM)NOSUCH-MPAG: \"(SYSTEM)NOSUCH-MPAG\" and NO SUCH FILE NAME with no empty line first; (SYSTEM)PMPAF started that program and the caller ended. All at P+1 with A D T X as loaded",
        "evidence": "nd-lang docs/measurements/round22-lane2-2026-12-13.md sections 1, 2 and 4, probes MPAF, MPAE, MPAG (SINTRAN III VSX/500 L on nd100x, lane 2, SYSTEM, a background program); the new file checked with ndtool --stat on the pack"
       },
@@ -6403,6 +6407,11 @@
    "variants": null,
    "changes": [
     {
+     "date": "2026-12-22",
+     "what": null,
+     "by": null
+    },
+    {
      "date": "2026-11-30",
      "what": null,
      "by": null
@@ -6620,7 +6629,7 @@
    ],
    "variant_summary": null,
    "validated_problems": [],
-   "complexity": 60
+   "complexity": 61
   },
   {
    "octal": "71B",
@@ -8951,6 +8960,10 @@
      "available": true,
      "measured": [
       {
+       "what": "SERVER-ADM's call: its list holds the own terminal number, 0, 0, so SINTRAN reads the device from the word at that address and the part and wait flag from word 0 (113004B in that program). Part and wait flag 113004B on device 0 (SERVER-ADM on lane 2) and 135004B (its word 44B under sintranx): P+1 at once, A 177777B, and SERVER-ADM went on to Server system. Devices 44B and 1 with that part: A 0 (which part was reserved was not seen; stopped by name). Own terminal 1 and device 44B, input part, wait flag 1 and 0: A 0; 123B after each A 0.",
+       "evidence": "nd-lang tools/image/nd100-probes/MRSV.MAC and MRSW.MAC, and SERVER-ADM under the debugger, SYSTEM on terminal 1, SINTRAN III VSX/500 L on nd100x (lane 2), 2026-12-22 (nd-lang docs/measurements/moncall-122b-own-terminal-lane2-2026-12-22.md)"
+      },
+      {
        "what": "A the address of a list of three addresses, wait flag 1, output part: device 60B (connected, nobody logged in) A 0; device 1 (the console, a user logged in there) A 177777B. Back at P+1 both times.",
        "evidence": "nd-lang tools/image/nd100-probes/MONOV.MAC, SINTRAN III VSX/500 L on nd100x (lane 2), at terminal 47B by LANE2, one run 2026-12-03 (nd-lang docs/measurements/terminal-numbers-2026-12-02.md section 9)"
       },
@@ -9010,6 +9023,11 @@
    ],
    "variants": null,
    "changes": [
+    {
+     "date": "2026-12-22",
+     "what": null,
+     "by": null
+    },
     {
      "date": "2026-11-30",
      "what": null,
@@ -9083,7 +9101,7 @@
    ],
    "variant_summary": null,
    "validated_problems": [],
-   "complexity": 17
+   "complexity": 18
   },
   {
    "octal": "123B",

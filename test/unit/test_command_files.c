@@ -1670,6 +1670,13 @@ static void test_capitals(void) {
                         "70B LIST-FILES ABCDEF,TERMINAL");
             check(run(lf, " abcdef", why, sizeof why) == MON_COMMAND_NOT_SUPPORTED, "70B LIST-FILES ABCDEF stops by name");
             check(run(lf, " abcdef,", why, sizeof why) == MON_COMMAND_NOT_SUPPORTED, "70B LIST-FILES ABCDEF, stops by name");
+            /* FIND-FILE's line (sintranx call log: 70B 'LIST-FILE ()GREP,,'), nd-lang probe M70LF on lane 2, SYSTEM,
+             * docs/measurements/moncall-70b-list-files-find-file-lane2-2026-12-22.md: three fields with the output
+             * file and the third left empty listed to the terminal at once, the same lines as MOYP, and came back at
+             * P+1; a name no file fits printed nothing. */
+            expect_text(lf, " ()abcdef,,", MON_COMMAND_DONE, "FILE 0 : (PACK-ONE:LANE2)ABCDEF:DATA;1\r\n",
+                        "70B LIST-FILES ()ABCDEF,, (M70LF case 04)");
+            expect_text(lf, " ()nosuchqx,,", MON_COMMAND_DONE, "", "70B LIST-FILES ()NOSUCHQX,, prints nothing (M70LF case 02)");
         }
     }
     expect_text(mon_command_copy_file, "lowc:symb,abcdef:data", MON_COMMAND_DONE,

@@ -268,6 +268,8 @@ emulation:
 calling:
   nd100:
     measured:
+      - what: 'LIST-FILE ()GREP,, and LIST-FILE ()M70LF,, (FIND-FILE''s line: three fields, the output file and the third empty) listed to the terminal at once, one line per file and nothing before the first (nothing for GREP, no such file), the empty user part as the own user; back at P+1 with A D T X as loaded.'
+        evidence: 'nd-lang tools/image/nd100-probes/M70LF.MAC, SYSTEM on terminal 1, SINTRAN III VSX/500 L on nd100x (lane 2), 2026-12-22 (nd-lang docs/measurements/moncall-70b-list-files-find-file-lane2-2026-12-22.md)'
       - what: 'OPERATOR HELLO FROM MPAF: CR LF, ***hh.mm.ss TERMINAL      1:, CR LF, the text, one CR LF (two at the @ prompt); HOLD 1,1 and HOLD 2,2: nothing printed; SET-TEMPORARY-FILE "(SYSTEM)MPAE:BRF" and "MPAE:MAC" (files there): FILE ALREADY EXISTS; "(SYSTEM)TEMP-FILE-MPAE:TEMP" (no such file): nothing printed, the file made with 0 pages and marked; M5MACIMG:DATA: FILE TYPE ALREADY DEFINED; (SYSTEM)NOSUCH-MPAG: "(SYSTEM)NOSUCH-MPAG" and NO SUCH FILE NAME with no empty line first; (SYSTEM)PMPAF started that program and the caller ended. All at P+1 with A D T X as loaded'
         evidence: 'nd-lang docs/measurements/round22-lane2-2026-12-13.md sections 1, 2 and 4, probes MPAF, MPAE, MPAG (SINTRAN III VSX/500 L on nd100x, lane 2, SYSTEM, a background program); the new file checked with ndtool --stat on the pack'
       - what: 'OPERATOR with no text printed MESSAGE: where the cursor stood (no CR LF first), read the typed answer HELLO with its echo and the RETURN as CR LF, then CR LF, ***hh.mm.ss TERMINAL      1:, CR LF, HELLO, CR LF; HOLD 1 asked TIME UNIT: and HOLD alone NO. OF UNITS: then TIME UNIT:, each answer echoed with CR LF, then the wait, nothing more printed. All at P+1 with A D T X as loaded. ESCAPE at such a question printed USER BREAK AT 2176B: the P word of the escape block ESCBL 144330B that S3CP prints (050135-050141); ESCOP''s SRB 10 at 002175B writes 002176B there and ESCER 042314B leaves it when CMDFF 144326B is not 0, or COBST 144324B is 0 and input datafield word 22 is 1 or 12 (L07 carve, NDInsight re/kernel-carving/TERMINAL-ESCAPE/README.md section 5); which exception holds at a 70B question is not read (BUGS.md M136)'
@@ -378,6 +380,10 @@ calling:
         read with mon_read_descriptor_string, as here.
 # Every change to this file since 2026-11-30: the field, the old and the new text, and why.
 changes:
+  - date: '2026-12-22'
+    field: calling.nd100.measured
+    old: ''
+    new: "LIST-FILES from an ND-100 program in FIND-FILE's three-field form (M70LF)"
   - date: '2026-11-30'
     field: "emulation.observed_calls"
     old: "(probes MC41 to MC44 only)"

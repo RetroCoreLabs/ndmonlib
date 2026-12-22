@@ -10607,7 +10607,41 @@ static void terminal_numbers_nd100(MonSession* s39, MonSession* s48) {
     (void)mt_100(&ctx, &c, 0122, 0, 0100);
     check(!ctx.halt_requested && c.skip == 0 && c.a == 0, "ND-100 122B of 1223B input, wait flag 0: A 0 (MONIR C)");
     (void)mon_release_device(01223, 0);
+    /* MRSV (lane 2, SYSTEM on terminal 1, 2026-12-22; nd-lang docs/measurements/moncall-122b-own-terminal-lane2-2026-12-22.md):
+     * SERVER-ADM's call, 44B input part with wait flag 0 (its own terminal under sintranx), and 44B with wait flag 1: P+1
+     * with A 0 at once; 123B gave the device back with A 0 each time. */
+    for (uint16_t wf = 0; wf <= 1; wf++) {
+        m50_mem[0110] = 044; m50_mem[0120] = 0; m50_mem[0130] = wf;
+        (void)mt_100(&ctx, &c, 0122, 0, 0100);
+        check(!ctx.halt_requested && c.skip == 0 && c.a == 0, "ND-100 122B of 44B input: A 0 (MRSV E, G)");
+        (void)mon_release_device(044, 0);
+    }
+    /* MRSW (lane 2, SYSTEM on terminal 1, 2026-12-22; nd-lang docs/measurements/moncall-122b-own-terminal-lane2-2026-12-22.md):
+     * SERVER-ADM's list holds the addresses (own terminal), 0, 0, so SINTRAN reads the part and wait flag from word 0
+     * (113004B in that program). Device 135004B (its word 44B under sintranx) and device 0 (its word 1 on lane 2)
+     * with part and wait flag 113004B: P+1 with A 177777B; SERVER-ADM then went on to "Server system   :". Device
+     * 44B with the same part reserved something (A 0) but which part was not seen: that still stops by name. */
+    m50_mem[0120] = 0113004u; m50_mem[0130] = 0113004u;
+    m50_mem[0110] = 0135004u;
+    (void)mt_100(&ctx, &c, 0122, 0, 0100);
+    check(!ctx.halt_requested && c.skip == 0 && c.a == 0177777u, "ND-100 122B of 135004B, part 113004B: A 177777B (MRSW B)");
+    m50_mem[0110] = 0;
+    (void)mt_100(&ctx, &c, 0122, 0, 0100);
+    check(!ctx.halt_requested && c.skip == 0 && c.a == 0177777u, "ND-100 122B of 0, part 113004B: A 177777B (MRSW A)");
+    m50_mem[0110] = 044;
+    (void)mt_100(&ctx, &c, 0122, 0, 0100);
+    check(ctx.halt_requested, "ND-100 122B of 44B, part 113004B: which part was reserved was not seen, stops by name");
+    ctx.halt_requested = false;
+    m50_mem[0120] = 0; m50_mem[0130] = 0;
     (void)mon_session_serve(&mon_system()->console);
+    /* MRSV A and C: the console's own device 1, input part, wait flag 1 and 0, at the console: A 0 both times. */
+    for (uint16_t wf = 0; wf <= 1; wf++) {
+        m50_mem[0110] = 1; m50_mem[0120] = 0; m50_mem[0130] = wf;
+        (void)mt_100(&ctx, &c, 0122, 0, 0100);
+        check(!ctx.halt_requested && c.skip == 0 && c.a == 0, "ND-100 122B of the own terminal 1 at the console, input: A 0 (MRSV A, C)");
+        (void)mon_release_device(1, 0);
+    }
+    m50_mem[0130] = 0;
     (void)mt_100(&ctx, &c, 0263, 1, 1);
     check(!ctx.halt_requested && c.skip == 1 && c.d == 045, "ND-100 263B of 1 at the console, output part: 45B");
     (void)mt_list(&ctx, &c, 0162, 047);
