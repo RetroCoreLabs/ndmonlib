@@ -1705,6 +1705,37 @@ static void escape_local_function(void)
     (void)mon_session_serve(before);
 }
 
+/* An ESCAPE typed while 303B has escape and local off is kept, and 302B carries it out: the program
+ * ends there, with no USER BREAK line (nd-lang probe M2EL, lane 2: ESCAPE typed in a busy loop after
+ * 303B, the program went on and printed B, then 302B did not come back and the @ prompt came with no
+ * text; NPL RP-P2-MONCALLS.NPL ELON: 5WESC set and no user escape handler, XBRTWT). */
+static void escape_kept_while_escape_local_off(void)
+{
+    MonSession s;
+    MonSession *before = mon_session();
+    uint8_t b = 0;
+    bool brk = false;
+    typed_session(&s, 0, 0);
+    call(&s, 0303, "", 012345, 0);
+    s_keys = "\033";
+    check(mon_console_poll_user_break() == 0,
+          "ESCAPE typed after 303B: no break while the program computes");
+    check(mon_tin_take(false, &b, &brk) != MON_TIN_BYTE,
+          "ESCAPE typed after 303B: kept, never read as 33B");
+    check(mon_console_poll_user_break() == 0,
+          "ESCAPE typed after 303B: kept once, the poll after it finds nothing");
+    call(&s, 0302, "", 012345, 0);
+    check(s_ctx.program_ended && s_ctx.halt_requested && !s_ctx.user_break,
+          "302B after a kept ESCAPE: the program ends there, no USER BREAK line");
+    check(!mon_get_escape_local_off(1), "302B after a kept ESCAPE: escape/local normal again");
+    call(&s, 0302, "", 012345, 0);
+    check(answered(1, 0) && !s_ctx.program_ended,
+          "302B after that: skip, A 0, the ESCAPE is not kept twice");
+    mon_terminal_state_reset();
+    (void)mon_session_serve(before);
+    s_n = 0;
+}
+
 /* 230B GetEscLocalChars from an ND-100 background program on terminal 1: back at P+1 (the manual's
  * form has no error return) with A 000033B, local character 0 in the left byte and ESCAPE 33B in the
  * right one, for T 1, 0 and 200B alike; T as it was (nd-lang
@@ -2358,6 +2389,7 @@ int main(void)
     all_echoed();
     vtm_key_timing();
     escape_local_function();
+    escape_kept_while_escape_local_off();
     escape_local_chars();
     terminal_line_info();
     user_escape_calls();

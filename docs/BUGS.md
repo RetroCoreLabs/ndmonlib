@@ -2792,17 +2792,28 @@ driver (`mon_tin_arrive`) leaves the character in the console for it as it does 
 stops by name there); 503B (ND-500 only); what the character typed in an XFRCV wait does once a message
 comes.
 
-## M83 - 303B ELOFF and 302B ELON: the flag is built, the delayed ESCAPE is not (open, 2026-12-07)
+## M83 - 303B ELOFF and 302B ELON: the flag and the kept ESCAPE are built, the kept LOCAL is not (open, 2026-12-07; ESCAPE built 2026-12-22)
 
 Measured on lane 2 (nd-lang `docs/measurements/escape-local-off-2026-12-07.md`, probe ELOFA): from an ND-100
 background program on its terminal, 303B and 302B give the skip return with A 0, twice in a row too. Built
 (`test_sessions`, 4 checks failed first): 303B sets and 302B clears the terminal's FLAGB 5ESCLOFF
 (`mon_set_escape_local_off`). COS-CONN-TO-E02 calls 303B at its start (P 131041B).
 
+Built 2026-12-22 (nd-lang probe M2EL, lane 2, run twice with the same result): an ESCAPE typed while a
+program computes after 303B did not break it; the program went on, printed its next letter, and at 302B the
+call did not come back, no USER BREAK line was written, and the @ prompt came (NPL ELON: 5WESC set and no user
+escape handler, XBRTWT). Here mon_console_poll_user_break takes the ESCAPE and keeps it
+(MonSession.escape_kept), and 302B ends the program (mon_end_program). `test_sessions`
+escape_kept_while_escape_local_off, 2 checks failed first. An ESCAPE typed after 302B broke the program at once
+as before (USER BREAK AT 47B in the busy loop).
+
 Open:
-- The delay itself. In SINTRAN (NPL RP-P2-MONCALLS.NPL, ELON/ELOFF) an ESCAPE or LOCAL typed while 5ESCLOFF
-  is set is kept (5WESC/5WLOC) and carried out at the next 302B. Here ESCAPE still breaks at once: no
-  ESCAPE typed while it is off has been measured.
+- A LOCAL typed while 5ESCLOFF is set (5WLOC, NPL goes on at the 276B handler at 302B): not built.
+- With 300B's user escape handler on, NPL goes on at the handler at 302B: not measured, stops by name.
+- Not measured, left as they were: whether the bytes typed before the kept ESCAPE are thrown away; an ESCAPE
+  typed during a read (1B and the other input calls) after 303B; what 321B function 7 reads in the next
+  program, and the background termination commands, after the end at 302B; whether a kept ESCAPE outlives
+  the end of the program.
 - Error 314B "INPUT WHILE ESCAPE/LOCAL OFF IS ILLEGAL" (error text table): when SINTRAN gives it is not
   known; not given here.
 - A program with no terminal (NPL: 33B) and the ND-500 form: stop by name.

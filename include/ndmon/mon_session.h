@@ -441,6 +441,10 @@ typedef struct MonSession {
      * on every byte as it comes in), so it stays a break whatever 5IESC is when it is taken (BUGS M128).
      * Set by mon_escape_enabled_of, cleared when the escape character is taken. */
     bool          tin_escape_typed_on;
+    /* An ESCAPE typed while 303B ELOFF had escape and local off (FLAGB 5ESCLOFF): kept, not a break,
+     * and carried out by the next 302B ELON (SINTRAN's FLAGB 5WESC, NPL RP-P2-MONCALLS.NPL; nd-lang
+     * probe M2EL on lane 2). Set by mon_console_poll_user_break, cleared by 302B. */
+    bool escape_kept;
     /* DFLAG bit 5ALEC of the own terminal, "whole buffer is echoed by driver": set by the driver
      * at a break that leaves the buffer full (FYLLE = HENTE after the byte is put), cleared at
      * any other break by the driver (13-MRES-SINI.NPL lines 89-95) and by a read that finds the

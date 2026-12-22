@@ -3341,6 +3341,17 @@ int mon_console_poll_user_break(void) {
     if (c < 0) return 0;
     /* The interactive user terminal is SINTRAN logical device 1; escape enable/
      * disable (71B DESCF / 72B EESCF) is tracked per device on that number. */
+    if (mon_is_escape_break(1, (uint8_t)c) && mon_get_escape_local_off(1))
+    {
+        /* 303B ELOFF has escape and local off: the ESCAPE is taken and kept, the program goes on, and
+         * the next 302B carries it out (nd-lang probe M2EL, lane 2; BUGS.md M83). Whether the bytes
+         * typed before it are thrown away, as at a break, was not measured: they are left. */
+        if (mon_session()->console->read_char)
+            mon_session()->console->read_char(mon_session()->console->context);
+        mon_session()->tin_escape_typed_on = false;
+        mon_session()->escape_kept = true;
+        return 0;
+    }
     if (mon_is_escape_break(1, (uint8_t)c)) {
         (void)mon_terminal_page_input((uint8_t)c);   /* page count starts again (13-MRES-SINI 110073B) */
         if (mon_session()->console->read_char) mon_session()->console->read_char(mon_session()->console->context);  /* consume ESC */
