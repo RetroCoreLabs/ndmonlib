@@ -177,8 +177,10 @@ MonResult mon_321B_UEAdministrator(MonContext* ctx) {
      *   function 6, count 64: W1 0, 48 bytes of the UE table (023447B, then 0): the cut at 48 of functions 1 and 2;
      *   functions 3 and 4, count 2, a word with bit 1 set: W1 312B, the area not written (the ND-100 answer);
      *   function 8: W1 174B; the worker refuses it unless a word it saves is 2, which is not read: it stops by name.
-     * Not measured, stopped by name: function 5, functions 3 and 4 with bit 1 clear, a count below 48 for 6 and 7,
-     * and function 7 with a last error set. */
+     * Probe M2G33 (lane2-commands/M2G33.cmds, after PMOZP's ERROR 00 AT 5): function 7 gave 030060B 2 5, then 0 0 5;
+     * function 5, count 64, with the words function 6 gave: W1 0, the area kept, function 6 the same after it.
+     * Not measured, stopped by name: function 5 with other words, functions 3 and 4 with bit 1 clear, a count below
+     * 48 for 6 and 7, and function 7 after a user break or with a code whose word 1 is 3. */
     if (selector > 2u)
     {
         uint8_t out[2u * MON_UE_DATA_WORDS];
@@ -187,14 +189,27 @@ MonResult mon_321B_UEAdministrator(MonContext* ctx) {
         {
             if (selector == 7u)
             {
+                /* After a program that ended with an error (M2G33 after PMOZP): the code, 2, the address, then 0 to
+                 * byte 48. Read again: 0 0 and the address (mon_last_error_take keeps it). A user break, or a code
+                 * whose word 1 is 3, was not measured from an ND-500 program and stops. */
                 const MonLastError *le = &mon_session()->last_error;
-                if (le->unknown || le->break_unknown || le->user_break || le->code != 0u ||
-                    le->rerpr != 0u)
+                const uint16_t rerpr = le->rerpr;
+                uint16_t w[3] = {0u, 0u, 0u};
+                if (le->user_break || le->unknown || le->break_unknown ||
+                    (le->code != 0u && (int16_t)(le->code & 0177400u) <= 0))
                 {
-                    mon_request_halt(
-                        ctx, "UEAdministrator (321B) function 7 from an ND-500 program with a last "
-                             "error set was not measured"); /* BUGS.md M42 */
+                    mon_request_halt(ctx, "UEAdministrator (321B) function 7 from an ND-500 "
+                                          "program after a user break, "
+                                          "or with a code of the second kind (word 1 3), was not "
+                                          "measured"); /* BUGS.md M42 */
                     return MON_ERROR;
+                }
+                (void)mon_last_error_take(w);
+                w[2] = rerpr;
+                for (uint32_t i = 0; i < 3u; i++)
+                {
+                    out[2u * i] = (uint8_t)(w[i] >> 8);
+                    out[2u * i + 1u] = (uint8_t)w[i];
                 }
             }
             else
@@ -234,6 +249,37 @@ MonResult mon_321B_UEAdministrator(MonContext* ctx) {
             {
                 if (ctx->set_i1)
                     ctx->set_i1(ctx->cpu, 0312u); /* 312B NO TERMINATION HANDLING DEFINED, M2G32 */
+                mon_set_success(ctx);
+                return MON_SUCCESS;
+            }
+        }
+        if (selector == 5u &&
+            ctx->read_word(ctx->cpu, desc) == 64u) /* the count before the cut at 48 */
+        {
+            /* Function 5 with the words function 6 gave (M2G33 case 4): W1 0, the area kept, and function 6 then read
+             * the same. Only that case was measured: the first 48 bytes equal to the table, the rest of the table 0. */
+            uint16_t table[UE_TABLE_WORDS];
+            const char *bad = NULL;
+            int same = 1;
+            if (ue_table_load(table, &bad) != 0)
+            {
+                mon_request_halt(ctx, bad);
+                return MON_ERROR;
+            }
+            for (uint32_t i = 0; i < UE_TABLE_WORDS; i++)
+            {
+                const uint16_t w =
+                    i < MON_UE_DATA_WORDS
+                        ? (uint16_t)(((uint16_t)ctx->read_byte(ctx->cpu, area + 2u * i) << 8) |
+                                     ctx->read_byte(ctx->cpu, area + 2u * i + 1u))
+                        : 0u;
+                if (w != table[i])
+                    same = 0;
+            }
+            if (same)
+            {
+                if (ctx->set_i1)
+                    ctx->set_i1(ctx->cpu, 0u);
                 mon_set_success(ctx);
                 return MON_SUCCESS;
             }

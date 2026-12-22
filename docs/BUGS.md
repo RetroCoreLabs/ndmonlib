@@ -5171,6 +5171,14 @@ stopped by name from an ND-500 program: function 5, function 8 (the worker takes
 read, the same stop as from the ND-100), functions 3 and 4 with bit 1 clear, functions 6 and 7 with another count,
 and function 7 with a last error set.
 
+**Later on 2026-12-22, function 7 with an error set and function 5 from an ND-500 program** (nd-lang probe M2G33,
+command file lane2-commands/M2G33.cmds: PMOZP's ERROR 00 AT 5, then the ND-500 program). Function 7 gave 030060B 2 5
+and zeros to byte 48; read again it gave 0 0 5: the read clears the code but keeps the address, so
+mon_last_error_take no longer clears it (an ND-100 program sees two words when the code is 0, so it cannot see the
+address). Function 5, count 64, with the words function 6 gave: W1 0, the area kept, function 6 the same after it.
+Built for those cases (3 checks in test_321B_nd500_functions_3_to_8 failed before). Still stopped by name from an
+ND-500 program: function 5 with other words, function 7 after a user break or with a code whose word 1 is 3.
+
 **2026-12-22, function 7 long after a fault or a chain** (application lane, sintranx d078182: INSTALL-FH-C01 and
 PLANC-100-A-I01 stopped at function 7 on terminal 36, logs-66 and logs-67). In both sessions the programs before
 the stop all ended with MON 0B, except ERROR 24 (INSTALL-FH-C01, logs-67) and programs that started another one

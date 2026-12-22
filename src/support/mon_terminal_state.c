@@ -248,8 +248,10 @@ uint32_t mon_last_error_take(uint16_t words[3]) {
         words[1] = (int16_t)(e->code & 0177400u) > 0 ? 2u : 3u;
         count = 3u;
     }
+    /* The read clears the code and the break, not the address: from an ND-500 program, after ERROR 00 AT 5 the
+     * first read gave 030060B 2 5 and the second 0 0 5 (nd-lang probe M2G33 after MOZP, lane2-commands/M2G33.cmds,
+     * 2026-12-22). An ND-100 program sees only two words when the code is 0, so it cannot see the kept address. */
     e->code = 0u;
-    e->rerpr = 0u;
     e->user_break = false;
     return count;
 }

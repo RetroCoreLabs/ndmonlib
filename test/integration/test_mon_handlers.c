@@ -10536,8 +10536,71 @@ static void test_321B_nd500_functions_3_to_8(void)
     }
     check(m2g32_call(&x, 8u, 48u) == MON_ERROR && x.halt_requested,
           "ND-500 321B function 8: stops by name (the state SINTRAN accepts it in is not read)");
-    check(m2g32_call(&x, 5u, 64u) == MON_ERROR && x.halt_requested,
-          "ND-500 321B function 5: not measured, stops");
+    /* Function 5 with the words function 6 gave (M2G33 case 4): W1 0, the area kept, function 6 then reads the same. */
+    {
+        int ok = m2g32_call(&x, 6u, 64u) == MON_SUCCESS;
+        uint8_t got[48];
+        for (uint32_t b = 0; b < 48u; b++)
+            got[b] = mock_read_byte(NULL, 0x500 + b);
+        init_ctx(&x);
+        for (uint32_t b = 0; b < 0x40u; b++)
+            mock_write_byte(NULL, 0x500 + b, b < 48u ? got[b] : 0x5Au);
+        mock_write_word(NULL, 0x300, 5u);
+        mock_write_word(NULL, 0x304, 0u);
+        mock_write_word(NULL, 0x400, 64u);
+        mock_write_word(NULL, 0x404, 0x500u);
+        x.set_i1 = mock_set_i1;
+        last_i1 = 0777u;
+        x.arg_count = 3;
+        x.arg_addresses[0] = 0x300;
+        x.arg_addresses[1] = 0x304;
+        x.arg_addresses[2] = 0x400;
+        x.mon_number = 0321;
+        ok = ok && mon_dispatch(&x) == MON_SUCCESS && !x.halt_requested && last_i1 == 0u &&
+             mock_read_byte(NULL, 0x500) == 047u && mock_read_byte(NULL, 0x501) == 047u &&
+             mock_read_byte(NULL, 0x530) == 0x5Au;
+        ok = ok && m2g32_call(&x, 6u, 64u) == MON_SUCCESS && mock_read_byte(NULL, 0x500) == 047u &&
+             mock_read_byte(NULL, 0x502) == 0u;
+        check(ok, "M2G33 4, 5: ND-500 321B function 5 with the words function 6 gave: W1 0, the "
+                  "area kept, "
+                  "the table the same");
+    }
+    /* Function 5 with other words: not measured from an ND-500 program, stops. */
+    {
+        init_ctx(&x);
+        for (uint32_t a = 0x500; a < 0x540; a += 4u)
+            mock_write_word(NULL, a, 0x01020304u);
+        mock_write_word(NULL, 0x300, 5u);
+        mock_write_word(NULL, 0x304, 0u);
+        mock_write_word(NULL, 0x400, 64u);
+        mock_write_word(NULL, 0x404, 0x500u);
+        x.arg_count = 3;
+        x.arg_addresses[0] = 0x300;
+        x.arg_addresses[1] = 0x304;
+        x.arg_addresses[2] = 0x400;
+        x.mon_number = 0321;
+        check(mon_dispatch(&x) == MON_ERROR && x.halt_requested,
+              "ND-500 321B function 5 with other words: not measured, stops");
+    }
+    /* Function 7 after ERROR 00 AT 5 in the program before (M2G33 cases 1 and 2, after PMOZP): 030060B 2 5, then
+     * zeros to byte 48; read again: 0 0 5 - the read clears the code but not the address. */
+    {
+        static const uint8_t want[2][6] = {{060u, 060u, 0u, 2u, 0u, 5u}, {0u, 0u, 0u, 0u, 0u, 5u}};
+        mon_terminal_state_init();
+        mon_last_error_runtime_error(030060u, 5u);
+        for (int k = 0; k < 2; k++)
+        {
+            int ok = m2g32_call(&x, 7u, 48u) == MON_SUCCESS && !x.halt_requested && last_i1 == 0u;
+            for (uint32_t b = 0; b < 0x40u; b++)
+                ok = ok && mock_read_byte(NULL, 0x500 + b) == (b < 6u    ? want[k][b]
+                                                               : b < 48u ? 0u
+                                                                         : 0x5Au);
+            check(ok, k == 0
+                          ? "M2G33 1: ND-500 321B function 7 after ERROR 00 AT 5: 030060B 2 5"
+                          : "M2G33 2: ND-500 321B function 7 read again: 0 0 5, the address kept");
+        }
+        mon_terminal_state_init();
+    }
     check(m2g32_call(&x, 7u, 10u) == MON_ERROR && x.halt_requested,
           "ND-500 321B function 7, count 10: not measured, stops");
     mon_last_error_user_break();

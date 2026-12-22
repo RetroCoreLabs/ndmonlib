@@ -57,7 +57,7 @@
    {
     "octal": "321B",
     "name": "UEAdministrator",
-    "score": 35
+    "score": 37
    },
    {
     "octal": "1B",
@@ -20391,7 +20391,7 @@
    },
    "state": "in progress",
    "handler_file": "src/handlers/mon_321B_UEAdministrator.c",
-   "stop_sites": 14,
+   "stop_sites": 15,
    "forms": {
     "nd100": {
      "has_form": true,
@@ -20452,6 +20452,10 @@
      "has_form": true,
      "available": false,
      "measured": [
+      {
+       "what": "After a program that ended with ERROR 00 AT 5: function 7 gave 030060B 2 5, then zeros to byte 48; read again 0 0 5 (the read keeps the address). Function 5, count 64, with the words function 6 gave: W1 0, the area kept, function 6 the same after it.",
+       "evidence": "nd-lang tools/image/nd500-probes/M2G33.PLNC with tools/image/lane2-commands/M2G33.cmds (after nd100-probes/MOZP.MAC), SINTRAN III VSX/500 L on nd100x (lane 2), 2026-12-22"
+      },
       {
        "what": "Direct call with a descriptor: function 7 count 48, nothing set: normal return, W1 0, 48 bytes of 0 (twice); function 6 count 64: W1 0, 48 bytes of the UE table (023447B, then 0); functions 3 and 4 count 2, bit 1 set: W1 312B, the area kept; function 8: W1 174B.",
        "evidence": "nd-lang tools/image/nd500-probes/M2G32.PLNC (DEFINE-ENTRY UE 37000000321B P), SINTRAN III VSX/500 L on nd100x (lane 2), 2026-12-22"
@@ -20560,11 +20564,16 @@
      "date": "2026-12-22",
      "what": null,
      "by": null
+    },
+    {
+     "date": "2026-12-22",
+     "what": null,
+     "by": null
     }
    ],
    "variant_summary": null,
    "validated_problems": [],
-   "complexity": 35
+   "complexity": 37
   },
   {
    "octal": "322B",
