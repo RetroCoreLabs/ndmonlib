@@ -2018,7 +2018,7 @@ task's messages and ports as before. What the refused service would have done be
 
 Not measured: ABORT from another terminal (only MON 0 and ESCAPE were run), and an RT program's end.
 
-## M105 - 241B NewUser with a project password: built with no background accounting; accounting started not measured (open, 2026-12-09)
+## M105 - 241B NewUser with a project password: built with no background accounting; accounting started not measured (open, 2026-12-09; RT and ND-500 built 2026-12-22)
 
 Measured on lane 2 with nd-lang probe MONNP, nd-lang `docs/measurements/moncall-241b-project-password-2026-12-09.md`:
 with no background accounting (no `PROJNAM:DATA` on the pack) the project password in T is not checked; XYZ,
@@ -2031,7 +2031,12 @@ Open:
   password and the error code (the manual's error list has 321B Wrong project password). ndmonlib has no
   background accounting, so the case cannot happen here yet; when accounting is built, 241B must be measured
   with it first.
-- A program logged in as RT: stops by name.
+- A program logged in as RT: built 2026-12-22 (nd-lang lane2-commands/M2NUR.cmds, probe M2NU run as RT on lane 2):
+  RONNY skip A 0, RT skip A 1, RON skip A 0, SYSTEM 025B (with SYSTEM's right word; a wrong word not measured).
+- From an ND-500 program: built 2026-12-22 (nd-lang probe M2NY, a direct call by SYSTEM, the name and project
+  password as descriptors, calling.nd500 now in the YAML): NOSUCH W1 047B, RONNY with word 1 060B, SYS 0 and the
+  type 2 in all 32 bits, RONNY 0 with type 0, then SYSTEM by RONNY 025B; nothing written on an error. Through
+  MON-CALL-LIB (#MON_P) not measured.
 
 2026-12-22, measured on lane 2 with nd-lang probe M2NU (as SYSTEM, password word 0, T XYZ'), and built
 (test_sessions; four rows failed before): RON' gave RONNY and SYS' SYSTEM (skip, A 0 and 2), PACK-ONE:RONNY' RONNY,

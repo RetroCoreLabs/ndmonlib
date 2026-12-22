@@ -161,6 +161,7 @@ MonNd500Entry const mon_nd500_calls[MON_ND500_CALLS] = {
     [0162] = mon_nd500_162B,
     [0214] = mon_nd500_214B,
     [0220] = mon_nd500_220B,
+    [0241] = mon_nd500_241B,
     [0262] = mon_nd500_262B,
     [0267] = mon_nd500_267B,
     [0307] = mon_nd500_307B,

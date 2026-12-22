@@ -22,6 +22,16 @@
 #include <stdio.h>
 #include <string.h>
 
+/* The name SYSTEM in any case (USERS.JSON is looked up so too). */
+static bool is_system(const char *name)
+{
+    static const char system_name[] = "SYSTEM";
+    size_t i = 0;
+    while (i < sizeof system_name && toupper((unsigned char)name[i]) == system_name[i])
+        i++;
+    return i == sizeof system_name;
+}
+
 MonResult mon_work_241B_NewUser(MonContext* ctx, MonArgs_241B* a) {
     MonSession* s = mon_session();
     MonPasswordValues v;
@@ -30,13 +40,12 @@ MonResult mon_work_241B_NewUser(MonContext* ctx, MonArgs_241B* a) {
     int r;
     /* User RT after a NewUser from SYSTEM to RT: NewUser to RONNY with the right word gave skip,
      * A 0 (nd-lang docs/measurements/moncall-241b-project-password-2026-12-09.md, probe MONNP,
-     * case G); to SYSTEM: skip, A 2 (M2NU). A program logged in as RT was not measured. */
+     * case G); to SYSTEM: skip, A 2 (M2NU). A program logged in as RT (nd-lang lane2-commands/M2NUR.cmds, probe M2NU
+     * on lane 2, 2026-12-22): RONNY skip A 0, RT skip A 1, RON skip A 0, SYSTEM 025B. */
     const bool rt_by_newuser = strcmp(s->user, "RT") == 0 && strcmp(s->old_user, "SYSTEM") == 0;
-    if (strcmp(s->user, "SYSTEM") != 0 && !rt_by_newuser) {
-        if (strcmp(s->user, "RT") == 0) {
-            mon_request_halt(ctx, "NewUser (241B) by user RT was not measured on SINTRAN III");
-            return MON_ERROR;
-        }
+    const bool rt_logged_in = strcmp(s->user, "RT") == 0 && !rt_by_newuser;
+    if (strcmp(s->user, "SYSTEM") != 0 && !rt_by_newuser && !rt_logged_in)
+    {
         mon_set_error(ctx, MON_ERR_NOT_AUTHORIZED);  /* 025B */
         return MON_ERROR;
     }
@@ -84,6 +93,14 @@ MonResult mon_work_241B_NewUser(MonContext* ctx, MonArgs_241B* a) {
         snprintf(name, sizeof name, "%s", full);
         r = mon_password_read(name, &v, why, sizeof why);
     }
+    /* Logged in as RT, SYSTEM is refused with 025B (M2NUR F, measured with the right word only: whether a wrong
+     * word gives 060B first is not known). */
+    if (rt_logged_in && r == MON_PASSWORD_OK && is_system(name))
+    {
+        mon_password_wipe(&v, sizeof v);
+        mon_set_error(ctx, MON_ERR_NOT_AUTHORIZED); /* 025B */
+        return MON_ERROR;
+    }
     if (r != MON_PASSWORD_OK || (v.has_hash && !v.has_word)) {
         mon_password_wipe(&v, sizeof v);
         mon_request_halt(ctx, "NewUser (241B): the user's password word is not to be had from USERS.JSON, "
@@ -108,8 +125,9 @@ MonResult mon_work_241B_NewUser(MonContext* ctx, MonArgs_241B* a) {
     return MON_SUCCESS;
 }
 
-/* ND-500: not measured. */
+/* ND-500: the generated entry (calling.nd500), the same work part. nd-lang probe M2NY on lane 2 (2026-12-22), a direct
+ * call by SYSTEM with the name and project password as descriptors: NOSUCH W1 047B, RONNY with word 1 060B, SYS W1 0
+ * and the type 2 in all 32 bits, RONNY 0 with type 0, then SYSTEM by RONNY 025B; nothing written on an error. */
 MonResult mon_241B_NewUser(MonContext* ctx) {
-    mon_request_halt(ctx, "NewUser (241B) from an ND-500 program was not measured on SINTRAN III");
-    return MON_ERROR;
+    return mon_nd500_241B(ctx);
 }

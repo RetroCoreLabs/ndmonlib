@@ -4759,6 +4759,65 @@ static inline MonResult mon_nd100_241B(MonContext *ctx, MonNd100 *c)
     mon_return_nd100_241B(ctx, c, &a, r);
     return r;
 }
+static inline int mon_fetch_nd500_241B(MonContext *ctx, MonArgs_241B *a)
+{
+    (void)a;
+    if (ctx->arg_count < 4u) {
+        mon_log(MON_LOG_WARN, "MON 241B: missing parameters (need 4, got %u)", ctx->arg_count);
+        return MON_ERR_MISSING_PARAMETER;  /* 157B, as the hand-written handlers give it */
+    }
+    {   /* UserName: [count:4][address:4]; min(count, 64) bytes; the copy ends after a 0 byte */
+        const uint32_t desc = ctx->arg_addresses[0];
+        const uint32_t count = ctx->read_word(ctx->cpu, desc);
+        const uint32_t at = ctx->read_word(ctx->cpu, desc + 4u);
+        const uint32_t lim = count < 64u ? count : 64u;
+        uint32_t k = 0;
+        while (k < lim) {
+            const uint8_t ch = ctx->read_byte(ctx->cpu, at + k);
+            a->UserName[k++] = ch;
+            if (ch == 0u) break;
+        }
+        a->UserName_len = k;
+    }
+    a->UserPassword = mon_call_ring_value(1u, ctx->read_word(ctx->cpu, ctx->arg_addresses[1]));
+    {   /* ProjectPassword: [count:4][address:4]; min(count, 32) bytes; the copy ends after a 0 byte */
+        const uint32_t desc = ctx->arg_addresses[2];
+        const uint32_t count = ctx->read_word(ctx->cpu, desc);
+        const uint32_t at = ctx->read_word(ctx->cpu, desc + 4u);
+        const uint32_t lim = count < 32u ? count : 32u;
+        uint32_t k = 0;
+        while (k < lim) {
+            const uint8_t ch = ctx->read_byte(ctx->cpu, at + k);
+            a->ProjectPassword[k++] = ch;
+            if (ch == 0u) break;
+        }
+        a->ProjectPassword_len = k;
+    }
+    return 0;
+}
+static inline void mon_return_nd500_241B(MonContext *ctx, const MonArgs_241B *a, MonResult r)
+{
+    (void)ctx; (void)a; (void)r;
+    /* K and the error code are set by mon_set_error / mon_set_success in the work part */
+    if (r == MON_SUCCESS && ctx->arg_count > 3u) ctx->write_word(ctx->cpu, ctx->arg_addresses[3], a->UserType);
+}
+static inline MonResult mon_nd500_241B(MonContext *ctx)
+{
+    MonArgs_241B a;
+    a.UserName_len = 0;
+    a.UserPassword = 0;
+    a.ProjectPassword_len = 0;
+    a.UserType = 0;
+    const int e = mon_fetch_nd500_241B(ctx, &a);
+    if (e != 0) {
+        mon_set_error(ctx, e);
+        return MON_ERROR;
+    }
+    const MonResult r = mon_work_241B_NewUser(ctx, &a);
+    if (ctx->wait_requested) return r;   /* not committed: made again after the wait */
+    mon_return_nd500_241B(ctx, &a, r);
+    return r;
+}
 
 /* ---- MON 242B OldUser (metadata/calls/242B_OldUser.yaml) ------------------------------------------------- */
 typedef struct MonArgs_242B {

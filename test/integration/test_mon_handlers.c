@@ -9390,6 +9390,72 @@ static void test_iomty_336B_unknown_function_stops(void) {
  * index no user has; five arguments (21B) and a name of 16 characters stop by name. A
  * second call in the same program answers as the first (ADA-COMPILER-A00 on lane 2,
  * 2026-12-01); the 260B G2A/G2B saw came through MON-CALL-LIB-A00. */
+/* 241B from an ND-500 program as a direct call (nd-lang probe M2NY on lane 2): the name and the project password are
+ * descriptors [count:4][address:4], the password word and the user type plain 32-bit words. The descriptors at
+ * 0x600/0x608, the texts at 0x640/0x680, the password word at 0x610, the type at 0x614 (12345670123B before). */
+static MonResult call_241B_nd500(MonContext *ctx, const char *name, uint32_t word)
+{
+    init_ctx(ctx);
+    memset(&mock_mem[0x600], 0, 0x100);
+    const size_t n = strlen(name);
+    memcpy(&mock_mem[0x640], name, n);
+    mock_mem[0x640 + n] = 047;
+    memcpy(&mock_mem[0x680], "XYZ'", 4);
+    mock_write_word(NULL, 0x600, (uint32_t)(n + 1u));
+    mock_write_word(NULL, 0x604, 0x640);
+    mock_write_word(NULL, 0x608, 4u);
+    mock_write_word(NULL, 0x60C, 0x680);
+    mock_write_word(NULL, 0x610, word);
+    mock_write_word(NULL, 0x614, 012345670123u);
+    ctx->arg_count = 4;
+    ctx->arg_addresses[0] = 0x600;
+    ctx->arg_addresses[1] = 0x610;
+    ctx->arg_addresses[2] = 0x608;
+    ctx->arg_addresses[3] = 0x614;
+    ctx->mon_number = 0241;
+    return mon_dispatch(ctx);
+}
+
+static void test_241B_nd500(void)
+{
+    MonContext ctx;
+    MonResult r;
+    printf("== 241B NewUser from an ND-500 program ==\n");
+    write_user_list("{ \"users\": [\n"
+                    "  { \"name\": \"SYSTEM\", \"directory_index\": 0, \"user_index\": 0 },\n"
+                    "  { \"name\": \"RONNY\", \"directory_index\": 0, \"user_index\": 7 }\n"
+                    "] }\n");
+    MonSession *s = mon_session();
+    char was[sizeof s->user], old[sizeof s->old_user];
+    snprintf(was, sizeof was, "%s", s->user);
+    snprintf(old, sizeof old, "%s", s->old_user);
+    snprintf(s->user, sizeof s->user, "%s", "SYSTEM");
+    s->old_user[0] = '\0';
+    r = call_241B_nd500(&ctx, "NOSUCH", 0);
+    check(!ctx.halt_requested && r == MON_ERROR && ctx.error_code == 047 &&
+              mock_read_word(NULL, 0x614) == 012345670123u,
+          "ND-500 241B NOSUCH: W1 047B, the type not written (M2NY 1)");
+    r = call_241B_nd500(&ctx, "RONNY", 1);
+    check(!ctx.halt_requested && r == MON_ERROR && ctx.error_code == 060 &&
+              mock_read_word(NULL, 0x614) == 012345670123u,
+          "ND-500 241B RONNY, word 1: W1 060B (M2NY 2)");
+    r = call_241B_nd500(&ctx, "SYS", 0);
+    check(!ctx.halt_requested && r == MON_SUCCESS && mock_read_word(NULL, 0x614) == 2u &&
+              strcmp(s->user, "SYSTEM") == 0,
+          "ND-500 241B SYS: W1 0, the type 2 in all 32 bits (M2NY 3)");
+    r = call_241B_nd500(&ctx, "RONNY", 0);
+    check(!ctx.halt_requested && r == MON_SUCCESS && mock_read_word(NULL, 0x614) == 0u &&
+              strcmp(s->user, "RONNY") == 0,
+          "ND-500 241B RONNY, word 0: W1 0, the type 0, the user RONNY (M2NY 4)");
+    r = call_241B_nd500(&ctx, "SYSTEM", 0);
+    check(!ctx.halt_requested && r == MON_ERROR && ctx.error_code == 025 &&
+              mock_read_word(NULL, 0x614) == 012345670123u,
+          "ND-500 241B by RONNY after the NewUser: W1 025B (M2NY 5)");
+    snprintf(s->user, sizeof s->user, "%s", was);
+    snprintf(s->old_user, sizeof s->old_user, "%s", old);
+    mon_config_set_domain(NULL);
+}
+
 static void test_gusna_214B(void) {
     MonContext ctx;
     printf("== 214B GetUserName ==\n");
@@ -12985,6 +13051,7 @@ int main(void) {
     test_guioi_217B_terminal_scratch();
     test_iomty_336B_unknown_function_stops();
     test_gusna_214B();
+    test_241B_nd500();
     test_nd100_206B_background();
     test_nd100_206B_rt();
     test_nd100_245B();

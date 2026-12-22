@@ -172,6 +172,8 @@ emulation:
       evidence: 'nd-lang docs/measurements/moncall-241b-project-password-2026-12-09.md, probe MONNP (SINTRAN III VSX/500 L on nd100x, lane 2, ND-100 program, no background accounting)'
     - claim: 'ND-100, called by SYSTEM: RON'' gives RONNY and SYS'' SYSTEM (skip, A 0 and 2), PACK-ONE:RONNY'' RONNY, R'' (the start of RONNY and RT) 045B, (PACK-ONE:RONNY)'' 021B. After a NewUser from SYSTEM to RT, NewUser to SYSTEM gave skip, A 2.'
       evidence: 'nd-lang tools/image/nd100-probes/M2NU.MAC with lane2-commands/M2NU.cmds (SINTRAN III VSX/500 L on nd100x, lane 2, 2026-12-22)'
+    - claim: 'ND-500, a direct call (DEFINE-ENTRY 37000000241B) by SYSTEM, the name and project password as descriptors: NOSUCH W1 047B, RONNY with 1 060B, SYS 0 with the user type 2 in all 32 bits, RONNY 0 with type 0, then SYSTEM (the caller now RONNY) 025B; the type is not written on an error. Called by LANE2: 025B for every case.'
+      evidence: 'nd-lang tools/image/nd500-probes/M2NY.PLNC with lane2-commands/M2NY.cmds (SINTRAN III VSX/500 L on nd100x, lane 2, 2026-12-22)'
   discrepancies:
     - was: 'parameters.UserType: User SYSTEM returns 1. User RT returns 2.'
       is: '1 = RT, 2 = SYSTEM'
@@ -189,6 +191,17 @@ calling:
     result:
       - {name: UserType, reg: A}
     return: {form: skip_on_ok, error_reg: A, source: {doc: manual, page: 353, example: mac, note: 'JMP ERROR after MON 241, then STA STAT'}}
+  nd500:
+    available: true
+    min_args: 4
+    params:
+      - {name: UserName, index: 0, pass: address, kind: descriptor, bytes: 64, note: '[count:4][address:4], the name and an apostrophe (nd-lang probe M2NY)'}
+      - {name: UserPassword, index: 1, pass: address, kind: int32}
+      - {name: ProjectPassword, index: 2, pass: address, kind: descriptor, bytes: 32}
+      - {name: UserType, index: 3, pass: address, kind: int32, io: O, when: success, note: 'all 32 bits written (M2NY: 12345670123B before, 2 after)'}
+    result: []
+    return: {form: k_flag, error_reg: W1}
+    source: {doc: manual, page: 353, example: pascal, note: 'NewUser(UserName, UserPasswd, ProjPasswd, ReturnStatus); measured as a direct call, nd-lang probe M2NY on lane 2, 2026-12-22'}
 # Every change to this file since 2026-11-30: the field, the old and the new text, and why.
 changes:
   - date: '2026-12-02'

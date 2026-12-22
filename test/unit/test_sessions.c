@@ -723,6 +723,21 @@ static void user_calls(void)
           "241B to SYSTEM by RT after a NewUser to RT: skip, 2 (M2NU E then F)");
     call(&s, 0242, "", 5, 0);
     check(answered(1, 0) && strcmp(s.user, "SYSTEM") == 0, "242B: SYSTEM again");
+    /* logged in as RT (nd-lang lane2-commands/M2NUR.cmds, probe M2NU on lane 2): LANE2 and RT taken, SYSTEM 025B */
+    check(mon_session_set_user(&s, "RT") == MON_PASSWORD_OK, "logged in as RT");
+    s.old_user[0] = '\0';
+    call(&s, 0241, "SYSTEM", 0, 0200);
+    check(answered(0, 025) && strcmp(s.user, "RT") == 0,
+          "241B to SYSTEM by a program logged in as RT: 025B (M2NUR F)");
+    call(&s, 0241, "RT", 0, 0200);
+    check(answered(1, 1) && strcmp(s.user, "RT") == 0,
+          "241B to RT, logged in as RT: skip, 1 (M2NUR E)");
+    call(&s, 0241, "LANE2", 0, 0200);
+    check(answered(1, 0) && strcmp(s.user, "LANE2") == 0,
+          "241B to LANE2, logged in as RT: skip, 0 (M2NUR H)");
+    call(&s, 0242, "", 5, 0);
+    check(answered(1, 0) && strcmp(s.user, "RT") == 0, "242B: RT again");
+    check(mon_session_set_user(&s, "LANE2") == MON_PASSWORD_OK, "back to LANE2");
 
     call(&s, 0330, "", 0300, 62);
     check(answered(1, 0) && s_mem[0311] == 0177777u && untouched(9), "330B, nobody logged in: word 9 only");
