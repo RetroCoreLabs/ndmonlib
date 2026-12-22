@@ -361,6 +361,8 @@ calling:
         evidence: 'nd-lang tests/moncall/golden/nd500/M70.out, lane 2, 2026-11-30'
       - what: 'Cases 06 to 12: CR-FIL and CRE made the file (normal return); WH, CREATE-FILES, CRE-FI-X, XYZZY and C-F: 174B, nothing printed'
         evidence: 'nd-lang tests/moncall/golden/nd500/M70.out, lane 2, 2026-11-30 (nd-lang docs/measurements/sintran-commands-2026-11-30.md)'
+      - what: 'SET-FILE-ACCESS (LINKAGE-LOAD-H02:DOM''s 45th call, "SET-FI-ACC,DESCRIPTION-FILE:DESC,R,R,RWACD"), user LANE2: no error return in any case; file not there: CR LF NO SUCH FILE NAME CR LF; file there: set (R/R/RWACD), nothing printed; the full name the same; a parameter left out asked OWN ACCESS (R,W,A,C,D IN COMBINATIONS OR N): at the terminal. The same answers as from an ND-100 program (MONSF). A comma straight after the command name is the separator.'
+        evidence: 'nd-lang tools/image/nd500-probes/M70SF.PLNC on lane 2, 2026-12-22 (nd-lang docs/measurements/moncall-70b-set-file-access-nd500-2026-12-22.md)'
     min_args: 1
     params:
       - {name: Command, index: 0, pass: address, kind: descriptor, bytes: 80, inferred: true,
@@ -600,3 +602,8 @@ changes:
     old: '(ENTER-DIRECTORY, RENAME-FILE and LIST-USERS had no 70B door)'
     new: 'built: the installer''s forms as measured (MUE1 05, 13, 14, 15); error answers through 70B stop by name (M177)'
     why: 'the UE installer gives them through 70B (lane B queue, 2026-12-21)'
+  - date: '2026-12-22'
+    field: calling.nd500.measured
+    old: '(SET-FILE-ACCESS from an ND-500 program not measured; it stopped by name)'
+    new: 'measured (M70SF) and built: the ND-100 answers, at the ND-500 door too; a comma straight after the command name is the separator'
+    why: 'LINKAGE-LOAD-H02:DOM stopped on it (application lane, 2026-12-22)'

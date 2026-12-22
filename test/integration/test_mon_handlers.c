@@ -7703,6 +7703,49 @@ static MonResult call_70B(MonContext* ctx, const char* text) {
     mon_file_table_set_console(NULL);
     return r;
 }
+/* 70B SET-FILE-ACCESS from an ND-500 program (nd-lang probe M70SF, lane 2, user LANE2, 2026-12-22; the form
+ * LINKAGE-LOAD-H02:DOM gives as its 45th call). The same answers as from an ND-100 program (MONSF): no error return
+ * in any case; done prints nothing; "SET-FI-ACC" and the full name the same; a file not there printed
+ * CR LF NO SUCH FILE NAME CR LF; a parameter left out asked OWN ACCESS at the terminal (not built: stops by name). */
+static void test_callcommand_70B_set_file_access_nd500(void) {
+    MonContext ctx;
+    char path[1024], owner[64], rwhy[200];
+    unsigned word = 0;
+    printf("== 70B CallCommand from the ND-500, SET-FILE-ACCESS as SINTRAN III (M70SF) ==\n");
+    host_path_of(path, sizeof(path), "M70SF.DESC"); unlink(path);
+    write_user_list("{ \"users\": [\n"
+                    "  { \"name\": \"TESTUSER\", \"directory_index\": 0, \"user_index\": 11,\n"
+                    "    \"ndfs.pages_reserved\": 10, \"ndfs.pages_used\": 0 }\n"
+                    "] }\n");
+    mon_set_call_command(run_cmd);
+    check(call_70B(&ctx, "SET-FI-ACC,M70SF:DESC,R,R,RWACD'") == MON_SUCCESS && !ctx.error_flag &&
+              !ctx.halt_requested && strcmp(out_text, "\r\nNO SUCH FILE NAME\r\n") == 0,
+          "ND-500 70B SET-FI-ACC, no such file: NO SUCH FILE NAME, no error return (M70SF b)");
+    if (ctx.halt_requested || ctx.error_flag)
+        printf("     halt %d error %d: %s; printed '%s'\n", ctx.halt_requested, ctx.error_flag,
+               ctx.halt_reason ? ctx.halt_reason : "-", out_text);
+    (void)call_70B(&ctx, "CREATE-FILE M70SF:DESC,0'");
+    check(call_70B(&ctx, "SET-FI-ACC,M70SF:DESC,R,R,RWACD'") == MON_SUCCESS && !ctx.error_flag &&
+              !ctx.halt_requested && out_text[0] == '\0' &&
+              mon_rights_of_file(path, &word, owner, sizeof owner, rwhy, sizeof rwhy) == 0 &&
+              (word & 077777u) == (1u << 10 | 1u << 5 | 037u),
+          "ND-500 70B SET-FI-ACC name,R,R,RWACD: set, nothing printed, no error return (M70SF a)");
+    (void)call_70B(&ctx, "SET-FI-ACC,M70SF:DESC,RWACD,RWACD,RWACD'");
+    check(call_70B(&ctx, "SET-FILE-ACCESS,M70SF:DESC,R,R,RWACD'") == MON_SUCCESS && !ctx.error_flag &&
+              !ctx.halt_requested && out_text[0] == '\0' &&
+              mon_rights_of_file(path, &word, owner, sizeof owner, rwhy, sizeof rwhy) == 0 &&
+              (word & 077777u) == (1u << 10 | 1u << 5 | 037u),
+          "ND-500 70B SET-FILE-ACCESS (full name): the same (M70SF c)");
+    check(call_70B(&ctx, "SET-FI-ACC,M70SF:DESC,R,R'") == MON_ERROR && ctx.halt_requested,
+          "ND-500 70B SET-FI-ACC with a parameter left out: SINTRAN asks (M70SF d), not built, stops by name");
+    mon_set_call_command(NULL);
+    unlink(path);
+    {
+        char p[1024];
+        snprintf(p, sizeof p, "%s/%s", root, MON_CONFIG_USER_FILE);
+        unlink(p);
+    }
+}
 static void test_callcommand_70B_create_file_M10(void) {
     MonContext ctx;
     char path[1024];
@@ -11538,6 +11581,7 @@ int main(void) {
     test_devicefunction_144B_write_G144W();
     test_uelogin_320B_M8();
     test_callcommand_70B_create_file_M10();
+    test_callcommand_70B_set_file_access_nd500();
     test_callcommand_70B_record();
     test_delete_file_70B_54B_as_sintran();
     test_nd100_54B();

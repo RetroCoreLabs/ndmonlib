@@ -903,6 +903,34 @@ static int termination_from_program(const char* params, char* why, size_t why_ma
     return MON_COMMAND_DONE;
 }
 
+/* DISABLE-TERMINATION-HANDLING through 70B, or 317B (one body with 70B), from an ND-100 program: the UE installer's
+ * line DISABLE-TERMINATION-HANDLING,B,,, (UE-INSTALL-C01, at "stop and do the reconfiguration"). Lane 2, SYSTEM, a
+ * background program (nd-lang probe M2DTH with tools/image/lane2-commands/M2DTH.cmds, 2026-12-22), back at P+1 with
+ * A D T X as loaded:
+ *   - no termination defined: CR LF CR LF NO TERMINATION DEFINED! CR LF (as ENABLE gives it, above);
+ *   - after DEFINE-TERMINATION-HANDLING B,@DATCL and ENABLE-TERMINATION-HANDLING B,,: CR LF USER-BREAK TERMINATION
+ *     DISABLED CR LF CR LF FATAL-ERROR TERMINATION DISABLED CR LF; ENABLE ,B,,, from the same program then printed the
+ *     two ENABLED lines.
+ * DITRM (076452B) is ENTRM's body with 0 where ENTRM puts 1 (L07 carve, nd-lang round19-lane2-2026-12-13.md section 5),
+ * so the two flags ENABLE sets (MonSession.bg_term) are cleared. Only B with the own terminal (empty) and an empty third
+ * parameter was measured; the rest stops by name. */
+static int disable_termination_from_program(const char* params, char* why, size_t why_max) {
+    Fields f;
+    memset(&f, 0, sizeof f);
+    if (cut(params ? params : "", &f) != 0 || f.n < 3 || f.n > 4 || termination_kind(field(&f, 0)) != 1 ||
+        field(&f, 1)[0] != '\0' || field(&f, 2)[0] != '\0' || (f.n == 4 && field(&f, 3)[0] != '\0'))
+        return no(why, why_max, "DISABLE-TERMINATION-HANDLING through 70B other than B,,, (not measured)");
+    if (strcmp(mon_session()->user, "SYSTEM") != 0)
+        return no(why, why_max, "DISABLE-TERMINATION-HANDLING through 70B by another user than SYSTEM (not measured)");
+    if (mon_system()->term_count == 0u) {
+        mon_command_put_text("\r\n\r\nNO TERMINATION DEFINED!\r\n");
+        return MON_COMMAND_DONE;
+    }
+    mon_session()->bg_term = (uint16_t)(mon_session()->bg_term & ~3u);
+    mon_command_put_text("\r\nUSER-BREAK TERMINATION DISABLED\r\n\r\nFATAL-ERROR TERMINATION DISABLED\r\n");
+    return MON_COMMAND_DONE;
+}
+
 /* LIST-TERMINATION-HANDLING <RT or BACKGROUND>,<output file> through 70B from an ND-100 program (the UE installer
  * gives 'LIST-TERMINATION-HANDLING,B,(SYSTEM)TEMP-FILE-36D:TEMP', sintranx BUGS S117). Lane 2, SYSTEM, a background
  * program (nd-lang probe MSLT, docs/measurements/list-termination-70b-lane2-2026-12-20.md), each back at P+1 with
@@ -1114,7 +1142,11 @@ static int run_set_file_access(const Fields* f, const char* text, char* why, siz
  * with A D T X as loaded (mon_command_line_nd100). The 16 installation programs that reach it pass
  * "SET-FILE-ACCESS (SYSTEM)X-COM-36:MODE RWACD,RWACD,RWACD" on their own MODE file, open for write. A parameter
  * left out asked "OWN ACCESS (R,W,A,C,D IN COMBINATIONS OR N): " at the terminal and took the answer typed there
- * (MONSF 12); asking from a program is not built here, so that form stops by name. */
+ * (MONSF 12); asking from a program is not built here, so that form stops by name.
+ * From an ND-500 program (probe M70SF, lane 2, LANE2, 2026-12-22; LINKAGE-LOAD-H02's form
+ * "SET-FI-ACC,DESCRIPTION-FILE:DESC,R,R,RWACD"): the same answers - set and nothing printed for the short and the
+ * full name, CR LF NO SUCH FILE NAME CR LF for a file not there, no error return in any case, and OWN ACCESS asked
+ * for a parameter left out. */
 static int set_file_access_from_program(const char* params, char* why, size_t why_max) {
     Fields f;
     char caps[FIELD_MAX * 5];
@@ -1128,8 +1160,8 @@ static int set_file_access_from_program(const char* params, char* why, size_t wh
     if (cut(caps, &f) != 0) return no(why, why_max, "SET-FILE-ACCESS with parameters that do not fit");
     if (f.n > 1 && f.f[f.n - 1][0] == '\0') f.n--;   /* a comma at the end asks, as at the @ prompt */
     if (f.n < 4)
-        return no(why, why_max, "SET-FILE-ACCESS from an ND-100 program with a parameter left out: SINTRAN asks at "
-                                "the terminal (MONSF 12); not built");
+        return no(why, why_max, "SET-FILE-ACCESS from a program with a parameter left out: SINTRAN asks at "
+                                "the terminal (MONSF 12, M70SF d); not built");
     return set_file_access(&f, why, why_max);
 }
 
@@ -5218,7 +5250,7 @@ static const Row rows[] = {
      {"FILE NAME: ", "OUTPUT FILE: "}, true, false, NULL, JOB_NOT_ASKED, true},
     {"COPY-FILE", PROMPT | MON_DOOR_70B_ND100, copy_file_from_program, run_copy_file, {"DESTINATION FILE: ", "SOURCE FILE: "}, true, false,
      NULL, JOB_NOT_MEASURED, true},
-    {"SET-FILE-ACCESS", PROMPT | MON_DOOR_70B_ND100, set_file_access_from_program, run_set_file_access,
+    {"SET-FILE-ACCESS", PROMPT | PROGRAMS, set_file_access_from_program, run_set_file_access,
      {"FILE NAME: ", "PUBLIC ACCESS (R,W,A,C,D IN COMBINATIONS OR N): ", "FRIEND ACCESS (R,W,A,C,D IN COMBINATIONS OR N): ",
       "OWN ACCESS (R,W,A,C,D IN COMBINATIONS OR N): "}, true, false, NULL, JOB_NOT_MEASURED, false},
     {"RENAME-FILE", PROMPT | MON_DOOR_70B_ND100, rename_file_from_program, run_rename_file, {"FILE NAME: ", "NEW FILE NAME AND TYPE: "}, true,
@@ -5248,7 +5280,7 @@ static const Row rows[] = {
     {"PLACE-BINARY", PROMPT, NULL, run_place_binary, {"FILE NAME: "}, false, false, NULL, JOB_NOT_MEASURED, false},
     {"ENABLE-TERMINATION-HANDLING", PROMPT | MON_DOOR_70B_ND100, termination_from_program, run_enable_termination, {"RT OR BACKGROUND? ", "TERMINAL NUMBER: "},
      false, false, termination_before_ask, JOB_NOT_MEASURED, false},
-    {"DISABLE-TERMINATION-HANDLING", PROMPT, NULL, run_disable_termination, {"RT OR BACKGROUND? ", "TERMINAL NUMBER: "},
+    {"DISABLE-TERMINATION-HANDLING", PROMPT | MON_DOOR_70B_ND100, disable_termination_from_program, run_disable_termination, {"RT OR BACKGROUND? ", "TERMINAL NUMBER: "},
      false, false, termination_before_ask, JOB_NOT_MEASURED, false},
     {"SET-LOCAL-MODE", PROMPT | MON_DOOR_70B_ND100, set_local_mode_from_program, run_set_local_mode, {NULL}, false,
      false, NULL, JOB_NOT_MEASURED, false},

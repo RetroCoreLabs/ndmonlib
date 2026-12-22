@@ -835,6 +835,11 @@ int mon_command_run(const char* line, char* why, size_t why_max) {
     int r;
 
     verb = line_name(line, &vlen, &p);
+    /* A comma straight after the command name is the separator, as a space is: lane 2 set the access for
+     * "SET-FI-ACC,DESCRIPTION-FILE:DESC,R,R,RWACD" from an ND-500 program (nd-lang probe M70SF case a,
+     * 2026-12-22, the text LINKAGE-LOAD-H02 gives). A comma after spaces is not touched: there it marks an
+     * empty first parameter ("LIST-USERS ,TERMINAL"). */
+    if (vlen > 0u && verb[vlen] == ',') p = verb + vlen + 1;
     r = mon_command_find(1, verb, vlen, &command);
     if (r == MON_COMMAND_NO_SUCH) {
         if (why && why_max) snprintf(why, why_max, "'%.*s' is no command an ND-500 program may give",
