@@ -5110,6 +5110,7 @@ typedef struct MonArgs_257B {
     uint32_t FileType_len;
     uint32_t FileNo;
     uint32_t AccessCode;
+    uint32_t AccessCodeInD;
 } MonArgs_257B;
 MonResult mon_work_257B_OpenFileInfo(MonContext *ctx, MonArgs_257B *a);
 
@@ -5147,6 +5148,7 @@ static inline void mon_return_nd100_257B(MonContext *ctx, MonNd100 *c, const Mon
         c->skip = 1;                       /* success: P+2 */
         c->t = (uint16_t)a->FileNo;  /* FileNo */
         c->a = (uint16_t)a->AccessCode;  /* AccessCode */
+        c->d = (uint16_t)a->AccessCodeInD;  /* AccessCodeInD */
     } else {
         c->skip = 0;                       /* error: P+1, the code in A */
         c->a = (uint16_t)ctx->error_code;
@@ -5159,6 +5161,7 @@ static inline MonResult mon_nd100_257B(MonContext *ctx, MonNd100 *c)
     a.FileType_len = 0;
     a.FileNo = 0;
     a.AccessCode = 0;
+    a.AccessCodeInD = 0;
     const int e = mon_fetch_nd100_257B(c, &a);
     if (e != 0) {
         mon_set_error(ctx, e);

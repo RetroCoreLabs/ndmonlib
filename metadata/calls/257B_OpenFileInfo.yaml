@@ -123,6 +123,8 @@ calling:
         evidence: "nd-lang tools/image/nd100-probes/MONQA.MAC, SINTRAN III VSX/500 L on nd100x (lane 2), one run, 2026-12-01 (nd-lang docs/measurements/nd100-compilers-shell-2026-11-30.md section 9)"
       - what: "A shortened name answers as the full one: (SYSTEM)MQAB-ABCDEF:ERR, X MQAB-ABC or MQAB-ABCDEF, A ERR; not open: P+1, A 255B (also after 43B closed it); opened by 50B as MQAB-ABC with access 0: the skip, T 101B, A 1, for both names. NOTIS-DRAW-B asks for UE-ERMSG-EN-C:ERR, the file being UE-ERMSG-EN-C09:ERR. A name that shortens two files was not measured."
         evidence: "nd-lang tools/image/nd100-probes/M2QAB.MAC, SINTRAN III VSX/500 L on nd100x (lane 2), SYSTEM, one run, 2026-12-22"
+      - what: "One file, \"MQC-A\":DATA (not contiguous), opened with 50B access k and asked by 257B, D loaded with 125252B before the call: the skip, T the file (101B), A and D the code: access 0 1, 1 0, 2 2, 3 0, 4 2, 5 1. Access 6 and 7 did not open (112B, 114B), so 257B on them was not measured."
+        evidence: "nd-lang tools/image/nd100-probes/M2QAC.MAC, SINTRAN III VSX/500 L on nd100x (lane 2), SYSTEM, one run, 2026-12-22"
     available: true
     params:
       - {name: FileName, loc: reg_addr, regs: [X], kind: text, bytes: 64, source: {doc: manual, example: mac, note: 'LDX (FILE'}}
@@ -130,6 +132,7 @@ calling:
     result:
       - {name: FileNo, reg: T}
       - {name: AccessCode, reg: A}
+      - {name: AccessCodeInD, reg: D, source: {doc: measured, note: 'M2QAC: D was loaded with 125252B and came back as the code in A, for access 0 to 5'}}
     return:
       form: skip_on_ok
       error_reg: A

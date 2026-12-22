@@ -137,8 +137,8 @@ MonResult mon_257B_OpenFileInfo(MonContext* ctx) {
  * skip with the file number in T and the access code in A; the code in A at P+1). Measured on
  * SINTRAN III VSX/500 L by nd-lang probe MONQA (lane 2): a name of no file 056B; MQA-A:DATA
  * opened with 50B access 0: the skip, T 101B, A 1; the same name with type ERR (no such file)
- * 056B; MQA-A:DATA after 43B closed it: 255B FILE NOT OPEN. A file open with another access was
- * not measured from an ND-100 program and stops by name; D was not looked at and is left. */
+ * 056B; MQA-A:DATA after 43B closed it: 255B FILE NOT OPEN. Probe M2QAC: open with access 0 to 5,
+ * the code 1 0 2 0 2 1 in A and in D. Access 6 and up was not measured and stops by name. */
 MonResult mon_work_257B_OpenFileInfo(MonContext* ctx, MonArgs_257B* a) {
     char want_name[65];
     char want_type[17];
@@ -196,13 +196,19 @@ MonResult mon_work_257B_OpenFileInfo(MonContext* ctx, MonArgs_257B* a) {
     {
         const int fn = hit;
         const OpenFileEntry *e = mon_file_table_get(fn);
-        if (e->access_mode != ACCESS_SEQ_WRITE) {
+        /* The code for each access, the same in A and in D (nd-lang probe M2QAC on lane 2: D loaded with
+         * 125252B came back as the code; MONQA 02 for access 0): 0 write, 1 read, 2 read and write.
+         * Access 6 and up was not measured (6 and 7 did not open on M2QAC's file, which is not
+         * contiguous) and stops by name. */
+        static const uint8_t code_of_access[6] = {1u, 0u, 2u, 0u, 2u, 1u};
+        if (e->access_mode >= 6) {
             mon_request_halt(ctx, "OpenFileInfo (257B) from an ND-100 program on a file opened "
-                                  "with an access other than 0 was not measured");
+                                  "with access 6 or above was not measured");
             return MON_ERROR;
         }
         a->FileNo = (uint32_t)fn;
-        a->AccessCode = 1u;   /* access 0 gave 1 (MONQA 02) */
+        a->AccessCode = code_of_access[e->access_mode];
+        a->AccessCodeInD = a->AccessCode;
         mon_set_success(ctx);
         return MON_SUCCESS;
     }
