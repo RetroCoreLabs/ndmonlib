@@ -3493,7 +3493,12 @@ nd-lang probe MONZB on lane 2 (2026-12-07): after that early end and the typed b
 (764B,1) ran its whole time with A 0 though a line was typed during it, and a (62B,1) at once after it, with
 those bytes waiting, ran its time too. Built (`test_mon_handlers`, 1 check failed first):
 MonSession.tmout_arm 3 (the early end) and 4 (a byte read after it); in 4 the call waits its whole time.
-COS-CONN-TO-E02's main loop makes that call after the log-in name. Still open: a 267B right after the early
+COS-CONN-TO-E02's main loop makes that call after the log-in name.
+
+nd-lang probe M2TU on lane 2 (2026-12-22), the forms the programs use (VISI-SERVER-A05 (77777B,4), WP-PRINT-N09 and
+others (0,1)): (0,1) back at P+1 with A 0 after 1 unit, (1,3) after 5670B units (one minute), (77777B,4) not back
+after 90 s. ndmonlib gave the same (`test_mon_handlers`, passed with the code as it was). Not measured: that unit 4 is
+an hour (the manual's word). Still open: a 267B right after the early
 end with no byte read, a byte read after the miss with no 267B between, and a 267B after an armed one that
 ran its time.
 

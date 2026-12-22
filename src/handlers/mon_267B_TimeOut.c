@@ -20,6 +20,9 @@
  *   3 s into it, A 0. After 307B on and one 1B of device 1 (no byte there), the same call came
  *   back at the first byte typed, after 243B units, with A 1 (break restarted). The same with
  *   nothing typed: the whole time (765B units), A 0 (MONTO run again 2026-12-05, no input).
+ * nd-lang probe M2TU on lane 2 (2026-12-22): (0,1) back at P+1, A 0, D T X as loaded, after 1 unit; (1,3)
+ * the same after 5670B units (one minute); (77777B,4) not back after 90 s, ESCAPE then gave USER BREAK AT
+ * the MON's address. That unit 4 is an hour is the manual's word only.
  * The time is waited for by the one wait of 104B (mon_clock_hold_call_until); after a 1B miss under
  * No Wait it also ends at the first byte waiting on the own terminal (MonSession.tmout_arm).
  * With the program's restart flag set when it starts (an XMSG message reached a port it armed with

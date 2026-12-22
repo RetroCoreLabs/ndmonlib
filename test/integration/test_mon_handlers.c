@@ -5972,6 +5972,37 @@ static void test_nd100_50B(void) {
             }
         }
 
+        /* 267B with the forms VISI-SERVER-A05, WP-PRINT-N09 and others use (nd-lang probe M2TU on lane 2,
+         * 2026-12-22): (0,1) back at P+1 with A 0, D T X as loaded, after 1 basic time unit; (1,3) the same
+         * after 5670B units (one minute); (77777B,4) not back after 90 s (ESCAPE then gave USER BREAK AT
+         * the MON). Unit 3 is a minute as measured; that unit 4 is an hour is the manual's word only (not
+         * measured: only "not back after 90 s" was seen). */
+        {
+            memset(&c, 0, sizeof c);
+            c.read_word = m50_read;
+            c.write_word = m50_write;
+            c.skip = -1;
+            memset(m50_mem, 0, sizeof m50_mem);
+            m50_mem[0416] = 0u;
+            m50_mem[0417] = 1u;
+            m50_mem[0420] = 0416u;
+            m50_mem[0421] = 0417u;
+            c.a = 0420u;
+            c.d = 2u;
+            c.t = 3u;
+            c.x = 4u;
+            memset(&ctx, 0, sizeof ctx);
+            ctx.mon_number = 0267;
+            const MonResult r = mon_nd100_dispatch(&ctx, &c);
+            check(r == MON_SUCCESS && !ctx.halt_requested && c.skip == 0 && c.a == 0u &&
+                      c.d == 2u && c.t == 3u && c.x == 4u,
+                  "ND-100 267B (0,1): P+1, A 0, D T X kept (M2TU 1)");
+            check(mon_clock_hold_ms(1, 3) == 60000,
+                  "267B (1,3): one minute, 5670B basic units (M2TU 2)");
+            check(mon_clock_hold_ms(077777, 4) == 077777LL * 3600000LL,
+                  "267B (77777B,4): the manual's 32767 hours, far past the 90 s M2TU 3 waited");
+        }
+
         /* 267B from an ND-100 program (nd-lang probe MONTO on lane 2): A the address of a list of
          * two addresses; (0,2) back at P+1 with A 0 (time elapsed) and D T X as loaded, also with
          * No Wait on for the own terminal's input when no 1B has missed before it (MONTO run 1) */
