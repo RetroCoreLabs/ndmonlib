@@ -65,7 +65,7 @@ Calls with an ND-100 calling form (`src/core/mon_calling_gen.c`) and no registry
 | `262B` | GetSystemInfo (CPUST) | Validated | 50 | `mon_262B_GetSystemInfo` |  |
 | `310B` | In8AndFlag (TBIN8) | Validated | 117 | `mon_310B_In8AndFlag` |  |
 | `312B` | CheckMonCall (MOINF) | Validated | 21 | `mon_312B_CheckMonCall` |  |
-| `313B` | InBufferState (IBRISZ) | Validated | 74 | `mon_313B_InBufferState` |  |
+| `313B` | InBufferState (IBRISZ) | Validated | 75 | `mon_313B_InBufferState` |  |
 | `317B` | ExecuteCommand (UECOM) | Validated | 106 | `mon_317B_ExecuteCommand` |  |
 | `320B` | UELogin (UELOG) | Validated | 13 | `mon_320B_UELogin` |  |
 | `422B` | GetScratchSegment (GSWSP) | Validated | 41 | `mon_422B_GetScratchSegment` |  |

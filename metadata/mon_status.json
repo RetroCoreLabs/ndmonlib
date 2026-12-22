@@ -3040,7 +3040,7 @@
       "is_stub_body": false,
       "has_evidence": false,
       "notes": [],
-      "description": "Reads 8 bytes from a device, e.g., a terminal. The monitor call applies to the defined echo and brea"
+      "description": "Reads 8 bytes from a device, e.g., a terminal. The monitor call applies to the defined"
     },
     {
       "octal": "311B",
@@ -3086,12 +3086,12 @@
       "param_count": null,
       "handler": "mon_313B_InBufferState",
       "source_file": "src/handlers/mon_313B_InBufferState.c",
-      "loc": 74,
+      "loc": 75,
       "has_stub_marker": false,
       "is_stub_body": false,
       "has_evidence": false,
       "notes": [],
-      "description": "Gets information about an input buffer. The current number of bytes in it, and the number of bytes u"
+      "description": "Gets information about an input buffer. The current number of bytes in it, and the number"
     },
     {
       "octal": "314B",
@@ -3788,7 +3788,7 @@
       "is_stub_body": false,
       "has_evidence": false,
       "notes": [],
-      "description": "Connects an empty data segment to the user's domain and reserves space for it on the swap file. The"
+      "description": "Connects an empty data segment to the user's domain and reserves space for it"
     },
     {
       "octal": "423B",
