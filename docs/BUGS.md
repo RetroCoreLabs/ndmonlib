@@ -83,8 +83,10 @@ where 50B right after found it. Measured on lane 2 (nd-lang probes M2QT as SYSTE
 - as LANE2, SYSTEM's FMAC-1408D and the shortened FMAC-14 with type PROG, not open, 255B; ZZNOFIL 056B.
 Built in mon_work_257B_OpenFileInfo (`test_mon_handlers`, 7 checks failed first): the own user part taken off,
 the type in the name used, and with no user named SYSTEM's directory looked in after the own one, as 50B does.
-Not measured, each stops by name: another user or a directory in the name, a version, quotes; a name that shortens two
-of SYSTEM's files.
+Not measured, each stops by name: another user or a directory in the name, a version, quotes.
+Round 52: XIN0001U-A00 got past the earlier stop and stopped on UE-ERMSG--C:ERR, a name that shortens two of SYSTEM's
+files (UE-ERMSG-EN-C09 and -SW-C09), none open. Measured on lane 2 (nd-lang probe M2QV as LANE2, 2026-12-23): P+1
+with 057B AMBIGUOUS FILE NAME, the type in A or in the name alike. Built (ndmonlib 34025a6, 2 checks failed first).
 
 ## M184 - 323B: the exits that leave ESCAPE off, read in the NPL; ERROR 15 and 16 measured (open, 2026-12-22)
 
