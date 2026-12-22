@@ -1279,6 +1279,32 @@ static MonResult call_inbt_empty(MonContext* ctx) {
     return mon_dispatch(ctx);
 }
 
+/* APPQ5 (sintranx round sx104, ~/app-ue/sx104.txt): after LINKER-B01, which set echo strategy -1 with 3B and
+ * ended with 0B, the next ND-500 program reads a line with 1B and makes no 3B. Lane 2 echoed the line
+ * (~/app-l2/run14/session.log: "RONNY HELLO" shown); sintranx showed none. */
+static void test_echo_after_previous_program_appq5(void) {
+    MonContext ctx;
+    printf("== APPQ5: 1B echo in a program after one that set echo strategy -1 ==\n");
+    memset(mock_mem, 0, sizeof(mock_mem));
+    mon_terminal_state_reset();
+    mon_clear_console_queue();
+    mon_queue_console_input("");
+    check(mon_set_echo_strategy(1u, -1, NULL) >= 0, "the previous program: 3B strategy -1");
+    mon_terminal_program_end();   /* its 0B */
+    check(call_inbt_empty(&ctx) == MON_SUCCESS && ctx.wait_requested == 1, "APPQ5's 1B, nothing typed: waits");
+    mon_queue_console_input("AB\r");
+    int got = 0;
+    for (int k = 0; k < 10 && got < 3; k++) {
+        if (call_inbt_empty(&ctx) != MON_SUCCESS) break;
+        if (!ctx.wait_requested) got++;
+    }
+    check(got == 3 && mon_get_console_output_len() >= 3u && memcmp(mon_get_console_output(), "AB\r", 3) == 0,
+          "APPQ5: the line is echoed, as on lane 2");
+    mon_console_read_wait_clear();
+    mon_terminal_state_reset();
+    mon_clear_console_queue();
+}
+
 static void test_nowait_307B_36B_as_sintran(void) {
     MonContext ctx;
     printf("== 307B TerminalNoWait and 36B NoWaitSwitch: InByte gives error 3 ==\n");
@@ -13278,6 +13304,7 @@ int main(void) {
     test_413B_after_412B();
     test_in8andflag_310B_waits_for_line();
     test_inbyte_1B_waits_for_break_M35();
+    test_echo_after_previous_program_appq5();
     test_inupto8bytes_21B_as_sintran();
     test_inbufferspace_66B_as_sintran();
     test_counts_on_stdio_pipe_M7();
