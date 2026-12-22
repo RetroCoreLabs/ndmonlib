@@ -294,10 +294,11 @@ MonResult mon_work_257B_OpenFileInfo(MonContext* ctx, MonArgs_257B* a) {
                                    : mon_resolve_abbrev(sys_path, resolved, sizeof resolved);
                 if (rs == -47)
                 {
-                    mon_request_halt(
-                        ctx,
-                        "OpenFileInfo (257B) from an ND-100 program with a name that shortens two "
-                        "of SYSTEM's files, none open, was not measured");
+                    /* Two or more of SYSTEM's files, none open: P+1 with 057B AMBIGUOUS FILE NAME, the type
+                     * in A or in the name alike (nd-lang probe M2QV on lane 2, run as LANE2, 2026-12-23:
+                     * UE-ERMSG--C with SYSTEM's UE-ERMSG-EN-C05, -EN-C09 and -SW-C09:ERR; XIN0001U-A00, user
+                     * UTILITY, asks for UE-ERMSG--C:ERR) */
+                    mon_set_error(ctx, MON_ERR_AMBIGUOUS_FILE_NAME);
                     return MON_ERROR;
                 }
                 there = rs == 0;

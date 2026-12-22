@@ -17378,7 +17378,7 @@
    },
    "state": "validated",
    "handler_file": "src/handlers/mon_257B_OpenFileInfo.c",
-   "stop_sites": 7,
+   "stop_sites": 6,
    "forms": {
     "nd100": {
      "has_form": true,
@@ -17438,7 +17438,7 @@
    "changes": [],
    "variant_summary": null,
    "validated_problems": [],
-   "complexity": 17
+   "complexity": 16
   },
   {
    "octal": "260B",

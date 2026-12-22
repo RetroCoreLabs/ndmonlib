@@ -5,7 +5,7 @@
 > python3 tools/generate_mon_status.py
 > ```
 
-Generated: 2026-12-22
+Generated: 2026-12-23
 
 Status is taken from the authoritative registration table in `src/core/mon_registry.c` (the status the dispatcher acts on at runtime), cross-checked against each handler's C source.
 
@@ -68,7 +68,7 @@ Calls with an ND-100 calling form (`src/core/mon_calling_gen.c`) and no registry
 | `245B` | GetNameEntry (GNAEN) | Validated | 63 | `mon_245B_GetNameEntry` |  |
 | `255B` | PIOCFunction (PIOCM) | Validated | 25 | `mon_255B_PIOCFunction` |  |
 | `256B` | FullFileName (DEABF) | Validated | 281 | `mon_256B_FullFileName` |  |
-| `257B` | OpenFileInfo (FOPEN) | Validated | 235 | `mon_257B_OpenFileInfo` |  |
+| `257B` | OpenFileInfo (FOPEN) | Validated | 232 | `mon_257B_OpenFileInfo` |  |
 | `260B` | UserControl (USCNT) | Validated | 18 | `mon_260B_UserControl` |  |
 | `262B` | GetSystemInfo (CPUST) | Validated | 50 | `mon_262B_GetSystemInfo` |  |
 | `277B` | DisableLocal (DLOFU) | Validated | 19 | `mon_277B_DisableLocal` |  |
@@ -117,7 +117,7 @@ Calls with an ND-100 calling form (`src/core/mon_calling_gen.c`) and no registry
 | `54B` | DeleteFile (MDLFI) | In progress | 67 | `mon_54B_DeleteFile` |  |
 | `56B` | SetUserParam (PASET) | In progress | 13 | `mon_56B_SetUserParam` |  |
 | `57B` | GetUserParam (PAGET) | In progress | 13 | `mon_57B_GetUserParam` |  |
-| `60B` | N500M (N500M) | In progress | 122 | `mon_60B_N500M` |  |
+| `60B` | N500M (N500M) | In progress | 250 | `mon_60B_N500M` |  |
 | `62B` | GetBytesInFile (RMAX) | In progress | 27 | `mon_62B_GetBytesInFile` |  |
 | `64B` | WarningMessage (ERMSG) | In progress | 22 | `mon_64B_WarningMessage` |  |
 | `65B` | ErrorMessage (QERMS) | In progress | 355 | `mon_65B_ErrorMessage` |  |

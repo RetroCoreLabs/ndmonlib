@@ -6655,6 +6655,51 @@ static void test_nd100_50B(void) {
                 check(rq == MON_ERROR && !ctx.halt_requested && c.skip == 0 && c.a == qa[k], what);
             }
             remove(sf);
+            /* A name that shortens two of SYSTEM's files, none open, asked for by another user (nd-lang probe M2QV on
+             * lane 2, run as LANE2, 2026-12-23; XIN0001U-A00, user UTILITY, asks for UE-ERMSG--C:ERR, SYSTEM having
+             * UE-ERMSG-EN-C09:ERR and UE-ERMSG-SW-C09:ERR): P+1 with 057B AMBIGUOUS FILE NAME, the type in A or in
+             * the name alike (M2QV 1 and 3) */
+            {
+                static const char *const vf[2] = {"M2QV-EN-C09.ERR", "M2QV-SW-C09.ERR"};
+                for (int k = 0; k < 2; k++)
+                {
+                    snprintf(sf, sizeof sf, "%s/%s", sd, vf[k]);
+                    FILE *vq = fopen(sf, "wb");
+                    if (vq)
+                    {
+                        fputs("x", vq);
+                        fclose(vq);
+                    }
+                }
+                static const char *const vn[2] = {"M2QV--C'", "M2QV--C:ERR'"};
+                for (int k = 0; k < 2; k++)
+                {
+                    memset(m50_mem, 0, sizeof m50_mem);
+                    m50_text(03200, vn[k]);
+                    m50_text(03240, "ERR'");
+                    memset(&c, 0, sizeof c);
+                    c.read_word = m50_read;
+                    c.write_word = m50_write;
+                    c.skip = -1;
+                    c.x = 03200;
+                    c.a = 03240;
+                    c.t = 1;
+                    memset(&ctx, 0, sizeof ctx);
+                    ctx.mon_number = 0257;
+                    const MonResult rv = mon_nd100_dispatch(&ctx, &c);
+                    char what[200];
+                    snprintf(what, sizeof what,
+                             "ND-100 257B %s, two of SYSTEM's files, none open: 057B (M2QV %d)",
+                             vn[k], k == 0 ? 1 : 3);
+                    check(rv == MON_ERROR && !ctx.halt_requested && c.skip == 0 && c.a == 057u,
+                          what);
+                }
+                for (int k = 0; k < 2; k++)
+                {
+                    snprintf(sf, sizeof sf, "%s/%s", sd, vf[k]);
+                    remove(sf);
+                }
+            }
             m50_text(03200, "M221N-A'");
             m50_text(03240, "DATA'");
         }
