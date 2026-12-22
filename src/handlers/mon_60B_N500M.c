@@ -59,6 +59,15 @@ MonResult mon_work_60B_N500M(MonContext* ctx, MonArgs_60B* a) {
             cpu->started = true;
         }
         cpu->reserved = true;
+        /* ND-500-MON-J's 15B has a second parameter (list 000011B, 000112B): lane 2 wrote the nine bytes "88. 8.17'"
+         * there, from its first byte (lane B 2026-12-22, the debugger at 146256B, WSL ~/laneB-keep/nd60dbg3; before
+         * it the area held 000000 000003 " 6. 6'"). The bytes after the apostrophe were not read; none is written.
+         * Where SINTRAN takes the text from is NOT VALIDATED. A list with no second
+         * parameter (the probes MRVA-MRVD) gets nothing written. */
+        if (a->Area2.addr != 0u) {
+            static const uint8_t ver[9] = {'8', '8', '.', ' ', '8', '.', '1', '7', '\''};
+            mon_area_put(&a->Area2, ver, sizeof ver);
+        }
         a->ValueA = 0u; a->ValueD = 0u; a->Skip = 1u;
         break;
     case 016u:   /* RELES */
