@@ -459,6 +459,43 @@ static void test_unknown_user_is_047(void) {
     unlink(path);
 }
 
+/* A shortened user name in a file name: (SYS)COBOL-100-H00:PROG, access 1, from a TESTUSER program
+ * opens SYSTEM's file. Lane 2: COBOL-100-H00 makes this 50B after COMPILE and gets the skip return with
+ * file number 104B (nd-lang lane B trace cobol2-guest-mon-trace.txt line 10893, application lane
+ * 2026-12-22); sintranx answered 056B. SYSTEM is the only user of the list that SYS fits. */
+static void test_shortened_user_opens(void) {
+    char path[600];
+    FILE* f;
+    snprintf(path, sizeof path, "%s/USERS.JSON", root);
+    f = fopen(path, "w");
+    if (!f) {
+        printf("FAIL: could not write %s\n", path);
+        test_failures++;
+        return;
+    }
+    fputs("{\"users\": [{\"name\": \"SYSTEM\", \"directory_index\": 0, \"user_index\": 0},"
+          " {\"name\": \"TESTUSER\", \"directory_index\": 0, \"user_index\": 1}]}", f);
+    fclose(f);
+    char sysdir[600], prog[700];
+    snprintf(sysdir, sizeof sysdir, "%s/SYSTEM", root);
+    mkdir(sysdir, 0700);
+    snprintf(prog, sizeof prog, "%s/COBOL-100-H00.PROG", sysdir);
+    f = fopen(prog, "wb");
+    if (!f) {
+        printf("FAIL: could not write %s\n", prog);
+        test_failures++;
+        unlink(path);
+        return;
+    }
+    fputs("PROGRAM", f);
+    fclose(f);
+    const int fno = mon_file_open_ex("(SYS)COBOL-100-H00", "PROG", 1, 0);
+    check(fno >= 0, "(SYS)COBOL-100-H00:PROG, access 1: SYS is SYSTEM, the file opens");
+    if (fno >= 0) mon_file_close(fno);
+    unlink(prog);
+    unlink(path);
+}
+
 /* Bytes typed while a program computes (the driver has no echo control): nd-lang
  * docs/measurements/type-ahead-2026-12-09.md, lane 2 terminal 1 (BUGS.md P43). */
 static void test_type_ahead(void) {
@@ -561,6 +598,7 @@ int main(void) {
     test_feed_typed_line();
     test_type_ahead();
     test_unknown_user_is_047();
+    test_shortened_user_opens();
     test_read_block_last_page();
 
     teardown();

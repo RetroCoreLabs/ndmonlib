@@ -2193,13 +2193,46 @@ static int file_open(const char* filename, const char* filetype, uint8_t access_
      * name check above, so a user of dots only is still refused by name. mon_user_match answers
      * -1 when the user list cannot be read or the user part is a form not handled; then this
      * test is not made. */
-    if (!quoted_create && !is_scratch && parsed_user[0] != '\0') {
-        char who[64];
+    /* A shortened user is the one user it fits: (SYS)COBOL-100-H00:PROG, access 1, opened SYSTEM's
+     * file on lane 2 (COBOL-100-H00 after COMPILE, nd-lang lane B trace cobol2-guest-mon-trace.txt
+     * line 10893). The name is then looked up again with the whole user. A shortening that fits
+     * several users was not measured for an open and stops by name; a user part with a directory
+     * in it (DIR:USER) is left to the lookup as before. */
+    char whole_user_name[160];
+    if (!quoted_create && !is_scratch && parsed_user[0] != '\0' && strchr(parsed_user, ':') == NULL) {
+        char who[sizeof parsed_user];
         char user_why[160];
-        if (mon_user_match(parsed_user, strlen(parsed_user), who, sizeof who, user_why,
-                           sizeof user_why) == 047) {
+        const int um = mon_user_match_shortened(parsed_user, strlen(parsed_user), who, sizeof who,
+                                                user_why, sizeof user_why);
+        if (um == 047) {
             mon_log(MON_LOG_WARN, "MON OPEN: no user '%s' -> 047B", parsed_user);
             return MON_OPEN_NO_SUCH_USER;
+        }
+        if (um == 045) {
+            snprintf(s_open_why, sizeof s_open_why,
+                     "the user (%s) in the name fits several users (not measured for an open)", parsed_user);
+            return MON_OPEN_NAME_REFUSED;
+        }
+        if (um == 0 && strcmp(who, parsed_user) != 0) {
+            const size_t elen = mon_strlen_sintran(effective_filename);
+            const char* close = memchr(effective_filename, ')', elen);
+            if (!close) {
+                snprintf(s_open_why, sizeof s_open_why, "a shortened user with no ')' after it");
+                return MON_OPEN_NAME_REFUSED;
+            }
+            const size_t rest = elen - (size_t)(close + 1 - effective_filename);
+            if (strlen(who) + rest + 3u > sizeof whole_user_name) {
+                snprintf(s_open_why, sizeof s_open_why, "a file name this long with the whole user");
+                return MON_OPEN_NAME_REFUSED;
+            }
+            snprintf(whole_user_name, sizeof whole_user_name, "(%s)%.*s", who, (int)rest, close + 1);
+            effective_filename = whole_user_name;
+            snprintf(parsed_user, sizeof parsed_user, "%s", who);
+            if (mon_translate_path_lookup(effective_filename, effective_filetype, host_path,
+                                          sizeof(host_path)) != 0) {
+                snprintf(s_open_why, sizeof s_open_why, "%s", mon_translate_path_why());
+                return MON_OPEN_NAME_REFUSED;
+            }
         }
     }
 
