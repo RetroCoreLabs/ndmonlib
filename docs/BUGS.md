@@ -8,7 +8,18 @@ VSX/500 L on the nd100x emulator with its ND-5000 (both emulators, no real ND ha
 written up in nd-lang `docs/measurements/moncalls-lane2-2026-11-30.md` and
 `docs/measurements/moncalls-lane2-break-2026-11-30.md`.
 
-## M184 - 323B: the exits that leave ESCAPE off, read in the NPL but not measured (open, 2026-12-22)
+## M184 - 323B: the exits that leave ESCAPE off, read in the NPL; ERROR 15 and 16 measured (open, 2026-12-22)
+
+**Measured on lane 2 (2026-12-22, as SYSTEM on terminal 1, nd-lang probes M2E15, M2E16 and M2EZL):**
+- 323B with SegmentNo 1: "ERROR 15 AT 4; ILLEGAL SEGMENT NUMBER", "SEGMENT NO.: 1", the program ended, @. The
+  error log: 15B:17B "Illegal segment number".
+- 323B with SegmentNo 300B: "ERROR 16 AT 4; SEGMENT NOT LOADED", "SEGMENT NO.: 300", the program ended, @. The
+  error log: 15B:20B "Segment not loaded".
+- After each one, in its own session: PM2EZL (prints L, then loops) was started and ESCAPE typed. No USER BREAK
+  came; the loop went on, and a command typed after it was not answered. So both errors leave ESCAPE off for the
+  programs after them, as the NPL reading below says.
+ndmonlib against that: ERROR 15 for SegmentNo 1 stops by name, with ESCAPE left off. SegmentNo 300B is not told
+apart from a loaded segment (below), so ndmonlib does not give the ERROR 16: still open.
 
 SPLRE turns ESCAPE off at its start (DFLAG bit 5IESC, RP-P2-SEGADM.NPL 071072B) and on again only in ESPLRE
 (071043B-071053B), which only the normal end reaches. Three exits leave the bit set (nd-lang
