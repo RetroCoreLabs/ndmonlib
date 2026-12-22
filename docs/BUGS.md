@@ -8,14 +8,16 @@ VSX/500 L on the nd100x emulator with its ND-5000 (both emulators, no real ND ha
 written up in nd-lang `docs/measurements/moncalls-lane2-2026-11-30.md` and
 `docs/measurements/moncalls-lane2-break-2026-11-30.md`.
 
-## M182 - 412B FileAsSegment from an ND-500 program: the segment number it gives is not measured (open, 2026-12-22)
+## M182 - 412B FileAsSegment from an ND-500 program: access type 3 is not measured (open, 2026-12-22)
 
 LED-NEW (application lane, ~/app-ue logs) calls 412B with file 100B, logical segment 0 (the first free) and access
-type 3, and ndmonlib answers segment 2 with no error. Which number SINTRAN III gives for "the first free" was never
-measured from an ND-500 program (metadata/calls/412B_FileAsSegment.yaml has no ND-500 measured entry; nd-lang
-ada-link-load-2026-12-01.md lists the ADA linker's 412B calls but not the answers). LED-NEW runs and draws its
-screen with it. Plan: an ND-500 probe on lane 2 that opens a file and calls 412B with segment 0 and access types
-0 to 3, twice, printing the segment number and the error return; then a test from those numbers.
+type 3; the answer is segment 2 with no error. The segment number is measured: with segment 0, 412B takes the lowest
+free segment from 1 on (nd-lang docs/measurements/nc-hello-2026-11-30.md section 4, probes G42A to G42C on lane 2:
+a domain holding segment 1 gets 2), and nd500x builds that rule (57f6143, test_segment_autoassign), not ndmonlib.
+Open: the probes used access type 1 only. What access types 0, 2 and 3 change (the segment's first contents, the
+error answers) was not measured, and metadata/calls/412B_FileAsSegment.yaml has no ND-500 measured entry for any
+of it. Plan: an ND-500 probe on lane 2 that writes a known word into a file, connects it with each access type,
+and prints the segment number, the error return and the first word read through the segment.
 
 ## M181 - 164B SaveSegment from an ND-100 program is not built; DMAC-1915E's )9TSS stops on it (open, 2026-12-22)
 

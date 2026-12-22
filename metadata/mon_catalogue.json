@@ -23754,7 +23754,7 @@
    "bugs": [
     {
      "id": "M182",
-     "title": "412B FileAsSegment from an ND-500 program: the segment number it gives is not measured (open, 2026-12-22)",
+     "title": "412B FileAsSegment from an ND-500 program: access type 3 is not measured (open, 2026-12-22)",
      "state": "open"
     }
    ],
