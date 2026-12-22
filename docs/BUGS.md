@@ -4005,8 +4005,10 @@ Still open:
 - The ND-100 answers above (127B for 43B -3, 33B and 2 for 16B, P+1 with A as it was for 71B and
   72B) are built through the generated ND-100 entries; checked 2026-12-11 by
   `test_nd100_m15` (all rows of the table, passing when written: the entries were already there).
-- 16B to another terminal number (one that is a terminal) was not measured; ndmonlib has only
-  the own terminal and answers 1003B for every other number (inference from 777B, 100B, 101B).
+- 16B to another terminal number (one that is a terminal): measured since (nd-lang probe MONTN, terminals 1 and
+  47B of lane 2, an ND-100 program: the terminal's type, 0 for one nobody uses) and built in e6ffc8a
+  (`mon_is_other_terminal` in mon_16B_GetTerminalType.c); see "Terminal numbers are logical device numbers"
+  above. From the ND-500 it was not measured.
 - 16B's value on the ND-500 was 120002B after Linker B01 had been told terminal type 2 in the
   same session (inference: the 2 is that type, 120000B is not known); ndmonlib gives its own
   type word. The probe prints it as T (machine-dependent), so this is not compared.
