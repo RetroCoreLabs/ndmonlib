@@ -3908,6 +3908,30 @@ static void test_nd100_50B(void) {
         c.a = 03000; memset(&ctx, 0, sizeof ctx); ctx.mon_number = 0117;
         check(mon_nd100_dispatch(&ctx, &c) == MON_ERROR && c.skip == 0 && c.a == 0132,
               "ND-100 117B on 121B, not open: P+1, 132B in A (MONPK run 1, 07)");
+        /* Below 100B (nd-lang probes MF117 and MF119 on lane 2, 2026-12-22, ue-installer-commands-lane2-2026-12-21.md
+         * sections 5.26 and 5.27): 0, 1 and 73B gave P+1 with 174B (Illegal parameter), whatever the other words of the
+         * list; SSY-SERVER-A05 passes 73B, its open's error code. */
+        {
+            static const uint16_t below[] = {0, 1, 073};
+            for (size_t k = 0; k < sizeof below / sizeof below[0]; k++)
+            {
+                for (size_t i = 0; i < 5; i++)
+                    m50_mem[03000 + i] = list[i];
+                m50_mem[03010] = below[k];
+                memset(&c, 0, sizeof c);
+                c.read_word = m50_read;
+                c.write_word = m50_write;
+                c.skip = -1;
+                c.a = 03000;
+                c.d = 0412;
+                c.x = 03000;
+                memset(&ctx, 0, sizeof ctx);
+                ctx.mon_number = 0117;
+                check(mon_nd100_dispatch(&ctx, &c) == MON_ERROR && c.skip == 0 && c.a == 0174 &&
+                          c.d == 0412 && c.x == 03000 && !ctx.halt_requested,
+                      "ND-100 117B on 0, 1 and 73B: P+1, 174B in A (MF117, MF119)");
+            }
+        }
         /* A file opened with access 0, sequential write (nd-lang probe MONRC on lane 2, as
          * PICASSO-COMPILER does with its work file): a new file, and the same file opened again
          * with access 0; block 0 and block -1, 20B words: P+1, 126B in A, nothing written, the

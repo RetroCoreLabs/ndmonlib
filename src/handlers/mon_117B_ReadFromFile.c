@@ -255,6 +255,14 @@ MonResult mon_117B_ReadFromFile(MonContext* ctx) {
  * than 0, a block number below -1, nothing at the position, and a read that gets fewer words
  * than asked (whether the count word is written back then is not known). */
 MonResult mon_work_117B_ReadFromFile(MonContext* ctx, MonArgs_117B* a) {
+    /* A number below 100B that is no file (nd-lang probes MF117 and MF119 on lane 2, 2026-12-22): 0, 1 and 73B gave
+     * P+1 with 174B, whatever the wait flag, block and count words held. A number from 100B that is not open gives
+     * 132B (MONPK run 1, 07), through mon_file_for_transfer below. */
+    if (a->FileNo < 0100u && !is_mass_storage_file(a->FileNo))
+    {
+        mon_set_error(ctx, MON_ERR_ILLEGAL_PARAMETER); /* 174B Illegal parameter */
+        return MON_ERROR;
+    }
     OpenFileEntry* entry = mon_file_for_transfer(ctx, a->FileNo);
     if (!entry) return MON_ERROR;
     MON_FILE_ACCESS_UNMEASURED_BUT_10(ctx, entry, "ReadFromFile (117B)");
