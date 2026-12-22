@@ -608,7 +608,7 @@ static inline int mon_fetch_nd100_12B(MonNd100 *c, MonArgs_12B *a)
         const uint16_t at = c->a;
         uint32_t i = 0;
         while (i < 256u) {
-            const uint16_t word = c->read_word(c->cpu, (uint16_t)(at + (i >> 1)));
+            const uint16_t word = mon_nd100_list_word(c, (uint16_t)(at + (i >> 1)));
             const uint8_t ch = (uint8_t)((i & 1u) ? word : (word >> 8));
             a->Command[i++] = ch;
             if (ch == 047u) break;
@@ -1199,7 +1199,7 @@ static inline int mon_fetch_nd100_32B(MonNd100 *c, MonArgs_32B *a)
         const uint16_t at = c->x;
         uint32_t i = 0;
         while (i < 512u) {
-            const uint16_t word = c->read_word(c->cpu, (uint16_t)(at + (i >> 1)));
+            const uint16_t word = mon_nd100_list_word(c, (uint16_t)(at + (i >> 1)));
             const uint8_t ch = (uint8_t)((i & 1u) ? word : (word >> 8));
             a->Message[i++] = ch;
             if (ch == 047u) break;
@@ -1430,7 +1430,7 @@ static inline int mon_fetch_nd100_42B(MonNd100 *c, MonArgs_42B *a)
         const uint16_t at = c->a;
         uint32_t i = 0;
         while (i < 4u) {
-            const uint16_t word = c->read_word(c->cpu, (uint16_t)(at + (i >> 1)));
+            const uint16_t word = mon_nd100_list_word(c, (uint16_t)(at + (i >> 1)));
             const uint8_t ch = (uint8_t)((i & 1u) ? word : (word >> 8));
             a->FileType[i++] = ch;
             if (ch == 047u) break;
@@ -1553,7 +1553,7 @@ static inline int mon_fetch_nd100_44B(MonNd100 *c, MonArgs_44B *a)
         const uint16_t at = c->x;
         uint32_t i = 0;
         while (i < 64u) {
-            const uint16_t word = c->read_word(c->cpu, (uint16_t)(at + (i >> 1)));
+            const uint16_t word = mon_nd100_list_word(c, (uint16_t)(at + (i >> 1)));
             const uint8_t ch = (uint8_t)((i & 1u) ? word : (word >> 8));
             a->UserName[i++] = ch;
             if (ch == 047u) break;
@@ -1656,7 +1656,7 @@ static inline int mon_fetch_nd100_50B(MonNd100 *c, MonArgs_50B *a)
         const uint16_t at = c->x;
         uint32_t i = 0;
         while (i < 64u) {
-            const uint16_t word = c->read_word(c->cpu, (uint16_t)(at + (i >> 1)));
+            const uint16_t word = mon_nd100_list_word(c, (uint16_t)(at + (i >> 1)));
             const uint8_t ch = (uint8_t)((i & 1u) ? word : (word >> 8));
             a->FileName[i++] = ch;
             if (ch == 047u) break;
@@ -1668,7 +1668,7 @@ static inline int mon_fetch_nd100_50B(MonNd100 *c, MonArgs_50B *a)
         const uint16_t at = c->a;
         uint32_t i = 0;
         while (i < 4u) {
-            const uint16_t word = c->read_word(c->cpu, (uint16_t)(at + (i >> 1)));
+            const uint16_t word = mon_nd100_list_word(c, (uint16_t)(at + (i >> 1)));
             const uint8_t ch = (uint8_t)((i & 1u) ? word : (word >> 8));
             a->FileType[i++] = ch;
             if (ch == 047u) break;
@@ -1825,7 +1825,7 @@ static inline int mon_fetch_nd100_54B(MonNd100 *c, MonArgs_54B *a)
         const uint16_t at = c->x;
         uint32_t i = 0;
         while (i < 64u) {
-            const uint16_t word = c->read_word(c->cpu, (uint16_t)(at + (i >> 1)));
+            const uint16_t word = mon_nd100_list_word(c, (uint16_t)(at + (i >> 1)));
             const uint8_t ch = (uint8_t)((i & 1u) ? word : (word >> 8));
             a->FileName[i++] = ch;
             if (ch == 047u) break;
@@ -2318,7 +2318,7 @@ static inline int mon_fetch_nd100_70B(MonNd100 *c, MonArgs_70B *a)
         const uint16_t at = c->a;
         uint32_t i = 0;
         while (i < 80u) {
-            const uint16_t word = c->read_word(c->cpu, (uint16_t)(at + (i >> 1)));
+            const uint16_t word = mon_nd100_list_word(c, (uint16_t)(at + (i >> 1)));
             const uint8_t ch = (uint8_t)((i & 1u) ? word : (word >> 8));
             a->Command[i++] = ch;
             if (ch == 047u) break;
@@ -3471,11 +3471,11 @@ static inline int mon_fetch_nd100_151B(MonNd100 *c, MonArgs_151B *a)
     (void)list;                            /* a list of outputs only is read by the return */
     {   /* RTProgramName: bytes from a word address, left byte first; at most bytes: and 7;
          * the copy ends after an apostrophe (047B), which the work part reads as the end */
-        const uint16_t at = c->read_word(c->cpu, (uint16_t)(list + 0u));
+        const uint16_t at = mon_nd100_list_word(c, (uint16_t)(list + 0u));
         const uint32_t lim = 7u;
         uint32_t i = 0;
         while (i < lim) {
-            const uint16_t word = c->read_word(c->cpu, (uint16_t)(at + (i >> 1)));
+            const uint16_t word = mon_nd100_list_word(c, (uint16_t)(at + (i >> 1)));
             const uint8_t ch = (uint8_t)((i & 1u) ? word : (word >> 8));
             a->RTProgramName[i++] = ch;
             if (ch == 047u) break;
@@ -3613,11 +3613,11 @@ static inline int mon_fetch_nd100_162B(MonNd100 *c, MonArgs_162B *a)
     a->NoOfBytes = mon_nd100_list_word(c, mon_nd100_list_word(c, (uint16_t)(list + 2u)));
     {   /* TextWrite: bytes from a word address, left byte first; at most NoOfBytes and 2048;
          * the copy ends after an apostrophe (047B), which the work part reads as the end */
-        const uint16_t at = c->read_word(c->cpu, (uint16_t)(list + 1u));
+        const uint16_t at = mon_nd100_list_word(c, (uint16_t)(list + 1u));
         const uint32_t lim = a->NoOfBytes < 2048u ? a->NoOfBytes : 2048u;
         uint32_t i = 0;
         while (i < lim) {
-            const uint16_t word = c->read_word(c->cpu, (uint16_t)(at + (i >> 1)));
+            const uint16_t word = mon_nd100_list_word(c, (uint16_t)(at + (i >> 1)));
             const uint8_t ch = (uint8_t)((i & 1u) ? word : (word >> 8));
             a->TextWrite[i++] = ch;
             if (ch == 047u) break;
@@ -3966,7 +3966,7 @@ static inline int mon_fetch_nd100_213B(MonNd100 *c, MonArgs_213B *a)
         const uint16_t at = c->x;
         uint32_t i = 0;
         while (i < 34u) {
-            const uint16_t word = c->read_word(c->cpu, (uint16_t)(at + (i >> 1)));
+            const uint16_t word = mon_nd100_list_word(c, (uint16_t)(at + (i >> 1)));
             const uint8_t ch = (uint8_t)((i & 1u) ? word : (word >> 8));
             a->UserName[i++] = ch;
             if (ch == 047u) break;
@@ -4206,7 +4206,7 @@ static inline int mon_fetch_nd100_220B(MonNd100 *c, MonArgs_220B *a)
         const uint16_t at = c->x;
         uint32_t i = 0;
         while (i < 64u) {
-            const uint16_t word = c->read_word(c->cpu, (uint16_t)(at + (i >> 1)));
+            const uint16_t word = mon_nd100_list_word(c, (uint16_t)(at + (i >> 1)));
             const uint8_t ch = (uint8_t)((i & 1u) ? word : (word >> 8));
             a->FileName[i++] = ch;
             if (ch == 047u) break;
@@ -4218,7 +4218,7 @@ static inline int mon_fetch_nd100_220B(MonNd100 *c, MonArgs_220B *a)
         const uint16_t at = c->a;
         uint32_t i = 0;
         while (i < 4u) {
-            const uint16_t word = c->read_word(c->cpu, (uint16_t)(at + (i >> 1)));
+            const uint16_t word = mon_nd100_list_word(c, (uint16_t)(at + (i >> 1)));
             const uint8_t ch = (uint8_t)((i & 1u) ? word : (word >> 8));
             a->FileType[i++] = ch;
             if (ch == 047u) break;
@@ -4337,7 +4337,7 @@ static inline int mon_fetch_nd100_221B(MonNd100 *c, MonArgs_221B *a)
         const uint16_t at = c->x;
         uint32_t i = 0;
         while (i < 64u) {
-            const uint16_t word = c->read_word(c->cpu, (uint16_t)(at + (i >> 1)));
+            const uint16_t word = mon_nd100_list_word(c, (uint16_t)(at + (i >> 1)));
             const uint8_t ch = (uint8_t)((i & 1u) ? word : (word >> 8));
             a->FileName[i++] = ch;
             if (ch == 047u) break;
@@ -4464,7 +4464,7 @@ static inline int mon_fetch_nd100_232B(MonNd100 *c, MonArgs_232B *a)
         const uint16_t at = c->x;
         uint32_t i = 0;
         while (i < 64u) {
-            const uint16_t word = c->read_word(c->cpu, (uint16_t)(at + (i >> 1)));
+            const uint16_t word = mon_nd100_list_word(c, (uint16_t)(at + (i >> 1)));
             const uint8_t ch = (uint8_t)((i & 1u) ? word : (word >> 8));
             a->OldFileName[i++] = ch;
             if (ch == 047u) break;
@@ -4476,7 +4476,7 @@ static inline int mon_fetch_nd100_232B(MonNd100 *c, MonArgs_232B *a)
         const uint16_t at = c->a;
         uint32_t i = 0;
         while (i < 64u) {
-            const uint16_t word = c->read_word(c->cpu, (uint16_t)(at + (i >> 1)));
+            const uint16_t word = mon_nd100_list_word(c, (uint16_t)(at + (i >> 1)));
             const uint8_t ch = (uint8_t)((i & 1u) ? word : (word >> 8));
             a->NewFileName[i++] = ch;
             if (ch == 047u) break;
@@ -4526,7 +4526,7 @@ static inline int mon_fetch_nd100_233B(MonNd100 *c, MonArgs_233B *a)
         const uint16_t at = c->x;
         uint32_t i = 0;
         while (i < 64u) {
-            const uint16_t word = c->read_word(c->cpu, (uint16_t)(at + (i >> 1)));
+            const uint16_t word = mon_nd100_list_word(c, (uint16_t)(at + (i >> 1)));
             const uint8_t ch = (uint8_t)((i & 1u) ? word : (word >> 8));
             a->FileName[i++] = ch;
             if (ch == 047u) break;
@@ -4581,7 +4581,7 @@ static inline int mon_fetch_nd100_237B(MonNd100 *c, MonArgs_237B *a)
         const uint16_t at = c->x;
         uint32_t i = 0;
         while (i < 64u) {
-            const uint16_t word = c->read_word(c->cpu, (uint16_t)(at + (i >> 1)));
+            const uint16_t word = mon_nd100_list_word(c, (uint16_t)(at + (i >> 1)));
             const uint8_t ch = (uint8_t)((i & 1u) ? word : (word >> 8));
             a->FileName[i++] = ch;
             if (ch == 047u) break;
@@ -4593,7 +4593,7 @@ static inline int mon_fetch_nd100_237B(MonNd100 *c, MonArgs_237B *a)
         const uint16_t at = c->t;
         uint32_t i = 0;
         while (i < 16u) {
-            const uint16_t word = c->read_word(c->cpu, (uint16_t)(at + (i >> 1)));
+            const uint16_t word = mon_nd100_list_word(c, (uint16_t)(at + (i >> 1)));
             const uint8_t ch = (uint8_t)((i & 1u) ? word : (word >> 8));
             a->PublicAccess[i++] = ch;
             if (ch == 047u) break;
@@ -4605,7 +4605,7 @@ static inline int mon_fetch_nd100_237B(MonNd100 *c, MonArgs_237B *a)
         const uint16_t at = c->d;
         uint32_t i = 0;
         while (i < 16u) {
-            const uint16_t word = c->read_word(c->cpu, (uint16_t)(at + (i >> 1)));
+            const uint16_t word = mon_nd100_list_word(c, (uint16_t)(at + (i >> 1)));
             const uint8_t ch = (uint8_t)((i & 1u) ? word : (word >> 8));
             a->FriendAccess[i++] = ch;
             if (ch == 047u) break;
@@ -4617,7 +4617,7 @@ static inline int mon_fetch_nd100_237B(MonNd100 *c, MonArgs_237B *a)
         const uint16_t at = c->a;
         uint32_t i = 0;
         while (i < 16u) {
-            const uint16_t word = c->read_word(c->cpu, (uint16_t)(at + (i >> 1)));
+            const uint16_t word = mon_nd100_list_word(c, (uint16_t)(at + (i >> 1)));
             const uint8_t ch = (uint8_t)((i & 1u) ? word : (word >> 8));
             a->OwnAccess[i++] = ch;
             if (ch == 047u) break;
@@ -4673,7 +4673,7 @@ static inline int mon_fetch_nd100_241B(MonNd100 *c, MonArgs_241B *a)
         const uint16_t at = c->x;
         uint32_t i = 0;
         while (i < 64u) {
-            const uint16_t word = c->read_word(c->cpu, (uint16_t)(at + (i >> 1)));
+            const uint16_t word = mon_nd100_list_word(c, (uint16_t)(at + (i >> 1)));
             const uint8_t ch = (uint8_t)((i & 1u) ? word : (word >> 8));
             a->UserName[i++] = ch;
             if (ch == 047u) break;
@@ -4686,7 +4686,7 @@ static inline int mon_fetch_nd100_241B(MonNd100 *c, MonArgs_241B *a)
         const uint16_t at = c->t;
         uint32_t i = 0;
         while (i < 32u) {
-            const uint16_t word = c->read_word(c->cpu, (uint16_t)(at + (i >> 1)));
+            const uint16_t word = mon_nd100_list_word(c, (uint16_t)(at + (i >> 1)));
             const uint8_t ch = (uint8_t)((i & 1u) ? word : (word >> 8));
             a->ProjectPassword[i++] = ch;
             if (ch == 047u) break;
@@ -4777,7 +4777,7 @@ static inline int mon_fetch_nd100_243B(MonNd100 *c, MonArgs_243B *a)
         const uint16_t at = c->x;
         uint32_t i = 0;
         while (i < 16u) {
-            const uint16_t word = c->read_word(c->cpu, (uint16_t)(at + (i >> 1)));
+            const uint16_t word = mon_nd100_list_word(c, (uint16_t)(at + (i >> 1)));
             const uint8_t ch = (uint8_t)((i & 1u) ? word : (word >> 8));
             a->DirName[i++] = ch;
             if (ch == 047u) break;
@@ -4916,7 +4916,7 @@ static inline int mon_fetch_nd100_250B(MonNd100 *c, MonArgs_250B *a)
         const uint16_t at = c->x;
         uint32_t i = 0;
         while (i < 16u) {
-            const uint16_t word = c->read_word(c->cpu, (uint16_t)(at + (i >> 1)));
+            const uint16_t word = mon_nd100_list_word(c, (uint16_t)(at + (i >> 1)));
             const uint8_t ch = (uint8_t)((i & 1u) ? word : (word >> 8));
             a->UserName[i++] = ch;
             if (ch == 047u) break;
@@ -5048,7 +5048,7 @@ static inline int mon_fetch_nd100_256B(MonNd100 *c, MonArgs_256B *a)
         const uint16_t at = c->x;
         uint32_t i = 0;
         while (i < 64u) {
-            const uint16_t word = c->read_word(c->cpu, (uint16_t)(at + (i >> 1)));
+            const uint16_t word = mon_nd100_list_word(c, (uint16_t)(at + (i >> 1)));
             const uint8_t ch = (uint8_t)((i & 1u) ? word : (word >> 8));
             a->AbbrevFileName[i++] = ch;
             if (ch == 047u) break;
@@ -5060,7 +5060,7 @@ static inline int mon_fetch_nd100_256B(MonNd100 *c, MonArgs_256B *a)
         const uint16_t at = c->t;
         uint32_t i = 0;
         while (i < 8u) {
-            const uint16_t word = c->read_word(c->cpu, (uint16_t)(at + (i >> 1)));
+            const uint16_t word = mon_nd100_list_word(c, (uint16_t)(at + (i >> 1)));
             const uint8_t ch = (uint8_t)((i & 1u) ? word : (word >> 8));
             a->FileType[i++] = ch;
             if (ch == 047u) break;
@@ -5121,7 +5121,7 @@ static inline int mon_fetch_nd100_257B(MonNd100 *c, MonArgs_257B *a)
         const uint16_t at = c->x;
         uint32_t i = 0;
         while (i < 64u) {
-            const uint16_t word = c->read_word(c->cpu, (uint16_t)(at + (i >> 1)));
+            const uint16_t word = mon_nd100_list_word(c, (uint16_t)(at + (i >> 1)));
             const uint8_t ch = (uint8_t)((i & 1u) ? word : (word >> 8));
             a->FileName[i++] = ch;
             if (ch == 047u) break;
@@ -5133,7 +5133,7 @@ static inline int mon_fetch_nd100_257B(MonNd100 *c, MonArgs_257B *a)
         const uint16_t at = c->a;
         uint32_t i = 0;
         while (i < 16u) {
-            const uint16_t word = c->read_word(c->cpu, (uint16_t)(at + (i >> 1)));
+            const uint16_t word = mon_nd100_list_word(c, (uint16_t)(at + (i >> 1)));
             const uint8_t ch = (uint8_t)((i & 1u) ? word : (word >> 8));
             a->FileType[i++] = ch;
             if (ch == 047u) break;
@@ -5473,7 +5473,7 @@ static inline int mon_fetch_nd100_274B(MonNd100 *c, MonArgs_274B *a)
         const uint16_t at = c->x;
         uint32_t i = 0;
         while (i < 64u) {
-            const uint16_t word = c->read_word(c->cpu, (uint16_t)(at + (i >> 1)));
+            const uint16_t word = mon_nd100_list_word(c, (uint16_t)(at + (i >> 1)));
             const uint8_t ch = (uint8_t)((i & 1u) ? word : (word >> 8));
             a->FileName[i++] = ch;
             if (ch == 047u) break;
@@ -6084,7 +6084,7 @@ static inline int mon_fetch_nd100_317B(MonNd100 *c, MonArgs_317B *a)
         const uint16_t at = c->a;
         uint32_t i = 0;
         while (i < 80u) {
-            const uint16_t word = c->read_word(c->cpu, (uint16_t)(at + (i >> 1)));
+            const uint16_t word = mon_nd100_list_word(c, (uint16_t)(at + (i >> 1)));
             const uint8_t ch = (uint8_t)((i & 1u) ? word : (word >> 8));
             a->Command[i++] = ch;
             if (ch == 047u) break;
@@ -6170,11 +6170,11 @@ static inline int mon_fetch_nd100_322B(MonNd100 *c, MonArgs_322B *a)
     (void)list;                            /* a list of outputs only is read by the return */
     {   /* SegmentName: bytes from a word address, left byte first; at most bytes: and 64;
          * the copy ends after an apostrophe (047B), which the work part reads as the end */
-        const uint16_t at = c->read_word(c->cpu, (uint16_t)(list + 0u));
+        const uint16_t at = mon_nd100_list_word(c, (uint16_t)(list + 0u));
         const uint32_t lim = 64u;
         uint32_t i = 0;
         while (i < lim) {
-            const uint16_t word = c->read_word(c->cpu, (uint16_t)(at + (i >> 1)));
+            const uint16_t word = mon_nd100_list_word(c, (uint16_t)(at + (i >> 1)));
             const uint8_t ch = (uint8_t)((i & 1u) ? word : (word >> 8));
             a->SegmentName[i++] = ch;
             if (ch == 047u) break;

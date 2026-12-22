@@ -235,6 +235,8 @@ def gen_fetch_nd100(call, S):
             need(len(p["regs"]) == 1 and "bytes" in p, w, f"nd100 {n}: reg_addr output text takes one register and bytes:")
             # an output text: written by the return, byte by byte (nd100_out_buffers)
         elif loc == "reg_addr" and kind == "text":
+            # the text bytes through the list hook: after MON 33B SINTRAN reads a parameter text through
+            # the alternative page table (nd-lang probe M2SGR case 2, 50B; mon_calling.h, read_list_word)
             need(len(p["regs"]) == 1 and "bytes" in p, w, f"nd100 {n}: reg_addr text takes one register and bytes:")
             r, mx = REGS[p["regs"][0]], int(p["bytes"])
             if p.get("zero") == "terminal":
@@ -247,7 +249,7 @@ def gen_fetch_nd100(call, S):
                 f"        const uint16_t at = c->{r};",
                 f"        uint32_t i = 0;",
                 f"        while (i < {mx}u) {{",
-                f"            const uint16_t word = c->read_word(c->cpu, (uint16_t)(at + (i >> 1)));",
+                f"            const uint16_t word = mon_nd100_list_word(c, (uint16_t)(at + (i >> 1)));",
                 f"            const uint8_t ch = (uint8_t)((i & 1u) ? word : (word >> 8));",
                 f"            a->{n}[i++] = ch;",
                 f"            if (ch == 047u) break;",
@@ -282,6 +284,8 @@ def gen_fetch_nd100(call, S):
             raise GenError(f"{w}: nd100 {n}: loc {loc} with kind {kind} is not known to the generator")
     for p in part["params"]:
         if p["loc"] == "list" and p["kind"] == "text":
+            # the list entry and the text bytes through the list hook, as the int16 list entries (nd-lang
+            # probe M2SGR case 1, 322B: the name is taken from page table 2 after MON 33B)
             # count: names the parameter that bounds the text; with no count: the text ends at its
             # apostrophe or at bytes: (322B: the segment name, 'EXSEG' in the manual's MAC example)
             n, cnt, mx = p["name"], p.get("count"), int(p["bytes"])
@@ -291,11 +295,11 @@ def gen_fetch_nd100(call, S):
             lines += [
                 f"    {{   /* {n}: bytes from a word address, left byte first; at most {cnt or 'bytes:'} and {mx};",
                 f"         * the copy ends after an apostrophe (047B), which the work part reads as the end */",
-                f"        const uint16_t at = c->read_word(c->cpu, (uint16_t)(list + {int(p['index'])}u));",
+                f"        const uint16_t at = mon_nd100_list_word(c, (uint16_t)(list + {int(p['index'])}u));",
                 f"        const uint32_t lim = {lim};",
                 f"        uint32_t i = 0;",
                 f"        while (i < lim) {{",
-                f"            const uint16_t word = c->read_word(c->cpu, (uint16_t)(at + (i >> 1)));",
+                f"            const uint16_t word = mon_nd100_list_word(c, (uint16_t)(at + (i >> 1)));",
                 f"            const uint8_t ch = (uint8_t)((i & 1u) ? word : (word >> 8));",
                 f"            a->{n}[i++] = ch;",
                 f"            if (ch == 047u) break;",

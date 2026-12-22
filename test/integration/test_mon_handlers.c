@@ -5856,6 +5856,43 @@ static void test_nd100_50B(void) {
                 if (fk >= 0100) mon_file_close(fk);
             }
         }
+        /* 50B after MON 33B: the name and the type are read through the alternative page table (nd-lang
+         * probe M2SGR case 2 on lane 2, 2026-12-22: only M2SR-B:DATA existed; 'M2SR-B'' and 'DATA''
+         * written behind page table 2 only, 'M2SR-A'' in the program's own page at the same address: the
+         * skip, file 101B). Here the list hook's memory holds M221N-A:DATA, read_word's memory a name no
+         * file has. */
+        {
+            memset(&c, 0, sizeof c);
+            c.read_word = m50_read;
+            c.write_word = m50_write;
+            c.skip = -1;
+            memset(m50_mem, 0, sizeof m50_mem);
+            memset(m50_alt, 0, sizeof m50_alt);
+            m50_text(0100, "ZZNOSUCHQ'");
+            m50_text(0200, "DATA'");
+            {
+                static const char nm[] = "M221N-A'", ty[] = "DATA'";
+                for (size_t i = 0; i < sizeof nm - 1u; i += 2)
+                    m50_alt[0100 + i / 2] =
+                        (uint16_t)(((uint8_t)nm[i] << 8) |
+                                   (i + 1 < sizeof nm - 1u ? (uint8_t)nm[i + 1] : 0u));
+                for (size_t i = 0; i < sizeof ty - 1u; i += 2)
+                    m50_alt[0200 + i / 2] =
+                        (uint16_t)(((uint8_t)ty[i] << 8) |
+                                   (i + 1 < sizeof ty - 1u ? (uint8_t)ty[i + 1] : 0u));
+            }
+            c.read_list_word = m50_alt_read;
+            c.x = 0100;
+            c.a = 0200;
+            c.t = 1;
+            memset(&ctx, 0, sizeof ctx);
+            ctx.mon_number = 050;
+            const MonResult ra = mon_nd100_dispatch(&ctx, &c);
+            check(ra == MON_SUCCESS && c.a >= 0100,
+                  "ND-100 50B: the name and the type are read through read_list_word (M2SGR 2)");
+            if (ra == MON_SUCCESS)
+                mon_file_close(c.a);
+        }
         /* 257B with a SHORTENED name, X the name, A the type (nd-lang probe M2QAB on lane 2, SYSTEM, 2026-12-22;
          * NOTIS-DRAW-B asks for UE-ERMSG-EN-C:ERR, the file being UE-ERMSG-EN-C09:ERR): the short name answers as
          * the full one. MQAB-ABCDEF:ERR not open: MQAB-ABC and MQAB-ABCDEF 255B at P+1 (cases 01, 02, 05); opened

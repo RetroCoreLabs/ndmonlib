@@ -35,6 +35,13 @@
 static uint16_t nd100_mem[65536];
 static uint16_t fake_read_word(void *cpu, uint16_t a) { (void)cpu; return nd100_mem[a]; }
 static void fake_write_word(void *cpu, uint16_t a, uint16_t v) { (void)cpu; nd100_mem[a] = v; }
+/* The words behind the alternative page table (read_list_word): page table 2 after MON 33B. */
+static uint16_t nd100_alt[0100000];
+static uint16_t fake_alt_read(void *cpu, uint16_t a)
+{
+    (void)cpu;
+    return nd100_alt[a & 077777u];
+}
 
 static void nd100_init(MonNd100 *c)
 {
@@ -493,6 +500,29 @@ static void test_322B(void)
                 check(r == MON_ERROR && !ctx.halt_requested && c.skip == 0 && c.a == 0177777 && c.x == 03333,
                       cases[i].what);
         }
+    }
+    /* After MON 33B SINTRAN reads every parameter through the alternative page table, the name as well
+     * as the list word (nd-lang probe M2SGR on lane 2, 2026-12-22: after MON 33B, the list and the name
+     * written behind page table 2 only, 'OREDITO'' there and 'ORJULIE'' in the program's own page at
+     * the same address: found as OREDITO; probe M2SGQ: after MON 33B the names in the program's own
+     * pages were not found). Here the list hook's memory holds 'DS1D'', read_word's memory 'XXXX''. */
+    {
+        nd100_init(&c);
+        memset(nd100_mem, 0, sizeof nd100_mem);
+        memset(nd100_alt, 0, sizeof nd100_alt);
+        nd100_mem[01000] = 01010;
+        nd100_put_text(01010, "XXXX'");
+        nd100_alt[01000] = 01020;
+        nd100_alt[01020] = 042123;
+        nd100_alt[01021] = 030504;
+        nd100_alt[01022] = 023400; /* 'DS1D'' */
+        c.read_list_word = fake_alt_read;
+        c.a = 01000;
+        c.d = 01111;
+        c.t = 02222;
+        c.x = 03333;
+        check(run_nd100(&ctx, &c, 0322) == MON_SUCCESS && c.skip == 1 && c.a == 0132,
+              "ND-100 322B: the list word and the name are read through read_list_word (M2SGR 1)");
     }
     mon_segments_forget();
 }

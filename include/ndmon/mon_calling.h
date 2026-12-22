@@ -44,7 +44,11 @@ typedef struct MonNd100 {
      * its working field (NDInsight tools/sintran-segment-carver/versions/L-VSX-500/resident/
      * SINTRAN-DATA_commoncode.dis). Measured on lane 2 with nd-lang probes ESPLG, ESPLH, ESPLI (after
      * MON 33B a 1-bank program's list is taken from page table 2; nd-lang
-     * docs/measurements/core-round30-2026-12-14.md section 1). NULL: the host has one page table
+     * docs/measurements/core-round30-2026-12-14.md section 1). A parameter TEXT is read the same way, the list
+     * entry that points at it and its bytes (loc: list, kind: text) and the bytes at the address in a
+     * register (loc: reg_addr, kind: text): nd-lang probe M2SGR on lane 2 (2026-12-22) wrote a name behind
+     * page table 2 only, after MON 33B, and 322B found that name and 50B opened that file. The other
+     * kinds (areas, word arrays, double words, buffers) still use read_word: not measured. NULL: the host has one page table
      * for the program (a test, an ND-100 front end without page tables), and read_word is used. */
     uint16_t (*read_list_word)(void *cpu, uint16_t word_addr);
 } MonNd100;
