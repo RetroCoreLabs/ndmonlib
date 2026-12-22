@@ -3031,6 +3031,14 @@ Built 2026-12-06 (ND-100 calling forms in the YAML, both copies; test_calling te
   docs/measurements/core-round32-2026-12-14.md there, 2026-12-14; the call UE-PSERVER-C03 makes at 146251B): the
   program ends with ERROR 00 AT n; ILLEGAL MONITOR CALL and 105 (mon_nd100_illegal_monitor_call); built. An RT
   description address from a background program, or another user, stops by name.
+  Why it is illegal there (lane 2 traced with the debugger, 2026-12-22, and the L07 carve NDInsight
+  versions/L-VSX-500/re/segments-ref/017-S3SMPIT, label BMCAL at 032247B): the MON dispatch jumps to BMCAL, which loads
+  X from RTREF (004007B, the caller's RT description), takes word 17B (ACTPRI, the program's PCR word) and tests it
+  with BSKP ONE 10 DA. A BOP bit number is written times 8 (ND-06.014.2A section 3.2.2.6: "bits are number 0, 10, 20
+  ... because <bn> is contained in bits 3-6"), so this is bit 1, and bits 0-1 of the PCR are the ring number (section
+  2.3.8.2). With bit 1 clear (ring 0 or 1) it goes to ILMER (032214B), ILLEGAL MONITOR CALL. RTSA's word was 004214B,
+  ring 0. So 105B is legal only from a program running in ring 2 or 3. Which programs SINTRAN starts in ring 2 or 3,
+  and where it sets that ring, is not carved yet; until it is, 105B from ring 2 or 3 is not measured.
 
 - 124B from an RT program, device 601B input part, free: RT program 0 reserves it for the caller,
   A 0, P+1; RT program = a passive RT program's description address reserves it for that program
