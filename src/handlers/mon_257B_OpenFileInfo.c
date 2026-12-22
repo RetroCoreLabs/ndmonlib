@@ -149,14 +149,53 @@ MonResult mon_work_257B_OpenFileInfo(MonContext* ctx, MonArgs_257B* a) {
                               "quotes in the name was not measured");
         return MON_ERROR;
     }
+    /* A shortened name answers as the full one (nd-lang probe M2QAB on lane 2, 2026-12-22: MQAB-ABC for
+     * MQAB-ABCDEF:ERR, closed 255B, open the skip; NOTIS-DRAW-B asks for UE-ERMSG-EN-C:ERR). The name is
+     * matched with SINTRAN's comparator COMPS: the same name first, then the one open file it shortens; two
+     * open files it shortens were not measured and stop by name. The type is compared whole (only a whole
+     * type was measured). */
+    char want_up[65];
+    size_t wn = 0;
+    for (; want_name[wn] && wn + 1u < sizeof want_up; wn++)
+        want_up[wn] = (char)toupper((unsigned char)want_name[wn]);
+    want_up[wn] = '\0';
+    int exact_fn = -1, short_fn = -1, short_count = 0;
     for (int fn = FILE_NUMBER_MIN; fn <= FILE_NUMBER_MAX; fn++) {
-        OpenFileEntry* e = mon_file_table_get(fn);
+        const OpenFileEntry *e = mon_file_table_get(fn);
         if (!e || !e->in_use) continue;
-        if (!name_eq(e->object_entry.object_name, sizeof(e->object_entry.object_name), want_name))
+        if (want_type[0] && !name_eq(e->object_entry.type, sizeof(e->object_entry.type), want_type))
             continue;
-        if (want_type[0] &&
-            !name_eq(e->object_entry.type, sizeof(e->object_entry.type), want_type))
-            continue;
+        char stored[sizeof(e->object_entry.object_name) + 1u];
+        size_t sn = 0;
+        for (; sn < sizeof(e->object_entry.object_name); sn++)
+        {
+            const char ch = e->object_entry.object_name[sn];
+            if (ch == 0x27 || ch == 0)
+                break;
+            stored[sn] = (char)toupper((unsigned char)ch);
+        }
+        stored[sn] = '\0';
+        const int m = want_up[0] ? mon_sintran_comps(want_up, stored) : 0;
+        if (m == 2 && exact_fn < 0)
+            exact_fn = fn;
+        if (m == 1)
+        {
+            short_fn = fn;
+            short_count++;
+        }
+    }
+    if (exact_fn < 0 && short_count > 1)
+    {
+        mon_request_halt(
+            ctx, "OpenFileInfo (257B) from an ND-100 program with a name that shortens two open "
+                 "files was not measured");
+        return MON_ERROR;
+    }
+    const int hit = exact_fn >= 0 ? exact_fn : short_fn;
+    if (hit >= 0)
+    {
+        const int fn = hit;
+        const OpenFileEntry *e = mon_file_table_get(fn);
         if (e->access_mode != ACCESS_SEQ_WRITE) {
             mon_request_halt(ctx, "OpenFileInfo (257B) from an ND-100 program on a file opened "
                                   "with an access other than 0 was not measured");
@@ -169,8 +208,22 @@ MonResult mon_work_257B_OpenFileInfo(MonContext* ctx, MonArgs_257B* a) {
     }
     /* Not open: a file that is there 255B FILE NOT OPEN, else 056B NO SUCH FILE NAME (MONQA) */
     char host_path[256];
-    const int there = mon_translate_path(want_name, want_type[0] ? want_type : NULL, host_path,
-                                         sizeof host_path) == 0 && mon_hf_exists(host_path);
+    int there = mon_translate_path(want_name, want_type[0] ? want_type : NULL, host_path,
+                                   sizeof host_path) == 0;
+    if (there && !mon_hf_exists(host_path))
+    {
+        /* the one file the name shortens is there too (M2QAB 01 and 05); two such files were not measured */
+        char resolved[256];
+        const int ra = mon_resolve_abbrev(host_path, resolved, sizeof resolved);
+        if (ra == -47)
+        {
+            mon_request_halt(
+                ctx, "OpenFileInfo (257B) from an ND-100 program with a name that shortens two "
+                     "files, none open, was not measured");
+            return MON_ERROR;
+        }
+        there = ra == 0;
+    }
     mon_set_error(ctx, there ? 0255 : MON_ERR_NO_SUCH_FILE_NAME);
     return MON_ERROR;
 }

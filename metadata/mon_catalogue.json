@@ -13,7 +13,7 @@
   },
   "with_variants": 4,
   "validated_mismatches": 0,
-  "open_bugs": 78,
+  "open_bugs": 79,
   "cpu": {
    "nd100": {
     "calls_with_form": 126,
@@ -11990,13 +11990,19 @@
     "ndmonlib": [],
     "shell_mode_only": null
    },
-   "bugs": [],
+   "bugs": [
+    {
+     "id": "M181",
+     "title": "164B SaveSegment from an ND-100 program is not built; DMAC-1915E's )9TSS stops on it (open, 2026-12-22)",
+     "state": "open"
+    }
+   ],
    "tests": [],
    "variants": null,
    "changes": [],
    "variant_summary": null,
    "validated_problems": [],
-   "complexity": 1
+   "complexity": 2
   },
   {
    "octal": "165B",
@@ -17256,7 +17262,7 @@
    },
    "state": "in progress",
    "handler_file": "src/handlers/mon_257B_OpenFileInfo.c",
-   "stop_sites": 2,
+   "stop_sites": 4,
    "forms": {
     "nd100": {
      "has_form": true,
@@ -17265,6 +17271,10 @@
       {
        "what": "ZZNOSUCHQ, type DATA: P+1, A 56B; \"MQA-A\" opened with 50B access 0, then MQA-A DATA: the skip, T 101B, A 1; MQA-A with type ERR (no such file): 56B; MQA-A DATA after 43B closed it: P+1, A 255B (FILE NOT OPEN). T was not written on an error.",
        "evidence": "nd-lang tools/image/nd100-probes/MONQA.MAC, SINTRAN III VSX/500 L on nd100x (lane 2), one run, 2026-12-01 (nd-lang docs/measurements/nd100-compilers-shell-2026-11-30.md section 9)"
+      },
+      {
+       "what": "A shortened name answers as the full one: (SYSTEM)MQAB-ABCDEF:ERR, X MQAB-ABC or MQAB-ABCDEF, A ERR; not open: P+1, A 255B (also after 43B closed it); opened by 50B as MQAB-ABC with access 0: the skip, T 101B, A 1, for both names. NOTIS-DRAW-B asks for UE-ERMSG-EN-C:ERR, the file being UE-ERMSG-EN-C09:ERR. A name that shortens two files was not measured.",
+       "evidence": "nd-lang tools/image/nd100-probes/M2QAB.MAC, SINTRAN III VSX/500 L on nd100x (lane 2), SYSTEM, one run, 2026-12-22"
       }
      ],
      "note": null
@@ -17300,7 +17310,7 @@
    "changes": [],
    "variant_summary": null,
    "validated_problems": [],
-   "complexity": 9
+   "complexity": 12
   },
   {
    "octal": "260B",

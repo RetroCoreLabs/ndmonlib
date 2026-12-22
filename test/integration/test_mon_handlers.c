@@ -5591,6 +5591,76 @@ static void test_nd100_50B(void) {
                   "ND-100 257B a file open with access 0: the skip, T the file, A 1 (MONQA 02)");
             mon_file_close(f0);
         }
+        /* 257B with a SHORTENED name, X the name, A the type (nd-lang probe M2QAB on lane 2, SYSTEM, 2026-12-22;
+         * NOTIS-DRAW-B asks for UE-ERMSG-EN-C:ERR, the file being UE-ERMSG-EN-C09:ERR): the short name answers as
+         * the full one. MQAB-ABCDEF:ERR not open: MQAB-ABC and MQAB-ABCDEF 255B at P+1 (cases 01, 02, 05); opened
+         * by 50B as MQAB-ABC with access 0: both the skip, T the file, A 1 (cases 03, 04). */
+        {
+            char hq[256];
+            FILE *fq = mon_translate_path("MQAB-ABCDEF", "ERR", hq, sizeof hq) == 0
+                           ? fopen(hq, "wb")
+                           : NULL;
+            check(fq != NULL, "M2QAB: MQAB-ABCDEF:ERR made");
+            if (fq)
+                fclose(fq);
+            static const char *const qn[2] = {"MQAB-ABC'", "MQAB-ABCDEF'"};
+            for (int q = 0; q < 2; q++)
+            {
+                m50_text(03200, qn[q]);
+                m50_text(03240, "ERR'");
+                memset(&c, 0, sizeof c);
+                c.read_word = m50_read;
+                c.write_word = m50_write;
+                c.skip = -1;
+                c.x = 03200;
+                c.a = 03240;
+                c.t = 1;
+                memset(&ctx, 0, sizeof ctx);
+                ctx.mon_number = 0257;
+                check(mon_nd100_dispatch(&ctx, &c) == MON_ERROR && c.skip == 0 && c.a == 0255 &&
+                          !ctx.halt_requested,
+                      q ? "M2QAB 02: 257B MQAB-ABCDEF:ERR not open: 255B"
+                        : "M2QAB 01: 257B the short MQAB-ABC:ERR not open: 255B");
+            }
+            const uint16_t fq0 =
+                (uint16_t)(nd100_open(&ctx, &c, "MQAB-ABC'", "ERR'", 0) == MON_SUCCESS ? c.a : 0);
+            check(fq0 >= 0100, "M2QAB: 50B MQAB-ABC:ERR access 0 opened the file");
+            for (int q = 0; q < 2; q++)
+            {
+                m50_text(03200, qn[q]);
+                m50_text(03240, "ERR'");
+                memset(&c, 0, sizeof c);
+                c.read_word = m50_read;
+                c.write_word = m50_write;
+                c.skip = -1;
+                c.x = 03200;
+                c.a = 03240;
+                c.t = 1;
+                memset(&ctx, 0, sizeof ctx);
+                ctx.mon_number = 0257;
+                const MonResult rq = mon_nd100_dispatch(&ctx, &c);
+                check(rq == MON_SUCCESS && c.skip == 1 && c.t == fq0 && c.a == 1,
+                      q ? "M2QAB 04: 257B MQAB-ABCDEF:ERR open: the skip, T the file, A 1"
+                        : "M2QAB 03: 257B the short MQAB-ABC:ERR open: the skip, T the file, A 1");
+            }
+            if (fq0 >= 0100)
+                mon_file_close(fq0);
+            m50_text(03200, qn[0]);
+            m50_text(03240, "ERR'");
+            memset(&c, 0, sizeof c);
+            c.read_word = m50_read;
+            c.write_word = m50_write;
+            c.skip = -1;
+            c.x = 03200;
+            c.a = 03240;
+            c.t = 1;
+            memset(&ctx, 0, sizeof ctx);
+            ctx.mon_number = 0257;
+            check(mon_nd100_dispatch(&ctx, &c) == MON_ERROR && c.skip == 0 && c.a == 0255,
+                  "M2QAB 05: 257B the short MQAB-ABC:ERR after 43B closed it: 255B");
+            if (fq)
+                unlink(hq);
+        }
         {
             char hp[256];
             if (mon_translate_path("M221N-A", "DATA", hp, sizeof hp) == 0) unlink(hp);
