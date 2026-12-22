@@ -155,7 +155,10 @@ static void tin_arrive(bool reading) {
          * (nd-lang probe LOCFG: typed while the program asked 313B in a loop, 313B never counted it and
          * the program went on at the handler) */
         if (mon_local_goes_to_handler((uint8_t)next)) return;
-        if (reading && s->tin_count >= MON_TERM_INPUT_TERMINAL) return;   /* not come in yet */
+        /* not come in yet: also while a reader waits in its call (tin_reader_waits), when the bytes come in at every
+         * monitor call and poll (mon_tin_arrive). Lane 2, BASIC waiting in 1B with 72 characters and RETURN typed at
+         * once, gave every byte (lane B, WSL ~/laneB-keep/qbas72b, 2026-12-22). */
+        if ((reading || s->tin_reader_waits) && s->tin_count >= MON_TERM_INPUT_TERMINAL) return;
         const int ch = c->read_char(c->context);
         if (ch < 0) return;
         uint8_t byte = (uint8_t)ch;

@@ -11349,6 +11349,29 @@ static void test_inbyte_1B_waits_for_break_M35(void) {
     check(call_inbt_empty(&ctx) == MON_SUCCESS && ctx.wait_requested == 0 &&
               mock_read_word(NULL, 0x314) == 'E',
           "BRK0: E breaks, the waiting 1B returns it (G001B B8)");
+    /* BASIC waiting in 1B (strategy 1, after an empty wait) and a line of 72 characters and RETURN typed at once:
+     * lane 2 gave every byte, the 72nd and the RETURN too, the next line straight after (lane B, BASIC JANUARY 85,
+     * WSL ~/laneB-keep/qbas72b, 2026-12-22). On sintranx the 72 bytes filled the buffer, the RETURN was thrown away
+     * and the 1B waited for ever (application lane, ~/app-ue/logs-bas72-72). */
+    mon_clear_console_queue();
+    mon_queue_console_input("");
+    mon_set_break_strategy(1u, 1, NULL, 0u);
+    check(call_inbt_empty(&ctx) == MON_SUCCESS && ctx.wait_requested == 1, "BAS72: nothing typed, 1B waits");
+    {
+        char line[80];
+        memset(line, 'X', 72);
+        line[72] = '\r';
+        line[73] = '\0';
+        mon_queue_console_input(line);
+        int got = 0, waits = 0, last = -1;
+        for (int k = 0; k < 200 && got < 73; k++) {
+            if (call_inbt_empty(&ctx) != MON_SUCCESS) break;
+            if (ctx.wait_requested) { if (++waits > 3) break; continue; }
+            last = (int)(mock_read_word(NULL, 0x314) & 0x7Fu);
+            got++;
+        }
+        check(got == 73 && last == '\r', "BAS72: the waiting 1B gives all 72 characters and the RETURN (lane 2)");
+    }
     mon_console_read_wait_clear();
     mon_terminal_state_reset();
     mon_clear_console_queue();
