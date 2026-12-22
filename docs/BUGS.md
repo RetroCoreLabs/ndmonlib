@@ -1272,6 +1272,20 @@ Not built, for two reasons found this round:
 
 Settled by: naming the B+1/B+24 words and FLAGB bit 8 of the ESCAPE routine, a lane-2 trace of 5IESC during a 323B loop, then a hook through which a run library lets a call use emulated time.
 
+2026-12-22: three more programs show it. PG-UTILITY-K66 (SYSTEM), OWS-UTIL-B00 (UTILITY) and OES-NEXT-A00
+(ND-OPERATIONS) loop on 34B, 33B, 27B and 323B and make no 71B. On lane 2 an ESCAPE with a 20 s wait gives no
+break (nd-lang docs/measurements/ue-installer-commands-lane2-2026-12-21.md section 5.33 and recipe 14); on
+sintranx it breaks them (PG-UTILITY-K66 at 271B, the other two at 22B and 23B). Plan-page question 24 had
+Ronny's answer on 2026-12-18 (carve 323B); the carve (nd-lang docs/measurements/323b-carve-2026-12-18.md)
+shows: 323B (SPLRE) sets 5IESC at 071075B before any check and clears it in ESPLRE at 071052B only if it was
+clear on entry; between the two, nearly all the time is the swap write in WSEGX (and any wait for the disc or
+the swap resources). ndmonlib does the same steps around the host's swap write and decides break-or-byte when
+the key is typed (M128), so the mechanism matches; what differs is only that the host swap write takes no
+emulated time. The carve page decided that no delay is added, because a fixed delay would copy the timing, not
+the mechanism. Building it would need a new host hook: a way for a run library to let a call (here the swap
+write) use emulated time, which nd100x and sintranx do not have (see above). That is new structure, so it is a
+point for Ronny on plan-page question 24, not built. These rows stay different, and this entry stays open.
+
 ## M128 - an ESCAPE typed while escape is off was taken as a break by a later read (fixed 2026-12-12)
 
 SINTRAN III decides break or byte when the ESCAPE is TYPED, from 5IESC at that moment: an ESCAPE typed while 323B
