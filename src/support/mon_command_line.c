@@ -916,8 +916,13 @@ static int termination_from_program(const char* params, char* why, size_t why_ma
  * parameter was measured; the rest stops by name. */
 static int disable_termination_from_program(const char* params, char* why, size_t why_max) {
     Fields f;
+    const char *p = params ? params : "";
     memset(&f, 0, sizeof f);
-    if (cut(params ? params : "", &f) != 0 || f.n < 3 || f.n > 4 || termination_kind(field(&f, 0)) != 1 ||
+    while (*p == ' ')
+        p++;
+    if (*p == ',')
+        p++; /* the comma after the command name: DISABLE-TERMINATION-HANDLING,B,,, */
+    if (cut(p, &f) != 0 || f.n < 3 || f.n > 4 || termination_kind(field(&f, 0)) != 1 ||
         field(&f, 1)[0] != '\0' || field(&f, 2)[0] != '\0' || (f.n == 4 && field(&f, 3)[0] != '\0'))
         return no(why, why_max, "DISABLE-TERMINATION-HANDLING through 70B other than B,,, (not measured)");
     if (strcmp(mon_session()->user, "SYSTEM") != 0)

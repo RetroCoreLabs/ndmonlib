@@ -243,6 +243,9 @@ Open:
   off, a fatal error (the F flag), DISABLE-TERMINATION-HANDLING answered U or F (B, asks
   `USER-BREAK OR FATAL-ERROR? `, and a wrong answer gives ILLEGAL PARAMETER: TRM3), the 70B forms with commands
   defined.
+- Built 2026-12-22: DISABLE-TERMINATION-HANDLING,B,,, through 70B or 317B from an ND-100 program, the UE installer's
+  line (nd-lang probe M2DTH, lane 2, SYSTEM): NO TERMINATION DEFINED! with nothing defined, and with a command
+  defined the two DISABLED lines and both flags cleared. Other 70B forms of DISABLE still stop by name.
 
 ## M171 - The time queue: what SINTRAN does when a due program cannot be started, the tie order, ABSET, and the MON form of the time calls (open, 2026-12-19; HOLD built 2026-12-20)
 

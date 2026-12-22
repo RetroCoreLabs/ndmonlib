@@ -996,6 +996,35 @@ static void test_capitals(void) {
                   "MPBL 06: LINE-PRINTER (it asks for the text): not built, stops by name");
         }
     }
+    /* DISABLE-TERMINATION-HANDLING,B,,, through 317B (one body with 70B) from an ND-100 program, the UE installer's line
+     * (nd-lang probe M2DTH with tools/image/lane2-commands/M2DTH.cmds, lane 2, SYSTEM, 2026-12-22): with no termination
+     * defined CR LF CR LF NO TERMINATION DEFINED! CR LF; after DEFINE-TERMINATION-HANDLING B,@DATCL and ENABLE B,, CR LF
+     * USER-BREAK TERMINATION DISABLED CR LF CR LF FATAL-ERROR TERMINATION DISABLED CR LF; P+1, A D T X as loaded. */
+    {
+        const MonCommandFn dt =
+            mon_command_at_door("DISABLE-TERMINATION-HANDLING", MON_DOOR_70B_ND100);
+        check(dt != NULL, "M2DTH: DISABLE-TERMINATION-HANDLING has a 70B door");
+        check(mon_session_set_user(NULL, "SYSTEM") == MON_PASSWORD_OK, "M2DTH: SYSTEM");
+        mon_config_set_current_user("SYSTEM");
+        if (dt)
+        {
+            expect_text(dt, ",B,,,", MON_COMMAND_DONE, "\r\n\r\nNO TERMINATION DEFINED!\r\n",
+                        "M2DTH 1: DISABLE ,B,,, with nothing defined");
+            mon_system()->term_count = 1;
+            mon_session()->bg_term = 3;
+            expect_text(
+                dt, ",B,,,", MON_COMMAND_DONE,
+                "\r\nUSER-BREAK TERMINATION DISABLED\r\n\r\nFATAL-ERROR TERMINATION DISABLED\r\n",
+                "M2DTH 1 after DEFINE and ENABLE: both DISABLED lines");
+            check(mon_session()->bg_term == 0,
+                  "M2DTH: DISABLE ,B,,, clears both flags (DITRM puts 0 where ENTRM puts 1)");
+            char why2[200];
+            check(run(dt, ",B,,U", why2, sizeof why2) == MON_COMMAND_NOT_SUPPORTED && out_len == 0,
+                  "70B DISABLE ,B,,U: not measured, stops by name");
+            mon_system()->term_count = 0;
+            mon_session()->bg_term = 0;
+        }
+    }
     /* LIST-TERMINATION-HANDLING through 70B from an ND-100 program (nd-lang probe MSLT, lane 2, SYSTEM,
      * docs/measurements/list-termination-70b-lane2-2026-12-20.md; sintranx BUGS S117, the UE installer's
      * 'LIST-TERMINATION-HANDLING,B,(SYSTEM)TEMP-FILE-36D:TEMP'): no termination defined. To the terminal (B,TERMINAL,

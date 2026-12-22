@@ -747,6 +747,59 @@ static void rt_one_segment_two_banks(void) {
 static int unfix_line(const char* line);
 static void read_binary_no_segment(void);   /* below; run inside cosmos_modes, which has the test root */
 
+/* The first RT LOADER block of (NOTIS)ID-LOAD-SW-B06:MODE, line for line (the "Y ..." text lines left out), as lane 2
+ * gave it as SYSTEM (nd-lang tools/image/lane2-commands/M2IDL.cmds, MON lane high, 2026-12-22; the server file there
+ * was the test root's NOTIS/ID-USSERVER-B03:PROG, here the small (COSMOS-BASIC)TP:PROG). Lane 2: NO SUCH RT-PROGRAM
+ * NAME, SEGMENT NAME NOT DEFINED, YES taken, SEGMENT NAME NOT DEFINED for DELETE-SEGMENT-NAME with four empty fields
+ * after the name, NEW SEGMENT NO:   132, the prompt for SET-PAGE-TABLE, READ-PROGFILE, DECLARE-PROGRAM IDMS,,,,, and
+ * CHANGE-RT-DESCRIPTION IDMS,45,IDMS1SG,,0,0,1,2,,,,, (twelve fields), WRITE-SEG IDMS1SG,,,,,,, the segment's row.
+ * LIST-RT-DESCRIPTION IDMS at @ then showed INITIAL 132B 0B, NPIT 1B, APIT 2B, RING 0, PRIORITY 45B, START ADDRESS 0B. */
+static void id_load(void)
+{
+    char why[300], want[200];
+    unsigned seg = 0;
+    check(mon_rt_loader_begin(why, sizeof why) == 0, "RT-LOADER begins for ID-LOAD's lines");
+    n = 0;
+    out[0] = '\0';
+    type("", MON_RT_LOADER_MORE, "*");
+    type("DELETE-PROGRAM IDMS", MON_RT_LOADER_MORE, NL "NO SUCH RT-PROGRAM NAME" NL "*");
+    type("CLEAR-SEGMENT IDMS1SG", MON_RT_LOADER_MORE, NL "SEGMENT NAME NOT DEFINED" NL "*");
+    type("YES", MON_RT_LOADER_MORE, NULL);
+    type("DELETE-SEGMENT-NAME IDMS1SG,,,,", MON_RT_LOADER_MORE,
+         NL "SEGMENT NAME NOT DEFINED" NL "*");
+    check(mon_rt_segment_new(0u, 0u, &seg, why, sizeof why) == 0, "a free number for IDMS1SG");
+    (void)mon_rt_segment_release(seg);
+    snprintf(want, sizeof want, "NEW SEGMENT NO:%6o" NL "*", seg);
+    type("NEW-BACKGROUND-SEGMENT IDMS1SG,0,DM,,,", MON_RT_LOADER_MORE, want);
+    type("SET-PAGE-TABLE 1", MON_RT_LOADER_MORE, "*");
+    type("READ-PROGFILE (COSMOS-BASIC)TP:PROG,IDMS1SG,1", MON_RT_LOADER_MORE, "*");
+    {
+        const MonRtSegment *s = mon_rt_segment(seg);
+        char row[400];
+        check(s != NULL, "IDMS1SG is in the RT LOADER's table");
+        if (s)
+        {
+            snprintf(row, sizeof row,
+                     NL NL "  SEG.  SEG.    LOWER  UPPER  MASS  SEG. RING PIT SEG.  SEG." NL
+                           "  NO.   NAME    ADDR.  ADDR.  ADDR. FILE          PROT  TYPE" NL NL
+                           "%6o %-7s%7o%7o%6o%5o%5o%4o  RFW   DEMAND" NL "*",
+                     seg, "IDMS1SG", 0u, s->image.high | 01777u, s->mass, 0u, 0u, 1u);
+            type("WRITE-SEG IDMS1SG,,,,,,,", MON_RT_LOADER_MORE, row);
+        }
+    }
+    type("DECLARE-PROGRAM IDMS,,,,,", MON_RT_LOADER_MORE, "*");
+    type("CHANGE-RT-DESCRIPTION IDMS,45,IDMS1SG,,0,0,1,2,,,,,", MON_RT_LOADER_MORE, "*");
+    {
+        const MonRtProgram *p = mon_rt_find("IDMS");
+        check(p && p->initial.priority == 045u && p->initial.segment1 == seg &&
+                  p->initial.segment2 == 0u && p->initial.npit == 1u && p->initial.apit == 2u &&
+                  p->initial.ring == 0u && p->start_address == 0u,
+              "IDMS: priority 45B, segment one IDMS1SG, NPIT 1, APIT 2, ring 0, start address 0 "
+              "(M2IDL)");
+    }
+    type("EXIT", MON_RT_LOADER_EXIT, NULL);
+}
+
 static void cosmos_modes(void) {
     char root[] = "/tmp/ndmonlib-rtcos-XXXXXX";
     char path[600], why[300], want[200];
@@ -966,6 +1019,7 @@ static void cosmos_modes(void) {
     mon_rt_forget();
     mon_segments_forget();
     read_binary_no_segment();
+    id_load();
     mon_config_set_sintran_root(old_root);   /* the root before this test: the loader writes to the root after each line */
     snprintf(path, sizeof path, "rm -rf '%s'", root);
     if (system(path) != 0) printf("could not remove %s\n", root);

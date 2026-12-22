@@ -453,7 +453,12 @@ static MonRtLoaderNext change_done(MonRtLoader* l, char* why, size_t why_max) {
         if (!seg2_set) return stop(why, why_max, "CHANGE-RT-DESCRIPTION with a segment two not 0 and not a loader segment with words");
     }
     if (f[4][0] && number(f[4], &start) != 1) return stop(why, why_max, "CHANGE-RT-DESCRIPTION with a start address that is no octal number");
-    if (f[7][0] && strcmp(f[7], "1") != 0) return stop(why, why_max, "CHANGE-RT-DESCRIPTION with an alternative page table other than 1");
+    /* The alternative page table: 1, and 2 from ID-LOAD-SW-B06:MODE's "CHANGE-RT-DESCRIPTION IDMS,45,IDMS1SG,,0,0,1,2,,,,,"
+     * (lane 2, nd-lang tools/image/lane2-commands/M2IDL.cmds, 2026-12-22: the prompt, then LIST-RT-DESCRIPTION IDMS
+     * showed INITIAL NPIT 1B APIT 2B). Other values were not measured. */
+    if (f[7][0] && strcmp(f[7], "1") != 0 && strcmp(f[7], "2") != 0)
+        return stop(why, why_max,
+                    "CHANGE-RT-DESCRIPTION with an alternative page table other than 1 or 2");
     if (f[5][0] && number(f[5], &ring) != 1) return stop(why, why_max, "CHANGE-RT-DESCRIPTION with a ring that is no octal number");
     /* A blank ring for a program never set takes segment one's ring. Read from two lane-2 cases: runs 1 and 3
      * (segments made with ring 2) gave RING 2; run UE1 (nd-lang docs/measurements/rt-loader-ueseg-lane2-2026-12-18.md:
@@ -472,7 +477,8 @@ static MonRtLoaderNext change_done(MonRtLoader* l, char* why, size_t why_max) {
     if (f[4][0]) p->start_address = start;
     if (f[5][0] || fresh) p->initial.ring = ring;
     if (f[6][0] || fresh) p->initial.npit = npit;
-    if (fresh || f[7][0]) p->initial.apit = 1;
+    if (fresh || f[7][0])
+        p->initial.apit = (f[7][0] == '2') ? 2u : 1u;
     prompt();
     return MON_RT_LOADER_MORE;
 }
@@ -506,6 +512,28 @@ static MonRtLoaderNext release_segment(const char* params, char* why, size_t why
     return stop(why, why_max, "RELEASE-SEGMENT of a segment in use");
 }
 
+/* Closes the open load operation as END-LOAD does: each segment with words gets its first page in the segment file in
+ * load order (MonRtSegment.mass; sintranx's own count, Ronny 2026-12-18), and the load's segments and links are let go.
+ * The page table is left as it is (END-LOAD itself sets it back to 1). */
+static void finish_load(MonRtLoader *l)
+{
+    for (size_t i = 0; i < l->load_count; i++)
+    {
+        MonRtSegment *s = mon_rt_segment(l->load_segments[i]);
+        if (!s || !s->image.loaded || s->mass_set)
+            continue;
+        MonRtTable *t = &mon_system()->rt;
+        s->mass = t->mass_next;
+        s->mass_set = 1;
+        t->mass_next += (segment_upper(s) >> 10) + 1u;
+    }
+    l->load_open = false;
+    l->load_count = 0;
+    l->new_segment_count = 0;
+    mon_rt_link_free(l->link);
+    l->link = NULL;
+}
+
 static MonRtLoaderNext end_load(MonRtLoader* l, const char* params, char* why, size_t why_max) {
     if (params[0]) return stop(why, why_max, "END-LOAD with parameters");
     if (!l->load_open) {
@@ -520,22 +548,9 @@ static MonRtLoaderNext end_load(MonRtLoader* l, const char* params, char* why, s
     for (size_t i = 0; i < l->load_count; i++) {
         if (empty_segment(l->load_segments[i])) out_text("\r\nWARNING;  ALLOCATING AN EMPTY SEGMENT!\r\n");
     }
-    /* END-LOAD moves the segments to the segment file (ND-60.051.8 END-LOAD); each segment with words gets its
-     * first page there in load order (MonRtSegment.mass; sintranx's own count, Ronny 2026-12-18). */
-    for (size_t i = 0; i < l->load_count; i++) {
-        MonRtSegment* s = mon_rt_segment(l->load_segments[i]);
-        if (!s || !s->image.loaded || s->mass_set) continue;
-        MonRtTable* t = &mon_system()->rt;
-        s->mass = t->mass_next;
-        s->mass_set = 1;
-        t->mass_next += (segment_upper(s) >> 10) + 1u;
-    }
-    l->load_open = false;
-    l->load_count = 0;
-    l->new_segment_count = 0;
+    /* END-LOAD moves the segments to the segment file (ND-60.051.8 END-LOAD) */
+    finish_load(l);
     l->page_table = 1u;   /* END-LOAD sets the page table back to 1 (ND-60.051.8 SET-PAGE-TABLE) */
-    mon_rt_link_free(l->link);
-    l->link = NULL;
     prompt();
     return MON_RT_LOADER_MORE;
 }
@@ -760,9 +775,18 @@ static MonRtLoaderNext read_progfile(MonRtLoader* l, const char* params, char* w
     /* The initial page table given as 2 (lane 2, QQA3: "READ-PROGFILE (SYSTEM)UE-PSERVER-C03,QQA3,2," after
      * SET-PAGE-TABLE 2) was taken with nothing printed, and WRITE-SEGMENT showed PIT 1, as for an empty field
      * (QQA1, and QQA2 made by NEW-BACKGROUND-SEGMENT); nd-lang test-content-lane2-2026-12-17.md section 6.
-     * Other values were not measured. */
-    if (count < 1 || !f[0][0] || (count >= 3 && f[2][0] && strcmp(f[2], "2") != 0) || !rest_empty(f, 3, count, FIELDS_MAX))
-        return stop(why, why_max, "READ-PROGFILE with no file, or with a page table other than 2 given");
+     * Given as 1 after SET-PAGE-TABLE 1 (lane 2, nd-lang tools/image/lane2-commands/M2IDL.cmds, the line
+     * "READ-PROGFILE (NOTIS)ID-USSERVER-B:PROG,IDMS1SG,1" of ID-LOAD-SW-B06:MODE, 2026-12-22): taken with nothing
+     * printed, WRITE-SEG then showed PIT 1 and 0 to 327777B, the file's Bank 2 (0 to 126676B) from 200000B to its
+     * page's end, as below for page table 1. So both measured cases gave the same page table as SET-PAGE-TABLE; a
+     * value other than that was not measured. */
+    if (count < 1 || !f[0][0] ||
+        (count >= 3 && f[2][0] && !(strcmp(f[2], "2") == 0 && l->page_table == 2u) &&
+         !(strcmp(f[2], "1") == 0 && l->page_table == 1u)) ||
+        !rest_empty(f, 3, count, FIELDS_MAX))
+        return stop(
+            why, why_max,
+            "READ-PROGFILE with no file, or with a page table other than SET-PAGE-TABLE's given");
     if (!l->load_open || l->load_count != 1u || l->new_segment_count != 1u)
         return stop(why, why_max, "READ-PROGFILE without exactly one NEW-SEGMENT in the load operation");
     const unsigned seg = l->load_segments[0];
@@ -816,6 +840,7 @@ static MonRtLoaderNext read_progfile(MonRtLoader* l, const char* params, char* w
         s->pages = 0100u + (s->upper.high + 02000u) / 02000u;
         s->pit = 1u;
         (void)mon_rt_segment_add_brf(seg, f[0], text, sizeof text);
+        finish_load(l); /* "No END-LOAD command is needed" (ND-60.051.8 READ-PROGFILE), see below */
         prompt();
         return MON_RT_LOADER_MORE;
     }
@@ -829,6 +854,14 @@ static MonRtLoaderNext read_progfile(MonRtLoader* l, const char* params, char* w
     s->pages = (s->image.high + 02000u) / 02000u;
     s->pit = 1u;   /* READ-PROGFILE: PIT 1 whatever SET-PAGE-TABLE said (lane 2, QQA1 to QQA3, see above) */
     (void)mon_rt_segment_add_brf(seg, f[0], text, sizeof text);
+    /* "Only one NEW-SEGMENT or NEW-BACKGROUND-SEGMENT command is legal before the READ-PROGFILE command. No END-LOAD
+     * command is needed." (ND-60.051.8 READ-PROGFILE). Lane 2 agrees (nd-lang tools/image/lane2-commands/M2IDL.cmds,
+     * the lines of ID-LOAD-SW-B06:MODE, 2026-12-22): with no END-LOAD, WRITE-SEG IDMS1SG,,,,,,, after READ-PROGFILE
+     * printed the segment's row with its MASS ADDR., DECLARE-PROGRAM and CHANGE-RT-DESCRIPTION were taken, EXIT ended
+     * the loader, and LIST-SEGMENT IDMS1SG at @ showed it in the segment file; COS-XFTRA-E02's END-LOAD after
+     * READ-PROGFILE printed nothing (the closed-load answer of end_load). So the load operation ends here. Whether it
+     * also sets the page table back to 1, as END-LOAD does, is not measured: it is left as it was. */
+    finish_load(l);
     prompt();
     return MON_RT_LOADER_MORE;
 }
@@ -939,14 +972,17 @@ static MonRtLoaderNext small_name(const char* command, const char* name, char* w
 
 /* DELETE-SEGMENT-NAME <segment>, lane 2 (same page, runs S99A to S99C): a name no segment has, also after two blanks:
  * CR LF "SEGMENT NAME NOT DEFINED" CR LF; the name of a reentrant segment: the prompt, the name gone
- * (mon_segment_delete_name), the subsystem names on its number still listed. Not measured, so stopped: a segment of
- * the RT LOADER's own table, a number, more than one parameter (the BACKUP-LOAD-I mode file's "delete-seg-name,dmaseg,,"
- * among them), a name over 7 characters. */
+ * (mon_segment_delete_name), the subsystem names on its number still listed. Empty fields after the name are taken:
+ * "DELETE-SEGMENT-NAME IDMS1SG,,,," (the line of (NOTIS)ID-LOAD-SW-B06:MODE) and NOSUCH,,,, gave SEGMENT NAME NOT
+ * DEFINED, and the name of a segment just made by NEW-BACKGROUND-SEGMENT printed nothing (nd-lang
+ * tools/image/lane2-commands/M2IDL.cmds and lane B's run of the same day, 2026-12-22). Not measured, so stopped: a
+ * segment of the RT LOADER's own table, a number, a second parameter that is not empty, a name over 7 characters. */
 static MonRtLoaderNext delete_segment_name(const char* params, char* why, size_t why_max) {
     char f[FIELDS_MAX][FIELD_MAX] = {{0}};
     const int count = cut(params, f, FIELDS_MAX);
     unsigned seg = 0;
-    if (count != 1 || !f[0][0]) return stop(why, why_max, "DELETE-SEGMENT-NAME without exactly one parameter");
+    if (count < 1 || !f[0][0] || !rest_empty(f, 1, count, FIELDS_MAX))
+        return stop(why, why_max, "DELETE-SEGMENT-NAME without exactly one parameter");
     if (strlen(f[0]) > NAME_MAX_SEEN)
         return stop(why, why_max, "DELETE-SEGMENT-NAME of a name longer than 7 characters");
     if (small_name_text(f[0])) {
