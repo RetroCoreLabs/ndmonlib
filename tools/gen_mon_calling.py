@@ -323,6 +323,8 @@ def nd100_out_buffers(part, w):
     """Output buffers at a word address in a register (loc reg_addr, kind buffer, io O, when
     success): the bytes of the struct go out as words, left byte first."""
     out = []
+    # every output goes through mon_nd100_put_word (write_list_word): after MON 33B SINTRAN writes them behind page
+    # table 2 (nd-lang probes M2SGU, M2IC, M2WB on lane 2; ndmonlib BUGS M183)
     for p in part["params"]:
         if p["loc"] == "list" and p["kind"] == "int_array" and p.get("io") == "O":
             # integers, one 16-bit word each, at the address in list entry index (113B: the seven
@@ -332,8 +334,8 @@ def nd100_out_buffers(part, w):
             n, cnt, lr = p["name"], int(p["count"]), REGS[part["list_reg"]]
             out += [
                 f"        {{   /* {n}: {cnt} words at the address in list entry {int(p['index'])} */",
-                f"            const uint16_t at = c->read_word(c->cpu, (uint16_t)(c->{lr} + {int(p['index'])}u));",
-                f"            for (uint32_t k = 0; k < {cnt}u; k++) c->write_word(c->cpu, (uint16_t)(at + k), (uint16_t)a->{n}[k]);",
+                f"            const uint16_t at = mon_nd100_list_word(c, (uint16_t)(c->{lr} + {int(p['index'])}u));",
+                f"            for (uint32_t k = 0; k < {cnt}u; k++) mon_nd100_put_word(c, (uint16_t)(at + k), (uint16_t)a->{n}[k]);",
                 f"        }}",
             ]
             continue
@@ -346,8 +348,8 @@ def nd100_out_buffers(part, w):
             out += [
                 f"        for (uint32_t k = 0; k < a->{n}_len && k < sizeof a->{n}; k++) {{   /* {n}: bytes at {p['regs'][0]}, left byte first */",
                 f"            const uint16_t at = (uint16_t)(c->{r} + (k >> 1));",
-                f"            const uint16_t old = c->read_word(c->cpu, at);",
-                f"            c->write_word(c->cpu, at, (k & 1u) ? (uint16_t)((old & 0177400u) | a->{n}[k])",
+                f"            const uint16_t old = mon_nd100_list_word(c, at);",
+                f"            mon_nd100_put_word(c, at, (k & 1u) ? (uint16_t)((old & 0177400u) | a->{n}[k])",
                 f"                                               : (uint16_t)((old & 0377u) | ((uint16_t)a->{n}[k] << 8)));",
                 f"        }}",
             ]
@@ -358,7 +360,7 @@ def nd100_out_buffers(part, w):
         n, r = p["name"], REGS[p["regs"][0]]
         out += [
             f"        for (uint32_t k = 0; k + 1u < a->{n}_len; k += 2u)   /* {n}: words at {p['regs'][0]}, left byte first */",
-            f"            c->write_word(c->cpu, (uint16_t)(c->{r} + (k >> 1)), (uint16_t)((a->{n}[k] << 8) | a->{n}[k + 1u]));",
+            f"            mon_nd100_put_word(c, (uint16_t)(c->{r} + (k >> 1)), (uint16_t)((a->{n}[k] << 8) | a->{n}[k + 1u]));",
         ]
     return out
 

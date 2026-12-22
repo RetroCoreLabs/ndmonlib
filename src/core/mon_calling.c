@@ -80,7 +80,8 @@ void mon_area_put(const MonArea *area, const uint8_t *src, uint32_t n)
     if (area->c) {
         for (uint32_t k = 0; k < n; k += 2u) {
             const uint16_t lo = (k + 1u < n) ? src[k + 1u] : 0u;
-            area->c->write_word(area->c->cpu, (uint16_t)(area->addr + k / 2u), (uint16_t)((src[k] << 8) | lo));
+            mon_nd100_put_word(area->c, (uint16_t)(area->addr + k / 2u),
+                               (uint16_t)((src[k] << 8) | lo));
         }
     } else if (area->ctx) {
         for (uint32_t k = 0; k < n; k++) area->ctx->write_byte(area->ctx->cpu, area->addr + k, src[k]);

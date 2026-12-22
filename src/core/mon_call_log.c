@@ -146,6 +146,11 @@ static void w_nd100_write_word(void *cpu, uint16_t a, uint16_t v)
     note(current, 1, 2, 0, a, v);
     current->nd100_write_word(cpu, a, v);
 }
+static void w_nd100_write_list_word(void *cpu, uint16_t a, uint16_t v)
+{
+    note(current, 1, 2, 0, a, v);
+    current->nd100_write_list_word(cpu, a, v);
+}
 
 /* Each callback the call has is wrapped; one it does not have stays NULL. */
 #define WRAP(field, wrapper) \
@@ -179,9 +184,12 @@ void mon_call_log_begin(MonCallLogRecord *rec, MonContext *ctx, MonNd100 *nd100)
         rec->nd100_read_word = nd100->read_word;
         rec->nd100_write_word = nd100->write_word;
         rec->nd100_read_list_word = nd100->read_list_word;
+        rec->nd100_write_list_word = nd100->write_list_word;
         if (nd100->read_word) nd100->read_word = w_nd100_read_word;
         if (nd100->read_list_word) nd100->read_list_word = w_nd100_read_list_word;
         if (nd100->write_word) nd100->write_word = w_nd100_write_word;
+        if (nd100->write_list_word)
+            nd100->write_list_word = w_nd100_write_list_word;
         const uint16_t r[6] = { nd100->a, nd100->d, nd100->t, nd100->x, nd100->l, nd100->b };
         memcpy(rec->regs_in, r, sizeof r);
     }
@@ -302,6 +310,7 @@ void mon_call_log_end(MonCallLogRecord *rec, MonResult result)
     if (c != NULL) {
         c->read_word = rec->nd100_read_word;
         c->read_list_word = rec->nd100_read_list_word;
+        c->write_list_word = rec->nd100_write_list_word;
         c->write_word = rec->nd100_write_word;
     }
     current = rec->outer;

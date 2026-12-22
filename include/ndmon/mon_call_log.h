@@ -77,6 +77,7 @@ typedef struct MonCallLogRecord {
     void (*set_i1)(void *cpu, uint32_t value);
     uint16_t (*nd100_read_word)(void *cpu, uint16_t word_addr);
     uint16_t (*nd100_read_list_word)(void *cpu, uint16_t word_addr);
+    void (*nd100_write_list_word)(void *cpu, uint16_t word_addr, uint16_t val);
     void (*nd100_write_word)(void *cpu, uint16_t word_addr, uint16_t val);
 } MonCallLogRecord;
 

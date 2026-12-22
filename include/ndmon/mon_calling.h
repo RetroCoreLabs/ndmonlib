@@ -50,17 +50,32 @@ typedef struct MonNd100 {
      * page table 2 only, after MON 33B, and 322B found that name and 50B opened that file. The other
      * input word arrays (loc: list, kind: int_array, io: I) are read the same way too: probe M2SGU case 1 (56B
      * took its five words from page table 2). OUTPUTS go there as well: M2SGU found 57B's five words and
-     * 262B's buffer written behind page table 2 only, and the program's own page left 0. MonNd100 has no
-     * writer for the alternative page table, so outputs still go through write_word (ndmonlib docs/BUGS.md M183).
-     * Areas (mon_area_get) and double words are read here too: probe M2SGX cases 1 and 2 (221B's page count and 10B's
-     * block came from page table 2). Input buffers still use read_word: not measured. NULL: the host has one page table
-     * for the program (a test, an ND-100 front end without page tables), and read_word is used. */
+     * 262B's buffer written behind page table 2 only, and the program's own page left 0; those go through
+     * write_list_word below. Areas (mon_area_get) and double words are read here too: probe M2SGX cases 1 and 2
+     * (221B's page count and 10B's block came from page table 2). So are input buffers at a register address: probes
+     * M2IB and M2IC (3B's and 4B's tables, 25B's block). NULL: the host has one page table for the program (a test,
+     * an ND-100 front end without page tables), and read_word is used. */
     uint16_t (*read_list_word)(void *cpu, uint16_t word_addr);
+    /* The writer beside read_list_word: SINTRAN III writes a call's outputs through the same alternative page table.
+     * Measured on lane 2 after MON 33B (2026-12-22): 57B's five words at a list address and 262B's buffer at X (probe
+     * M2SGU), 25B's block at X (M2IC), 7B's block in an area at X and 256B's text at A (M2WB), each written behind
+     * page table 2 only. Every output the generated returns and mon_area_put write goes through it. NULL: write_word
+     * is used, as read_word is for a NULL read_list_word. */
+    void (*write_list_word)(void *cpu, uint16_t word_addr, uint16_t val);
 } MonNd100;
 
 /* A parameter-list word: through read_list_word when the host gives one, else read_word. */
 static inline uint16_t mon_nd100_list_word(MonNd100 *c, uint16_t word_addr) {
     return c->read_list_word ? c->read_list_word(c->cpu, word_addr) : c->read_word(c->cpu, word_addr);
+}
+
+/* An output word: through write_list_word when the host gives one, else write_word. */
+static inline void mon_nd100_put_word(MonNd100 *c, uint16_t word_addr, uint16_t val)
+{
+    if (c->write_list_word)
+        c->write_list_word(c->cpu, word_addr, val);
+    else
+        c->write_word(c->cpu, word_addr, val);
 }
 
 /*

@@ -762,7 +762,7 @@ static inline void mon_return_nd100_15B(MonContext *ctx, MonNd100 *c, const MonA
     c->skip = 0;                           /* P+1 */
     if (r == MON_SUCCESS) {
         for (uint32_t k = 0; k + 1u < a->Block_len; k += 2u)   /* Block: words at X, left byte first */
-            c->write_word(c->cpu, (uint16_t)(c->x + (k >> 1)), (uint16_t)((a->Block[k] << 8) | a->Block[k + 1u]));
+            mon_nd100_put_word(c, (uint16_t)(c->x + (k >> 1)), (uint16_t)((a->Block[k] << 8) | a->Block[k + 1u]));
     }
 }
 static inline MonResult mon_nd100_15B(MonContext *ctx, MonNd100 *c)
@@ -1051,7 +1051,7 @@ static inline void mon_return_nd100_25B(MonContext *ctx, MonNd100 *c, const MonA
     c->skip = 0;                           /* P+1 */
     if (r == MON_SUCCESS) {
         for (uint32_t k = 0; k + 1u < a->Block_len; k += 2u)   /* Block: words at X, left byte first */
-            c->write_word(c->cpu, (uint16_t)(c->x + (k >> 1)), (uint16_t)((a->Block[k] << 8) | a->Block[k + 1u]));
+            mon_nd100_put_word(c, (uint16_t)(c->x + (k >> 1)), (uint16_t)((a->Block[k] << 8) | a->Block[k + 1u]));
     }
 }
 static inline MonResult mon_nd100_25B(MonContext *ctx, MonNd100 *c)
@@ -1390,7 +1390,7 @@ static inline void mon_return_nd100_41B(MonContext *ctx, MonNd100 *c, const MonA
     if (r == MON_SUCCESS) {
         c->skip = 1;                       /* success: P+2 */
         for (uint32_t k = 0; k + 1u < a->Buff_len; k += 2u)   /* Buff: words at A, left byte first */
-            c->write_word(c->cpu, (uint16_t)(c->a + (k >> 1)), (uint16_t)((a->Buff[k] << 8) | a->Buff[k + 1u]));
+            mon_nd100_put_word(c, (uint16_t)(c->a + (k >> 1)), (uint16_t)((a->Buff[k] << 8) | a->Buff[k + 1u]));
     } else {
         c->skip = 0;                       /* error: P+1, the code in A */
         c->a = (uint16_t)ctx->error_code;
@@ -1567,7 +1567,7 @@ static inline void mon_return_nd100_44B(MonContext *ctx, MonNd100 *c, const MonA
     if (r == MON_SUCCESS) {
         c->skip = 1;                       /* success: P+2 */
         for (uint32_t k = 0; k + 1u < a->Buff_len; k += 2u)   /* Buff: words at A, left byte first */
-            c->write_word(c->cpu, (uint16_t)(c->a + (k >> 1)), (uint16_t)((a->Buff[k] << 8) | a->Buff[k + 1u]));
+            mon_nd100_put_word(c, (uint16_t)(c->a + (k >> 1)), (uint16_t)((a->Buff[k] << 8) | a->Buff[k + 1u]));
     } else {
         c->skip = 0;                       /* error: P+1, the code in A */
         c->a = (uint16_t)ctx->error_code;
@@ -1919,8 +1919,8 @@ static inline void mon_return_nd100_57B(MonContext *ctx, MonNd100 *c, const MonA
     c->skip = 0;                           /* P+1, success or not */
     if (r == MON_SUCCESS) {
         {   /* Buff: 5 words at the address in list entry 0 */
-            const uint16_t at = c->read_word(c->cpu, (uint16_t)(c->a + 0u));
-            for (uint32_t k = 0; k < 5u; k++) c->write_word(c->cpu, (uint16_t)(at + k), (uint16_t)a->Buff[k]);
+            const uint16_t at = mon_nd100_list_word(c, (uint16_t)(c->a + 0u));
+            for (uint32_t k = 0; k < 5u; k++) mon_nd100_put_word(c, (uint16_t)(at + k), (uint16_t)a->Buff[k]);
         }
         c->a = 0u;                  /* success: 0 in A */
     } else {
@@ -2813,8 +2813,8 @@ static inline void mon_return_nd100_113B(MonContext *ctx, MonNd100 *c, const Mon
     c->skip = 0;                           /* P+1 */
     if (r == MON_SUCCESS) {
         {   /* TimeBuffer: 7 words at the address in list entry 0 */
-            const uint16_t at = c->read_word(c->cpu, (uint16_t)(c->a + 0u));
-            for (uint32_t k = 0; k < 7u; k++) c->write_word(c->cpu, (uint16_t)(at + k), (uint16_t)a->TimeBuffer[k]);
+            const uint16_t at = mon_nd100_list_word(c, (uint16_t)(c->a + 0u));
+            for (uint32_t k = 0; k < 7u; k++) mon_nd100_put_word(c, (uint16_t)(at + k), (uint16_t)a->TimeBuffer[k]);
         }
     }
 }
@@ -4027,8 +4027,8 @@ static inline void mon_return_nd100_214B(MonContext *ctx, MonNd100 *c, const Mon
         c->skip = 1;                       /* success: P+2 */
         for (uint32_t k = 0; k < a->UserName_len && k < sizeof a->UserName; k++) {   /* UserName: bytes at A, left byte first */
             const uint16_t at = (uint16_t)(c->a + (k >> 1));
-            const uint16_t old = c->read_word(c->cpu, at);
-            c->write_word(c->cpu, at, (k & 1u) ? (uint16_t)((old & 0177400u) | a->UserName[k])
+            const uint16_t old = mon_nd100_list_word(c, at);
+            mon_nd100_put_word(c, at, (k & 1u) ? (uint16_t)((old & 0177400u) | a->UserName[k])
                                                : (uint16_t)((old & 0377u) | ((uint16_t)a->UserName[k] << 8)));
         }
     } else {
@@ -4119,7 +4119,7 @@ static inline void mon_return_nd100_215B(MonContext *ctx, MonNd100 *c, const Mon
     if (r == MON_SUCCESS) {
         c->skip = 1;                       /* success: P+2 */
         for (uint32_t k = 0; k + 1u < a->Buffer_len; k += 2u)   /* Buffer: words at A, left byte first */
-            c->write_word(c->cpu, (uint16_t)(c->a + (k >> 1)), (uint16_t)((a->Buffer[k] << 8) | a->Buffer[k + 1u]));
+            mon_nd100_put_word(c, (uint16_t)(c->a + (k >> 1)), (uint16_t)((a->Buffer[k] << 8) | a->Buffer[k + 1u]));
     } else {
         c->skip = 0;                       /* error: P+1, the code in A */
         c->a = (uint16_t)ctx->error_code;
@@ -4836,7 +4836,7 @@ static inline void mon_return_nd100_244B(MonContext *ctx, MonNd100 *c, const Mon
     if (r == MON_SUCCESS) {
         c->skip = 1;                       /* success: P+2 */
         for (uint32_t k = 0; k + 1u < a->DirEntry_len; k += 2u)   /* DirEntry: words at X, left byte first */
-            c->write_word(c->cpu, (uint16_t)(c->x + (k >> 1)), (uint16_t)((a->DirEntry[k] << 8) | a->DirEntry[k + 1u]));
+            mon_nd100_put_word(c, (uint16_t)(c->x + (k >> 1)), (uint16_t)((a->DirEntry[k] << 8) | a->DirEntry[k + 1u]));
         c->a = (uint16_t)a->Flag;  /* Flag */
     } else {
         c->skip = 0;                       /* error: P+1, the code in A */
@@ -4879,7 +4879,7 @@ static inline void mon_return_nd100_245B(MonContext *ctx, MonNd100 *c, const Mon
     if (r == MON_SUCCESS) {
         c->skip = 1;                       /* success: P+2 */
         for (uint32_t k = 0; k + 1u < a->NameTableEntry_len; k += 2u)   /* NameTableEntry: words at X, left byte first */
-            c->write_word(c->cpu, (uint16_t)(c->x + (k >> 1)), (uint16_t)((a->NameTableEntry[k] << 8) | a->NameTableEntry[k + 1u]));
+            mon_nd100_put_word(c, (uint16_t)(c->x + (k >> 1)), (uint16_t)((a->NameTableEntry[k] << 8) | a->NameTableEntry[k + 1u]));
     } else {
         c->skip = 0;                       /* error: P+1, the code in A */
         c->a = (uint16_t)ctx->error_code;
@@ -5077,8 +5077,8 @@ static inline void mon_return_nd100_256B(MonContext *ctx, MonNd100 *c, const Mon
         c->skip = 1;                       /* success: P+2 */
         for (uint32_t k = 0; k < a->FileName_len && k < sizeof a->FileName; k++) {   /* FileName: bytes at A, left byte first */
             const uint16_t at = (uint16_t)(c->a + (k >> 1));
-            const uint16_t old = c->read_word(c->cpu, at);
-            c->write_word(c->cpu, at, (k & 1u) ? (uint16_t)((old & 0177400u) | a->FileName[k])
+            const uint16_t old = mon_nd100_list_word(c, at);
+            mon_nd100_put_word(c, at, (k & 1u) ? (uint16_t)((old & 0177400u) | a->FileName[k])
                                                : (uint16_t)((old & 0377u) | ((uint16_t)a->FileName[k] << 8)));
         }
     } else {
@@ -5234,7 +5234,7 @@ static inline void mon_return_nd100_262B(MonContext *ctx, MonNd100 *c, const Mon
     if (r == MON_SUCCESS) {
         c->skip = 1;                       /* success: P+2 */
         for (uint32_t k = 0; k + 1u < a->Buffer_len; k += 2u)   /* Buffer: words at X, left byte first */
-            c->write_word(c->cpu, (uint16_t)(c->x + (k >> 1)), (uint16_t)((a->Buffer[k] << 8) | a->Buffer[k + 1u]));
+            mon_nd100_put_word(c, (uint16_t)(c->x + (k >> 1)), (uint16_t)((a->Buffer[k] << 8) | a->Buffer[k + 1u]));
     } else {
         c->skip = 0;                       /* error: P+1, the code in A */
         c->a = (uint16_t)ctx->error_code;
@@ -5431,8 +5431,8 @@ static inline void mon_return_nd100_273B(MonContext *ctx, MonNd100 *c, const Mon
         c->skip = 1;                       /* success: P+2 */
         for (uint32_t k = 0; k < a->FileName_len && k < sizeof a->FileName; k++) {   /* FileName: bytes at X, left byte first */
             const uint16_t at = (uint16_t)(c->x + (k >> 1));
-            const uint16_t old = c->read_word(c->cpu, at);
-            c->write_word(c->cpu, at, (k & 1u) ? (uint16_t)((old & 0177400u) | a->FileName[k])
+            const uint16_t old = mon_nd100_list_word(c, at);
+            mon_nd100_put_word(c, at, (k & 1u) ? (uint16_t)((old & 0177400u) | a->FileName[k])
                                                : (uint16_t)((old & 0377u) | ((uint16_t)a->FileName[k] << 8)));
         }
     } else {
@@ -6320,8 +6320,8 @@ static inline void mon_return_nd100_327B(MonContext *ctx, MonNd100 *c, const Mon
         c->skip = 1;                       /* success: P+2 */
         for (uint32_t k = 0; k < a->FileName_len && k < sizeof a->FileName; k++) {   /* FileName: bytes at X, left byte first */
             const uint16_t at = (uint16_t)(c->x + (k >> 1));
-            const uint16_t old = c->read_word(c->cpu, at);
-            c->write_word(c->cpu, at, (k & 1u) ? (uint16_t)((old & 0177400u) | a->FileName[k])
+            const uint16_t old = mon_nd100_list_word(c, at);
+            mon_nd100_put_word(c, at, (k & 1u) ? (uint16_t)((old & 0177400u) | a->FileName[k])
                                                : (uint16_t)((old & 0377u) | ((uint16_t)a->FileName[k] << 8)));
         }
         c->a = (uint16_t)a->RegA;  /* RegA */
@@ -6373,7 +6373,7 @@ static inline void mon_return_nd100_330B(MonContext *ctx, MonNd100 *c, const Mon
     if (r == MON_SUCCESS) {
         c->skip = 1;                       /* success: P+2 */
         for (uint32_t k = 0; k + 1u < a->Buffer_len; k += 2u)   /* Buffer: words at A, left byte first */
-            c->write_word(c->cpu, (uint16_t)(c->a + (k >> 1)), (uint16_t)((a->Buffer[k] << 8) | a->Buffer[k + 1u]));
+            mon_nd100_put_word(c, (uint16_t)(c->a + (k >> 1)), (uint16_t)((a->Buffer[k] << 8) | a->Buffer[k + 1u]));
         c->a = (uint16_t)a->ReturnStatus;  /* ReturnStatus */
     } else {
         c->skip = 0;                       /* error: P+1, the code in A */
@@ -6538,8 +6538,8 @@ static inline void mon_return_nd100_334B(MonContext *ctx, MonNd100 *c, const Mon
         c->skip = 1;                       /* success: P+2 */
         for (uint32_t k = 0; k < a->Buffer_len && k < sizeof a->Buffer; k++) {   /* Buffer: bytes at X, left byte first */
             const uint16_t at = (uint16_t)(c->x + (k >> 1));
-            const uint16_t old = c->read_word(c->cpu, at);
-            c->write_word(c->cpu, at, (k & 1u) ? (uint16_t)((old & 0177400u) | a->Buffer[k])
+            const uint16_t old = mon_nd100_list_word(c, at);
+            mon_nd100_put_word(c, at, (k & 1u) ? (uint16_t)((old & 0177400u) | a->Buffer[k])
                                                : (uint16_t)((old & 0377u) | ((uint16_t)a->Buffer[k] << 8)));
         }
     } else {
@@ -6708,8 +6708,8 @@ static inline void mon_return_nd100_343B(MonContext *ctx, MonNd100 *c, const Mon
     if (r == MON_SUCCESS) {
         c->skip = 1;                       /* success: P+2 */
         {   /* Value: 1 words at the address in list entry 3 */
-            const uint16_t at = c->read_word(c->cpu, (uint16_t)(c->a + 3u));
-            for (uint32_t k = 0; k < 1u; k++) c->write_word(c->cpu, (uint16_t)(at + k), (uint16_t)a->Value[k]);
+            const uint16_t at = mon_nd100_list_word(c, (uint16_t)(c->a + 3u));
+            for (uint32_t k = 0; k < 1u; k++) mon_nd100_put_word(c, (uint16_t)(at + k), (uint16_t)a->Value[k]);
         }
     } else {
         c->skip = 0;                       /* error: P+1, the code in A */

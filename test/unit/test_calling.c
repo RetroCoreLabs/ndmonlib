@@ -43,6 +43,12 @@ static uint16_t fake_alt_read(void *cpu, uint16_t a)
     return nd100_alt[a & 077777u];
 }
 
+static void fake_alt_write(void *cpu, uint16_t a, uint16_t v)
+{
+    (void)cpu;
+    nd100_alt[a & 077777u] = v;
+}
+
 static void nd100_init(MonNd100 *c)
 {
     memset(c, 0, sizeof *c);
@@ -650,6 +656,68 @@ static void test_inbuf_alt(void)
     (void)mon_fetch_nd100_25B(&c, &a25);
     check(a25.Block[0] == 012u && a25.Block[1] == 0u,
           "ND-100 25B: the block is read through read_list_word (M2IC 4)");
+}
+
+/* Outputs after MON 33B go behind page table 2 (write_list_word), the program's own pages untouched. Measured on
+ * lane 2 (2026-12-22): M2SGU 57B's five words (an array at a list address) and 262B's buffer (at X); M2IC 25B's block
+ * (at X, read and written there); M2WB 7B's block (an area at X: 2222B there, 0 in the own pages) and 256B's text
+ * (at A: "(P" there). */
+static void test_out_alt(void)
+{
+    MonContext ctx;
+    MonNd100 c;
+    printf("== outputs after MON 33B ==\n");
+    memset(&ctx, 0, sizeof ctx);
+    nd100_init(&c);
+    memset(nd100_mem, 0, sizeof nd100_mem);
+    memset(nd100_alt, 0, sizeof nd100_alt);
+    c.read_list_word = fake_alt_read;
+    c.write_list_word = fake_alt_write;
+    /* 57B: the list entry is behind page table 2 too (M2SGU: the list written to both tables alike; here only there) */
+    MonArgs_57B a57;
+    for (unsigned k = 0; k < 5u; k++)
+        a57.Buff[k] = 011u + k;
+    nd100_alt[01000] = 01100;
+    c.a = 01000;
+    mon_return_nd100_57B(&ctx, &c, &a57, MON_SUCCESS);
+    check(
+        nd100_alt[01100] == 011 && nd100_alt[01104] == 015 && nd100_mem[01100] == 0,
+        "ND-100 57B: the five words go behind page table 2, at the list entry read there (M2SGU)");
+    MonArgs_262B a262;
+    memset(&a262, 0, sizeof a262);
+    a262.Buffer[0] = 01;
+    a262.Buffer[1] = 02;
+    a262.Buffer_len = 24u;
+    c.x = 02000;
+    mon_return_nd100_262B(&ctx, &c, &a262, MON_SUCCESS);
+    check(nd100_alt[02000] == 0402 && nd100_mem[02000] == 0,
+          "ND-100 262B: the buffer goes behind page table 2 (M2SGU)");
+    MonArgs_25B a25;
+    memset(&a25, 0, sizeof a25);
+    a25.Block[4] = 012;
+    a25.Block[5] = 01;
+    a25.Block_len = 10u;
+    c.x = 02100;
+    mon_return_nd100_25B(&ctx, &c, &a25, MON_SUCCESS);
+    check(nd100_alt[02102] == 05001 && nd100_mem[02102] == 0,
+          "ND-100 25B: the block goes behind page table 2 (M2IC 4)");
+    MonArgs_256B a256;
+    memset(&a256, 0, sizeof a256);
+    a256.FileName[0] = '(';
+    a256.FileName[1] = 'P';
+    a256.FileName_len = 2u;
+    c.a = 03100;
+    mon_return_nd100_256B(&ctx, &c, &a256, MON_SUCCESS);
+    check(nd100_alt[03100] == 024120 && nd100_mem[03100] == 0,
+          "ND-100 256B: the text goes behind page table 2 (M2WB 4)");
+    MonArea area;
+    area.ctx = NULL;
+    area.c = &c;
+    area.addr = 02400;
+    const uint8_t blk[2] = {04, 0222};
+    mon_area_put(&area, blk, 2u);
+    check(nd100_alt[02400] == 02222 && nd100_mem[02400] == 0,
+          "ND-100 7B: an area goes behind page table 2 (M2WB 2)");
 }
 
 /* 336B IOMTY on the ND-100 as lane 2 answered (nd-lang probes MONIB, MONIC, MONID, SINTRAN III
@@ -5050,6 +5118,7 @@ int main(void)
     test_221B_alt();
     test_10B_alt();
     test_inbuf_alt();
+    test_out_alt();
     test_336B();
     test_343B();
     test_200B();

@@ -48,7 +48,7 @@ calls did not all leave ESCAPE off. If a program is found that breaks on sintran
 a long wait, check this entry first: measure ESCAPE after an ERROR 15 from 323B, on the next program, before and
 after a log-out.
 
-## M183 - outputs of a 1-bank ND-100 program after MON 33B: SINTRAN writes them behind the alternative page table, ndmonlib into the program's own pages (open, 2026-12-22)
+## M183 - outputs of a 1-bank ND-100 program after MON 33B: SINTRAN writes them behind the alternative page table (built in ndmonlib, write_list_word; open until the hosts give it, 2026-12-22)
 
 **SINTRAN III:** after MON 33B (A 240B) a 1-bank program's MON call outputs go behind page table 2. nd-lang probe
 M2SGU on lane 2 (2026-12-22): 57B GetUserParam's five words and 262B GetSystemInfo's buffer were written behind
@@ -81,8 +81,21 @@ buffer at a register address is read through read_list_word (tools/gen_mon_calli
 330B's buffer too, whose input read was not told apart (0 in both tables). The writes back (25B's block, 330B's
 buffer) are outputs and stay open with the rest of this entry.
 
-**To close:** a write hook beside read_list_word (the hosts nd100x and sintranx give it), the outputs sent through it,
-a test that fails first (M2SGU cases 1 and 2).
+**Outputs measured and built (2026-12-22).** nd-lang probe M2WB on lane 2, after MON 33B: 7B's block (an area at X)
+was written behind page table 2 only (2222B there, 0 in the own pages); 256B's text (at A) went behind page table 2
+("(P"); 117B was refused with 174B, as 120B. Probe M2TS: 330B for terminal 47B (nobody logged in) wrote only word 9
+(177777B) behind page table 2; word 0 kept 1010B there, and the own pages kept 1000B in both words. So every kind of
+output measured goes behind page table 2: list arrays (57B), buffers at a register (262B, 25B, 330B), areas (7B),
+texts (256B). Built: MonNd100.write_list_word beside read_list_word, and mon_nd100_put_word, which every generated
+return and mon_area_put write through (NULL: write_word); the list entry an output array is found at is read through
+read_list_word too (test test_calling, test_out_alt).
+
+**Still open:**
+- The hosts must give write_list_word, as they give read_list_word (nd100x and sintranx). Until they do, outputs still
+  go into the program's own pages.
+- mon_27B_GetRTDescr.c writes the RT description through write_word: not measured after MON 33B.
+- 117B and 120B are refused after MON 33B on lane 2 and carried out by ndmonlib, which does not see MON 33B
+  (Question 38 on nd-lang's plan page).
 
 ## M182 - 412B FileAsSegment from an ND-500 program: what a program reads through the segment is not measured (open, 2026-12-22)
 
