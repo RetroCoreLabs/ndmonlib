@@ -3654,6 +3654,31 @@ static void test_nd100_50B(void) {
         check(mon_nd100_dispatch(&ctx, &c) == MON_SUCCESS && c.skip == 1,
               "ND-100 76B on 100B: skip for 512, 0, 1, 177776B and 2048 words (M76 01 to 05)");
     }
+    /* 76B from an ND-100 program on a number below 100B (nd-lang probe MF117 on lane 2, 2026-12-22,
+     * ue-installer-commands-lane2-2026-12-21.md section 5.26; A 264B, D 45B, X 33B): 73B and 1, logical devices of
+     * the lane-2 system, 133B; 0 132B; P+1, D T X as loaded. SSY-SERVER-A05 passes 73B (its open's error code). */
+    {
+        static const struct
+        {
+            uint16_t t, code;
+        } m76[] = {{073, 0133}, {1, 0133}, {0, 0132}};
+        for (size_t k = 0; k < sizeof m76 / sizeof m76[0]; k++)
+        {
+            memset(&c, 0, sizeof c);
+            c.read_word = m50_read;
+            c.write_word = m50_write;
+            c.skip = -1;
+            c.t = m76[k].t;
+            c.a = 0264;
+            c.d = 045;
+            c.x = 033;
+            memset(&ctx, 0, sizeof ctx);
+            ctx.mon_number = 076;
+            check(mon_nd100_dispatch(&ctx, &c) == MON_ERROR && c.skip == 0 && c.a == m76[k].code &&
+                      c.d == 045 && c.t == m76[k].t && c.x == 033,
+                  "ND-100 76B below 100B: 73B and 1 133B, 0 132B, P+1, D T X as loaded (MF117)");
+        }
+    }
     /* 62B from an ND-100 program (nd-lang tests/moncall/golden/nd100/M62.out): the scratch file
      * skipped with its size in A and D; 101B, 777B, 0 and 177777B 132B, 1 133B at P+1 */
     memset(&c, 0, sizeof c); c.read_word = m50_read; c.write_word = m50_write; c.skip = -1;

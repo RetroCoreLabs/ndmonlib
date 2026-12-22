@@ -61,9 +61,15 @@ MonResult mon_work_76B_SetBlockSize(MonContext* ctx, MonArgs_76B* a) {
         mon_set_error(ctx, MON_ERR_FILE_NUMBER_RANGE);  /* 127B File number out of range */
         return MON_ERROR;
     }
+    /* Below 100B (nd-lang probe MF117 on lane 2, from an ND-100 program, 2026-12-22): 73B and 1, logical devices of
+     * the lane-2 system (mon_logical_device_defined), gave 133B Not mass storage file; 0, no device, 132B. The same
+     * split as 327B gives (MONWA, G32C). From the ND-500 below 100B was not measured; it takes the same SINTRAN
+     * worker (SBSIZ, 006-S3FS 103752B), so it answers the same (inference). */
     if (!is_mass_storage_file(file_no)) {
         mon_log(MON_LOG_WARN, MON_ID_76B ": File number %o is no file", file_no);
-        mon_set_error(ctx, MON_ERR_FILE_NOT_OPEN);      /* 132B No file opened with this number */
+        mon_set_error(ctx, file_no < 0100u && mon_logical_device_defined(file_no)
+                               ? MON_ERR_NOT_MASS_STORAGE /* 133B Not mass storage file */
+                               : MON_ERR_FILE_NOT_OPEN);  /* 132B No file opened with this number */
         return MON_ERROR;
     }
 
