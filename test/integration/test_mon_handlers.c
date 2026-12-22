@@ -7263,6 +7263,22 @@ static void test_263B_as_sintran(void) {
     check(call_263B(&ctx, fno, 1) == MON_SUCCESS && !ctx.error_flag && got_263B(7, 0),
           "263B an open file, output: type 7, DevAttr 0 (G263 case 4)");
     mon_file_close((int)fno);
+    /* nd-lang probe G2DT on lane 2 (2026-12-22, run on the console): terminals 44B and 47B by number, IOFlag 0 and 1:
+     * normal return, type 1, DevAttr 5B, the word after it kept; device 1 again 5B and 45B. The ND-500 compilers ask
+     * for 44B, their terminal in sintranx. */
+    {
+        static const unsigned g2dt[] = {044, 047};
+        for (unsigned k = 0; k < 2u; k++)
+            for (unsigned io = 0; io < 2u; io++)
+            {
+                char what[100];
+                snprintf(what, sizeof what,
+                         "263B terminal %oB, IOFlag %u: type 1, DevAttr 5B (G2DT)", g2dt[k], io);
+                check(call_263B(&ctx, g2dt[k], io) == MON_SUCCESS && !ctx.error_flag &&
+                          got_263B(1, 05),
+                      what);
+            }
+    }
     check(call_263B(&ctx, 0, 0) == MON_ERROR && ctx.error_code == MON_ERR_NO_SUCH_LOGICAL_UNIT &&
               got_263B(0175252u, 0175252u),
           "263B device 0: 033B, nothing written (G263 case 5)");
