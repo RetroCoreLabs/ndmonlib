@@ -2365,6 +2365,43 @@ static void test_directory_statistics(void)
         "      MAXIMUM UNUSED CONTIGUOUS AREA ON DIRECTORY 19432 PAGES\r\n";
     expect_text(ds, ",TERMINAL", MON_COMMAND_DONE, text, "DST3: ,TERMINAL prints the statistics");
     expect_text(ds, "PACK-ONE,TERMINAL", MON_COMMAND_DONE, text, "DST3: PACK-ONE,... the same");
+    /* GIVE-USER-SPACE with no stored unreserved count in USERS.JSON takes the count DIRECTORY-STATISTICS works out
+     * (the owner's decision: the disc numbers are emulated per root). Lane 2 as SYSTEM (lane B, nd-lang
+     * docs/measurements/ue-installer-commands-lane2-2026-12-21.md section 5.44): GIVE-USER-SPACE SYS-TEST,100 printed
+     * nothing and DIRECTORY-STATISTICS then showed 100 fewer pages unreserved, the unused pages and the largest area
+     * unchanged; SYS-TEST,9999999 printed NOT SO MUCH SPACE UNRESERVED IN DIRECTORY. */
+    {
+        const MonCommandFn gu = mon_command_at_door("GIVE-USER-SPACE", MON_DOOR_70B_ND100);
+        char user_was[sizeof mon_session()->user];
+        (void)snprintf(user_was, sizeof user_was, "%s", mon_session()->user);
+        char users_before[4096];
+        FILE* uf = fopen(path, "rb");
+        const size_t users_len = uf ? fread(users_before, 1, sizeof users_before, uf) : 0;
+        if (uf) fclose(uf);
+        (void)snprintf(mon_session()->user, sizeof mon_session()->user, "%s", "SYSTEM");
+        check(gu != NULL, "GIVE-USER-SPACE has a 70B door");
+        if (gu)
+        {
+            expect_text(gu, " RONNY,100", MON_COMMAND_DONE, "", "GIVE-USER-SPACE RONNY,100: given, nothing printed");
+            expect_text(ds, ",TERMINAL", MON_COMMAND_DONE,
+                        "\r\n\r\nDIR INDEX 0 : DISC-75MB-1 UNIT 0 : PACK-ONE\r\n"
+                        "      (MAIN AND DEFAULT DIRECTORY)\r\n"
+                        "      4886 PAGES UNRESERVED AND 19432 PAGES UNUSED OUT OF 36945 PAGES\r\n"
+                        "      MAXIMUM UNUSED CONTIGUOUS AREA ON DIRECTORY 19432 PAGES\r\n",
+                        "after 100 given: 4886 unreserved, the unused pages unchanged");
+            expect_text(gu, " RONNY,9999999", MON_COMMAND_DONE,
+                        "\r\nNOT SO MUCH SPACE UNRESERVED IN DIRECTORY\r\n", "more than is unreserved: NOT SO MUCH SPACE");
+            expect_text(gu, " RONNY,4885", MON_COMMAND_DONE, "\r\nTWO PAGES MUST BE LEFT UNRESERVED\r\n",
+                        "one page left: TWO PAGES MUST BE LEFT UNRESERVED");
+            expect_text(gu, " RONNY,-100", MON_COMMAND_DONE, "\r\nILLEGAL PARAMETER\r\n", "a negative count: ILLEGAL PARAMETER");
+        }
+        uf = fopen(path, "wb"); /* RONNY's reserve back, for the checks after this */
+        if (uf) {
+            fwrite(users_before, 1, users_len, uf);
+            fclose(uf);
+        }
+        (void)snprintf(mon_session()->user, sizeof mon_session()->user, "%s", user_was);
+    }
     check(run(ds, "OTHER,TERMINAL", why, sizeof why) == MON_COMMAND_NOT_SUPPORTED && out_len == 0,
           "another directory name: not measured, stops by name");
     expect_text(ds, ",QQD1:TEMP", MON_COMMAND_DONE, "\r\nNO SUCH FILE NAME\r\n",

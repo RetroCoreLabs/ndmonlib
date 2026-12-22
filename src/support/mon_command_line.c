@@ -1534,6 +1534,31 @@ static int list_dirs_from_program(const char* params, char* why, size_t why_max)
  * data page, WOBJE the object file's index page. Taken off both counts below; the owner's decision 2026-12-21. */
 #define DIRSTAT_OWN_PAGES 7
 
+/* The worked-out counts of a directory of size pages (BUGS M174, the owner's decision 2026-12-21): UNRESERVED the size
+ * less every user's reserved pages less DIRSTAT_OWN_PAGES, UNUSED the size less every user's used pages less
+ * DIRSTAT_OWN_PAGES, both kept to 0 at the least. The one routine for DIRECTORY-STATISTICS and GIVE-USER-SPACE.
+ * 0, or -1 with why when a user's counts are not known (no number is made up). */
+static int dir_counts(int64_t size, int64_t* unreserved, int64_t* unused, char* why, size_t why_max) {
+    char user[FIELD_MAX];
+    int64_t reserved = 0;
+    int64_t used = 0;
+    for (size_t i = 0; mon_config_get_user_at(i, user, sizeof user) == 1; i++) {
+        int64_t r = 0;
+        int64_t u = 0;
+        if (mon_config_get_user_pages(user, &r, &u) != MON_USER_PAGES_KNOWN) {
+            snprintf(why, why_max, "the page counts of user %s are not known", user);
+            return -1;
+        }
+        reserved += r;
+        used += u;
+    }
+    *unreserved = size - reserved - DIRSTAT_OWN_PAGES;
+    *unused = size - used - DIRSTAT_OWN_PAGES;
+    if (*unreserved < 0) *unreserved = 0;
+    if (*unused < 0) *unused = 0;
+    return 0;
+}
+
 /* The marker command_ask's parameters start with once DIRECTORY-STATISTICS has asked (mon_command_ask_params_nd100):
  * the answers come after it, an empty answer kept as an empty field. A program's own line cannot hold it. */
 #define DIRSTAT_ASKED '\001'
@@ -1560,7 +1585,7 @@ static int list_dirs_from_program(const char* params, char* why, size_t why_max)
  * than an entered one in full, other than two parameters, and an answer given to only one question. */
 static int dirstat_from_program(const char *params, char *why, size_t why_max)
 {
-    char dir[FIELD_MAX], out[FIELD_MAX], user[64];
+    char dir[FIELD_MAX], out[FIELD_MAX];
     MonDirectoryInfo d;
     Fields f;
     const char *p = params ? params : "";
@@ -1667,31 +1692,19 @@ static int dirstat_from_program(const char *params, char *why, size_t why_max)
         return no(why, why_max,
                   "DIRECTORY-STATISTICS: the size set for the directory is larger than SINTRAN can "
                   "hold");
-    /* every user's counts; one not known stops by name, no number is made up */
-    int64_t reserved = 0;
-    int64_t used = 0;
-    for (size_t i = 0; mon_config_get_user_at(i, user, sizeof user) == 1; i++)
+    /* every user's counts (dir_counts); one not known stops by name, no number is made up. Kept to 0 .. the size
+     * (the owner's decision 2026-12-21); the size is at most MON_DIRECTORY_MAX_PAGES, so every number fits. */
+    const int64_t size = (int64_t)d.size_pages;
+    int64_t unreserved = 0;
+    int64_t unused = 0;
     {
-        int64_t r = 0;
-        int64_t u = 0;
-        if (mon_config_get_user_pages(user, &r, &u) != MON_USER_PAGES_KNOWN)
+        char cwhy[200];
+        if (dir_counts(size, &unreserved, &unused, cwhy, sizeof cwhy) != 0)
         {
-            snprintf(why, why_max, "DIRECTORY-STATISTICS: the page counts of user %s are not known",
-                     user);
+            snprintf(why, why_max, "DIRECTORY-STATISTICS: %s", cwhy);
             return MON_COMMAND_NOT_SUPPORTED;
         }
-        reserved += r;
-        used += u;
     }
-    const int64_t size = (int64_t)d.size_pages;
-    /* Kept to 0 .. the size (the owner's decision 2026-12-21): users holding more than the size give 0, never a
-     * negative count; the size is at most MON_DIRECTORY_MAX_PAGES, so every number fits what SINTRAN prints. */
-    int64_t unreserved = size - reserved - DIRSTAT_OWN_PAGES;
-    int64_t unused = size - used - DIRSTAT_OWN_PAGES;
-    if (unreserved < 0)
-        unreserved = 0;
-    if (unused < 0)
-        unused = 0;
     static char text[400];
     const int w = snprintf(text, sizeof text,
                            "\r\n\r\nDIR INDEX %d : %s UNIT %d : %s\r\n"
@@ -2340,6 +2353,25 @@ static int named_user(const char* text, char* name, size_t size, char* why, size
     return r;
 }
 
+/* The size in pages of the main directory, as the host gives it (MonDirectoryInfo.size_pages, as for
+ * DIRECTORY-STATISTICS): 0, or -1 with why when the host gives no directory, no main one, or no size. */
+static int main_dir_size(int64_t* size, char* why, size_t why_max) {
+    MonDirectoryInfo d;
+    const int n = mon_hf_dir_count();
+    for (int i = 0; i < n; i++) {
+        if (mon_hf_dir_entry(i, &d) != 0) break;
+        if (!d.is_main) continue;
+        if (d.size_pages == 0u || d.size_pages > MON_DIRECTORY_MAX_PAGES) {
+            (void)no(why, why_max, "GIVE-USER-SPACE: no stored unreserved count and no usable size for the main directory");
+            return -1;
+        }
+        *size = (int64_t)d.size_pages;
+        return 0;
+    }
+    (void)no(why, why_max, "GIVE-USER-SPACE: no stored unreserved count and the host names no main directory");
+    return -1;
+}
+
 static int run_give_user_space(const Fields* f, const char* text, char* why, size_t why_max) {
     char name[FIELD_MAX];
     long n = 0;
@@ -2353,8 +2385,17 @@ static int run_give_user_space(const Fields* f, const char* text, char* why, siz
     /* an empty answer is 0 (TWO PAGES MUST BE LEFT UNRESERVED with 0 free) */
     if (field(f, 1)[0] && !decimal(field(f, 1), &n)) return refuse(MON_ERR_NOT_DECIMAL);
     if (n < 0) return refuse(MON_ERR_ILLEGAL_PARAMETER);
-    if (!mon_config_get_unreserved_pages(&unreserved))
-        return no(why, why_max, "GIVE-USER-SPACE: USERS.JSON has no " MON_CONFIG_UNRESERVED_KEY);
+    /* The stored count when USERS.JSON has one; else the count DIRECTORY-STATISTICS works out for the main
+     * directory (dir_counts; the owner's decision: the disc numbers are emulated per root, a new user gets as much
+     * as fits). Lane 2 (lane B, ue-installer-commands-lane2-2026-12-21.md section 5.44): 100 given took exactly 100
+     * from DIRECTORY-STATISTICS' unreserved pages. */
+    if (!mon_config_get_unreserved_pages(&unreserved)) {
+        int64_t unused = 0;
+        char cwhy[200];
+        if (main_dir_size(&unreserved, why, why_max) != 0) return MON_COMMAND_NOT_SUPPORTED;
+        if (dir_counts(unreserved, &unreserved, &unused, cwhy, sizeof cwhy) != 0)
+            return no(why, why_max, cwhy);
+    }
     /* free 0: 100 NOT SO MUCH, 0 TWO PAGES; free 2: 3 NOT SO MUCH, 2 TWO PAGES */
     if (n > unreserved) return refuse(054);
     if (unreserved - n < 2) return refuse(0160);

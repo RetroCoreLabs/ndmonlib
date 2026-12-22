@@ -784,18 +784,22 @@ int mon_config_move_user_space(const char* user, int64_t pages, char* why, size_
     cJSON* free_item = cJSON_GetObjectItemCaseSensitive(root, MON_CONFIG_UNRESERVED_KEY);
     int64_t reserved, unreserved;
     int result = -1;
-    if (!json_pages(res_item, &reserved) || !json_pages(free_item, &unreserved)) {
-        snprintf(why, why_max, "USERS.JSON has no whole " MON_CONFIG_PAGES_RESERVED_KEY " for the user or no "
+    /* No stored unreserved count: the count is worked out from the users' reserves (DIRECTORY-STATISTICS, BUGS
+     * M174), so only the user's reserve changes. */
+    const int stored = free_item != NULL;
+    if (!json_pages(res_item, &reserved) || (stored && !json_pages(free_item, &unreserved))) {
+        snprintf(why, why_max, "USERS.JSON has no whole " MON_CONFIG_PAGES_RESERVED_KEY " for the user or no whole "
                                MON_CONFIG_UNRESERVED_KEY);
         goto done;
     }
+    if (!stored) unreserved = pages;
     if (reserved + pages < 0 || unreserved - pages < 0 || reserved + pages > 2147483647 ||
         unreserved - pages > 2147483647) {
         snprintf(why, why_max, "a page count outside 0 to 2147483647 after the move");
         goto done;
     }
     cJSON_SetNumberValue(res_item, (double)(reserved + pages));
-    cJSON_SetNumberValue(free_item, (double)(unreserved - pages));
+    if (stored) cJSON_SetNumberValue(free_item, (double)(unreserved - pages));
     if (!save_user_file(root)) {
         snprintf(why, why_max, MON_CONFIG_USER_FILE " could not be written");
         goto done;
