@@ -120,7 +120,20 @@ static void tin_read_found_empty(const ConsoleIO* c) {
  * The capital letters come before the escape test in the driver; the console is peeked before the
  * byte is taken, so the escape test here looks at the byte as typed (mon_is_escape_break compares
  * without bit 7, and the escape character is not a lower-case letter, 054707B). */
+static void tin_arrive(bool reading);
+
 void mon_tin_arrive(void) {
+    tin_arrive(false);
+}
+
+/* reading: a read (1B and the other terminal reads, through mon_tin_take and mon_tin_available)
+ * is taking the bytes. The console holds a line that came in faster than SINTRAN's terminal card
+ * would give it; a read takes each byte as it comes in at terminal speed, so a full buffer means
+ * the next bytes have not come in yet: they are left in the console, never thrown away. Lane 2,
+ * nd-lang tools/image/lane2-commands/BAS72.cmds (2026-12-22): BASIC waiting for a line took a
+ * line of 87 characters whole. The CFREE 0 loss stays for bytes typed while no read takes them
+ * (type-ahead-2026-12-09.md, case e). */
+static void tin_arrive(bool reading) {
     ConsoleIO* c = mon_file_table_get_console();
     if (!console_is_typed(c) || !c->read_char || !c->peek_char) return;
     MonSession* s = mon_session();
@@ -142,6 +155,7 @@ void mon_tin_arrive(void) {
          * (nd-lang probe LOCFG: typed while the program asked 313B in a loop, 313B never counted it and
          * the program went on at the handler) */
         if (mon_local_goes_to_handler((uint8_t)next)) return;
+        if (reading && s->tin_count >= MON_TERM_INPUT_TERMINAL) return;   /* not come in yet */
         const int ch = c->read_char(c->context);
         if (ch < 0) return;
         uint8_t byte = (uint8_t)ch;
@@ -196,7 +210,7 @@ int mon_tin_take(bool block, uint8_t* byte, bool* brk) {
 
 static int tin_take(bool block, uint8_t* byte, bool* brk) {
     if (mon_tin_line_dead()) return MON_TIN_LINE_GONE;   /* TTGET tests 5LSTA first */
-    mon_tin_arrive();
+    tin_arrive(true);
     if (mon_session()->tin_count > 0) return tin_pop(byte, brk);
     ConsoleIO* c = mon_file_table_get_console();
     if (!c || !c->read_char) return MON_TIN_END;
@@ -223,7 +237,7 @@ static int tin_take(bool block, uint8_t* byte, bool* brk) {
 }
 
 bool mon_tin_available(void) {
-    mon_tin_arrive();
+    tin_arrive(true);
     if (mon_session()->tin_count > 0) return true;
     ConsoleIO* c = mon_file_table_get_console();
     if (!c) return false;

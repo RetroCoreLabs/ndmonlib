@@ -589,6 +589,33 @@ static void test_type_ahead(void) {
     (void)mon_console_poll_user_break();
     check(mon_tin_peek(seen, NULL, sizeof seen) == 72u && seen[40] == '\r' && seen[41] == 'Y' && seen[71] == 'Y',
           "40 X, RETURN, 31 Y: 72 bytes");
+
+    /* A line longer than the 72-byte buffer typed while a read takes it: the read takes every
+     * byte as it comes in, none is thrown away. Lane 2, nd-lang tools/image/lane2-commands
+     * BAS72.cmds (MON lane low, 2026-12-22): BASIC JANUARY 85 waiting for a line took and LISTed
+     * "1 REM " + 66 X (72 characters) and "2 REM " + 80 Y + Z (87); on sintranx the 72nd byte
+     * filled the buffer and the rest, RETURN with it, was lost, and BASIC waited for ever. */
+    mon_terminal_state_init();
+    mon_clear_console_queue();
+    {
+        char line[90];
+        memcpy(line, "2 REM ", 6);
+        memset(line + 6, 'Y', 80);
+        line[86] = 'Z';
+        line[87] = '\r';
+        line[88] = '\0';
+        mon_queue_console_input(line);
+        size_t taken = 0;
+        bool whole = true;
+        for (size_t i = 0; i < 88u; i++) {
+            uint8_t b = 0;
+            bool brk = false;
+            if (!mon_tin_available() || mon_tin_take(false, &b, &brk) != MON_TIN_BYTE) break;
+            if (b != (uint8_t)line[i]) whole = false;
+            taken++;
+        }
+        check(taken == 88u && whole, "a read takes all 87 characters and the RETURN of a typed line");
+    }
     mon_terminal_state_init();
     mon_clear_console_queue();
 }
