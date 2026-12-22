@@ -3046,6 +3046,17 @@ static void test_nd100_254B_152B_250B(void) {
     MonSession* before = mon_session_serve(&s39);
     check(nd100_regs(&ctx, &c, 0254, 011, 044) == MON_SUCCESS && c.skip == 0 && c.a == 1 && c.d == 023337,
           "ND-100 254B on terminal 39: A 1, D 023337B, BAK01 of terminal 1 (MONWD a, terminal 39)");
+    /* MONWD as LANE2 on terminal 1 (lane-2 run EUW2, 2026-12-22): A 1, D 023337B, the same as SYSTEM */
+    {
+        char keep_user[sizeof console->user];
+        memcpy(keep_user, console->user, sizeof keep_user);
+        snprintf(console->user, sizeof console->user, "%s",
+                 "LANE2"); /* the user name 254B would read */
+        check(nd100_regs(&ctx, &c, 0254, 011, 044) == MON_SUCCESS && c.skip == 0 && c.a == 1 &&
+                  c.d == 023337 && c.t == 033 && c.x == 044,
+              "ND-100 254B as LANE2 on terminal 1: A 1, D 023337B, P+1 (MONWD, EUW2)");
+        memcpy(console->user, keep_user, sizeof keep_user);
+    }
     (void)mon_session_serve(before);
     mon_error_device_set(5);
     check(nd100_regs(&ctx, &c, 0254, 011, 044) == MON_ERROR && ctx.halt_requested,

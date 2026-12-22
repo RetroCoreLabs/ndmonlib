@@ -1819,6 +1819,13 @@ static void user_escape_calls(void)
           "300B: skip, A 0, handler 44B on");
     call(&s, 0301, "", 012345, 1);
     check(answered(1, 0) && !mon_get_user_escape_enabled(1), "301B: skip, A 0, handler off");
+    /* the same as LANE2, not SYSTEM (nd-lang probe EUSLA, lane-2 run EUW2, 2026-12-22): skip, A 0 */
+    check(mon_session_set_user(&s, "LANE2") == MON_PASSWORD_OK, "LANE2 on the program's terminal");
+    call(&s, 0300, "", 044, 1);
+    check(answered(1, 0) && mon_get_user_escape_enabled(1) &&
+              mon_get_user_escape_address(1) == 044u,
+          "300B as LANE2: skip, A 0, handler 44B on (EUW2)");
+    call(&s, 0301, "", 012345, 1);
     (void)mon_session_serve(before);
 }
 
@@ -1845,6 +1852,23 @@ static void escape_to_handler(void)
     s_keys = "\033";
     call(&s, 1, "", 0, 1);
     check(escape_at_handler(031), "1B and ESCAPE with a handler: on at the handler, A 4 T 4214B X 31B L 177777B");
+    /* the same as LANE2 (nd-lang probe EUSLA, lane-2 run EUW2, 2026-12-22): A 4, T 4214B, X 44B, L 177777B, D the
+     * program's own; the handler of this test is at 31B */
+    {
+        MonSession l;
+        mon_session_init(&l);
+        l.console = &keys;
+        check(mon_session_set_user(&l, "LANE2") == MON_PASSWORD_OK, "LANE2 for the ESCAPE");
+        call(&l, 0300, "", 031, 1);
+        s_keys = "\033";
+        call(&l, 1, "", 0, 1);
+        check(
+            escape_at_handler(031),
+            "1B and ESCAPE with a handler as LANE2: on at the handler, the same registers (EUW2)");
+        call(&l, 0301, "", 0, 1);
+        (void)mon_session_serve(&s);
+        call(&s, 0300, "", 031, 1);
+    }
     /* 267B: A the address of a list (NoTimeUnits, UnitType) = (5670B, 1), as EUSLB */
     s_mem[0400] = 0410u;
     s_mem[0401] = 0411u;
