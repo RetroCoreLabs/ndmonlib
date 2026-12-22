@@ -62,7 +62,7 @@
    {
     "octal": "1B",
     "name": "InByte",
-    "score": 34
+    "score": 35
    },
    {
     "octal": "60B",
@@ -274,6 +274,11 @@
     "shell_mode_only": true
    },
    "bugs": [
+    {
+     "id": "M187",
+     "title": "1B InByte, MONED line read: ESCAPE at GREP's first read prints no USER BREAK line; SINTRAN III prints `USER BREAK AT    2176B` (open, 2026-12-23)",
+     "state": "open"
+    },
     {
      "id": "M112",
      "title": "1B on device 0 from an ND-100 program after the command line: SINTRAN III's MONED reads the next line; the unmeasured cases of ESCAPE and of a long line stop by name (open, 2026-12-09)",
@@ -660,7 +665,7 @@
     "tested": 0
    },
    "validated_problems": [],
-   "complexity": 34
+   "complexity": 35
   },
   {
    "octal": "2B",
