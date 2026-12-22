@@ -2384,6 +2384,12 @@ static void test_nd100_323B(void) {
     check(nd100_splre(&ctx, &c, e15) == MON_ERROR, "ND-100 323B first page 201B: stops (ERROR 15 on lane 2)");
     static const uint16_t seg[6] = { 5, 0, 1, 0, 0, 0 };
     check(nd100_splre(&ctx, &c, seg) == MON_ERROR, "ND-100 323B segment 5: stops by name");
+    /* A segment no segment table holds: "ERROR 16 AT 4; SEGMENT NOT LOADED / SEGMENT NO.: 300" on lane 2 (nd-lang probe
+     * M2E16, ndmonlib BUGS M184), told apart from ERROR 15 by name */
+    static const uint16_t e16[6] = {0300, 0, 1, 0, 0, 0};
+    check(nd100_splre(&ctx, &c, e16) == MON_ERROR && ctx.halt_reason != NULL &&
+              strstr(ctx.halt_reason, "ERROR 16 SEGMENT NOT LOADED") != NULL,
+          "ND-100 323B segment 300B, in no table: ERROR 16 SEGMENT NOT LOADED, by name (M2E16)");
     static const uint16_t big[6] = { 0, 0, 0201, 0, 0, 0 };
     /* CCHLIMS 071027B-071037B in the L07 carve (NDInsight tools/sintran-segment-carver/versions/L-VSX-500/
      * re/segments-ref/025-S3IRPIT/025-S3IRPIT.asm): T is LDT 25 = word 071057B = 000200B, so an end above

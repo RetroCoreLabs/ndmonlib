@@ -18,8 +18,9 @@ written up in nd-lang `docs/measurements/moncalls-lane2-2026-11-30.md` and
 - After each one, in its own session: PM2EZL (prints L, then loops) was started and ESCAPE typed. No USER BREAK
   came; the loop went on, and a command typed after it was not answered. So both errors leave ESCAPE off for the
   programs after them, as the NPL reading below says.
-ndmonlib against that: ERROR 15 for SegmentNo 1 stops by name, with ESCAPE left off. SegmentNo 300B is not told
-apart from a loaded segment (below), so ndmonlib does not give the ERROR 16: still open.
+ndmonlib against that: ERROR 15 for SegmentNo 1 stops by name, with ESCAPE left off. A segment number that no
+segment table holds now stops by name with the ERROR 16 text (test test_mon_handlers, M2E16); a number above SGMAX
+would be ERROR 15 instead, and SGMAX (a cell set at run time) is not kept here, so the text names both.
 
 SPLRE turns ESCAPE off at its start (DFLAG bit 5IESC, RP-P2-SEGADM.NPL 071072B) and on again only in ESPLRE
 (071043B-071053B), which only the normal end reaches. Three exits leave the bit set (nd-lang

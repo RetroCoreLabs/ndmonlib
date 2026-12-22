@@ -334,6 +334,20 @@ static MonResult spl_work(MonContext* ctx, MonArgs_323B* a) {
         mon_request_halt(ctx, why);
         return MON_ERROR;
     }
+    if (seg != 0u && mon_segment_by_number(seg) == NULL)
+    {
+        /* A segment no segment table holds. Lane 2 (nd-lang probe M2E16, ndmonlib docs/BUGS.md M184): segment 300B
+         * gave "ERROR 16 AT 4; SEGMENT NOT LOADED", "SEGMENT NO.: 300", the program ended and ESCAPE stayed off.
+         * LEGSEG gives ERROR 15 instead for a number above SGMAX, a cell set at run time that is not kept here, so
+         * the call stops by name with the text it would have. */
+        snprintf(
+            why, sizeof why,
+            "323B SegmentOverlay: SINTRAN III stops the program with ERROR 16 SEGMENT NOT LOADED, "
+            "SEGMENT NO. %o (or ERROR 15 if the number is above SGMAX, not known here)",
+            (unsigned)seg);
+        mon_request_halt(ctx, why);
+        return MON_ERROR;
+    }
     const int r1 = spl_area((uint16_t)a->Page1A1, (uint16_t)a->NoPageA1);
     const int r2 = r1 != 0 ? 0 : spl_area((uint16_t)a->Page1A2, (uint16_t)a->NoPageA2);
     if (r1 == 1 || r2 == 1) {
