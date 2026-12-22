@@ -6160,6 +6160,10 @@ static void test_nd100_50B(void) {
                   "ND-100 267B (0,1): P+1, A 0, D T X kept (M2TU 1)");
             check(mon_clock_hold_ms(1, 3) == 60000,
                   "267B (1,3): one minute, 5670B basic units (M2TU 2)");
+            /* lane B, nd-lang probe LBTU on lane 2 (from M2TU, 2026-12-22): (5,2) back after 372B basic units, 5 s;
+             * (24B,2) after 1750B, 20 s; both P+1, A 0, D T X kept */
+            check(mon_clock_hold_ms(5, 2) == 5000, "267B (5,2): five seconds (LBTU)");
+            check(mon_clock_hold_ms(024, 2) == 20000, "267B (24B,2): twenty seconds (LBTU)");
             check(mon_clock_hold_ms(077777, 4) == 077777LL * 3600000LL,
                   "267B (77777B,4): the manual's 32767 hours, far past the 90 s M2TU 3 waited");
         }
