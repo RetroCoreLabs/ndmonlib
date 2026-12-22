@@ -5316,6 +5316,11 @@ time words once a time queue exists; the register block once a program can be ta
 Also open: RT addresses other than the terminals' background programs stop by name (SINTRAN III
 gives -1 in A for an invalid one, but cannot be told apart from the RT programs not kept).
 
+- 2026-12-22 (q27, WSL `~/laneB-keep/q27/RESULT.txt`): STATUS 000007B, INIPR and ACTPR 045616B of an active
+  BAKnn are kept, so U18 is written (100016B, as lane B's NFS-PLACE 27B on terminal 39 gave; NFS-PLACE tests its
+  sign). Still not kept: PRITY (U1 needs it; BAK01 had 055B while active, the slicer's own priority word is kept
+  apart), the links, the times, STADR, SEGM, BRESL, the windows and RTDLG.
+
 ## M42 - 321B functions 1 and 2 from an ND-500 program did nothing (fixed 2026-12-02, parts open)
 
 **2026-12-22, a user break and the end after it; functions 3 to 8 from an ND-500 program** (MON lane high). Measured

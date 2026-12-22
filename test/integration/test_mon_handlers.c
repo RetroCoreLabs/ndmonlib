@@ -2343,9 +2343,13 @@ static void test_nd100_27B(void) {
                         : "ND-100 27B BAK01 023337B: the same");
         check(m50_mem[0400 + 20] == 0 && m50_mem[0400 + 21] == 0,
               "ND-100 27B: word 20 RSEGM 0 (no reentrant segment), word 21 0");
+        /* U18: STATUS bit 0 (5BACKGR) and ACTPRI 045616B of an active BAKnn: 100016B (lane 2, MON lane low q27 run2:
+         * BAK01 at C-T: had STATUS 100007B, INIPR and ACTPR 045616B; lane B's NFS-PLACE 27B U18 on terminal 39 was
+         * 100016B) */
+        check(m50_mem[0400 + 18] == 0100016u, "ND-100 27B: word 18 100016B (background, ACTPRI 045616B)");
         int left = 1;
         for (unsigned i = 0; i < 29u; i++)
-            if (i != 20u && i != 21u) left &= m50_mem[0400 + i] == 052525u;
+            if (i != 18u && i != 20u && i != 21u) left &= m50_mem[0400 + i] == 052525u;
         check(left, "ND-100 27B: words from state the core does not keep, and 23..28, left as they were");
     }
     check(nd100_rtdsc(&ctx, &c, 012345u) == MON_ERROR,

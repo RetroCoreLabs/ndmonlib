@@ -187,8 +187,19 @@ static void system_init(MonSystem* sys) {
         rt->terminal = (i == 0u) ? 1u : 0u;
         rt->address = k_background_rt[i].address;
         rt->name = k_background_rt[i].name;
-        /* w[] is zero from the memset; only RSEGM is kept (mon_session.h). */
-        rt->kept = MON_RT_KEPT(MON_RT_RSEGM);
+        /* w[] is zero from the memset. Kept (mon_session.h): RSEGM, and STATUS, INIPR and ACTPR as an active
+         * BAKnn has them. Lane 2 (MON lane low 2026-12-22, WSL ~/laneB-keep/q27/RESULT.txt, BAK01-BAK05 read
+         * through the monitor's data page table): STATUS 000007B on every BAKnn, bit 0 5BACKGR (L07 SYMBOL-1-LIST
+         * 5BACK=000000, "IF X.STATUS BIT 5BACKGR"), bit 15 5WAIT set only on BAK01 while its program waited in
+         * 1B; INIPR 045616B on all five; ACTPR 045616B on BAK01, whose program ran, 0 on the four passive ones.
+         * A BAKnn serving a program here is the active one, so ACTPR is INIPR. 5WAIT is left 0: a program
+         * calling 27B is running (lane B's NFS-PLACE 27B on terminal 39: U1 bit 15 0, U18 100016B). What bits 1
+         * and 2 of STATUS stand for was not read. */
+        rt->w[MON_RT_STATU] = 0000007u;
+        rt->w[MON_RT_INIPR] = 0045616u;
+        rt->w[MON_RT_ACTPR] = 0045616u;
+        rt->kept = MON_RT_KEPT(MON_RT_RSEGM) | MON_RT_KEPT(MON_RT_STATU) | MON_RT_KEPT(MON_RT_INIPR) |
+                   MON_RT_KEPT(MON_RT_ACTPR);
         rt->connected_devices = 0u;
         /* words 2 and 3 as generated: 100B (044-S3IDPIT, BAK01 023337B and BAK02 023365B); a BAKnn
          * never logged in is listed with 64 on lane 2 (mon_slicer.h) */

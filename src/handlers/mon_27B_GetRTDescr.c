@@ -27,8 +27,9 @@
  * A word of U is written only when every S word it comes from is kept by the core (`kept`, the
  * register block's `saved`). A word that is not is left as the caller had it, and BUGS.md M43
  * names it: SINTRAN III writes it, the shells have no value for it, and no value is made up.
- * Today that writes U20 (RSEGM, 0) and U21 (0) and leaves U0..U19 and U22; PLANC-100-A-I01 and
- * -B-I01 read only A and U20 (section 16).
+ * Today that writes U18 (100016B: STATUS 5BACKGR and ACTPR, kept since q27), U20 (RSEGM, 0) and U21 (0)
+ * and leaves the rest; PLANC-100-A-I01 and -B-I01 read only A and U20 (section 16); NFS-PLACE tests U18's
+ * sign (nd-lang p2-3-to-p2-7-lane2-2026-12-20.md, the fourth round).
  *
  * D: SINTRAN III gave D 000116B whatever it held (MONRA); where 116B comes from is not carved,
  * so D is left as it was (BUGS.md M43).

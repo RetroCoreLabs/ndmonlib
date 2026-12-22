@@ -61,8 +61,9 @@
  *                SINTRAN III gave 0 to PLANC-100-A-I01 and to probe MONRA on lane 2, neither of
  *                them started as a reentrant subsystem (that 0 means "none" is inference from
  *                those two runs; ND-60.062.01 Fig. 3.3 gives the name only).
- * Not kept (BUGS.md M43): TLINK, STATU, INPRI, PRITY, DTIM1/2, DTIN1/2, STADR, SEGM1/2, WLINK,
- * ACT1S/2S, INIPR, ACTPR, BRESL, BUFWI, TRMWI, N5WIN, RTDLG. They are SINTRAN III's own state of
+ *   STATU, INIPR, ACTPR  000007B, 045616B, 045616B: an active BAKnn on lane 2 (mon_session.c, q27).
+ * Not kept (BUGS.md M43): TLINK, INPRI, PRITY, DTIM1/2, DTIN1/2, STADR, SEGM1/2, WLINK,
+ * ACT1S/2S, BRESL, BUFWI, TRMWI, N5WIN, RTDLG. They are SINTRAN III's own state of
  * BAKnn, not of the program the shell loaded: STADR was 042105B and SEGM 000403B for two
  * different programs on lane 2 (MONRA and PLANC-100-A-I01), so they are not the loader's start
  * address and segments; the links and RTDLG are addresses in SINTRAN III's memory, which the
