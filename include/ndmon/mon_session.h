@@ -620,6 +620,9 @@ typedef struct MonSystem {
 
     /* The files open in any session (mon_file_table.c share_answer) */
     MonOpenFile* open_list;
+    /* Opens by an RT program that are not on open_list (an ND-500 extend open holds no record): LIST-RTOPEN-FILES
+     * cannot name them, so it stops while there are any. */
+    unsigned rt_opens_unlisted;
 
     /* Clock base: 11B counts from the system start; a pinned clock for reproducible runs */
     bool            clock_pinned;

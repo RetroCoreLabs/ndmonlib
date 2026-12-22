@@ -213,7 +213,7 @@ Still needed before a build:
 - the carve of LOOK-AT 112134B (where ALT-MEMORY addresses go, the end at `.`) and PLACE-PROGRAM's state 1
   (013641B, "load, do not start", inferred).
 
-## M179 - LIST-RTOPEN-FILES and RTCLOSE-FILE have no rows: ndmonlib keeps no RT file table (open, 2026-12-21)
+## M179 - LIST-RTOPEN-FILES and RTCLOSE-FILE have no rows: ndmonlib keeps no RT file table (LIST-RTOPEN-FILES built 2026-12-22, parts open)
 
 The UE installer's RTCLOSE_DB (UE-INSTAL-EN-C02:COM line 1497 on) lists the files RT programs hold open with
 LIST-RTOPEN-FILES <file>, then closes each with RTCLOSE-FILE <n>. Measured through 70B and typed (nd-lang
@@ -235,6 +235,19 @@ the carve of LIRTO and RTCLOSE-FILE and a test that fails first.
 stopped"). Through 317B the command was not measured on lane 2. Also read: sintranx gives each RT program a
 session record of its own and does not put it on ndmonlib's session list, so ndmonlib cannot walk the RT
 programs' files today. The decision is question 31 of nd-lang docs/measurements/test-system-layout-2026-12-13.md.
+
+2026-12-22, built after Ronny's answer to question 31 ("track each file open in ndmonlib (or sintranx), and flag
+the owner type when the file is opened, RT or non-RT; then LIST-RTOPEN-FILES can list the RT ones"). Each open is
+flagged when it is made (OpenFileEntry.rt_owner: the session has an RT program), and the machine-wide record of the
+file (MonOpenFile, mon_system()->open_list) counts its RT opens and keeps the first one's number and path, so the
+list is seen from every session. LIST-RTOPEN-FILES <file> prints the measured bytes, typed and through 70B from an
+ND-100 program, to the terminal or to a file (test test_command_line rt_open_files, 9 checks failed before). Still
+stopped by name: more than one RT open (not measured), LIST-RTOPEN-FILES with no output file, an RT program's ND-500
+extend open (it holds no record), and RTCLOSE-FILE. Not measured: which file number SINTRAN gives an RT program's
+open other than PROMAN's 100B; ndmonlib prints the number the RT program's own table gave. The UE installer's line
+goes through 317B from an ND-100 program, which runs 70B's work part (mon_317B_ExecuteCommand.c); measured on lane 2 by
+nd-lang probe M2RO (lane2-commands/M2RO.cmds, 2026-12-22): through 317B the same bytes as typed (PMA-ERS-BUFFER as
+file 100 right after log-in, CR LF CR LF 70 s later), then P+1. From an ND-500 program not measured, no door.
 
 ## M178 - FILE-STATISTICS has no row (fixed 2026-12-21)
 

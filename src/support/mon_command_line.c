@@ -4557,6 +4557,14 @@ static int run_list_rtopen_files(const Fields* f, const char* text, char* why, s
     (void)text;
     if (f->n > 1 && field(f, 1)[0]) return no(why, why_max, "LIST-RTOPEN-FILES with a second parameter (not measured)");
     if (!out[0]) return no(why, why_max, "LIST-RTOPEN-FILES with no output file (what SINTRAN asks was not measured)");
+    /* The manual (ND-60.128.5 page 182): "Permitted only for users RT and SYSTEM". The answer to another user was not
+     * measured. */
+    if (strcasecmp(mon_session()->user, "SYSTEM") != 0 &&
+        strcasecmp(mon_session()->user, "RT") != 0)
+        return no(why, why_max,
+                  "LIST-RTOPEN-FILES by a user other than SYSTEM and RT (refused by the manual; "
+                  "the answer "
+                  "was not measured)");
     if (mon_system()->rt_opens_unlisted)
         return no(why, why_max, "LIST-RTOPEN-FILES while an RT program holds an ND-500 extend open, which has no record");
     for (const MonOpenFile* s = mon_system()->open_list; s; s = s->next) {
@@ -4589,8 +4597,10 @@ static int run_list_rtopen_files(const Fields* f, const char* text, char* why, s
     return r;
 }
 
-/* Through 70B from an ND-100 program (the UE installer's RTCLOSE_DB: LIST-RTOPEN-FILES <file>; nd-lang probe MUE1
- * cases 16 and 17 on lane 2: the same bytes on the terminal or in the file, back at P+1). */
+/* Through 70B from an ND-100 program, and 317B from one, which runs 70B's work part (mon_317B_ExecuteCommand.c): the UE
+ * installer's RTCLOSE_DB, LIST-RTOPEN-FILES <file>. nd-lang probes MUE1 cases 16 and 17 (70B) and M2RO (317B,
+ * lane2-commands/M2RO.cmds) on lane 2: the same bytes on the terminal or in the file, back at P+1. From an ND-500
+ * program (317B there) not measured: that door is not open. */
 static int list_rtopen_files_from_program(const char* params, char* why, size_t why_max) {
     Fields f;
     memset(&f, 0, sizeof f);

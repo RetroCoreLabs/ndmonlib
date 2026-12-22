@@ -2864,9 +2864,26 @@ static void rt_open_files(void)
     }
     stops("LIST-RTOPEN-FILES TERMINAL", NULL);   /* two RT files: not measured */
     stops("LIST-RTOPEN-FILES", NULL);            /* no output file: what SINTRAN asks was not measured */
+    check(mon_session_set_user(NULL, "LANE2") == MON_PASSWORD_OK, "LANE2");
+    stops("LIST-RTOPEN-FILES TERMINAL",
+          NULL); /* the manual permits only RT and SYSTEM; the answer not measured */
+    check(mon_session_set_user(NULL, "SYSTEM") == MON_PASSWORD_OK, "SYSTEM again");
     mon_session_end(&rt);                        /* its files are closed */
     told("LIST-RTOPEN-FILES TERMINAL", NULL, NULL, NL NL);
     told("CLOSE-FILE 104", NULL, NULL, "");
+    /* Through 70B from an ND-100 program (probe MUE1 cases 16 and 17), and 317B from one, which runs 70B's work part
+     * (probe M2RO, 2026-12-22): the same bytes as typed, then P+1. From an ND-500 program not measured: no door. */
+    {
+        const MonCommandFn fn = mon_command_at_door("LIST-RTOPEN-FILES", MON_DOOR_70B_ND100);
+        char why[200] = "";
+        s_n = 0;
+        s_out[0] = '\0';
+        const int r = fn ? fn("TERMINAL", why, sizeof why) : -1;
+        check(r == MON_COMMAND_DONE && strcmp(s_out, NL NL) == 0,
+              "LIST-RTOPEN-FILES TERMINAL from an ND-100 program: CR LF CR LF (MUE1, M2RO)");
+        check(mon_command_at_door("LIST-RTOPEN-FILES", MON_DOOR_317B) == NULL,
+              "LIST-RTOPEN-FILES from an ND-500 program: not measured, no door");
+    }
 }
 
 /* LIST-BATCH-PROCESS, ABORT-BATCH, LIST-OPEN-FILES, CONNECT-FILE, CLOSE-FILE, DELETE-REENTRANT and HOLD,

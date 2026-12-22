@@ -156,8 +156,17 @@ static const MonOpenFile* share_of_path(const char* host_path) {
 
 static void share_release(OpenFileEntry* entry) {
     MonOpenFile* s = entry->share;
-    if (!s) return;
+    if (!s)
+    {
+        if (entry->in_use && entry->rt_owner && mon_system()->rt_opens_unlisted)
+            mon_system()->rt_opens_unlisted--;
+        entry->rt_owner = false;
+        return;
+    }
     entry->share = NULL;
+    if (entry->rt_owner && s->rt_opens)
+        s->rt_opens--;
+    entry->rt_owner = false;
     if ((entry->object_entry.header & HEADER_WRITE_OPEN) && s->writers) s->writers--;
     if (s->opens > 1u) {
         s->opens--;
@@ -2692,6 +2701,24 @@ static int file_open(const char* filename, const char* filetype, uint8_t access_
         share->state = share_state;
         share->last = mon_session();
         if (allows_write) share->writers++;
+    }
+    /* The owner type, flagged at the open (question 31): an RT program's open goes on the RT list. */
+    entry->rt_owner = mon_session()->rt_program != NULL;
+    if (entry->rt_owner)
+    {
+        if (share)
+        {
+            if (share->rt_opens++ == 0u)
+            {
+                share->rt_number =
+                    (uint16_t)file_number; /* the number in the RT program's own table */
+                snprintf(share->rt_path, sizeof share->rt_path, "%s", host_path);
+            }
+        }
+        else
+        {
+            mon_system()->rt_opens_unlisted++;
+        }
     }
     entry->is_scratch = is_scratch;
     entry->access_mode = access_mode;

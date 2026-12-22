@@ -15544,7 +15544,7 @@
     "listed": true,
     "mark": "-"
    },
-   "enabled": false,
+   "enabled": true,
    "help_file": {
     "description": "Lists RTOPEN files",
     "format": "@LIST-RTOPEN-FILES",

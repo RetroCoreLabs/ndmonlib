@@ -120,6 +120,7 @@ typedef struct {
  * share_answer). */
 typedef enum { MON_SHARE_READ, MON_SHARE_COMMON, MON_SHARE_WRITE, MON_SHARE_UNKNOWN } MonShareState;
 
+#define MON_RT_PATH_MAX 256 /* as OpenFileEntry.host_path: the path an open is made by */
 typedef struct MonOpenFile {
     struct MonOpenFile*       next;
     unsigned                  opens;
@@ -128,11 +129,19 @@ typedef struct MonOpenFile {
     const struct MonSession*  last;     /* whose open was the last given; NULL: one that ended */
     uint64_t                  dev, ino; /* POSIX */
     char                      path[1024]; /* Windows: the full host path */
+    /* The owner type of the opens (Ronny's answer to question 31, 2026-12-22: every open is flagged RT or not when
+     * it is made): how many of the opens are an RT program's, and for the first of them its file number and host
+     * path, which LIST-RTOPEN-FILES prints (SINTRAN's RT file table, LIRTO 006-S3FS 124002B). */
+    unsigned rt_opens;
+    uint16_t rt_number;
+    char rt_path[MON_RT_PATH_MAX];
 } MonOpenFile;
 
 /* Open file entry - runtime tracking */
 typedef struct {
     bool in_use;
+    bool rt_owner; /* opened by an RT program (MonSession.rt_program set at the open), not a
+                                     terminal's or a batch job's program: on SINTRAN's RT file table */
     bool is_scratch;              /* True if scratch file (delete on close) */
     bool is_terminal_scratch;     /* the terminal's scratch file (mon_open_terminal_scratch_file):
                                      closed like any file, never deleted */
