@@ -306,7 +306,19 @@ void mon_clock_hold(int64_t ms) {
 /* The monotonic clock in nanoseconds. A deadline kept in whole milliseconds came back short: the start
  * read as x ms at x.999 ms ended the wait at x + ms, up to 1 ms early (CI run 49022861432, test
  * mon_handlers "never shorter than 20 ms"). */
+/* The host's emulated clock (mon_clock_set_emulated), or NULL: the monotonic clock. */
+static int64_t (*g_emulated_now)(void *);
+static void *g_emulated_ctx;
+
+void mon_clock_set_emulated(int64_t (*now_ns)(void *ctx), void *ctx)
+{
+    g_emulated_now = now_ns;
+    g_emulated_ctx = ctx;
+}
+
 static int64_t monotonic_ns(void) {
+    if (g_emulated_now)
+        return g_emulated_now(g_emulated_ctx);
     struct timespec now;
     clock_gettime(CLOCK_MONOTONIC, &now);
     return (int64_t)now.tv_sec * 1000000000LL + now.tv_nsec;

@@ -118,6 +118,16 @@ void mon_clock_system_start(void);
  * 1..4 or a negative count. */
 int64_t mon_clock_hold_ms(int32_t count, int32_t unit);
 
+/* The emulated clock (Ronny's answer to question 24, 2026-12-22: count emulated time). A host whose run library
+ * keeps a clock of emulated time (the instructions run at the machine's rate, plus the time its devices take)
+ * gives it here; the calls that wait for time (104B, 267B and the rest through mon_clock_hold_call) then step
+ * SINTRAN's time queue from it instead of the host's own monotonic clock, when the host gives no 20 ms tick of its
+ * own (mon_timeq_step_host). now_ns gives the emulated time in nanoseconds, never going back; it is called on the
+ * thread that owns the SINTRAN records. Give it before the first wait (the queue notes the first time it reads);
+ * NULL goes back to the host's clock. The waits themselves are still made by the run library for the time asked;
+ * a wait that ends before the emulated time has come is made again for what is left. */
+void mon_clock_set_emulated(int64_t (*now_ns)(void *ctx), void *ctx);
+
 /* The host thread sleeps; the clock calls then show the time gone by, as SINTRAN III's did (nd-lang
  * probe G104 on lane 2). Only for a host with no run library to make the wait (mon_wait.h). */
 void mon_clock_hold(int64_t ms);

@@ -5,6 +5,7 @@
  * III's own answers that follow it are.
  */
 #include "mon.h"
+#include "mon_clock.h"
 #include "mon_command_line.h"
 #include "mon_file_table.h"
 #include "mon_rt.h"
@@ -433,6 +434,14 @@ static void rt_host(void) {
  * is 20 ms (a second is 50 ticks, unit 2). */
 /* A HOLD waits in the time queue (owner decision 2026-12-20, nd-lang docs/time-manager-host-time-2026-12-19.md
  * section 4f): the tick ends it; with no host tick the waiting call steps the queue from the host clock. */
+/* An emulated clock for the test (question 24): the time a host's run library would give. */
+static int64_t emulated_now;
+static int64_t emulated_clock(void *ctx)
+{
+    (void)ctx;
+    return emulated_now;
+}
+
 static void time_queue_holds(void) {
     MonSession* s = mon_session();
     MonRtProgram* p = mon_rt_find("TPROG");
@@ -461,6 +470,36 @@ static void time_queue_holds(void) {
     check(mon_timeq_step_host(t0 + 39999999LL) == 1 && mon_timeq_hold_left(s) == 2, "39.99 ms: one tick");
     check(mon_timeq_step_host(t0 + 60000000LL) == 2 && mon_timeq_hold_left(s) == 0, "60 ms: three ticks, its tick has come");
     mon_timeq_hold_end(s);
+    /* Ronny's answer to question 24 (2026-12-22): emulated time. A host that keeps an emulated clock gives it
+     * (mon_clock_set_emulated) and the waiting call steps the queue from it, not from the host's own clock: a
+     * HOLD of 60 ms under a run library ends when 60 ms of emulated time have gone, however long the host took. */
+    {
+        emulated_now = t0 + 60000000LL;
+        mon_clock_set_emulated(emulated_clock, NULL);
+        MonContext hc;
+        memset(&hc, 0, sizeof hc);
+        hc.waits_made = 1;
+        check(mon_clock_hold_call(&hc, 60, "test HOLD") == 1 && hc.wait_requested,
+              "emulated clock: a HOLD of 60 ms asks for its wait");
+        check(mon_timeq_hold_left(s) == 3, "emulated clock: three ticks to go");
+        emulated_now += 40000000LL;
+        memset(&hc, 0, sizeof hc);
+        hc.waits_made = 1;
+        hc.wait_retry = 1;
+        hc.wait_result = MON_WAIT_TIMEOUT;
+        check(mon_clock_hold_call(&hc, 60, "test HOLD") == 1 && mon_timeq_hold_left(s) == 1,
+              "emulated clock: 40 ms of emulated time gone, the wait is made again for the last "
+              "tick");
+        emulated_now += 20000000LL;
+        memset(&hc, 0, sizeof hc);
+        hc.waits_made = 1;
+        hc.wait_retry = 1;
+        hc.wait_result = MON_WAIT_TIMEOUT;
+        check(mon_clock_hold_call(&hc, 60, "test HOLD") == 0,
+              "emulated clock: 60 ms gone, the HOLD is over");
+        mon_clock_set_emulated(NULL, NULL);
+        mon_timeq_hold_end(s);
+    }
     /* the host ticks: no stepping from the clock any more */
     (void)mon_timeq_host_tick();
     check(mon_timeq_host_ticks(), "the host's tick: the host steps the queue");
