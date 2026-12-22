@@ -8,6 +8,34 @@ VSX/500 L on the nd100x emulator with its ND-5000 (both emulators, no real ND ha
 written up in nd-lang `docs/measurements/moncalls-lane2-2026-11-30.md` and
 `docs/measurements/moncalls-lane2-break-2026-11-30.md`.
 
+## M184 - 323B: the exits that leave ESCAPE off, read in the NPL but not measured (open, 2026-12-22)
+
+SPLRE turns ESCAPE off at its start (DFLAG bit 5IESC, RP-P2-SEGADM.NPL 071072B) and on again only in ESPLRE
+(071043B-071053B), which only the normal end reaches. Three exits leave the bit set (nd-lang
+docs/measurements/323b-carve-2026-12-18.md): ERROR 15 (CR15ERRD 071040B) and ERROR 16; the return at 071111B
+when the program's background segment (RTREF.SEGM2+1) is not the one mapped as segment B (NSEGB; the NPL comment
+says "SOMETHING WRONG, RETURN"); and the call made again after a wait for the swap resources (VENT), whose second
+entry saves a DFLAG that already has the bit set.
+
+What clears the bit after them, read in the NPL sources (NDInsight SINTRAN/NPL-SOURCE/NPL, every use of 5IESC;
+this NPL revision is not L07, the L07 bytes were not searched): only ESPLRE, the log-out (CPRLOGOUT, RP-P2-1.NPL
+072177B), and a TAD-only path (MP-P2-TAD.NPL 076502B). MON 71B and 72B (ESCOFF and ESCON in the NPL) work on
+another bit, FLAGB 5ESCON. So by the reading, after one of those exits ESCAPE stays off on that terminal for the
+programs after it, until the log-out.
+
+ndmonlib (mon_323B_SegmentOverlay.c) against that:
+- ERROR 15: the program is stopped and the bit is left off, and the log-out turns it on again
+  (mon_session_logout). That is the same rule as the reading. ERROR 16 is not told apart (the segment-table words
+  it tests are the same for the shells' segments).
+- The NSEGB return: not modelled. ndmonlib has no mapped segment B to compare with. NOT VALIDATED: a background
+  program on its own terminal always has its own segment as segment B, so the return is not reached there.
+- VENT: not reached. The host's swap write does not wait.
+Not measured on lane 2, because no round-47b program is known to reach these exits: the loop programs' 323B calls
+come back at P+1 and loop on (M129). On lane 2 OES-NEXT-A00 broke once at ESCAPE (USER BREAK AT 304B), so its
+calls did not all leave ESCAPE off. If a program is found that breaks on sintranx but never on lane 2, even after
+a long wait, check this entry first: measure ESCAPE after an ERROR 15 from 323B, on the next program, before and
+after a log-out.
+
 ## M183 - outputs of a 1-bank ND-100 program after MON 33B: SINTRAN writes them behind the alternative page table, ndmonlib into the program's own pages (open, 2026-12-22)
 
 **SINTRAN III:** after MON 33B (A 240B) a 1-bank program's MON call outputs go behind page table 2. nd-lang probe
