@@ -9359,7 +9359,40 @@ static void test_gusna_214B(void) {
           untouched_214B(), "214B (1,0): 26B, nothing written");
     new_run_214B();
     check(call_214B(&ctx, 0, 0, 5) == MON_ERROR && ctx.halt_requested && untouched_214B(),
-          "214B with five arguments: stopped by name");
+          "214B with five arguments, the name not a descriptor: stopped by name");
+    /* Five arguments as a direct call, the name a descriptor [16][address], remote flag 0 (nd-lang probe M2U5 on
+     * lane 2, (0,0) and (0,11B)): the normal return with W1 1015B, nothing written. */
+    for (uint32_t u = 0; u < 2u; u++)
+    {
+        new_run_214B();
+        init_ctx(&ctx);
+        memset(mock_mem, 0, sizeof(mock_mem));
+        memset(&mock_mem[0x300], 043, 16);
+        memset(&mock_mem[0x500], 043, 64);
+        mock_write_word(NULL, 0x400, 16u);
+        mock_write_word(NULL, 0x404, 0x300u);
+        mock_write_word(NULL, 0x408, 64u);
+        mock_write_word(NULL, 0x40C, 0x500u);
+        mock_write_word(NULL, 0x340, 0u);
+        mock_write_word(NULL, 0x344, u ? 9u : 0u);
+        mock_write_word(NULL, 0x348, 0u);
+        ctx.arg_count = 5;
+        ctx.arg_addresses[0] = 0x400;
+        ctx.arg_addresses[1] = 0x340;
+        ctx.arg_addresses[2] = 0x344;
+        ctx.arg_addresses[3] = 0x348;
+        ctx.arg_addresses[4] = 0x408;
+        ctx.mon_number = 140u;
+        ctx.set_i1 = mock_set_i1;
+        last_i1 = 0u;
+        const int ok = mon_dispatch(&ctx) == MON_SUCCESS && !ctx.halt_requested &&
+                       last_i1 == 01015u && untouched_214B() && mock_mem[0x500] == 043 &&
+                       mock_mem[0x53F] == 043;
+        check(ok, u ? "214B five arguments, direct, (0,11B), remote flag 0: W1 1015B, nothing "
+                      "written (M2U5)"
+                    : "214B five arguments, direct, (0,0), remote flag 0: W1 1015B, nothing "
+                      "written (M2U5)");
+    }
     new_run_214B();
     check(call_214B(&ctx, 0, 12, 3) == MON_ERROR && ctx.halt_requested && untouched_214B(),
           "214B a 16-character name: stopped by name");

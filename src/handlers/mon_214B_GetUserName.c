@@ -22,17 +22,20 @@
  *   - (0,377B), a slot no user holds on that pack: error 250B; (1,0), a directory index
  *     the pack has not: error 26B. UserName not written. That 250B means "no user in that
  *     slot" and 26B "no such directory" is inference from these two cases.
- *   - five arguments (also RemoteFlag and RemoteSystem): error 21B, nothing written, for
- *     (0,0) and (0,11B). Not understood, so stopped by name here.
+ *   - five arguments (also RemoteFlag and RemoteSystem) through MON-CALL-LIB: error 21B, nothing
+ *     written, for (0,0) and (0,11B); not understood, stopped by name. As a direct call with a
+ *     16-byte name descriptor and remote flag 0 (probe M2U5, 2026-12-22): the normal return with
+ *     W1 1015B, nothing written; built.
  *   - a second call in the same program answers as the first: ADA-COMPILER-A00 made five
  *     214B calls in one compile on lane 2, (0,13B) three times and (0,11B) twice, each a
  *     normal return with the name and an apostrophe (nd-lang
  *     docs/measurements/moncall-237b-214b-2026-12-01.md section 3). The 260B that PLANC
  *     probes G2A/G2B got for a second call came through MON-CALL-LIB-A00 (probe G2K traps
  *     inside that library on its second call instead).
- *   - the bytes after the apostrophe: zero through MON-CALL-LIB (G2A to G2J); ADA's direct
- *     calls got bytes that are not zero there (for example LANE2'DEMO-A00'). Whether those
- *     are the caller's old bytes or old monitor-buffer bytes was not measured; zero is kept.
+ *   - the bytes after the apostrophe: zero through MON-CALL-LIB (G2A to G2J), and zero in a
+ *     direct call with a 16-byte descriptor over 043B bytes (probe M2U5: SYSTEM', LANE2', SYSTEM'
+ *     again, each then 0 to byte 16). ADA's direct calls got bytes that are not zero there (for
+ *     example LANE2'DEMO-A00'); why was not measured; zero is kept.
  *
  * The user list is USERS.JSON in the SINTRAN root (mon_config_get_user_name), the same
  * file 143B and 217B read. A name of 16 characters or more (no room for the apostrophe)
@@ -75,6 +78,22 @@ MonResult mon_work_214B_GetUserName(MonContext* ctx, MonArgs_214B* a) {
     size_t len, i;
     int r;
 
+    /* Five arguments as a direct call (DEFINE-ENTRY 37000000214B), the name a descriptor of 16 bytes, remote flag 0:
+     * the normal return with 1015B in W1 and nothing written, for (0,0) and (0,11B) (nd-lang probe M2U5 on lane 2,
+     * 2026-12-22). What 1015B means was not found. The 21B of the G probes came through MON-CALL-LIB with a 32-byte
+     * name, a form not told apart here, so every other five-argument call still stops. */
+    if (!ctx->caller_nd100 && ctx->arg_count == 5u &&
+        ctx->read_word(ctx->cpu, ctx->arg_addresses[0]) == 16u &&
+        ctx->read_word(ctx->cpu, ctx->arg_addresses[3]) == 0u)
+    {
+        a->UserName_len = 0u; /* nothing written */
+        a->RemoteFlag = 0u;   /* written back as it was */
+        a->RemoteSystem_len = 0u;
+        if (ctx->set_i1)
+            ctx->set_i1(ctx->cpu, 01015u);
+        mon_set_success(ctx);
+        return MON_SUCCESS;
+    }
     if (!ctx->caller_nd100 && ctx->arg_count != 3) {
         char why[160];
         snprintf(why, sizeof why,

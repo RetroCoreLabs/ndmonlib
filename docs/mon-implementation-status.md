@@ -152,7 +152,7 @@ Calls with an ND-100 calling form (`src/core/mon_calling_gen.c`) and no registry
 | `200B` | XMSGFunction (XMSG) | In progress | 939 | `mon_200B_XMSGFunction` |  |
 | `201B` | HDLCfunction (MHDLC) | In progress | 34 | `mon_201B_HDLCfunction` | stale 'AUTO-GENERATED STUB' header comment (handler is implemented; comment can be removed) |
 | `212B` | ReentrantSegment (SREEN) | In progress | 15 | `mon_212B_ReentrantSegment` |  |
-| `214B` | GetUserName (GUSNA) | In progress | 63 | `mon_214B_GetUserName` |  |
+| `214B` | GetUserName (GUSNA) | In progress | 75 | `mon_214B_GetUserName` |  |
 | `215B` | GetObjectEntry (DROBJ) | In progress | 29 | `mon_215B_GetObjectEntry` |  |
 | `217B` | GetAllFileIndexes (GUIOI) | In progress | 63 | `mon_217B_GetAllFileIndexes` |  |
 | `220B` | DirectOpen (DOPEN) | In progress | 36 | `mon_220B_DirectOpen` |  |

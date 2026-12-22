@@ -4078,6 +4078,14 @@ form the same: traced under nd500x --monitor (OPEN-DOMAIN "LNKT", LIST-STATUS LN
 `(0,11B)`, answer `GUEST'`, printed `Domain: (PACK-ONE:GUEST)LNKT:DOM;1`. Nothing to change. The second 214B site in
 LINKER-B01:DOM (B002C240) was not reached by any command; the open parts above stay.
 
+2026-12-22 (MON lane high, nd-lang probe M2U5 on lane 2, direct calls through DEFINE-ENTRY 37000000214B, the name a
+descriptor of 16 bytes filled with 043B): three arguments (0,0), (0,0), (0,11B), (0,0) each gave the normal return
+with the name, the apostrophe and 0 to byte 16 - the zero bytes as built. Five arguments (0,0) and (0,11B), remote
+flag 0, a 64-byte remote-system descriptor: the normal return with W1 1015B, nothing written in either area. Built
+(test test_gusna_214B, 2 checks failed before). Still open: the 21B through MON-CALL-LIB (a 32-byte name; that form
+still stops by name), what 1015B means, a remote flag other than 0, and why ADA's direct calls saw bytes that were not
+zero after the apostrophe (ADA's area may be longer than 16 bytes: NOT VALIDATED).
+
 ## M4 - 21B InUpTo8Bytes: the end of the buffer
 
 Done for the measured cases (probe MC26): up to 8 bytes or through the break character,
