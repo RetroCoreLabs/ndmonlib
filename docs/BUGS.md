@@ -69,8 +69,17 @@ list (file, wait flag 0, buffer 3000B, block 0, count 20B 0) came back at P+1 wi
 control M2SGZ, the same program without MON 33B, got A 0 and the words were written. Why SINTRAN refuses it is not
 carved. ndmonlib does not see MON 33B (its 33B and 34B handlers are stubs; nd100x keeps the page tables), so it
 carries out such a 120B: open. An area whose address is in a list is read like the 10B area; for 120B that read
-is not reached on lane 2, and for 117B and the others it is not measured. Input buffers (25B, 330B, 3B, 4B) after MON
-33B: not measured.
+is not reached on lane 2, and for 117B and the others it is not measured.
+
+**Input buffers at a register address after MON 33B (measured 2026-12-22, nd-lang probes M2IB and M2IC on lane 2).**
+M2IB: TAB 0 in the program's own pages and 177777B behind page table 2; after 3B and 4B with strategy 7 (the user
+table) no typed character echoed and each one broke on its own, so both tables were read behind page table 2 (the own
+table would have echoed everything and broken on nothing). M2IC: 25B with D 2 on a block of 1000B (own) and 5000B
+(page table 2) left word 2 at 005001B behind page table 2 and 001000B in the own pages, so the block is read and
+written there; 330B for terminal 1 wrote "SY" (051531B) and word 11B = 1 behind page table 2 only. Built: every input
+buffer at a register address is read through read_list_word (tools/gen_mon_calling.py; test test_calling). That covers
+330B's buffer too, whose input read was not told apart (0 in both tables). The writes back (25B's block, 330B's
+buffer) are outputs and stay open with the rest of this entry.
 
 **To close:** a write hook beside read_list_word (the hosts nd100x and sintranx give it), the outputs sent through it,
 a test that fails first (M2SGU cases 1 and 2).

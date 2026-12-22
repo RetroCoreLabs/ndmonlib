@@ -280,9 +280,11 @@ def gen_fetch_nd100(call, S):
             need(len(p["regs"]) == 1 and int(p["bytes"]) % 2 == 0, w,
                  f"nd100 {n}: reg_addr input buffer takes one register and an even bytes:")
             r, nb = REGS[p["regs"][0]], int(p["bytes"])
+            # read through mon_nd100_list_word: after MON 33B SINTRAN reads such a buffer behind page table 2
+            # (nd-lang probes M2IB, M2IC on lane 2: the tables of 3B and 4B, the block of 25B; ndmonlib BUGS M183)
             lines += [
                 f"    for (uint32_t k = 0; k < {nb // 2}u; k++) {{   /* {n}: {nb // 2} words from the address in {p['regs'][0]}, left byte first */",
-                f"        const uint16_t word = c->read_word(c->cpu, (uint16_t)(c->{r} + k));",
+                f"        const uint16_t word = mon_nd100_list_word(c, (uint16_t)(c->{r} + k));",
                 f"        a->{n}[2u * k] = (uint8_t)(word >> 8);  a->{n}[2u * k + 1u] = (uint8_t)word;",
                 f"    }}",
                 f"    a->{n}_len = {nb}u;",

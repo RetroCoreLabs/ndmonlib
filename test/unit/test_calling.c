@@ -613,6 +613,45 @@ static void test_10B_alt(void)
     check(same, "ND-100 10B: the block is read through read_list_word (M2SGX 2)");
 }
 
+/* Input buffers at a register address after MON 33B (nd-lang probes M2IB and M2IC on lane 2, 2026-12-22): 3B's
+ * and 4B's tables and 25B's block are read behind page table 2. M2IB: TAB 0 in the own pages, 177777B behind page
+ * table 2; after 3B and 4B with strategy 7 no typed character echoed and each broke on its own. M2IC: 25B with D 2
+ * on a block of 1000B (own) and 5000B (page table 2) left word 2 005001B behind page table 2. */
+static void test_inbuf_alt(void)
+{
+    MonNd100 c;
+    MonArgs_3B a3;
+    MonArgs_4B a4;
+    MonArgs_25B a25;
+    printf("== input buffers after MON 33B ==\n");
+    nd100_init(&c);
+    memset(nd100_mem, 0, sizeof nd100_mem);
+    memset(nd100_alt, 0, sizeof nd100_alt);
+    for (unsigned k = 0; k < 8u; k++)
+        nd100_alt[02000 + k] = 0177777;
+    for (unsigned k = 0; k < 5u; k++)
+    {
+        nd100_mem[02100 + k] = 01000;
+        nd100_alt[02100 + k] = 05000;
+    }
+    c.read_list_word = fake_alt_read;
+    c.x = 02000;
+    memset(&a3, 0, sizeof a3);
+    memset(&a4, 0, sizeof a4);
+    (void)mon_fetch_nd100_3B(&c, &a3);
+    (void)mon_fetch_nd100_4B(&c, &a4);
+    int ones = 1;
+    for (unsigned k = 0; k < 16u; k++)
+        if (a3.Table[k] != 0377u || a4.Table[k] != 0377u)
+            ones = 0;
+    check(ones, "ND-100 3B and 4B: the table is read through read_list_word (M2IB)");
+    c.x = 02100;
+    memset(&a25, 0, sizeof a25);
+    (void)mon_fetch_nd100_25B(&c, &a25);
+    check(a25.Block[0] == 012u && a25.Block[1] == 0u,
+          "ND-100 25B: the block is read through read_list_word (M2IC 4)");
+}
+
 /* 336B IOMTY on the ND-100 as lane 2 answered (nd-lang probes MONIB, MONIC, MONID, SINTRAN III
  * VSX/500 L on nd100x, 2026-12-05, nd-lang docs/measurements/moncall-336b-nd100-2026-12-05.md):
  * A = a list of three addresses (function code, array length, array), D T X not read and kept.
@@ -5010,6 +5049,7 @@ int main(void)
     test_56B_alt();
     test_221B_alt();
     test_10B_alt();
+    test_inbuf_alt();
     test_336B();
     test_343B();
     test_200B();

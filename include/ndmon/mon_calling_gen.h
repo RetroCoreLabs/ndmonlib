@@ -221,7 +221,7 @@ static inline int mon_fetch_nd100_3B(MonNd100 *c, MonArgs_3B *a)
     a->DeviceNumber = c->t;
     a->EchoStrategy = (uint32_t)(int32_t)(int16_t)c->a;   /* signed */
     for (uint32_t k = 0; k < 8u; k++) {   /* Table: 8 words from the address in X, left byte first */
-        const uint16_t word = c->read_word(c->cpu, (uint16_t)(c->x + k));
+        const uint16_t word = mon_nd100_list_word(c, (uint16_t)(c->x + k));
         a->Table[2u * k] = (uint8_t)(word >> 8);  a->Table[2u * k + 1u] = (uint8_t)word;
     }
     a->Table_len = 16u;
@@ -301,7 +301,7 @@ static inline int mon_fetch_nd100_4B(MonNd100 *c, MonArgs_4B *a)
     a->DeviceNo = c->t;
     a->BreakStrategy = (uint32_t)(int32_t)(int16_t)c->a;   /* signed */
     for (uint32_t k = 0; k < 8u; k++) {   /* Table: 8 words from the address in X, left byte first */
-        const uint16_t word = c->read_word(c->cpu, (uint16_t)(c->x + k));
+        const uint16_t word = mon_nd100_list_word(c, (uint16_t)(c->x + k));
         a->Table[2u * k] = (uint8_t)(word >> 8);  a->Table[2u * k + 1u] = (uint8_t)word;
     }
     a->Table_len = 16u;
@@ -1039,7 +1039,7 @@ static inline int mon_fetch_nd100_25B(MonNd100 *c, MonArgs_25B *a)
 {
     a->Position = c->d;
     for (uint32_t k = 0; k < 5u; k++) {   /* Block: 5 words from the address in X, left byte first */
-        const uint16_t word = c->read_word(c->cpu, (uint16_t)(c->x + k));
+        const uint16_t word = mon_nd100_list_word(c, (uint16_t)(c->x + k));
         a->Block[2u * k] = (uint8_t)(word >> 8);  a->Block[2u * k + 1u] = (uint8_t)word;
     }
     a->Block_len = 10u;
@@ -6362,7 +6362,7 @@ static inline int mon_fetch_nd100_330B(MonNd100 *c, MonArgs_330B *a)
 {
     a->DeviceNumber = c->t;
     for (uint32_t k = 0; k < 22u; k++) {   /* Buffer: 22 words from the address in A, left byte first */
-        const uint16_t word = c->read_word(c->cpu, (uint16_t)(c->a + k));
+        const uint16_t word = mon_nd100_list_word(c, (uint16_t)(c->a + k));
         a->Buffer[2u * k] = (uint8_t)(word >> 8);  a->Buffer[2u * k + 1u] = (uint8_t)word;
     }
     a->Buffer_len = 44u;
