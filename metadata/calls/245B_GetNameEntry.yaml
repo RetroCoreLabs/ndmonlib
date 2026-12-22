@@ -112,6 +112,8 @@ calling:
     measured:
       - what: 'T the name index, X a 14-word buffer filled with 052525B, A 11B D 22B loaded. T 0: skip, the buffer DISC-75MB-1'' (words 0 to 5 042111 051503 026467 032515 041055 030447, 6 to 7 0), words 8 to 13 000000 110121 001000 002001 030346 000515 (capacity 110121B pages, sector size 1000B, flags 2001B, transfer routine 030346B, semaphore LDN 515B). T 1 to 4, 10B, 11B, 20B, 21B, 22B: skip, 14 words of 0. T 24B, 30B, 34B, 36B, 37B, 40B, 77B, 100B, 177B, 400B, 1000B, 4000B, 40000B, 60000B, 70000B: P+1, A 174B, the buffer not written. T 100000B: as T 0. T 10000B, 20000B, 77776B, 77777B, 177777B: skip with words that are not a name entry (77777B and 177777B the same words). A D T X as loaded in every case, nothing printed.'
         evidence: 'nd-lang tools/image/nd100-probes/MB9B.MAC, MB9C.MAC, MB9D.MAC, SINTRAN III VSX/500 L on nd100x (lane 2), user SYSTEM on terminal 1, private pack copies, 2026-12-14 (nd-lang docs/measurements/monb9-2026-12-14.md section 3)'
+      - what: 'T 5, 6, 7, 12B, 13B, 14B, 15B, 16B, 17B and 23B (with 24B the indexes INST-BASY-I05 asks for, T 0 to 24B), X a 14-word buffer filled with 052525B, A 11B D 22B loaded: skip, 14 words of 0, A D T as loaded, each one.'
+        evidence: 'nd-lang tools/image/nd100-probes/M2NE.MAC, SINTRAN III VSX/500 L on nd100x (lane 2), user SYSTEM, 2026-12-22 (tools/image/lane2-nd100.sh)'
     available: true
     params:
       - {name: NameIndex, loc: reg, regs: [T], kind: int16, source: {doc: manual, example: mac, note: 'LDT NAMIX'}}
@@ -128,3 +130,4 @@ calling:
 changes:
   - {date: '2026-12-14', field: calling, old: '(none)', new: 'calling.nd100: T the name index, X the 14-word buffer, skip on success, 174B at P+1 past the table', why: 'INST-BASY-I05 stopped at 245B from an ND-100 program (test system round 15); measured on lane 2 with nd-lang probes MB9B, MB9C, MB9D (ndmonlib BUGS M153)'}
   - {date: '2026-12-21', field: calling.nd100 (emulation), old: 'index 0 gave lane 2''s words with the capacity 110121B fixed', new: 'the capacity (words 8 and 9) is the size the host sets for the main directory, the number DIRECTORY-STATISTICS prints after OUT OF; no size or one above 2^30 - 1 stops by name', why: 'the owner''s decision 2026-12-21: all calls give the same emulated size for a folder root (ndmonlib BUGS M174)'}
+  - {date: '2026-12-22', field: calling.nd100.measured, old: '(no case for T 5 to 7, 12B to 17B)', new: 'T 5 to 7 and 12B to 17B: skip, 14 words of 0 (M2NE)', why: 'every index INST-BASY-I05 uses now has a lane-2 case; 245B set VALIDATED in ndmonlib'}

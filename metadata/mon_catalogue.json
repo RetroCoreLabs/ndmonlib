@@ -6,8 +6,8 @@
   "registered": 244,
   "not_started": 25,
   "state": {
-   "validated": 19,
-   "in progress": 122,
+   "validated": 20,
+   "in progress": 121,
    "stub": 103,
    "not started": 25
   },
@@ -16377,10 +16377,10 @@
    "yaml": "metadata/calls/245B_GetNameEntry.yaml",
    "registry": {
     "registered": true,
-    "status": "IN_PROGRESS",
+    "status": "VALIDATED",
     "handler": "mon_245B_GetNameEntry"
    },
-   "state": "in progress",
+   "state": "validated",
    "handler_file": "src/handlers/mon_245B_GetNameEntry.c",
    "stop_sites": 3,
    "forms": {
@@ -16391,6 +16391,10 @@
       {
        "what": "T the name index, X a 14-word buffer filled with 052525B, A 11B D 22B loaded. T 0: skip, the buffer DISC-75MB-1' (words 0 to 5 042111 051503 026467 032515 041055 030447, 6 to 7 0), words 8 to 13 000000 110121 001000 002001 030346 000515 (capacity 110121B pages, sector size 1000B, flags 2001B, transfer routine 030346B, semaphore LDN 515B). T 1 to 4, 10B, 11B, 20B, 21B, 22B: skip, 14 words of 0. T 24B, 30B, 34B, 36B, 37B, 40B, 77B, 100B, 177B, 400B, 1000B, 4000B, 40000B, 60000B, 70000B: P+1, A 174B, the buffer not written. T 100000B: as T 0. T 10000B, 20000B, 77776B, 77777B, 177777B: skip with words that are not a name entry (77777B and 177777B the same words). A D T X as loaded in every case, nothing printed.",
        "evidence": "nd-lang tools/image/nd100-probes/MB9B.MAC, MB9C.MAC, MB9D.MAC, SINTRAN III VSX/500 L on nd100x (lane 2), user SYSTEM on terminal 1, private pack copies, 2026-12-14 (nd-lang docs/measurements/monb9-2026-12-14.md section 3)"
+      },
+      {
+       "what": "T 5, 6, 7, 12B, 13B, 14B, 15B, 16B, 17B and 23B (with 24B the indexes INST-BASY-I05 asks for, T 0 to 24B), X a 14-word buffer filled with 052525B, A 11B D 22B loaded: skip, 14 words of 0, A D T as loaded, each one.",
+       "evidence": "nd-lang tools/image/nd100-probes/M2NE.MAC, SINTRAN III VSX/500 L on nd100x (lane 2), user SYSTEM, 2026-12-22 (tools/image/lane2-nd100.sh)"
       }
      ],
      "note": null
@@ -16441,11 +16445,16 @@
      "date": "2026-12-21",
      "what": null,
      "by": null
+    },
+    {
+     "date": "2026-12-22",
+     "what": null,
+     "by": null
     }
    ],
    "variant_summary": null,
    "validated_problems": [],
-   "complexity": 7
+   "complexity": 8
   },
   {
    "octal": "246B",

@@ -12125,8 +12125,11 @@ static int gnaen_call(uint16_t t, const char* device, int unit, uint16_t words[1
 }
 
 static void test_nd100_245B(void) {
-    /* 23B: nd-lang probe MB9E (lane 2, SYSTEM, test-system round 28): skip with 14 words of 0, as 22B */
-    static const uint16_t zero_idx[] = { 1, 2, 3, 4, 010, 011, 020, 021, 022, 023 };
+    /* 23B: nd-lang probe MB9E (lane 2, SYSTEM, test-system round 28): skip with 14 words of 0, as 22B.
+     * 5, 6, 7 and 12B to 17B: nd-lang probe M2NE (lane 2, SYSTEM, 2026-12-22), the indexes INST-BASY-I05 asks
+     * for that MB9B and MB9C did not: skip with 14 words of 0, A D T as loaded, each one */
+    static const uint16_t zero_idx[] = {1,   2,   3,   4,   5,   6,   7,   010, 011, 012,
+                                        013, 014, 015, 016, 017, 020, 021, 022, 023};
     static const uint16_t bad_idx[] = { 024, 030, 034, 036, 037, 040, 077, 0100, 0177, 0400, 01000, 04000,
                                         040000, 060000, 070000 };
     static const uint16_t stop_idx[] = { 025, 010000, 020000, 077776, 077777, 0177777 };
@@ -12140,8 +12143,10 @@ static void test_nd100_245B(void) {
         (void)mon_nd100_dispatch(&ctx, &c);
         int zeros = 1;
         for (int w = 0; w < 14; w++) zeros &= (m50_mem[0200 + w] == 0);
-        check(!ctx.halt_requested && c.skip == 1 && c.a == 011 && c.d == 022 && c.t == zero_idx[k] && c.x == 0200 &&
-              zeros, "MB9B/MB9C/MB9D/MB9E: ND-100 245B name index 1B to 23B: skip, 14 words of 0, A D T X as loaded");
+        check(!ctx.halt_requested && c.skip == 1 && c.a == 011 && c.d == 022 &&
+                  c.t == zero_idx[k] && c.x == 0200 && zeros,
+              "MB9B/MB9C/MB9D/MB9E/M2NE: ND-100 245B name index 1B to 23B: skip, 14 words of 0, A "
+              "D T X as loaded");
     }
     for (size_t k = 0; k < sizeof bad_idx / sizeof bad_idx[0]; k++) {
         for (int w = 0; w < 14; w++) m50_mem[0200 + w] = 052525;
