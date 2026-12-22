@@ -676,6 +676,51 @@ static void test_gasgm_421B_scratch_and_files(void) {
     mon_config_set_current_user(user_before);
 }
 
+/* 422B with a logical segment above 37B (nd-lang probe M2G42 on lane 2, 2026-12-22; LINKAGE-LOAD-H02 passes one
+ * cell for all three arguments, 400B): segment 400B and 40B gave the error return with 174B ILLEGAL PARAMETER, the
+ * answer cell not written, no segment made; 37B was made (the normal return, 37B). The host's allocation is not
+ * asked for a number SINTRAN III refuses. */
+static int alloc_calls;
+static int counting_allocate_segment(void *cpu, void *machine, uint8_t domain, uint32_t requested,
+                                     uint32_t size, uint32_t *assigned)
+{
+    alloc_calls++;
+    return mock_allocate_segment(cpu, machine, domain, requested, size, assigned);
+}
+
+static void test_422B_segment_above_37B(void)
+{
+    MonContext ctx;
+    printf("== 422B GetScratchSegment: a segment above 37B (M2G42) ==\n");
+    mon_program_load(MON_CPU_ND500, "M2G42", 0);
+    static const uint32_t segs[3] = {0400u, 040u, 037u};
+    for (int k = 0; k < 3; k++)
+    {
+        init_ctx(&ctx);
+        memset(mock_mem, 0, sizeof(mock_mem));
+        ctx.allocate_segment = counting_allocate_segment;
+        alloc_calls = 0;
+        mock_write_word(NULL, 0x100, 0400u);
+        mock_write_word(NULL, 0x104, segs[k]);
+        mock_write_word(NULL, 0x108, 0xFFFFFFFFu);
+        ctx.arg_count = 3;
+        ctx.arg_addresses[0] = 0x100;
+        ctx.arg_addresses[1] = 0x104;
+        ctx.arg_addresses[2] = 0x108;
+        ctx.mon_number = 0422u;
+        const MonResult r = mon_dispatch(&ctx);
+        if (k < 2)
+            check(r == MON_ERROR && ctx.error_code == 0174 &&
+                      mock_read_word(NULL, 0x108) == 0xFFFFFFFFu && alloc_calls == 0 &&
+                      !ctx.halt_requested,
+                  k ? "M2G42 2: 422B segment 40B: 174B, the answer cell not written, no segment"
+                    : "M2G42 1: 422B segment 400B: 174B, the answer cell not written, no segment");
+        else
+            check(r == MON_SUCCESS && mock_read_word(NULL, 0x108) == 037u && alloc_calls == 1,
+                  "M2G42 3: 422B segment 37B: made, 37B");
+    }
+}
+
 static void test_outnumber_35B_as_sintran(void) {
     MonContext ctx;
     printf("== 35B OutNumber: the four forms, 32 bits ==\n");
@@ -11735,6 +11780,7 @@ int main(void) {
     test_206B_nd500();
     test_gasgm_421B_as_sintran();
     test_gasgm_421B_scratch_and_files();
+    test_422B_segment_above_37B();
     test_open_abbrev_object_name();
     test_fullfilename_256B_abbreviation();
     test_gtypr_45B_as_sintran();

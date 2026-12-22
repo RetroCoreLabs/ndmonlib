@@ -18,6 +18,9 @@ Open: the probes used access type 1 only. What access types 0, 2 and 3 change (t
 error answers) was not measured, and metadata/calls/412B_FileAsSegment.yaml has no ND-500 measured entry for any
 of it. Plan: an ND-500 probe on lane 2 that writes a known word into a file, connects it with each access type,
 and prints the segment number, the error return and the first word read through the segment.
+- 422B with a segment above 37B is built (2026-12-22): 174B ILLEGAL PARAMETER, as lane 2 gave it (nd-lang probe
+  M2G42; LINKAGE-LOAD-H02 asks for segment 400B). 412B with a segment above 37B is not measured: nd500x answers
+  371B ILLEGAL SEGMENT for it (nd500_segment_alloc.c, requested_segment > 31), with no measurement behind it.
 
 ## M181 - 164B SaveSegment from an ND-100 program is not built; DMAC-1915E's )9TSS stops on it (open, 2026-12-22)
 

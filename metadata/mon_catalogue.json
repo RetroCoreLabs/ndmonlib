@@ -3624,7 +3624,9 @@
     "shell_mode_only": null
    },
    "bugs": [],
-   "tests": [],
+   "tests": [
+    "test_422B_segment_above_37B"
+   ],
    "variants": null,
    "changes": [],
    "variant_summary": null,
@@ -24386,7 +24388,9 @@
     "shell_mode_only": null
    },
    "bugs": [],
-   "tests": [],
+   "tests": [
+    "test_422B_segment_above_37B"
+   ],
    "variants": null,
    "changes": [
     {

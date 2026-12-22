@@ -17,6 +17,7 @@
 
 #include "mon.h"
 #include "mon_log.h"
+#include "mon_errors.h"
 #include "mon_session.h"
 
 MonResult mon_422B_GetScratchSegment(MonContext* ctx) {
@@ -37,6 +38,16 @@ MonResult mon_422B_GetScratchSegment(MonContext* ctx) {
 
     mon_log(MON_LOG_DEBUG, MON_ID_422B ": IN: SegmentSize=%o, RequestedSegment=%o",
             segment_size, requested_segment);
+
+    /* A logical segment above 37B: SINTRAN III VSX/500 L gave the error return with 174B ILLEGAL PARAMETER, the answer
+     * cell not written (nd-lang probe M2G42 on lane 2, 2026-12-22: 400B through one cell for all three arguments, as
+     * LINKAGE-LOAD-H02 calls it, and 40B; 37B was made). */
+    if (requested_segment > 037u)
+    {
+        mon_log(MON_LOG_DEBUG, MON_ID_422B ": segment %oB above 37B: 174B", requested_segment);
+        mon_set_error(ctx, MON_ERR_ILLEGAL_PARAMETER); /* 174B, M2G42 */
+        return MON_ERROR;
+    }
 
     /* Call allocation callback - pass 0xFF as sentinel to indicate "use current domain" */
     /* The callback will get the domain from cpu->CED internally */
