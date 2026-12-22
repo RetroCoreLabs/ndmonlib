@@ -5155,6 +5155,22 @@ gives -1 in A for an invalid one, but cannot be told apart from the RT programs 
 
 ## M42 - 321B functions 1 and 2 from an ND-500 program did nothing (fixed 2026-12-02, parts open)
 
+**2026-12-22, a user break and the end after it; functions 3 to 8 from an ND-500 program** (MON lane high). Measured
+on lane 2 as SYSTEM on terminal 1 (nd-lang probes M2WT, M2E0, MOZS, M2CS, MOZP, command file lane2-commands/M2BK.cmds):
+- an ESCAPE end, then a program that ended with 0B, then function 7: 0 5. The 0B end keeps the break (as ndmonlib
+  already did; now measured);
+- an ESCAPE end, then a program that starts the reader with 317B: 0 5; ERROR 00 AT 5, then the same chain:
+  030060B 2 5. A chain keeps the last error as it was. Built: mon_last_error_program_chained no longer makes it
+  unknown (test test_321B_fn7_break_and_chain, 2 checks failed before; the older check that expected a stop after
+  a chain with a break now expects 0 5).
+From an ND-500 program, a direct call with a descriptor (nd-lang probe M2G32), each the normal return with the code
+in W1: function 7, count 48, nothing set: W1 0 and 48 bytes of 0 (twice); function 6, count 64: W1 0 and 48 bytes of
+the UE table (023447B, then 0); functions 3 and 4, count 2, a word with bit 1 set: W1 312B, the area not written;
+function 8: W1 174B. Built for those cases (test test_321B_nd500_functions_3_to_8, 5 checks failed before). Still
+stopped by name from an ND-500 program: function 5, function 8 (the worker takes it when a word it saves is 2, not
+read, the same stop as from the ND-100), functions 3 and 4 with bit 1 clear, functions 6 and 7 with another count,
+and function 7 with a last error set.
+
 **2026-12-22, function 7 long after a fault or a chain** (application lane, sintranx d078182: INSTALL-FH-C01 and
 PLANC-100-A-I01 stopped at function 7 on terminal 36, logs-66 and logs-67). In both sessions the programs before
 the stop all ended with MON 0B, except ERROR 24 (INSTALL-FH-C01, logs-67) and programs that started another one
@@ -5162,16 +5178,15 @@ the stop all ended with MON 0B, except ERROR 24 (INSTALL-FH-C01, logs-67) and pr
 made an unknown state known again. So after the chain the state stayed unknown for the rest of the session.
 Measured on lane 2 as SYSTEM (nd-lang probes MONVA, M2E0, MONVB typed one after another): after ERROR 24 AT 5 and a
 program that only ended with 0B, function 7 read 0 0, and after 64B 46B it read 46B 3 0, not 46B 3 5. Built: the 0B
-end writes 0 to both words and makes them known (test test_mon_handlers, 4 checks failed before). Still open: what 0B
-does with the user-break bits of UEFLG is not measured, so after a chain with a break set, or after an end not
-measured, function 7 still stops by name after a 0B end.
+end writes 0 to both words and makes them known (test test_mon_handlers, 4 checks failed before). What 0B does with the user break: measured 2026-12-22, it keeps it (M2BK, above). After an end not
+measured, function 7 still stops by name.
 
 **2026-12-22, function 7 after a program that started another one** (INSTALL-FH-C01 stopped on sintranx after
 INSTALL-DS-D's 317B started DS-XCOM-A06; nd-lang probes M2CE, M2CS and MOZS, lane2-commands/M2C.cmds, lane 2 as
 SYSTEM). Measured:
 - PM2CS's 317B "PMOZS" (the caller ends): PMOZS read 0 0, the same as typed at @. Built
-  (mon_last_error_program_chained; test test_command_files). With an error or a break set before, not measured:
-  function 7 still stops by name.
+  (mon_last_error_program_chained; test test_command_files). With an error or a break set before: measured
+  2026-12-22 (M2BK, above), the chain keeps them.
 - PM2CE's 317B "EMPTYP", an empty :PROG made by CREATE-FILE EMPTYP:PROG,0: SINTRAN III printed NO SUCH PAGE and 317B
   came back at P+1. The caller went on; it did not end. The next program after its MON 0 read 0 0.
 - EMPTYP typed at @: NO SUCH PAGE, and the next program read 000022B 000003B 000000B (error 22B kept).

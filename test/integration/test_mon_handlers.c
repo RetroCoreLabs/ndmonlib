@@ -5206,7 +5206,7 @@ static void test_nd100_50B(void) {
                 /* A chain with an error set makes RERNU and RERPR unknown (M2CS, MOZS measured only with nothing set); a
                  * later 0B end writes 0 to both (MONVA, M2E0, MONVB), so function 7 after it reads 0 0 (application lane
                  * logs-66: NC-A06 and CAT-CAT5-B06 chained, then 0B ends, then INSTALL-FH-C01 stopped by name). After a
-                 * chain with a user break set, the break bits stay unknown: 0B was not measured on them, it stops. */
+                 * chain with a user break set, then a 0B end: 0 5, as the chain and the 0B end both keep the break (M2BK). */
                 for (int b = 0; b < 2; b++)
                 {
                     mon_terminal_state_init();
@@ -5247,11 +5247,12 @@ static void test_nd100_50B(void) {
                     const int ok = b == 0
                                        ? r7 == MON_SUCCESS && c.skip == 1 && m50_mem[03400] == 0 &&
                                              m50_mem[03401] == 0 && m50_mem[03402] == 07777
-                                       : r7 == MON_ERROR && ctx.halt_requested;
+                                       : r7 == MON_SUCCESS && c.skip == 1 && m50_mem[03400] == 0 &&
+                                             m50_mem[03401] == 5 && m50_mem[03402] == 07777;
                     check(ok, b == 0 ? "ND-100 321B function 7 after a chain with an error set, "
                                        "then a 0B end: 0 0"
                                      : "ND-100 321B function 7 after a chain with a user break "
-                                       "set, then a 0B end: stops by name");
+                                       "set, then a 0B end: 0 5 (M2BK: both keep the break)");
                 }
                 /* A user break ends a program in the measured way whatever came before it: the next
                  * program reads 0 5 (MONTA table, "the program before stopped with ESCAPE"); ESCAPE
@@ -10414,6 +10415,137 @@ static void test_in8andflag_310B_nd100(void) {
     mon_file_table_set_console(before);
 }
 
+/* One 0B end of an ND-100 program, then a new program. */
+static void m2bk_end_0b_next(void)
+{
+    MonContext e;
+    memset(&e, 0, sizeof e);
+    MonNd100 z;
+    memset(&z, 0, sizeof z);
+    z.skip = -1;
+    e.mon_number = 0;
+    mon_nd100_dispatch(&e, &z);
+    mon_program_load(MON_CPU_ND100, "F7", 0);
+}
+/* 321B function 7 from an ND-100 program into m50_mem 03400: the result, and the three words. */
+static int m2bk_fn7(uint16_t w[3])
+{
+    MonContext ctx;
+    MonNd100 c;
+    for (uint16_t k = 0; k < 010u; k++)
+        m50_mem[03400 + k] = 07777;
+    memset(&c, 0, sizeof c);
+    c.read_word = m50_read;
+    c.write_word = m50_write;
+    c.skip = -1;
+    c.a = 7;
+    c.d = 027;
+    c.x = 03400;
+    memset(&ctx, 0, sizeof ctx);
+    ctx.mon_number = 0321;
+    const MonResult r = mon_nd100_dispatch(&ctx, &c);
+    for (int k = 0; k < 3; k++)
+        w[k] = m50_mem[03400 + k];
+    return r == MON_SUCCESS && c.skip == 1 && !ctx.halt_requested;
+}
+
+/* 321B function 7 after a user break or an error and the end after it: nd-lang probes M2WT, M2E0, M2CS, MOZP and
+ * MOZS, command file M2BK on lane 2 (SYSTEM on terminal 1, 2026-12-22, BUGS M42):
+ *   ESCAPE end, then a 0B end, then function 7: 0 5 (the break is kept by the 0B end);
+ *   ESCAPE end, then a program that starts the reader with 317B: 0 5 (kept by the chain);
+ *   ERROR 00 AT 5, then the chain: 030060B 2 5 (kept by the chain). */
+static void test_321B_fn7_break_and_chain(void)
+{
+    uint16_t w[3];
+    printf("== 321B function 7 after a break or an error, then a 0B end or a chain (M2BK) ==\n");
+    mon_terminal_state_init();
+    mon_program_load(MON_CPU_ND100, "F7", 0);
+    mon_last_error_user_break();
+    mon_program_load(MON_CPU_ND100, "F7", 0);
+    m2bk_end_0b_next();
+    check(m2bk_fn7(w) && w[0] == 0 && w[1] == 5 && w[2] == 07777,
+          "M2BK 2: a user break, a 0B end, then function 7: 0 5");
+
+    mon_terminal_state_init();
+    mon_program_load(MON_CPU_ND100, "F7", 0);
+    mon_last_error_user_break();
+    mon_program_load(MON_CPU_ND100, "F7", 0);
+    mon_last_error_program_chained();
+    mon_program_load(MON_CPU_ND100, "F7", 0);
+    check(m2bk_fn7(w) && w[0] == 0 && w[1] == 5 && w[2] == 07777,
+          "M2BK 3: a user break, then a chain: 0 5");
+
+    mon_terminal_state_init();
+    mon_program_load(MON_CPU_ND100, "F7", 0);
+    mon_last_error_runtime_error(030060u, 5u);
+    mon_program_load(MON_CPU_ND100, "F7", 0);
+    mon_last_error_program_chained();
+    mon_program_load(MON_CPU_ND100, "F7", 0);
+    check(m2bk_fn7(w) && w[0] == 030060u && w[1] == 2 && w[2] == 5,
+          "M2BK 4: ERROR 00 AT 5, then a chain: 030060B 2 5");
+    mon_terminal_state_init();
+}
+
+/* 321B functions 3 to 8 from an ND-500 program, a direct call with a descriptor: nd-lang probe M2G32 on lane 2
+ * (SYSTEM, 2026-12-22, BUGS M42). Function 7, count 48, nothing set: the normal return, W1 0, 48 bytes of 0.
+ * Function 6, count 64: W1 0, 48 bytes: 023447B then 0 (the cut at 48 of functions 1 and 2). Functions 3 and 4,
+ * count 2, a word with bit 1 set: W1 312B, the area kept. Function 8: W1 174B (SINTRAN refuses it unless a word it
+ * saves is 2, which is not read: it stops by name, as from the ND-100). */
+static MonResult m2g32_call(MonContext *x, uint32_t fn, uint32_t count)
+{
+    init_ctx(x);
+    for (uint32_t a = 0x500; a < 0x540; a += 4u)
+        mock_write_word(NULL, a, 0x5A5A5A5Au);
+    mock_write_word(NULL, 0x300, fn);
+    mock_write_word(NULL, 0x304, 0u);
+    mock_write_word(NULL, 0x400, count);
+    mock_write_word(NULL, 0x404, 0x500u);
+    x->set_i1 = mock_set_i1;
+    last_i1 = 0777u;
+    x->arg_count = 3;
+    x->arg_addresses[0] = 0x300;
+    x->arg_addresses[1] = 0x304;
+    x->arg_addresses[2] = 0x400;
+    x->mon_number = 0321;
+    return mon_dispatch(x);
+}
+static void test_321B_nd500_functions_3_to_8(void)
+{
+    MonContext x;
+    printf("== 321B functions 3 to 8 from an ND-500 program (M2G32) ==\n");
+    mon_terminal_state_init();
+    for (int k = 0; k < 2; k++)
+    {
+        int ok = m2g32_call(&x, 7u, 48u) == MON_SUCCESS && !x.halt_requested && last_i1 == 0u;
+        for (uint32_t b = 0; b < 0x40u; b++)
+            ok = ok && mock_read_byte(NULL, 0x500 + b) == (b < 48u ? 0u : 0x5Au);
+        check(ok, "M2G32 1, 2: ND-500 321B function 7, count 48, nothing set: W1 0, 48 bytes of 0");
+    }
+    {
+        int ok = m2g32_call(&x, 6u, 64u) == MON_SUCCESS && !x.halt_requested && last_i1 == 0u &&
+                 mock_read_byte(NULL, 0x500) == 047u && mock_read_byte(NULL, 0x501) == 047u;
+        for (uint32_t b = 2; b < 0x40u; b++)
+            ok = ok && mock_read_byte(NULL, 0x500 + b) == (b < 48u ? 0u : 0x5Au);
+        check(ok, "M2G32 3: ND-500 321B function 6, count 64: W1 0, 023447B then 0 to byte 48");
+    }
+    for (uint32_t fn = 3u; fn <= 4u; fn++)
+    {
+        int ok = m2g32_call(&x, fn, 2u) == MON_SUCCESS && !x.halt_requested && last_i1 == 0312u &&
+                 mock_read_word(NULL, 0x500) == 0x5A5A5A5Au;
+        check(ok, "M2G32 4, 5: ND-500 321B functions 3 and 4, bit 1 set: W1 312B, the area kept");
+    }
+    check(m2g32_call(&x, 8u, 48u) == MON_ERROR && x.halt_requested,
+          "ND-500 321B function 8: stops by name (the state SINTRAN accepts it in is not read)");
+    check(m2g32_call(&x, 5u, 64u) == MON_ERROR && x.halt_requested,
+          "ND-500 321B function 5: not measured, stops");
+    check(m2g32_call(&x, 7u, 10u) == MON_ERROR && x.halt_requested,
+          "ND-500 321B function 7, count 10: not measured, stops");
+    mon_last_error_user_break();
+    check(m2g32_call(&x, 7u, 48u) == MON_ERROR && x.halt_requested,
+          "ND-500 321B function 7 with a last error set: not measured, stops");
+    mon_terminal_state_init();
+}
+
 /* One ND-100 call through the generated calling form, the registers loaded as given. */
 static MonResult m2_regs(MonContext *ctx, MonNd100 *c, uint16_t mon, uint16_t a, uint16_t d,
                          uint16_t t, uint16_t x)
@@ -12600,6 +12732,8 @@ int main(void) {
     test_outnumber_35B_nd100();
     test_334B_nd100_above_377B();
     test_321B_nd500_function_outside();
+    test_321B_fn7_break_and_chain();
+    test_321B_nd500_functions_3_to_8();
     test_206B_nd500();
     test_gasgm_421B_as_sintran();
     test_gasgm_421B_scratch_and_files();

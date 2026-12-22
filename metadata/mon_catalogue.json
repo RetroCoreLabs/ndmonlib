@@ -55,14 +55,14 @@
     "score": 61
    },
    {
+    "octal": "321B",
+    "name": "UEAdministrator",
+    "score": 35
+   },
+   {
     "octal": "1B",
     "name": "InByte",
     "score": 34
-   },
-   {
-    "octal": "321B",
-    "name": "UEAdministrator",
-    "score": 30
    },
    {
     "octal": "343B",
@@ -20391,12 +20391,16 @@
    },
    "state": "in progress",
    "handler_file": "src/handlers/mon_321B_UEAdministrator.c",
-   "stop_sites": 11,
+   "stop_sites": 14,
    "forms": {
     "nd100": {
      "has_form": true,
      "available": true,
      "measured": [
+      {
+       "what": "Function 7 after an ESCAPE end and a 0B end: 0 5; after an ESCAPE end and a 317B chain: 0 5; after ERROR 00 AT 5 and a 317B chain: 030060B 2 5 (the chain and the 0B end keep the break, the chain keeps the error).",
+       "evidence": "nd-lang tools/image/nd100-probes/M2WT.MAC, M2E0.MAC, MOZS.MAC, M2CS.MAC, MOZP.MAC with tools/image/lane2-commands/M2BK.cmds, SINTRAN III VSX/500 L on nd100x (lane 2), SYSTEM on terminal 1, 2026-12-22"
+      },
       {
        "what": "T 0, D 27B, X a 40B-word area of 7777B: function 1 (A 1) skipped, A D T X unchanged, and wrote 30B words at X, all 0 after a boot and log in (words 30B and 31B left at 7777B); function 2 (A 2) with X an area of 1000B + n skipped, A D T X unchanged; function 1 after it gave those 30B words back; function 1 with T 1 gave the same. The next program read the same words, except words 4 and 5 after FMAC-1408D and BRF-LINKER-C01 had run between (75B 7770B, then 75B 0).",
        "evidence": "nd-lang tools/image/nd100-probes/MONQH.MAC, SINTRAN III VSX/500 L on nd100x (lane 2), two sessions, 2026-12-01 (nd-lang docs/measurements/nd100-compilers-shell-2026-11-30.md section 11)"
@@ -20448,6 +20452,10 @@
      "has_form": true,
      "available": false,
      "measured": [
+      {
+       "what": "Direct call with a descriptor: function 7 count 48, nothing set: normal return, W1 0, 48 bytes of 0 (twice); function 6 count 64: W1 0, 48 bytes of the UE table (023447B, then 0); functions 3 and 4 count 2, bit 1 set: W1 312B, the area kept; function 8: W1 174B.",
+       "evidence": "nd-lang tools/image/nd500-probes/M2G32.PLNC (DEFINE-ENTRY UE 37000000321B P), SINTRAN III VSX/500 L on nd100x (lane 2), 2026-12-22"
+      },
       {
        "what": "Direct call 37000000321B, function 2, descriptor form: count 48 stored 24 halfwords that function 1 then gave back, the area not written, no error return; count 10 stored 5 halfwords and kept the rest; count 0 stored nothing; count 50 and 37777777777B stored 48 bytes (the count is unsigned and cut at 48; function 1 the same: 0 nothing, 50 and -1 48 bytes, 9 exactly 9 bytes); user 1 as user 0; user 2 and 3 gave ERRCODE 311B THE SPECIFIED DEVICE IS NOT A TERMINAL and user -1 127B FILE NUMBER OUT OF RANGE, nothing read or written (functions 1 and 2); the area itself in place of a descriptor gave 153B. Odd counts for function 2: count 9 kept the low byte of halfword 4, count 1 put 0 into the low byte of halfword 0. As user LANE2 (no SYSTEM rights) every answer was the same as for SYSTEM, and SYSTEM after a User Environment log-in gave the same answers too (its record before the probe: halfword 11B 5301B, 13B 407B, 16B 6, 24B 54127B; written back at the end).",
        "evidence": "nd-lang tools/image/nd500-probes/G321K.PLNC, G321L.PLNC, G321M.PLNC (made with our planc, the MONITOR_CALLs changed into direct calls), SINTRAN III VSX/500 L on nd100x (lane 2), ND5000.IMG as SYSTEM and as LANE2, a copy of USER-ENV-C02.IMG as SYSTEM after a UE log-in, 2026-12-02, nd-lang docs/measurements/user-environment-2026-12-02.md section 6"
@@ -20507,7 +20515,9 @@
     }
    ],
    "tests": [
-    "test_321B_nd500_function_outside"
+    "test_321B_fn7_break_and_chain",
+    "test_321B_nd500_function_outside",
+    "test_321B_nd500_functions_3_to_8"
    ],
    "variants": null,
    "changes": [
@@ -20545,11 +20555,16 @@
      "date": "2026-12-22",
      "what": null,
      "by": null
+    },
+    {
+     "date": "2026-12-22",
+     "what": null,
+     "by": null
     }
    ],
    "variant_summary": null,
    "validated_problems": [],
-   "complexity": 30
+   "complexity": 35
   },
   {
    "octal": "322B",

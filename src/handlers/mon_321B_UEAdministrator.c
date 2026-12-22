@@ -81,7 +81,12 @@
 #include "mon_xat.h"   /* mon_json_load_file, mon_json_save_file */
 #include "cJSON.h"
 
+#include <stdio.h>
 #include <string.h>
+
+/* The UE table's size and its loader, defined below with the ND-100 work part; the ND-500 entry uses them too. */
+#define UE_TABLE_WORDS 037u
+static int ue_table_load(uint16_t table[UE_TABLE_WORDS], const char **why);
 
 MonResult mon_321B_UEAdministrator(MonContext* ctx) {
     /* Sub-function selector = param[12] on ND-100, arg[0] on ND-500. The linker
@@ -110,11 +115,6 @@ MonResult mon_321B_UEAdministrator(MonContext* ctx) {
      * LINKAGE-LOAD-H02, CAT-CAT5-B06, FILE-COMPARE, AUTOMAKE-500-C00, CONVERT-DOM-A03, LED)
      * calls it through one library routine, with function 1 or 2, user 0 and 48 bytes. So
      * functions 3 to 8 were not measured, and stop by name (BUGS.md M42). */
-    if (selector > 2u) {
-        mon_request_halt(ctx, "UEAdministrator (321B) functions 3 to 8 from an ND-500 program were "
-                              "not measured: no ND-500 program found calls them"); /* BUGS.md M42 */
-        return MON_ERROR;
-    }
 
     /* Functions 1 and 2, measured with a direct `call 37000000321B, 3, function, user,
      * descriptor` (the form of WP-500-N08 at 0x0809D6DC) by nd-lang probes G321J, G321K,
@@ -170,6 +170,81 @@ MonResult mon_321B_UEAdministrator(MonContext* ctx) {
         if (ctx->set_i1) ctx->set_i1(ctx->cpu, 0201u);
         mon_set_success(ctx);
         return MON_SUCCESS;
+    }
+    /* Functions 3 to 8 (no ND-500 program found calls them), measured with a direct call and a descriptor by nd-lang
+     * probe M2G32 on lane 2 (SYSTEM, 2026-12-22, BUGS.md M42): every answer the normal return with the code in W1.
+     *   function 7, count 64 and 48, nothing set: W1 0, the first 48 bytes 0 (twice);
+     *   function 6, count 64: W1 0, 48 bytes of the UE table (023447B, then 0): the cut at 48 of functions 1 and 2;
+     *   functions 3 and 4, count 2, a word with bit 1 set: W1 312B, the area not written (the ND-100 answer);
+     *   function 8: W1 174B; the worker refuses it unless a word it saves is 2, which is not read: it stops by name.
+     * Not measured, stopped by name: function 5, functions 3 and 4 with bit 1 clear, a count below 48 for 6 and 7,
+     * and function 7 with a last error set. */
+    if (selector > 2u)
+    {
+        uint8_t out[2u * MON_UE_DATA_WORDS];
+        memset(out, 0, sizeof out);
+        if ((selector == 6u || selector == 7u) && count == 2u * MON_UE_DATA_WORDS)
+        {
+            if (selector == 7u)
+            {
+                const MonLastError *le = &mon_session()->last_error;
+                if (le->unknown || le->break_unknown || le->user_break || le->code != 0u ||
+                    le->rerpr != 0u)
+                {
+                    mon_request_halt(
+                        ctx, "UEAdministrator (321B) function 7 from an ND-500 program with a last "
+                             "error set was not measured"); /* BUGS.md M42 */
+                    return MON_ERROR;
+                }
+            }
+            else
+            {
+                uint16_t table[UE_TABLE_WORDS];
+                const char *bad = NULL;
+                if (ue_table_load(table, &bad) != 0)
+                {
+                    mon_request_halt(ctx, bad);
+                    return MON_ERROR;
+                }
+                for (uint32_t i = 0; i < MON_UE_DATA_WORDS; i++)
+                {
+                    out[2u * i] = (uint8_t)(table[i] >> 8);
+                    out[2u * i + 1u] = (uint8_t)table[i];
+                }
+            }
+            for (uint32_t i = 0; i < count; i++)
+                ctx->write_byte(ctx->cpu, area + i, out[i]);
+            if (ctx->set_i1)
+                ctx->set_i1(ctx->cpu, 0u);
+            mon_set_success(ctx);
+            return MON_SUCCESS;
+        }
+        if ((selector == 3u || selector == 4u) && count >= 2u)
+        {
+            const uint16_t w = (uint16_t)(((uint16_t)ctx->read_byte(ctx->cpu, area) << 8) |
+                                          ctx->read_byte(ctx->cpu, area + 1u));
+            uint16_t table[UE_TABLE_WORDS];
+            const char *bad = NULL;
+            if (ue_table_load(table, &bad) != 0)
+            {
+                mon_request_halt(ctx, bad);
+                return MON_ERROR;
+            }
+            if ((w & 2u) != 0u && table[0] == 023447u)
+            {
+                if (ctx->set_i1)
+                    ctx->set_i1(ctx->cpu, 0312u); /* 312B NO TERMINATION HANDLING DEFINED, M2G32 */
+                mon_set_success(ctx);
+                return MON_SUCCESS;
+            }
+        }
+        char why[160];
+        snprintf(why, sizeof why,
+                 "UEAdministrator (321B) function %u from an ND-500 program in this case "
+                 "(count %u) was not measured",
+                 (unsigned)selector, (unsigned)count);
+        mon_request_halt(ctx, why); /* BUGS.md M42 */
+        return MON_ERROR;
     }
     uint16_t words[MON_UE_DATA_WORDS];
     mon_ue_data_get(words);
@@ -239,7 +314,6 @@ MonResult mon_321B_UEAdministrator(MonContext* ctx) {
 
 /* The UE table at 065413B in 003-S3CP, as function 6 gave it on lane 2 (MONKA case 1) and as the
  * carved segment holds it: 023447B, then 36B words of 0. */
-#define UE_TABLE_WORDS 037u
 static const uint16_t ue_table_carved[UE_TABLE_WORDS] = {023447u};
 
 /* Function 5 changes the table and SINTRAN III saves the segment to the disc (MON 164B at 066445B), so

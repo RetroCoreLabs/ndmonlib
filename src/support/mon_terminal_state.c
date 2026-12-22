@@ -154,8 +154,8 @@ size_t mon_error_report_take(char *out, size_t max)
 
 /* A program ended with MON 0B: the error and its address are cleared. Lane 2 (nd-lang probes MONVA, M2E0, MONVB typed one
  * after another, 2026-12-22): after ERROR 24 AT 5 and a program that only ended with 0B, function 7 read 0 0, and after
- * 64B 46B it read 46B 3 0, not 46B 3 5. What 0B does with the user-break bits of UEFLG was not measured, so they are
- * left as they were. */
+ * 64B 46B it read 46B 3 0, not 46B 3 5. The user break is kept: after an ESCAPE end and a program that ended with 0B,
+ * function 7 read 0 5 (nd-lang probes M2WT, M2E0, MOZS, lane2-commands/M2BK.cmds, 2026-12-22). */
 void mon_last_error_program_exit(void) {
     MonLastError* e = &mon_session()->last_error;
     e->code = 0;
@@ -199,18 +199,13 @@ void mon_last_error_runtime_error(uint16_t number_text, uint16_t at) {
 /* A program ended by 134B ExitRTProgram ("USER BREAK AT"): measured on lane 2 (MOZQ in UE7, section 7):
  * the next program read 0 0 when nothing was set before, and "00" 2 5 when the program before MOZQ had
  * ended with ERROR 00. So this end leaves the last error as it was; it is not a user break (0 5). */
-/* A program that ended by starting another one (317B or 70B with a program name, mon_command.c): measured on
- * lane 2 only with nothing set before (nd-lang probes M2CS and MOZS, lane2-commands/M2C.cmds, 2026-12-22): the
- * started program read 0 0, as at @. With an error or a break set before, what the next program reads is not
- * measured, so that stays unknown and function 7 stops by name. */
+/* A program that ended by starting another one (317B or 70B with a program name, mon_command.c): the last error is
+ * kept as it was. Measured on lane 2: with nothing set the started program read 0 0 (nd-lang probes M2CS and MOZS,
+ * lane2-commands/M2C.cmds); after an ESCAPE end it read 0 5, and after ERROR 00 AT 5 it read 030060B 2 5 (nd-lang
+ * probes M2WT, MOZP, M2CS, MOZS, lane2-commands/M2BK.cmds, 2026-12-22). */
 void mon_last_error_program_chained(void)
 {
-    MonLastError *e = &mon_session()->last_error;
-    if (e->code != 0u || e->user_break || e->rerpr != 0u)
-        e->unknown = true;
-    if (e->user_break)
-        e->break_unknown = true;
-    e->program_running = false;
+    mon_session()->last_error.program_running = false;
 }
 
 void mon_last_error_program_end_kept(void) {
