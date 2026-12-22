@@ -3039,6 +3039,13 @@ Built 2026-12-06 (ND-100 calling forms in the YAML, both copies; test_calling te
   2.3.8.2). With bit 1 clear (ring 0 or 1) it goes to ILMER (032214B), ILLEGAL MONITOR CALL. RTSA's word was 004214B,
   ring 0. So 105B is legal only from a program running in ring 2 or 3. Which programs SINTRAN starts in ring 2 or 3,
   and where it sets that ring, is not carved yet; until it is, 105B from ring 2 or 3 is not measured.
+  Where the ring comes from (manual, not carved): ND-60.133.02A SINTRAN III Real Time Guide section 3.6.2 says every
+  page of a segment is in one ring, given by the second parameter of the RT loader's NEW-SEGMENT (RING:, default 0).
+  Ring 0 is for background and RT programs, ring 1 for RT programs using RTCOMMON, ring 2 for the operating system
+  and RT programs that use privileged instructions, ring 3 not used. So a background program is always ring 0 and
+  105B is legal only for an RT program on a segment loaded with RING: 2 (TADADM is one such; see the 105B RT cases
+  above). Not checked: whether ndmonlib's RT loader keeps the ring of NEW-SEGMENT (M71), and the carve of where the
+  RT loader puts it into the RT description's word 17B.
 
 - 124B from an RT program, device 601B input part, free: RT program 0 reserves it for the caller,
   A 0, P+1; RT program = a passive RT program's description address reserves it for that program
