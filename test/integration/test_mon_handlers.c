@@ -721,6 +721,74 @@ static void test_422B_segment_above_37B(void)
     }
 }
 
+/* 412B with a logical segment above 37B and with each access type (nd-lang probe M2G41 on lane 2, 2026-12-22; BUGS
+ * M182): a file just opened with 50B access 2, segment 400B and 40B gave the error return with 174B, the answer cell
+ * not written; 37B was made; segment 0 with access types 0, 2, 3 and 1 was made each time, no error. The host is not
+ * asked for a number SINTRAN III refuses. */
+static int connect_calls;
+static int counting_connect(void *cpu, void *machine, uint8_t domain, uint32_t requested,
+                            uint32_t access_type, int writable, const char *host_path,
+                            uint32_t bytes, uint32_t *assigned)
+{
+    (void)cpu;
+    (void)machine;
+    (void)domain;
+    (void)access_type;
+    (void)writable;
+    (void)host_path;
+    (void)bytes;
+    connect_calls++;
+    *assigned = requested ? requested : 2u;
+    return 0;
+}
+
+static void test_412B_segment_above_37B(void)
+{
+    MonContext ctx;
+    printf("== 412B FileAsSegment: a segment above 37B, the access types (M2G41) ==\n");
+    mon_file_table_init();
+    mon_program_load(MON_CPU_ND500, "M2G41", 0);
+    static const uint32_t seg[7] = {0400u, 040u, 037u, 0, 0, 0, 0};
+    static const uint32_t acc[7] = {1, 1, 1, 0, 2, 3, 1};
+    for (int k = 0; k < 7; k++)
+    {
+        OpenFileEntry *e = mon_file_table_get(0101);
+        memset(e, 0, sizeof *e);
+        e->in_use = true;
+        e->access_mode = ACCESS_RAND_RDWR;
+        memcpy(e->object_entry.object_name, "M2G41-1'", 8);
+        snprintf(e->host_path, sizeof e->host_path, "/nowhere/M2G41-1.DATA");
+        init_ctx(&ctx);
+        memset(mock_mem, 0, sizeof(mock_mem));
+        ctx.connect_file_as_segment = counting_connect;
+        ctx.set_error_code = mock_set_w1;
+        connect_calls = 0;
+        mock_write_word(NULL, 0x100, 0101u);
+        mock_write_word(NULL, 0x104, seg[k]);
+        mock_write_word(NULL, 0x108, acc[k]);
+        mock_write_word(NULL, 0x10C, 0xFFFFFFFFu);
+        ctx.arg_count = 4;
+        ctx.arg_addresses[0] = 0x100;
+        ctx.arg_addresses[1] = 0x104;
+        ctx.arg_addresses[2] = 0x108;
+        ctx.arg_addresses[3] = 0x10C;
+        ctx.mon_number = 0412u;
+        const MonResult r = mon_dispatch(&ctx);
+        if (k < 2)
+            check(r == MON_ERROR && ctx.error_code == 0174 &&
+                      mock_read_word(NULL, 0x10C) == 0xFFFFFFFFu && connect_calls == 0 &&
+                      !ctx.halt_requested,
+                  "M2G41 1-2: 412B segment 400B or 40B: 174B, the answer cell not written, the "
+                  "host not asked");
+        else
+            check(r == MON_SUCCESS && connect_calls == 1 &&
+                      mock_read_word(NULL, 0x10C) == (k == 2 ? 037u : 2u),
+                  "M2G41 3-7: 412B segment 37B, and segment 0 with access types 0, 2, 3, 1: made, "
+                  "no error");
+    }
+    mon_file_table_init();
+}
+
 static void test_outnumber_35B_as_sintran(void) {
     MonContext ctx;
     printf("== 35B OutNumber: the four forms, 32 bits ==\n");
@@ -11781,6 +11849,7 @@ int main(void) {
     test_gasgm_421B_as_sintran();
     test_gasgm_421B_scratch_and_files();
     test_422B_segment_above_37B();
+    test_412B_segment_above_37B();
     test_open_abbrev_object_name();
     test_fullfilename_256B_abbreviation();
     test_gtypr_45B_as_sintran();

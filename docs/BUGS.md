@@ -8,19 +8,20 @@ VSX/500 L on the nd100x emulator with its ND-5000 (both emulators, no real ND ha
 written up in nd-lang `docs/measurements/moncalls-lane2-2026-11-30.md` and
 `docs/measurements/moncalls-lane2-break-2026-11-30.md`.
 
-## M182 - 412B FileAsSegment from an ND-500 program: access type 3 is not measured (open, 2026-12-22)
+## M182 - 412B FileAsSegment from an ND-500 program: what a program reads through the segment is not measured (open, 2026-12-22)
 
-LED-NEW (application lane, ~/app-ue logs) calls 412B with file 100B, logical segment 0 (the first free) and access
-type 3; the answer is segment 2 with no error. The segment number is measured: with segment 0, 412B takes the lowest
-free segment from 1 on (nd-lang docs/measurements/nc-hello-2026-11-30.md section 4, probes G42A to G42C on lane 2:
-a domain holding segment 1 gets 2), and nd500x builds that rule (57f6143, test_segment_autoassign), not ndmonlib.
-Open: the probes used access type 1 only. What access types 0, 2 and 3 change (the segment's first contents, the
-error answers) was not measured, and metadata/calls/412B_FileAsSegment.yaml has no ND-500 measured entry for any
-of it. Plan: an ND-500 probe on lane 2 that writes a known word into a file, connects it with each access type,
-and prints the segment number, the error return and the first word read through the segment.
-- 422B with a segment above 37B is built (2026-12-22): 174B ILLEGAL PARAMETER, as lane 2 gave it (nd-lang probe
-  M2G42; LINKAGE-LOAD-H02 asks for segment 400B). 412B with a segment above 37B is not measured: nd500x answers
-  371B ILLEGAL SEGMENT for it (nd500_segment_alloc.c, requested_segment > 31), with no measurement behind it.
+LED-NEW (application lane, ~/app-ue logs) calls 412B with file 100B, logical segment 0 and access type 3; the answer
+is segment 2 with no error. Measured on lane 2:
+- segment 0 takes the lowest free segment from 1 on (nd-lang docs/measurements/nc-hello-2026-11-30.md section 4,
+  probes G42A to G42C), built in nd500x (57f6143);
+- access types 0, 2, 3 and 1 with segment 0 are each made with no error, on the next free segment (nd-lang probe
+  M2G41, 2026-12-22);
+- a segment above 37B gives 174B ILLEGAL PARAMETER with the answer cell not written, for 412B (M2G41) and for 422B
+  (M2G42; LINKAGE-LOAD-H02 asks 422B for segment 400B). Built in ndmonlib before the host is asked.
+Open: what a program reads through the segment for each access type (the first contents of a type 1 segment, of a
+file with data under type 0). PLANC-500 has no checked way to read at a computed address; the only route found is
+inline ND-500 assembler lines (), which no probe here has used yet. A C probe (NC-A06, a cast from int) would
+do it but needs its own compile and link job on lane 2 (nd-lang docs/measurements/stdio-fs-2026-12-01.md).
 
 ## M181 - 164B SaveSegment from an ND-100 program is not built; DMAC-1915E's )9TSS stops on it (open, 2026-12-22)
 

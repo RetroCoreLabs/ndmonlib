@@ -3625,6 +3625,7 @@
    },
    "bugs": [],
    "tests": [
+    "test_412B_segment_above_37B",
     "test_422B_segment_above_37B"
    ],
    "variants": null,
@@ -23756,11 +23757,13 @@
    "bugs": [
     {
      "id": "M182",
-     "title": "412B FileAsSegment from an ND-500 program: access type 3 is not measured (open, 2026-12-22)",
+     "title": "412B FileAsSegment from an ND-500 program: what a program reads through the segment is not measured (open, 2026-12-22)",
      "state": "open"
     }
    ],
-   "tests": [],
+   "tests": [
+    "test_412B_segment_above_37B"
+   ],
    "variants": null,
    "changes": [
     {

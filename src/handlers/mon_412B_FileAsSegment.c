@@ -89,6 +89,17 @@ MonResult mon_412B_FileAsSegment(MonContext* ctx) {
         return MON_ERROR;
     }
 
+    /* A logical segment above 37B: SINTRAN III VSX/500 L gave the error return with 174B ILLEGAL PARAMETER, the
+     * answer cell not written (nd-lang probe M2G41 on lane 2, 2026-12-22: 400B and 40B on a file just opened with
+     * 50B access 2; 37B was made). Access types 0, 2, 3 and 1 with segment 0 were all made with no error; what a
+     * program reads through the segment for each type was not measured (BUGS.md M182). */
+    if (log_segment_no > 037u)
+    {
+        mon_log(MON_LOG_DEBUG, MON_ID_412B ": segment %oB above 37B: 174B", log_segment_no);
+        mon_set_error(ctx, MON_ERR_ILLEGAL_PARAMETER); /* 174B, M2G41 */
+        return MON_ERROR;
+    }
+
     /* Capability access mode comes from the FILE'S OPEN MODE, not AccessType.
      * Read-only open modes -> RO segment; everything else -> RW. */
     int writable = !(entry->access_mode == ACCESS_SEQ_READ ||
