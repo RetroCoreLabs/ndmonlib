@@ -2931,22 +2931,37 @@ static void test_nd100_batch4(void) {
     m50_mem[0400] = 0600;
     check(nd100_end_call(&ctx, &c, 0124, 0300, 3, 012) != MON_SUCCESS && ctx.halt_requested && !ctx.program_ended,
           "ND-100 124B of another device from a background program: not measured, stops by name");
-    /* 331B: A the parameter list, word 2 the address of the amount word. From a background program
-     * of SYSTEM the amount word is set to 0 and the call is back at P+1 with A 106160B, D T X as
-     * loaded, whatever the function (nd-lang MONHA rows a, b, d; 2026-12-10) */
+    /* 331B: A the parameter list (addresses: the function, the parameter array, the amount word). The amount word is
+     * set to 0 first. Lane 2 (nd-lang probe MONHA, then nd100x debugger stops in MSYSU, L entry 132567B, 2026-12-22):
+     * a background program of SYSTEM passes the rights test (BACKGROUND 1, PASSTYPE 2); a function 0 or above 17B goes
+     * to ILFNC (132645B LDA 101) and comes back at P+1 with A 106160B (UKFNC), D T X as loaded. Functions 1 to 17B
+     * (the DIMIR functions; ER-S3WD-MANA-D01 gives 17B and goes on on lane 2) are not measured and stop by name. */
     {
         char user_was[sizeof console->user];
         memcpy(user_was, console->user, sizeof user_was);
         snprintf(console->user, sizeof console->user, "SYSTEM");
-        const uint16_t functions[3] = { 0, 1, 020 };
-        for (int i = 0; i < 3; i++) {
+        const uint16_t functions[4] = {0, 020, 1, 017};
+        for (int i = 0; i < 4; i++)
+        {
             memset(m50_mem, 0, sizeof m50_mem);
-            m50_mem[0300] = functions[i]; m50_mem[0301] = 0320; m50_mem[0302] = 0310;
+            m50_mem[0300] = 0350;
+            m50_mem[0301] = 0320;
+            m50_mem[0302] = 0310;
+            m50_mem[0350] = functions[i];
             m50_mem[0310] = 0177777;
             const MonResult r = nd100_regs(&ctx, &c, 0331, 0300, 0);
-            check(r == MON_ERROR && !ctx.halt_requested && c.skip == 0 && c.a == 0106160 && c.d == 022 &&
-                      c.t == 033 && c.x == 0 && m50_mem[0310] == 0,
-                  "ND-100 331B background of SYSTEM: amount word 0, A 106160B at P+1 (MONHA)");
+            if (i < 2)
+                check(r == MON_ERROR && !ctx.halt_requested && c.skip == 0 && c.a == 0106160 &&
+                          c.d == 022 && c.t == 033 && c.x == 0 && m50_mem[0310] == 0,
+                      i == 0 ? "ND-100 331B function 0: amount word 0, A 106160B (UKFNC) at P+1 "
+                               "(MONHA, debugger)"
+                             : "ND-100 331B function 20B: amount word 0, A 106160B (UKFNC) at P+1");
+            else
+                check(r == MON_ERROR && ctx.halt_requested,
+                      i == 2 ? "ND-100 331B function 1 (a DIMIR function): not measured, stops by "
+                               "name (M113)"
+                             : "ND-100 331B function 17B (ER-S3WD-MANA-D01): not measured, stops "
+                               "by name (M113)");
         }
         snprintf(console->user, sizeof console->user, "RONNY");
         m50_mem[0300] = 0; m50_mem[0302] = 0310; m50_mem[0310] = 5;

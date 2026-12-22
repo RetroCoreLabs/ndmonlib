@@ -20702,7 +20702,7 @@
    "bugs": [
     {
      "id": "M184",
-     "title": "323B: the exits that leave ESCAPE off, read in the NPL but not measured (open, 2026-12-22)",
+     "title": "323B: the exits that leave ESCAPE off, read in the NPL; ERROR 15 and 16 measured (open, 2026-12-22)",
      "state": "open"
     },
     {
@@ -21327,7 +21327,7 @@
    },
    "state": "not started",
    "handler_file": "src/handlers/mon_331B_DiskMirroring.c",
-   "stop_sites": 2,
+   "stop_sites": 3,
    "forms": {
     "nd100": {
      "has_form": true,
@@ -21379,11 +21379,16 @@
      "date": "2026-12-10",
      "what": null,
      "by": null
+    },
+    {
+     "date": "2026-12-22",
+     "what": null,
+     "by": null
     }
    ],
    "variant_summary": null,
    "validated_problems": [],
-   "complexity": 5
+   "complexity": 6
   },
   {
    "octal": "332B",

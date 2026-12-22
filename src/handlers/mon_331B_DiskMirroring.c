@@ -11,10 +11,16 @@
  *
  * What SINTRAN III VSX/500 L did from an ND-100 background program of SYSTEM (lane 2, nd-lang probes
  * MONHA rows a to e and MONGC; nd-lang docs/measurements/moncall-331b-205b-nd100-2026-12-10.md):
- * A is the list address (with T and X 0 the amount word named in the list was still zeroed); for
- * functions 0, 1 and 20B the amount word was set to 0 and the call came back at P+1 with A 106160B,
- * D T X as loaded. The function made no difference, as the NPL order says: the background test comes
- * before it. That 106160B is NAUT is read from the NPL order, not from a symbol value.
+ * A is the list address (with T and X 0 the amount word named in the list was still zeroed), the
+ * amount word was set to 0 and the call came back at P+1 with A 106160B, D T X as loaded.
+ * Where the 106160B comes from, nd100x debugger stops in MSYSU on lane 2 (L entry 132567B, 2026-12-22;
+ * ndmonlib docs/BUGS.md M113): the rights test at 132602B-132611B (BACKGROUND, BFIELD.PASSTYPE) was
+ * passed by MONHA's rows and by ER-S3WD-MANA-D01 alike (BACKGROUND 1, PASSTYPE 2), so it is not NAUT;
+ * MONHA's rows then reached ILFNC (132645B LDA 101, A 106160B after it): UKFNC, the illegal function.
+ * The code at 132620B-132623B takes the function word (LDA ,B 20), SAT 17, and a function above 17B
+ * jumps to ILFNC; the jump table's entry for function 0 (132625B JMP 20) goes there too. MONHA's lists
+ * held the function as a value, read by SINTRAN as an address, so their functions were other words.
+ * Functions 1 to 17B (the DIMIR functions; ER-S3WD-MANA-D01's 17B goes on on lane 2) are not measured.
  *
  * Not measured, stops by name (ndmonlib docs/BUGS.md M113): an RT program (not background), and a
  * background program of any user but SYSTEM (PASSTYPE is not kept here; SYSTEM's was 0 on lane 2).
@@ -26,10 +32,11 @@
 #include "mon_session.h"
 #include "mon_calling_gen.h"
 
+#include <stdio.h>
 #include <string.h>
 
-/* The code lane 2 gave a background program of SYSTEM (MONHA): NAUT by the NPL order */
-#define MON_331B_NOT_AUTHORIZED 0106160
+/* UKFNC, the illegal function: ILFNC at 132645B (debugger stops, BUGS.md M113) */
+#define MON_331B_ILLEGAL_FUNCTION 0106160
 
 MonResult mon_work_331B_DiskMirroring(MonContext* ctx, MonArgs_331B* a) {
     MonSession* s = mon_session();
@@ -47,10 +54,22 @@ MonResult mon_work_331B_DiskMirroring(MonContext* ctx, MonArgs_331B* a) {
     mon_area_get(&a->Amount, amount, sizeof amount);
     static const uint8_t zero[2] = { 0, 0 };
     mon_area_put(&a->Amount, zero, sizeof zero);
-    mon_log(MON_LOG_INFO, "MON 331B: function %oB, amount word zeroed (was %o), background of SYSTEM: "
-            "A 106160B at P+1, as on lane 2",
-            (unsigned)a->SubFunction, (unsigned)((amount[0] << 8) | amount[1]));
+    const uint16_t fn = (uint16_t)a->SubFunction;
+    if (fn != 0u && fn <= 017u)
+    {
+        char why[160];
+        snprintf(why, sizeof why,
+                 "DiskMirroring (331B) function %oB, a DIMIR function: what SINTRAN III does "
+                 "is not measured",
+                 (unsigned)fn); /* BUGS.md M113 */
+        mon_request_halt(ctx, why);
+        return MON_ERROR;
+    }
+    mon_log(MON_LOG_INFO,
+            "MON 331B: function %oB, amount word zeroed (was %o): ILFNC, A 106160B at P+1, as on "
+            "lane 2",
+            (unsigned)fn, (unsigned)((amount[0] << 8) | amount[1]));
     (void)a->ParamArray;
-    mon_set_error(ctx, MON_331B_NOT_AUTHORIZED);
+    mon_set_error(ctx, MON_331B_ILLEGAL_FUNCTION);
     return MON_ERROR;
 }

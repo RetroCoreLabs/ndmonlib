@@ -100,3 +100,8 @@ changes:
     old: '(none)'
     new: 'calling.nd100: A the parameter list, word 2 the address of the amount word; from a background program of SYSTEM the amount word is set to 0 and the call comes back at P+1 with A 106160B (functions 0, 1, 20B); emulation.measured_nd100'
     why: 'ER-S3WD-MANA-D01 stopped at 331B from an ND-100 program (nd-lang docs/not-implemented-stops.md row 20, sintranx PLAN H1); measured on lane 2 with probes MONHA and MONGC'
+  - date: '2026-12-22'
+    field: emulation
+    old: 'every function: A 106160B at P+1, read as NAUT (the rights test)'
+    new: 'function 0 or above 17B: A 106160B at P+1, UKFNC (ILFNC); functions 1 to 17B stop by name (not measured)'
+    why: 'nd100x debugger stops in MSYSU on lane 2 (L 132567B): MONHA and ER-S3WD-MANA-D01 both passed the rights test (BACKGROUND 1, PASSTYPE 2); MONHA reached ILFNC, A 106160B; ER-S3WD-MANA-D01 (function 17B) went on; BUGS.md M113'

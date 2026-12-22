@@ -1684,10 +1684,13 @@ Then the nd100x debugger, stops in MSYSU (L entry 132567B, NDInsight SINTRAN/OS/
 test is at 132602B-132611B: LDA I 135 (BACKGROUND), JAZ; LDX 134 (BFIELD); LDA ,X -141 (PASSTYPE); JAF to 132612B;
 else LDA 132 (NAUT), STA ,B 12 at 132607B. For every PMONHA row and for ER-S3WD-MANA-D01 the stops read BACKGROUND 1,
 BFIELD 144200B, PASSTYPE 2, and 132607B was never reached. So both programs pass the rights test, and the 106160B
-that PMONHA gets comes from a later step of MSYSU, not from NAUT. Where it comes from is not traced yet: the
-function word (D0, read through the list) is the next thing MSYSU looks at (132613B on). ndmonlib's 331B always
-answers 106160B and its comment calls it NAUT: both are wrong in general, measured only for PMONHA's lists. Next: a
-stop at 132613B and on, for PMONHA row e and for ER-S3WD-MANA-D01 (function 17B), to see the path to 106160B.
+that PMONHA gets comes from a later step of MSYSU, not from NAUT. A third run stopped at ILFNC (132645B LDA 101):
+every PMONHA row reached it, and A was 106160B after it, so 106160B is UKFNC, the illegal function. The code at
+132620B-132623B takes the function word (LDA ,B 20), SAT 17, and goes to ILFNC above 17B; the jump table's entry
+for function 0 (132625B JMP 20) goes there too. PMONHA's lists held the function as a value, which SINTRAN reads as
+an address, so its functions were other words. Built: function 0 or above 17B gives 106160B; functions 1 to 17B
+(the DIMIR functions) stop by name, so ER-S3WD-MANA-D01 (17B) now stops by name instead of getting a wrong answer.
+Still open: what the DIMIR functions do (ER-S3WD-MANA-D01's 17B reported SEC 117000B to the ERS watchdog).
 
 205B (DEBUG, 025-S3IRPIT 105075B): function 0 and functions above 17B are built (below).
 Measured 2026-12-13 on lane 2 with DAP breakpoints in the worker while DEBUGGER:PROG ran (NDInsight
