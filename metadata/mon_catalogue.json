@@ -13,7 +13,7 @@
   },
   "with_variants": 4,
   "validated_mismatches": 0,
-  "open_bugs": 79,
+  "open_bugs": 80,
   "cpu": {
    "nd100": {
     "calls_with_form": 126,
@@ -23751,7 +23751,13 @@
     "ndmonlib": [],
     "shell_mode_only": null
    },
-   "bugs": [],
+   "bugs": [
+    {
+     "id": "M182",
+     "title": "412B FileAsSegment from an ND-500 program: the segment number it gives is not measured (open, 2026-12-22)",
+     "state": "open"
+    }
+   ],
    "tests": [],
    "variants": null,
    "changes": [
@@ -23763,7 +23769,7 @@
    ],
    "variant_summary": null,
    "validated_problems": [],
-   "complexity": 5
+   "complexity": 6
   },
   {
    "octal": "413B",
