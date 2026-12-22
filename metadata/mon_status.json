@@ -4,8 +4,8 @@
   "source_of_truth": "src/core/mon_registry.c registration status",
   "total": 244,
   "counts": {
-    "VALIDATED": 28,
-    "IN_PROGRESS": 113,
+    "VALIDATED": 34,
+    "IN_PROGRESS": 107,
     "NOT_IMPLEMENTED": 103
   },
   "mismatch_count": 0,
@@ -2316,8 +2316,8 @@
       "decimal": 152,
       "short_name": "MGDAE",
       "long_name": "GetEscLocalChars",
-      "status": "IN_PROGRESS",
-      "registry_status": "IN_PROGRESS",
+      "status": "VALIDATED",
+      "registry_status": "VALIDATED",
       "param_count": null,
       "handler": "mon_230B_GetEscLocalChars",
       "source_file": "src/handlers/mon_230B_GetEscLocalChars.c",
@@ -2326,7 +2326,7 @@
       "is_stub_body": false,
       "has_evidence": false,
       "notes": [],
-      "description": "Gets ESCAPE and LOCAL characters. You can terminate most programs with the ESCAPE key. A LOCAL key h"
+      "description": "Gets ESCAPE and LOCAL characters. You can terminate most programs with the"
     },
     {
       "octal": "231B",
@@ -2486,8 +2486,8 @@
       "decimal": 162,
       "short_name": "RUSCN",
       "long_name": "OldUser",
-      "status": "IN_PROGRESS",
-      "registry_status": "IN_PROGRESS",
+      "status": "VALIDATED",
+      "registry_status": "VALIDATED",
       "param_count": null,
       "handler": "mon_242B_OldUser",
       "source_file": "src/handlers/mon_242B_OldUser.c",
@@ -2496,7 +2496,7 @@
       "is_stub_body": false,
       "has_evidence": false,
       "notes": [],
-      "description": "Switches back to the user name you were logged in under before NewUser. The command is similar to lo"
+      "description": "Switches back to the user name you were logged in under before NewUser. The command is"
     },
     {
       "octal": "243B",
@@ -2707,8 +2707,8 @@
       "decimal": 175,
       "short_name": "FOPEN",
       "long_name": "OpenFileInfo",
-      "status": "IN_PROGRESS",
-      "registry_status": "IN_PROGRESS",
+      "status": "VALIDATED",
+      "registry_status": "VALIDATED",
       "param_count": null,
       "handler": "mon_257B_OpenFileInfo",
       "source_file": "src/handlers/mon_257B_OpenFileInfo.c",
@@ -2717,15 +2717,15 @@
       "is_stub_body": false,
       "has_evidence": true,
       "notes": [],
-      "description": "Gets information about an open file. You specify the file name. The monitor call returns the file nu"
+      "description": "Gets information about an open file. You specify the file name. The monitor call returns"
     },
     {
       "octal": "260B",
       "decimal": 176,
       "short_name": "USCNT",
       "long_name": "UserControl",
-      "status": "IN_PROGRESS",
-      "registry_status": "IN_PROGRESS",
+      "status": "VALIDATED",
+      "registry_status": "VALIDATED",
       "param_count": null,
       "handler": "mon_260B_UserControl",
       "source_file": "src/handlers/mon_260B_UserControl.c",
@@ -2734,7 +2734,7 @@
       "is_stub_body": false,
       "has_evidence": true,
       "notes": [],
-      "description": "Set user control of a device (manual name only). ND-100 on terminal 1 with T 1 measured: 240B."
+      "description": "Set user control of a device (manual name only). ND-100 on terminal 1 with T 1 measured:"
     },
     {
       "octal": "262B",
@@ -2911,8 +2911,8 @@
       "decimal": 191,
       "short_name": "DLOFU",
       "long_name": "DisableLocal",
-      "status": "IN_PROGRESS",
-      "registry_status": "IN_PROGRESS",
+      "status": "VALIDATED",
+      "registry_status": "VALIDATED",
       "param_count": null,
       "handler": "mon_277B_DisableLocal",
       "source_file": "src/handlers/mon_277B_DisableLocal.c",
@@ -2921,7 +2921,7 @@
       "is_stub_body": false,
       "has_evidence": false,
       "notes": [],
-      "description": "You may log in on remote computers through the COSMOS data network. A key on the terminal returns yo"
+      "description": "You may log in on remote computers through the COSMOS data network. A key on the"
     },
     {
       "octal": "300B",
@@ -3319,8 +3319,8 @@
       "decimal": 218,
       "short_name": "TREPP",
       "long_name": "TerminalLineInfo",
-      "status": "IN_PROGRESS",
-      "registry_status": "IN_PROGRESS",
+      "status": "VALIDATED",
+      "registry_status": "VALIDATED",
       "param_count": null,
       "handler": "mon_332B_TerminalLineInfo",
       "source_file": "src/handlers/mon_332B_TerminalLineInfo.c",
@@ -3329,7 +3329,7 @@
       "is_stub_body": false,
       "has_evidence": false,
       "notes": [],
-      "description": "Gets information about a terminal line. You may also enable programs to continue in spite of errors"
+      "description": "Gets information about a terminal line. You may also enable programs to continue in spite"
     },
     {
       "octal": "333B",

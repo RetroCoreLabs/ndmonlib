@@ -111,6 +111,8 @@ emulation:
       evidence: 'nd-lang docs/measurements/escape-local-chars-2026-12-07.md, probe ELOCA (SINTRAN III VSX/500 L on nd100x, lane 2, ND-100 background program of SYSTEM on terminal 1)'
     - claim: 'Terminal 39 (another terminal of the same machine): the same answers as terminal 1 - back at P+1 with A 000033B for T 1, 0 and 200B, T as it was. NPL: SINTRAN keeps the two characters per terminal in the input datafield word CESCP (-16B; left byte local, right byte escape; MP-P2-TAD.NPL, MP-P2-TERM-DRIV.NPL), set at start from one value ZCESCP for every terminal (PH-P2-OPPSTART.NPL).'
       evidence: 'nd-lang docs/measurements/escape-local-other-terminal-lane2-2026-12-10.md (SINTRAN III VSX/500 L on nd100x, lane 2, ND-100 background programs of SYSTEM on terminal 39, a telnet terminal, after SET-AVAILABLE; the same probes on terminal 1 in the same run)'
+    - what: 'T 60000B with D 1 and A 12345B loaded (what BACKUP-SYS-I05 and BACKUP-H06 pass): back at P+1, A 000033B, T as loaded.'
+      evidence: 'nd-lang tools/image/nd100-probes/M2EU.MAC, SINTRAN III VSX/500 L on nd100x (lane 2), user SYSTEM on terminal 1, 2026-12-22'
   unverified:
     - 'A program with no terminal, an RT program, a changed escape character, and the ND-500 form: ndmonlib stops them by name. A TAD (remote) terminal was not measured; ndmonlib answers as for a local terminal (device 1 is the own terminal in the session record).'
 calling:
@@ -135,3 +137,4 @@ changes:
     old: 'another terminal not measured, stopped by name'
     new: 'terminal 39 measured: the same answers; built for every terminal, a program with no terminal stops by name'
     why: 'CONNECT-TO (COS-CONN-TO-E02) stopped here on a terminal other than 1 in sintranx; nd-lang docs/measurements/escape-local-other-terminal-lane2-2026-12-10.md, ELOCA on terminal 39'
+  - {date: '2026-12-22', field: calling.nd100.measured, old: '(T 1, 0, 200B)', new: 'T 60000B too: P+1, A 33B (M2EU)', why: 'the T the backup programs pass'}

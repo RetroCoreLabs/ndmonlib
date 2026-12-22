@@ -85,6 +85,8 @@ calling:
     measured:
       - what: 'From a background program on terminal 1: T 0, 2, 5, 6, 7, 11B, 37B to 44B, 77B, 100B, 400B, 177776B with A 0, and T 0, 2, 5, 40B, 177776B with A 156B: each back at P+1 with A 240B ILLEGAL DEVICE TYPE, T as loaded (as T 1 in USCNA).'
         evidence: 'nd-lang tools/image/nd100-probes/USCNB.MAC and USCNC.MAC, SINTRAN III VSX/500 L on nd100x (lane 2), user SYSTEM on terminal 1, private pack copies, 2026-12-11 (nd-lang docs/measurements/moncall-244b-260b-221b-nd100-2026-12-11.md)'
+      - what: 'T 1, A 100B, D 27B (what UE-RUN-C03 and UE-RUN-NO-B02 load): back at P+1, A 240B, T as loaded.'
+        evidence: 'nd-lang tools/image/nd100-probes/M2EU.MAC, SINTRAN III VSX/500 L on nd100x (lane 2), user SYSTEM on terminal 1, 2026-12-22'
     available: true
     params:
       - {name: DeviceNo, loc: reg, regs: [T], kind: int16, source: {doc: measured, note: 'COS-CONN-TO-E02 131254B LDT'}}
@@ -108,3 +110,4 @@ changes:
     old: 'a program on another terminal than 1 stops by name'
     new: 'the same answers on the telnet terminal 39 as on terminal 1'
     why: 'COS-CONN-TO-E02 stopped at it in sintranx, where terminals are other than 1; nd-lang probes USCNA and IBSTA with commands USC2 on lane 2 (docs/measurements/user-control-other-terminal-2026-12-12.md)'
+  - {date: '2026-12-22', field: calling.nd100.measured, old: '(A 0 and 156B)', new: 'A 100B too: P+1, 240B (M2EU)', why: 'the A the UE-RUN programs load'}

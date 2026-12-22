@@ -1252,16 +1252,19 @@ void mon_register_all_handlers(void) {
         MON_STATUS_IN_PROGRESS,    /* Status */
         2             /* Param count */
     );
-    mon_register_ex(
-        152,           /* MON number (decimal) */
-        "230B",         /* Octal string */
-        "MGDAE",    /* Short name */
-        "GetEscLocalChars",          /* Long name */
-        "Gets ESCAPE and LOCAL characters. You can terminate most programs with the ESCAPE key. A LOCAL key h",  /* Description */
-        "[I] DeviceNo (INTEGER): Logical device number. Only used by RT programs. Your own terminal is always used in background program. See appendix B.\\n[O] DisconnectChar (INTEGER): The local character.\\n[O] EscapeChar (INTEGER): The escape character.",  /* Parameter details */
-        mon_230B_GetEscLocalChars,  /* Handler */
-        MON_STATUS_IN_PROGRESS,    /* Status - ND-100 on terminal 1 measured; other terminals stop by name */
-        3             /* Param count */
+    mon_register_ex(152,                /* MON number (decimal) */
+                    "230B",             /* Octal string */
+                    "MGDAE",            /* Short name */
+                    "GetEscLocalChars", /* Long name */
+                    "Gets ESCAPE and LOCAL characters. You can terminate most programs with the "
+                    "ESCAPE key. A LOCAL key h", /* Description */
+                    "[I] DeviceNo (INTEGER): Logical device number. Only used by RT programs. Your "
+                    "own terminal is always used in background program. See appendix B.\\n[O] "
+                    "DisconnectChar (INTEGER): The local character.\\n[O] EscapeChar (INTEGER): "
+                    "The escape character.",   /* Parameter details */
+                    mon_230B_GetEscLocalChars, /* Handler */
+                    MON_STATUS_VALIDATED, /* Status: T 1, 0, 200B, 60000B measured on lane 2 (ELOCA, M2EU) */
+                    3                     /* Param count */
     );
     mon_register_ex(
         153,           /* MON number (decimal) */
@@ -1374,14 +1377,15 @@ void mon_register_all_handlers(void) {
         4             /* Param count */
     );
     mon_register(
-        162,           /* MON number (decimal) */
-        "242B",         /* Octal string */
-        "RUSCN",    /* Short name */
-        "OldUser",          /* Long name */
-        "Switches back to the user name you were logged in under before NewUser. The command is similar to lo",  /* Description */
-        mon_242B_OldUser,  /* Handler */
-        MON_STATUS_IN_PROGRESS,    /* Status */
-        0             /* Param count */
+        162,       /* MON number (decimal) */
+        "242B",    /* Octal string */
+        "RUSCN",   /* Short name */
+        "OldUser", /* Long name */
+        "Switches back to the user name you were logged in under before NewUser. The command is "
+        "similar to lo",  /* Description */
+        mon_242B_OldUser, /* Handler */
+        MON_STATUS_VALIDATED, /* Status: the programs case measured on lane 2 (MONUS); test test_nd100_242B */
+        0                     /* Param count */
     );
     mon_register_ex(
         163,               /* MON number (decimal) */
@@ -1554,25 +1558,32 @@ void mon_register_all_handlers(void) {
         3             /* Param count */
     );
     mon_register_ex(
-        175,           /* MON number (decimal) */
+        175,            /* MON number (decimal) */
         "257B",         /* Octal string */
-        "FOPEN",    /* Short name */
-        "OpenFileInfo",          /* Long name */
-        "Gets information about an open file. You specify the file name. The monitor call returns the file nu",  /* Description */
-        "[I] FileName (STRING): File name.\\n[I] FileType (STRING): File type.\\n[O] FileNo (INTEGER2): File number. If error return, this parameter contains the Logical Device Number (LDN) of peripheral device (only for peripheral files).\\n[O] AccessCode (INTEGER2): Access code. 0 means read. 1 means write. 2 means read and write.\\n[O] DevNo (INTEGER2): Logical device number of peripheral device. This is only relevant for peripheral files.\\n[O] ErrCode (INTEGER2): Standard Error Code. See appendix A.",  /* Parameter details */
-        mon_257B_OpenFileInfo,  /* Handler */
-        MON_STATUS_IN_PROGRESS,    /* Status */
-        6             /* Param count */
+        "FOPEN",        /* Short name */
+        "OpenFileInfo", /* Long name */
+        "Gets information about an open file. You specify the file name. The monitor call returns "
+        "the file nu", /* Description */
+        "[I] FileName (STRING): File name.\\n[I] FileType (STRING): File type.\\n[O] FileNo "
+        "(INTEGER2): File number. If error return, this parameter contains the Logical Device "
+        "Number (LDN) of peripheral device (only for peripheral files).\\n[O] AccessCode "
+        "(INTEGER2): Access code. 0 means read. 1 means write. 2 means read and write.\\n[O] DevNo "
+        "(INTEGER2): Logical device number of peripheral device. This is only relevant for "
+        "peripheral files.\\n[O] ErrCode (INTEGER2): Standard Error Code. See appendix A.", /* Parameter details */
+        mon_257B_OpenFileInfo, /* Handler */
+        MON_STATUS_VALIDATED, /* Status: no file, not open and open with access 0 to 5 measured on lane 2 (MONQA, M2QAC, M2QAB) */
+        6 /* Param count */
     );
     mon_register(
         176,           /* MON number (decimal) */
-        "260B",         /* Octal string */
-        "USCNT",    /* Short name */
-        "UserControl",          /* Long name */
-        "Set user control of a device (manual name only). ND-100 on terminal 1 with T 1 measured: 240B.",  /* Description */
-        mon_260B_UserControl,  /* Handler */
-        MON_STATUS_IN_PROGRESS,    /* Status - ND-100 on terminal 1, T 1 measured; the rest stops by name */
-        2             /* Param count */
+        "260B",        /* Octal string */
+        "USCNT",       /* Short name */
+        "UserControl", /* Long name */
+        "Set user control of a device (manual name only). ND-100 on terminal 1 with T 1 measured: "
+        "240B.",              /* Description */
+        mon_260B_UserControl, /* Handler */
+        MON_STATUS_VALIDATED, /* Status: A 0, 156B, 100B measured on lane 2 (USCNA, USCNB, USCNC, M2EU) */
+        2                     /* Param count */
     );
     mon_register_ex(
         178,           /* MON number (decimal) */
@@ -1695,15 +1706,15 @@ void mon_register_all_handlers(void) {
         MON_STATUS_IN_PROGRESS,    /* Status - ND-100 on terminal 1 measured; no LOCAL key delivered */
         1             /* Param count */
     );
-    mon_register(
-        191,           /* MON number (decimal) */
-        "277B",         /* Octal string */
-        "DLOFU",    /* Short name */
-        "DisableLocal",          /* Long name */
-        "You may log in on remote computers through the COSMOS data network. A key on the terminal returns yo",  /* Description */
-        mon_277B_DisableLocal,  /* Handler */
-        MON_STATUS_IN_PROGRESS,    /* Status - ND-100 on terminal 1 measured; no LOCAL key delivered */
-        0             /* Param count */
+    mon_register(191,            /* MON number (decimal) */
+                 "277B",         /* Octal string */
+                 "DLOFU",        /* Short name */
+                 "DisableLocal", /* Long name */
+                 "You may log in on remote computers through the COSMOS data network. A key on the "
+                 "terminal returns yo", /* Description */
+                 mon_277B_DisableLocal, /* Handler */
+                 MON_STATUS_VALIDATED,  /* Status: measured on lane 2 (LOCFA) */
+                 0                      /* Param count */
     );
     mon_register_ex(
         23,           /* MON number (decimal) */
@@ -1998,15 +2009,19 @@ void mon_register_all_handlers(void) {
         2             /* Param count */
     );
     mon_register_ex(
-        218,           /* MON number (decimal) */
-        "332B",         /* Octal string */
-        "TREPP",    /* Short name */
-        "TerminalLineInfo",          /* Long name */
-        "Gets information about a terminal line. You may also enable programs to continue in spite of errors ",  /* Description */
-        "[I] FunctionCode (INTEGER): Function code: 0=disable continue after errors, 1=enable continue, 2=get line info.\\n[I] DeviceNo (INTEGER): Logical device number of a terminal. Use 1 for your own terminal.\\n[O] ReturnInfo (INTEGER): Terminal line information (returned for function code 2).",  /* Parameter details */
-        mon_332B_TerminalLineInfo,  /* Handler */
-        MON_STATUS_IN_PROGRESS,    /* Status - ND-100 on terminal 1, functions 0 to 3 measured */
-        3             /* Param count */
+        218,                /* MON number (decimal) */
+        "332B",             /* Octal string */
+        "TREPP",            /* Short name */
+        "TerminalLineInfo", /* Long name */
+        "Gets information about a terminal line. You may also enable programs to continue in spite "
+        "of errors ", /* Description */
+        "[I] FunctionCode (INTEGER): Function code: 0=disable continue after errors, 1=enable "
+        "continue, 2=get line info.\\n[I] DeviceNo (INTEGER): Logical device number of a terminal. "
+        "Use 1 for your own terminal.\\n[O] ReturnInfo (INTEGER): Terminal line information "
+        "(returned for function code 2).", /* Parameter details */
+        mon_332B_TerminalLineInfo,         /* Handler */
+        MON_STATUS_VALIDATED, /* Status: functions 0 to 3 with T 1 measured on lane 2 (TLINA) */
+        3                     /* Param count */
     );
     mon_register_ex(
         219,           /* MON number (decimal) */

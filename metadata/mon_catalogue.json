@@ -6,8 +6,8 @@
   "registered": 244,
   "not_started": 25,
   "state": {
-   "validated": 28,
-   "in progress": 113,
+   "validated": 34,
+   "in progress": 107,
    "stub": 103,
    "not started": 25
   },
@@ -15221,10 +15221,10 @@
    "yaml": "metadata/calls/230B_GEtEscLocalChars.yaml",
    "registry": {
     "registered": true,
-    "status": "IN_PROGRESS",
+    "status": "VALIDATED",
     "handler": "mon_230B_GetEscLocalChars"
    },
-   "state": "in progress",
+   "state": "validated",
    "handler_file": "src/handlers/mon_230B_GetEscLocalChars.c",
    "stop_sites": 4,
    "forms": {
@@ -15260,7 +15260,9 @@
     "shell_mode_only": null
    },
    "bugs": [],
-   "tests": [],
+   "tests": [
+    "test_nd100_230B"
+   ],
    "variants": null,
    "changes": [
     {
@@ -15270,6 +15272,11 @@
     },
     {
      "date": "2026-12-10",
+     "what": null,
+     "by": null
+    },
+    {
+     "date": "2026-12-22",
      "what": null,
      "by": null
     }
@@ -16102,10 +16109,10 @@
    "yaml": "metadata/calls/242B_OldUser.yaml",
    "registry": {
     "registered": true,
-    "status": "IN_PROGRESS",
+    "status": "VALIDATED",
     "handler": "mon_242B_OldUser"
    },
-   "state": "in progress",
+   "state": "validated",
    "handler_file": "src/handlers/mon_242B_OldUser.c",
    "stop_sites": 1,
    "forms": {
@@ -16141,7 +16148,9 @@
     "shell_mode_only": null
    },
    "bugs": [],
-   "tests": [],
+   "tests": [
+    "test_nd100_242B"
+   ],
    "variants": null,
    "changes": [
     {
@@ -17322,10 +17331,10 @@
    "yaml": "metadata/calls/257B_OpenFileInfo.yaml",
    "registry": {
     "registered": true,
-    "status": "IN_PROGRESS",
+    "status": "VALIDATED",
     "handler": "mon_257B_OpenFileInfo"
    },
-   "state": "in progress",
+   "state": "validated",
    "handler_file": "src/handlers/mon_257B_OpenFileInfo.c",
    "stop_sites": 4,
    "forms": {
@@ -17374,7 +17383,9 @@
     "shell_mode_only": null
    },
    "bugs": [],
-   "tests": [],
+   "tests": [
+    "test_nd100_257B"
+   ],
    "variants": null,
    "changes": [],
    "variant_summary": null,
@@ -17393,10 +17404,10 @@
    "yaml": "metadata/calls/260B_UserControl.yaml",
    "registry": {
     "registered": true,
-    "status": "IN_PROGRESS",
+    "status": "VALIDATED",
     "handler": "mon_260B_UserControl"
    },
-   "state": "in progress",
+   "state": "validated",
    "handler_file": "src/handlers/mon_260B_UserControl.c",
    "stop_sites": 2,
    "forms": {
@@ -17407,6 +17418,10 @@
       {
        "what": "From a background program on terminal 1: T 0, 2, 5, 6, 7, 11B, 37B to 44B, 77B, 100B, 400B, 177776B with A 0, and T 0, 2, 5, 40B, 177776B with A 156B: each back at P+1 with A 240B ILLEGAL DEVICE TYPE, T as loaded (as T 1 in USCNA).",
        "evidence": "nd-lang tools/image/nd100-probes/USCNB.MAC and USCNC.MAC, SINTRAN III VSX/500 L on nd100x (lane 2), user SYSTEM on terminal 1, private pack copies, 2026-12-11 (nd-lang docs/measurements/moncall-244b-260b-221b-nd100-2026-12-11.md)"
+      },
+      {
+       "what": "T 1, A 100B, D 27B (what UE-RUN-C03 and UE-RUN-NO-B02 load): back at P+1, A 240B, T as loaded.",
+       "evidence": "nd-lang tools/image/nd100-probes/M2EU.MAC, SINTRAN III VSX/500 L on nd100x (lane 2), user SYSTEM on terminal 1, 2026-12-22"
       }
      ],
      "note": null
@@ -17443,7 +17458,9 @@
      "state": "fixed"
     }
    ],
-   "tests": [],
+   "tests": [
+    "test_nd100_260B"
+   ],
    "variants": null,
    "changes": [
     {
@@ -17460,11 +17477,16 @@
      "date": "2026-12-12",
      "what": null,
      "by": null
+    },
+    {
+     "date": "2026-12-22",
+     "what": null,
+     "by": null
     }
    ],
    "variant_summary": null,
    "validated_problems": [],
-   "complexity": 4
+   "complexity": 5
   },
   {
    "octal": "261B",
@@ -18755,10 +18777,10 @@
    "yaml": "metadata/calls/277B_DISABLELOCAL.yaml",
    "registry": {
     "registered": true,
-    "status": "IN_PROGRESS",
+    "status": "VALIDATED",
     "handler": "mon_277B_DisableLocal"
    },
-   "state": "in progress",
+   "state": "validated",
    "handler_file": "src/handlers/mon_277B_DisableLocal.c",
    "stop_sites": 2,
    "forms": {
@@ -18794,7 +18816,9 @@
     "shell_mode_only": null
    },
    "bugs": [],
-   "tests": [],
+   "tests": [
+    "test_nd100_277B"
+   ],
    "variants": null,
    "changes": [
     {
@@ -21437,10 +21461,10 @@
    "yaml": "metadata/calls/332B_TerminalLineInfo.yaml",
    "registry": {
     "registered": true,
-    "status": "IN_PROGRESS",
+    "status": "VALIDATED",
     "handler": "mon_332B_TerminalLineInfo"
    },
-   "state": "in progress",
+   "state": "validated",
    "handler_file": "src/handlers/mon_332B_TerminalLineInfo.c",
    "stop_sites": 5,
    "forms": {
@@ -21476,7 +21500,9 @@
     "shell_mode_only": null
    },
    "bugs": [],
-   "tests": [],
+   "tests": [
+    "test_nd100_332B"
+   ],
    "variants": null,
    "changes": [
     {

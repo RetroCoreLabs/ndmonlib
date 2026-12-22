@@ -10325,6 +10325,131 @@ static void test_in8andflag_310B_nd100(void) {
     mon_file_table_set_console(before);
 }
 
+/* One ND-100 call through the generated calling form, the registers loaded as given. */
+static MonResult m2_regs(MonContext *ctx, MonNd100 *c, uint16_t mon, uint16_t a, uint16_t d,
+                         uint16_t t, uint16_t x)
+{
+    memset(c, 0, sizeof *c);
+    c->read_word = m50_read;
+    c->write_word = m50_write;
+    c->skip = -1;
+    c->a = a;
+    c->d = d;
+    c->t = t;
+    c->x = x;
+    memset(ctx, 0, sizeof *ctx);
+    ctx->mon_number = mon;
+    return mon_nd100_dispatch(ctx, c);
+}
+
+/* 242B OldUser from an ND-100 program: the skip with A 0, D T X kept (nd-lang probe MONUS, lane 2; the
+ * registers COS-BAS-IN-E04 and UE-INSTALL-C load). */
+static void test_nd100_242B(void)
+{
+    MonContext ctx;
+    MonNd100 c;
+    printf("== 242B OldUser from an ND-100 program (MONUS) ==\n");
+    check(m2_regs(&ctx, &c, 0242, 047, 021, 0224, 0254) == MON_SUCCESS && c.skip == 1 && c.a == 0 &&
+              c.d == 021 && c.t == 0224 && c.x == 0254 && !ctx.halt_requested,
+          "MONUS: ND-100 242B: skip, A 0, D T X kept");
+}
+
+/* 230B GetEscLocalChars: P+1 with A 33B (local 0, ESCAPE 33B), T as it was, for T 1, 0, 200B (probe ELOCA) and
+ * 60000B (probe M2EU, lane 2, 2026-12-22: the T BACKUP-SYS-I05 and BACKUP-H06 pass). */
+static void test_nd100_230B(void)
+{
+    static const uint16_t ts[] = {1, 0, 0200, 060000};
+    MonContext ctx;
+    MonNd100 c;
+    printf("== 230B GetEscLocalChars from an ND-100 program (ELOCA, M2EU) ==\n");
+    mon_terminal_state_reset();
+    for (size_t k = 0; k < sizeof ts / sizeof ts[0]; k++)
+    {
+        (void)m2_regs(&ctx, &c, 0230, 012345, 1, ts[k], 3);
+        check(!ctx.halt_requested && c.skip == 0 && c.a == 033 && c.t == ts[k] && c.d == 1,
+              "ELOCA/M2EU: ND-100 230B: P+1, A 33B, D T kept");
+    }
+}
+
+/* 332B TerminalLineInfo, T 1: functions 1, 2, 0 the skip with A 0; 3 at P+1 with 201B (probe TLINA). */
+static void test_nd100_332B(void)
+{
+    MonContext ctx;
+    MonNd100 c;
+    printf("== 332B TerminalLineInfo from an ND-100 program (TLINA) ==\n");
+    static const uint16_t fn[] = {1, 2, 0, 2};
+    for (size_t k = 0; k < sizeof fn / sizeof fn[0]; k++)
+    {
+        (void)m2_regs(&ctx, &c, 0332, fn[k], 0, 1, 0130776);
+        check(!ctx.halt_requested && c.skip == 1 && c.a == 0 && c.t == 1 && c.x == 0130776,
+              "TLINA: ND-100 332B functions 1, 2, 0: skip, A 0, T X kept");
+    }
+    (void)m2_regs(&ctx, &c, 0332, 3, 0, 1, 0);
+    check(!ctx.halt_requested && c.skip == 0 && c.a == 0201 && c.t == 1,
+          "TLINA: ND-100 332B function 3: P+1, 201B");
+    (void)m2_regs(&ctx, &c, 0332, 1, 0, 1, 0); /* leave continue on, as the probe did, then off */
+    (void)m2_regs(&ctx, &c, 0332, 0, 0, 1, 0);
+}
+
+/* 277B DisableLocal: the skip with A 0, twice in a row too (probe LOCFA). */
+static void test_nd100_277B(void)
+{
+    MonContext ctx;
+    MonNd100 c;
+    printf("== 277B DisableLocal from an ND-100 program (LOCFA) ==\n");
+    for (int k = 0; k < 2; k++)
+    {
+        (void)m2_regs(&ctx, &c, 0277, 0, 0, 1, 04235);
+        check(!ctx.halt_requested && c.skip == 1 && c.a == 0 && c.t == 1 && c.x == 04235,
+              "LOCFA: ND-100 277B: skip, A 0, T X kept");
+    }
+}
+
+/* 260B UserControl: P+1 with 240B, T as it was: A 0 and 156B (USCNA, USCNB, USCNC) and A 100B with D 27B (probe
+ * M2EU, lane 2, 2026-12-22: what UE-RUN-C03 and UE-RUN-NO-B02 load). */
+static void test_nd100_260B(void)
+{
+    static const uint16_t as[] = {0, 0156, 0100};
+    MonContext ctx;
+    MonNd100 c;
+    printf("== 260B UserControl from an ND-100 program (USCNA, M2EU) ==\n");
+    for (size_t k = 0; k < sizeof as / sizeof as[0]; k++)
+    {
+        (void)m2_regs(&ctx, &c, 0260, as[k], 027, 1, 04154);
+        check(!ctx.halt_requested && c.skip == 0 && c.a == 0240 && c.t == 1 && c.d == 027,
+              "USCNA/M2EU: ND-100 260B: P+1, A 240B, D T kept");
+    }
+}
+
+/* 257B OpenFileInfo, the cases the programs hit: a name of no file 056B (TELNET-CLIEN-D01, FTP-CLIEN-D01), a file
+ * that is there and not open 255B (WP-MAIN-N09, UE-PSERVER-C03, ...): nd-lang probe MONQA, lane 2. */
+static void test_nd100_257B(void)
+{
+    MonContext ctx;
+    MonNd100 c;
+    printf("== 257B OpenFileInfo from an ND-100 program (MONQA) ==\n");
+    memset(m50_mem, 0, sizeof m50_mem);
+    m50_text(03200, "M257T-A'");
+    m50_text(03240, "DATA'");
+    m50_text(03300, "M257T-A'");
+    memset(&c, 0, sizeof c);
+    c.read_word = m50_read;
+    c.write_word = m50_write;
+    c.skip = -1;
+    c.x = 03300;
+    c.t = 03340;
+    memset(&ctx, 0, sizeof ctx);
+    ctx.mon_number = 0221;
+    const MonResult made = mon_nd100_dispatch(&ctx, &c);
+    m50_text(03250, "ZZNOSUCHQ'");
+    (void)m2_regs(&ctx, &c, 0257, 03240, 044, 0112, 03250);
+    check(!ctx.halt_requested && c.skip == 0 && c.a == 056 && c.t == 0112 && c.d == 044,
+          "MONQA: ND-100 257B no such file: 056B at P+1, D T kept");
+    (void)m2_regs(&ctx, &c, 0257, 03240, 044, 0112, 03200);
+    check(made == MON_SUCCESS && !ctx.halt_requested && c.skip == 0 && c.a == 0255 && c.t == 0112,
+          "MONQA: ND-100 257B a file that is there, not open: 255B at P+1");
+}
+
 /* nd-lang probe M2OT (lane 2, SYSTEM on the telnet terminal 39, logical device 47B, 2026-12-22): a program that
  * names its own terminal by its device number, as IR-MAIN-SW-G03 (310B) and LED-NEW (313B) do in sintranx with
  * 44B. 313B T 47B with nothing typed: the skip with A 0 and X 0, as T 1. 310B T 47B, A 1 D 2 X 3, then A typed:
@@ -12279,6 +12404,12 @@ int main(void) {
     test_clearinbuffer_13B_keeps_a_script();
     test_in8andflag_310B_nd100();
     test_own_terminal_number_310B_313B();
+    test_nd100_242B();
+    test_nd100_230B();
+    test_nd100_332B();
+    test_nd100_277B();
+    test_nd100_260B();
+    test_nd100_257B();
     test_in8andflag_310B_waits_for_line();
     test_inbyte_1B_waits_for_break_M35();
     test_inupto8bytes_21B_as_sintran();
