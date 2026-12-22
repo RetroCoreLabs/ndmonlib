@@ -4587,6 +4587,11 @@ Still open:
   path was not traced or measured). Tests: `test_221B_pages_as_sintran`. Still open: an indexed
   file's pages as it is written are not charged (SINTRAN's GPAGE charges CUSED), and what
   FILESIZE or a random read past the end of a contiguous file gives is not measured.
+  2026-12-22, lane B probe QCF on lane 2 (as SYSTEM, the forms the 14 test-system programs use): 41B pages and
+  1 page with A D 0 a contiguous file of 33 and 1 pages, 0 bytes; A 47B with D 155022B or 010221B and 0 pages an
+  indexed file, skip, A kept; the same name again 076B; (SYSTEM)QCF-E:SAVE' made; T and X kept. These are the
+  answers mon_file_create_pages already gives. Not explained, so still open: SYSTEM's pages used went up by 68 for
+  files of 33 + 1 + 33 pages.
 - A file already open, opened again: measured 2026-12-01 with nd-lang probe G5DA on lane 2 (ND-500):
   2 then 2, 0 then 0 and 1 then 2 give 105B; 2 then 1 gives 116B; 1 then 1 opens it again.
   ndmonlib answers so (`open_again_answer` in mon_file_table.c, test_open_twice_50B_as_sintran);
