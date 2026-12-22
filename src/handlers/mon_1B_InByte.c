@@ -426,7 +426,10 @@ MonResult mon_work_1B_InByte(MonContext* ctx, MonArgs_1B* a) {
             mon_set_error(ctx, MON_ERR_NOT_OPEN_SEQ_READ);  /* 124B Not open for sequential read */
             return MON_ERROR;
         }
-        if (entry->access_mode == ACCESS_RAND_RDWR) {
+        /* Access 0 (sequential write) as well: lane 2, as SYSTEM, nd-lang probe MXCQ, 50B of a new
+         * quoted name with access 0, then 1B on it: P+1, A 124B (the call (UTILITY)XCL001FD makes).
+         * Access 3 (append) was not measured; it still reads here (not known). */
+        if (entry->access_mode == ACCESS_RAND_RDWR || entry->access_mode == ACCESS_SEQ_WRITE) {
             mon_log(MON_LOG_WARN, MON_ID_1B ": File %o not open for sequential read", device_no);
             mon_set_error(ctx, MON_ERR_NOT_OPEN_SEQ_READ);  /* 124B Not open for sequential read */
             return MON_ERROR;

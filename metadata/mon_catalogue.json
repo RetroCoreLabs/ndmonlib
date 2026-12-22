@@ -520,7 +520,7 @@
      "measured": null,
      "tested": null,
      "tags": [
-      "src/handlers/mon_1B_InByte.c:454"
+      "src/handlers/mon_1B_InByte.c:457"
      ],
      "note": null
     },
@@ -533,7 +533,7 @@
      "measured": "nd-lang tests/moncall/golden/nd500/M1.out case 04 (PLANC-500 under SINTRAN III, as cited in the handler; BUGS.md M18)",
      "tested": null,
      "tags": [
-      "src/handlers/mon_1B_InByte.c:454"
+      "src/handlers/mon_1B_InByte.c:457"
      ],
      "note": null
     },
@@ -546,7 +546,7 @@
      "measured": null,
      "tested": null,
      "tags": [
-      "src/handlers/mon_1B_InByte.c:461"
+      "src/handlers/mon_1B_InByte.c:464"
      ],
      "note": "Only 777B was measured (ND-500); other numbers get 124B by inference from it"
     },
@@ -559,7 +559,7 @@
      "measured": "nd-lang tests/moncall/golden/nd500/M1.out case 01 (PLANC-500 under SINTRAN III, as cited in the handler; BUGS.md M18)",
      "tested": null,
      "tags": [
-      "src/handlers/mon_1B_InByte.c:461"
+      "src/handlers/mon_1B_InByte.c:464"
      ],
      "note": "Other numbers outside the device classes get 124B by inference from 777B, not measured"
     },
@@ -9303,7 +9303,8 @@
     }
    ],
    "tests": [
-    "test_105B_124B"
+    "test_105B_124B",
+    "test_inbt_on_write_open_reports_124B"
    ],
    "variants": null,
    "changes": [

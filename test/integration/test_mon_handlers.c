@@ -359,6 +359,26 @@ static void test_inbt_past_the_end_reports_003B(void) {
     unlink(path);
 }
 
+/* 1B on a file opened with access 0 (sequential write): 124B NOT OPEN FOR SEQUENTIAL READ at P+1, not 003B.
+ * Lane 2, as SYSTEM, nd-lang probe MXCQ (tools/image/nd100-probes/MXCQ.MAC): 50B '"MXQ-N:CONF"' access 0
+ * made the file as 101B (skip), 1B on 101B came back P+1 with A 124B, T still 101B. The call
+ * (UTILITY)XCL001FD makes (its 1B at 074766B). */
+static void test_inbt_on_write_open_reports_124B(void) {
+    MonContext ctx;
+    uint32_t fno;
+
+    printf("== 1B INBT on a file opened for sequential write ==\n");
+    if (call_open(&ctx, 0, ACCESS_SEQ_WRITE, "\"M1W-N\"", "CONF") != MON_SUCCESS) {
+        check(0, "access-0 open of a new quoted name succeeds");
+        return;
+    }
+    fno = mock_read_word(NULL, 0x100);
+    check(call_inbt(&ctx, fno) == MON_ERROR && ctx.error_flag == 1, "the read fails");
+    check(ctx.error_code == MON_ERR_NOT_OPEN_SEQ_READ, "error is 124B Not open for sequential read, not 003B");
+    check(mock_read_word(NULL, 0x304) == 0xFFFF, "no byte was written to the output parameter");
+    check(mon_file_close((int)fno) == 0, "close");
+}
+
 /* OutByte to a character device other than 0, 1 and 2: error 5 "Device not reserved"
  * when the program has not reserved it; reserved, it stops the program by name, as no
  * such device exists here (SINTRAN III measurement, new-planc BUGS.md H19). */
@@ -11848,6 +11868,7 @@ int main(void) {
     test_quoted_create_of_absent_file_succeeds();
     test_outbt_writes_survive_close_truncation();
     test_inbt_past_the_end_reports_003B();
+    test_inbt_on_write_open_reports_124B();
     test_outbt_to_device_5();
     test_outstring_162B_as_sintran();
     test_outmessage_32B_keeps_trailing_spaces();
