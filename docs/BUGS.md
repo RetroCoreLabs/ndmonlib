@@ -597,16 +597,20 @@ and the console gives device 1 as 5B (IOFlag 0) and 45B (IOFlag 1) again. So thi
 (025-S3IRPIT 107107B-107132B) takes another path when the device number is 1 before it reaches CHMTA. That path is
 not decoded yet.
 
-## M156 - 220B DirectOpen: 0 bytes in a name from an ND-100 program, partly built (open, 2026-12-17)
+## M156 - 220B DirectOpen and 50B OpenFile: 0 bytes in a name from an ND-100 program, built; one case open (open, 2026-12-22)
 
-DS-BSSEG-D04 (NOTIS) starts with 220B on names of zero words (test system round 16). Measured on lane 2 as SYSTEM
-(nd-lang probe MDSB, docs/measurements/220b-dsbsseg-lane2-2026-12-17.md): 22 bytes 0 then the apostrophe, 20 bytes 0
-then the apostrophe, and a quote, bytes 0, a quote and the apostrophe each gave 021B ILLEGAL CHARACTER IN PARAMETER
-at P+1, with access 2 and 3; ndmonlib gave 057B and 056B, and the program looped on them. Built for those names
-(the text before the first 0 byte empty or one quote), test test_mon_handlers (4 checks failed before). Open: a 0
-byte after other characters (ABC then 0) still ends the name as before, not measured; 50B with the same names not
-measured; run as NOTIS (the row's user) not measured; what DS-BSSEG-D04 does after the 021B on lane 2 (it waits at
-2176B there) not read.
+DS-BSSEG-D04 (NOTIS) starts with 220B on names of zero words (test system round 16). Measured on lane 2 as SYSTEM:
+- nd-lang probe MDSB (docs/measurements/220b-dsbsseg-lane2-2026-12-17.md): 22 bytes 0 then the apostrophe, 20 bytes
+  0 then the apostrophe, and a quote, bytes 0, a quote and the apostrophe each gave 021B ILLEGAL CHARACTER IN
+  PARAMETER at P+1, with access 2 and 3; ndmonlib gave 057B and 056B, and the program looped on them.
+- nd-lang probe M2ZN (2026-12-22): a 0 byte after other characters ("M2ZQ" 0 0 ', "M2ZQ" 0 ' with M2ZQ:SYMB there,
+  "M2" 0 "ZQ" ', "ABC" 0 ') gave 021B at P+1 too, through 220B and through 50B alike (access 2, type ':SYMB'').
+Built in 50B's open, which 220B shares: any 0 byte before the apostrophe in a name from an ND-100 program's memory
+gives 021B (test test_mon_handlers, 8 checks failed before). DS-BSSEG-D04 itself on lane 2 (lane B, 2026-12-22, raw
+logs ~/laneB-keep/lb-DS-BSSEG-D04-*): it prints nothing, loops on 220B (38053 times in 60 s, P=042647) with 34B, 33B
+and 262B, and ESC gives USER BREAK AT 2176B; the same loop as sintranx now gives it. Open: run as NOTIS (the row's
+user) not measured; the 220B answers in that loop are read only from [GRET] trace lines, which can show another
+program's registers (nd100x trace, core lane).
 
 ## M155 - 70B DELETE-USERS-FILES as SYSTEM: NAME:TYPE and a line with no manual check built; TERMINAL-STATUS partly built (open, 2026-12-14)
 

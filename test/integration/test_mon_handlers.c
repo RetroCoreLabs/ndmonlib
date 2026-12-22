@@ -2054,6 +2054,52 @@ static void test_nd100_220B_zero_bytes(void) {
         if (!ok) printf("     got r %d skip %d A %o halt %d\n", (int)r, c.skip, c.a, ctx.halt_requested);
         check(ok, zc[i].what);
     }
+    /* A 0 byte after other characters (nd-lang probe M2ZN, lane 2, as SYSTEM, with M2ZQ:SYMB there, A the type
+     * ':SYMB'', T 2): "M2ZQ" 0 0 ', "M2ZQ" 0 ', "M2" 0 "ZQ" ' and "ABC" 0 ' each gave 021B at P+1, through 220B
+     * and through 50B alike. So any 0 byte before the apostrophe is an illegal character. */
+    static const struct
+    {
+        uint16_t w[4];
+        const char *what;
+    } zn[] = {
+        {{046462, 055121, 0, 023400}, "M2ZQ, 0, 0, apostrophe"},
+        {{046462, 055121, 000047, 0}, "M2ZQ, 0, apostrophe"},
+        {{046462, 000132, 050447, 0}, "M2, 0, ZQ, apostrophe"},
+        {{040502, 041400, 023400, 0}, "ABC, 0, apostrophe"},
+    };
+    make_file("M2ZQ.SYMB", 10); /* a file of that name; the answer comes before any look-up */
+    static const uint16_t mons[2] = {0220, 050};
+    for (size_t m = 0; m < 2; m++)
+        for (size_t i = 0; i < sizeof zn / sizeof zn[0]; i++)
+        {
+            MonContext ctx;
+            MonNd100 c;
+            char what[120];
+            memset(m50_mem, 0, sizeof m50_mem);
+            for (unsigned w = 0; w < 4; w++)
+                m50_mem[0100 + w] = zn[i].w[w];
+            m50_mem[0200] = 035123;
+            m50_mem[0201] = 054515;
+            m50_mem[0202] = 041047; /* ':SYMB'' */
+            memset(&c, 0, sizeof c);
+            c.read_word = m50_read;
+            c.write_word = m50_write;
+            c.skip = -1;
+            c.x = 0100;
+            c.a = 0200;
+            c.t = 2;
+            c.d = 1;
+            memset(&ctx, 0, sizeof ctx);
+            ctx.mon_number = mons[m];
+            const MonResult r = mon_nd100_dispatch(&ctx, &c);
+            const int ok = r == MON_ERROR && !ctx.halt_requested && c.skip == 0 && c.a == 021;
+            if (!ok)
+                printf("     got r %d skip %d A %o halt %d\n", (int)r, c.skip, c.a,
+                       ctx.halt_requested);
+            snprintf(what, sizeof what, "M2ZN %s: %s gives 021B at P+1",
+                     mons[m] == 050 ? "50B" : "220B", zn[i].what);
+            check(ok, what);
+        }
     mon_config_set_current_user("TESTUSER");
 }
 

@@ -214,3 +214,8 @@ changes:
     old: '056B for a file not there, whatever its user'
     new: '073B for a file not there of a user with no pages (no directory in the name), as lane 2 gave it'
     why: 'SSY-SERVER-A05 got 056B on sintranx and went on to a 232B that lane 2 never reaches; nd-lang docs/measurements/test-system-layout-2026-12-13.md round 40'
+  - date: '2026-12-22'
+    field: emulation
+    old: '0 bytes in a name from an ND-100 program: 021B only through 220B and only with an empty or one-quote text before them'
+    new: 'any 0 byte before the apostrophe in a name from an ND-100 program gives 021B at P+1, through 50B and 220B alike'
+    why: 'BUGS M156: nd-lang probe M2ZN on lane 2 (M2ZQ 0 0, M2ZQ 0, M2 0 ZQ, ABC 0: each 021B through both calls)'

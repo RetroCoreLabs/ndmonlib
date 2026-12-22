@@ -64,6 +64,22 @@ MonResult mon_work_50B_OpenFile(MonContext* ctx, MonArgs_50B* a) {
      * control byte in the name (ctrl-B, BACKSPACE, DEL, ctrl-X, ctrl-W) gave 021B at P+1 once RETURN
      * came; ctrl-A on the empty line was echoed and did nothing. Not measured, so stopped by name:
      * ctrl-A taking back a control byte, a space with nothing after it. */
+    /* A 0 byte anywhere in a name from an ND-100 program's memory, before the apostrophe: 021B (ILLEGAL CHARACTER
+     * IN PARAMETER) at P+1, A D T X otherwise as loaded. Lane 2, as SYSTEM: nd-lang probe MDSB (220B, the names
+     * DS-BSSEG-D04 gives: 22 or 20 bytes 0 then the apostrophe, a quote, bytes 0, a quote; access 2 and 3;
+     * docs/measurements/220b-dsbsseg-lane2-2026-12-17.md) and probe M2ZN (220B and 50B alike, access 2, the type
+     * ':SYMB'': "M2ZQ" 0 0 ', "M2ZQ" 0 ' with M2ZQ:SYMB there, "M2" 0 "ZQ" ', "ABC" 0 '). BUGS M156. */
+    if (ctx->caller_nd100 && !a->FileName_from_terminal)
+    {
+        uint32_t k = 0;
+        while (k < a->FileName_len && a->FileName[k] != 0u && a->FileName[k] != 047u)
+            k++;
+        if (k < a->FileName_len && a->FileName[k] == 0u)
+        {
+            mon_set_error(ctx, MON_ERR_ILLEGAL_CHARACTER); /* 021B */
+            return MON_ERROR;
+        }
+    }
     if (a->FileName_from_terminal) {
         /* The name is read with FGET on the terminal (M38), which gives 316B when the line is
          * gone, before the wait (TTGET 5LSTA; nd-lang BUGS.md P14). */

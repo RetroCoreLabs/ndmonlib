@@ -72,7 +72,7 @@
    {
     "octal": "50B",
     "name": "OpenFile",
-    "score": 23
+    "score": 24
    },
    {
     "octal": "60B",
@@ -4450,6 +4450,11 @@
    },
    "bugs": [
     {
+     "id": "M156",
+     "title": "220B DirectOpen and 50B OpenFile: 0 bytes in a name from an ND-100 program, built; one case open (open, 2026-12-22)",
+     "state": "open"
+    },
+    {
      "id": "M23",
      "title": "50B OpenFile and 221B CreateFile: answers that differ from SINTRAN III (fixed in part 2026-11-30 and 2026-12-02, three points open)",
      "state": "open"
@@ -4563,11 +4568,16 @@
      "date": "2026-12-19",
      "what": null,
      "by": null
+    },
+    {
+     "date": "2026-12-22",
+     "what": null,
+     "by": null
     }
    ],
    "variant_summary": null,
    "validated_problems": [],
-   "complexity": 23
+   "complexity": 24
   },
   {
    "octal": "51B",
@@ -14792,7 +14802,7 @@
    "bugs": [
     {
      "id": "M156",
-     "title": "220B DirectOpen: 0 bytes in a name from an ND-100 program, partly built (open, 2026-12-17)",
+     "title": "220B DirectOpen and 50B OpenFile: 0 bytes in a name from an ND-100 program, built; one case open (open, 2026-12-22)",
      "state": "open"
     },
     {
@@ -14840,6 +14850,11 @@
     },
     {
      "date": "2026-12-21",
+     "what": null,
+     "by": null
+    },
+    {
+     "date": "2026-12-22",
      "what": null,
      "by": null
     }
