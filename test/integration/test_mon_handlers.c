@@ -3224,10 +3224,13 @@ static void test_nd100_batch4(void) {
         char odir[700];
         f = fopen(path, "w");
         if (!f) { check(0, "the list can be made"); return; }
-        fprintf(f, "{ %cusers%c: [ { %cname%c: %c%s%c, %cdirectory_index%c: 0, %cuser_index%c: 3 }, "
-                   "{ %cname%c: %cOTHER%c, %cdirectory_index%c: 0, %cuser_index%c: 7 } ] }",
-                34, 34, 34, 34, 34, mon_config_get_current_user(), 34, 34, 34, 34, 34,
-                34, 34, 34, 34, 34, 34, 34, 34);
+        fprintf(f,
+                "{ %cusers%c: [ { %cname%c: %c%s%c, %cdirectory_index%c: 0, %cuser_index%c: 3 }, "
+                "{ %cname%c: %cOTHER%c, %cdirectory_index%c: 0, %cuser_index%c: 7 }, "
+                "{ %cname%c: %cNOPG%c, %cdirectory_index%c: 0, %cuser_index%c: 10, "
+                "%cndfs.pages_reserved%c: 0 } ] }",
+                34, 34, 34, 34, 34, mon_config_get_current_user(), 34, 34, 34, 34, 34, 34, 34, 34,
+                34, 34, 34, 34, 34, 34, 34, 34, 34, 34, 34, 34, 34, 34, 34);
         fclose(f);
         snprintf(odir, sizeof odir, "%s/OTHER", root);
         mkdir(odir, 0700);
@@ -3256,6 +3259,26 @@ static void test_nd100_batch4(void) {
         m50_text(0100, "(NOUSER)X:DATA'");
         check(nd100_regs(&ctx, &c, 0274, 011, 0100) == MON_ERROR && !ctx.halt_requested && c.skip == 0 &&
                   c.a == 047, "ND-100 274B no such user: 047B (MFIX D)");
+        /* nd-lang probe M2FI on lane 2 (2026-12-22, as SYSTEM), the names the programs give: (SYSTEM)FLOPPY-4',
+         * (SYSTEM)MAG-TAPE-0' and (SYSTEM)MAG-TAPE-4' (BACKUP-H06, BACKUP-SYS-I05, P-BACKUP-25I) 056B at P+1;
+         * (RT)SSY-SYSF-A05:DATA' 073B, RT having no pages, as ND-OPERATIONS in the sintranx root has none
+         * (SSY-SERVER-A05 gives (ND-OPERATIONS)SSY-SYSF-A05:DATA); (RONNY)ZZNOFIL:DATA' 056B. */
+        char sys_part[96];
+        snprintf(sys_part, sizeof sys_part, "(%s)MAG-TAPE-4'", mon_config_get_current_user());
+        memset(m50_mem, 0, sizeof m50_mem);
+        m50_text(0100, sys_part);
+        check(
+            nd100_regs(&ctx, &c, 0274, 011, 0100) == MON_ERROR && !ctx.halt_requested &&
+                c.skip == 0 && c.a == 056,
+            "ND-100 274B the own user named, a name with no type that is not there: 056B (M2FI c)");
+        snprintf(odir, sizeof odir, "%s/NOPG", root);
+        mkdir(odir, 0700);
+        memset(m50_mem, 0, sizeof m50_mem);
+        m50_text(0100, "(NOPG)SSY-SYSF-A05:DATA'");
+        check(nd100_regs(&ctx, &c, 0274, 011, 0100) == MON_ERROR && !ctx.halt_requested &&
+                  c.skip == 0 && c.a == 073,
+              "ND-100 274B a user with no pages, no such file: 073B (M2FI f)");
+        rmdir(odir);
         if (ctx.halt_requested) printf("     halt: %s\n", ctx.halt_reason ? ctx.halt_reason : "?");
         snprintf(odir, sizeof odir, "%s/OTHER/T274.DATA", root);
         remove(odir);

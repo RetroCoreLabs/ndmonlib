@@ -2076,6 +2076,11 @@ Measured on lane 2 with nd-lang probes MONWE, MONWF and MONWG (user SYSTEM on te
   whose pages cannot be counted or pass the ceiling. The ND-500 entry gave -1; it now stops by name (no ND-500 form measured).
 - Not done: 315B LAMUFunction (TELNET-SERV-B05, XBU0001R), not measured.
 
+274B on the names the programs give (nd-lang probe M2FI, lane 2, 2026-12-22, as SYSTEM): (SYSTEM)FLOPPY-4',
+(SYSTEM)MAG-TAPE-0' and (SYSTEM)MAG-TAPE-4' (the backup programs) 056B; (RT)SSY-SYSF-A05:DATA' 073B, a user with no pages,
+as ND-OPERATIONS in the sintranx root (SSY-SERVER-A05); (RONNY)ZZNOFIL:DATA' 056B. ndmonlib gave the same
+(`test_mon_handlers`, passed with the code as it was).
+
 ## M104 - ND-100 forms of the third batch (2026-12-09): 152B, 250B and 254B built; 60B and 347B not measured (open, 2026-12-09)
 
 Measured on lane 2 with nd-lang probe MONWD from terminal 1 and from telnet terminal 39, nd-lang
