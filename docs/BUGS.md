@@ -2431,7 +2431,9 @@ reads, now have one (so has 317B: A the text, as 70B, measured, nothing open):
   (`docs/measurements/moncall-220b-access-rt-2026-12-10.md`) and built: an RT program gets the own
   tier with 220B and opens as user RT with 50B (MonSession.rt_program; who gave the RT command is
   MonRtProgram.started_by); access codes 3, 4, 6, 7, 10B and 11B with the own tier
-  (mon_rights_open_error). Still stopped by name: 220B from an RT program another user than SYSTEM or
+  (mon_rights_open_error). The owner on its own files (nd-lang probe MONDA run as LANE2, command file DOP2,
+  lane 2, 2026-12-22): 220B answered exactly as 50B in all twelve cases (test_mon_handlers, passed with the code
+  as it was). Still stopped by name: 220B from an RT program another user than SYSTEM or
   RT started (the RT command gave LANE2 PROTECTED COMMAND, so none was seen); codes 6 and 7 with C
   but not all of R, W, A; code 10B on an indexed file whose tier has neither R, W, A, C nor R, W
   without C, or on a file whose kind the side file does not say; codes 12B and 13B with a tier

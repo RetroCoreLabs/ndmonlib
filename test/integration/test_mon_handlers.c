@@ -2103,6 +2103,42 @@ static void test_nd100_220B(void) {
             }
         }
     }
+    /* The owner on its own files, as nd-lang probe MONDA run as LANE2 on lane 2 (command file DOP2,
+     * 2026-12-22): 220B answered exactly as 50B, the own tier for both (manual: for other users 220B
+     * is 50B). Same order as above, A to L. */
+    static const uint16_t own[] = {1, 1, 1, 1, 0111, 0111, 0106, 0106, 0111, 0111, 1, 0110};
+    mon_config_set_current_user("OTHER");
+    for (size_t i = 0; i < sizeof dc / sizeof dc[0]; i++)
+    {
+        char msg[160];
+        memset(m50_mem, 0, sizeof m50_mem);
+        memset(&c, 0, sizeof c);
+        c.read_word = m50_read;
+        c.write_word = m50_write;
+        c.skip = -1;
+        m50_text(0100, dc[i].name);
+        c.x = 0100;
+        m50_text(0200, "DATA'");
+        c.a = 0200;
+        c.t = dc[i].acc;
+        c.d = 0123456;
+        memset(&ctx, 0, sizeof ctx);
+        ctx.mon_number = dc[i].mon;
+        const MonResult r = mon_nd100_dispatch(&ctx, &c);
+        snprintf(msg, sizeof msg, "ND-100 the owner %03oB %s access %u: %s (MONDA as LANE2 %c)",
+                 (unsigned)dc[i].mon, dc[i].name, (unsigned)dc[i].acc,
+                 own[i] == 1 ? "opened" : "refused", (char)('A' + i));
+        if (own[i] == 1)
+        {
+            check(r == MON_SUCCESS && !ctx.halt_requested && c.skip == 1 && c.a >= 0100, msg);
+            if (c.skip == 1)
+                mon_file_close((int)c.a);
+        }
+        else
+        {
+            check(r == MON_ERROR && !ctx.halt_requested && c.skip == 0 && c.a == own[i], msg);
+        }
+    }
     mon_config_set_current_user("TESTUSER");
 }
 
