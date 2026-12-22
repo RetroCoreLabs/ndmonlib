@@ -4,6 +4,7 @@
  * SPDX-License-Identifier: MIT
  * Copyright (c) 2026 Ronny Hansen
  */
+#include "mon_timeq.h"
 #include "ndmon/mon_batch.h"
 
 #include "ndmon/mon_clock.h"
@@ -491,6 +492,8 @@ int mon_batch_job_begin(unsigned n, char* why, size_t why_max) {
 int mon_batch_job_end(unsigned n, char* why, size_t why_max) {
     BatchProcess* p = proc(n);
     if (!p || !p->active) return 0;
+    mon_timeq_hold_end(
+        mon_session()); /* a job ended in @HOLD (ABORT-BATCH) is out of the time queue */
     const bool aborted = !mon_mode_running();
     const bool esc = mon_mode_batch_esc_end();
     const size_t pos = mon_mode_batch_pos();

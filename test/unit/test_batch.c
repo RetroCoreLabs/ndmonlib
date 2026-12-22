@@ -388,11 +388,60 @@ static void numbers(void)
     (void)mon_session_serve(before);
 }
 
+/* TERMINAL-STATUS while a batch job is in @HOLD (nd-lang ue-installer-commands-lane2-2026-12-21.md section 5.21, probe
+ * MTS3T on lane 2): the job TSJ:BATC (@HOLD 120,2) showed "    670 SYSTEM           HOLD         0     0  HOLD 120,2";
+ * BCH01's RT description had word 0 (TLNK, the time-queue link) 177777B and word 13B (WLINK) 0. TERMS (L07 S3CP
+ * 115100B-115117B): WLINK 0 and TLNK not 0 give " HOLD". After the HOLD the job goes on, and the row is no longer HOLD. */
+static void held(void)
+{
+    char why[300] = "";
+    FILE_WITH("SYSTEM/TSJ.BATC", "@ENTER SYSTEM,,,\r@HOLD 120,2\r@CC AFTER\r\033\033");
+    FILE_WITH("SYSTEM/TSJO.SYMB", "");
+    told("APPEND-BATCH 1,TSJ:BATC,TSJO:SYMB", NULL, NULL, NULL, NL);
+    const MonCommandFn ts = mon_command_at_door("TERMINAL-STATUS", MON_DOOR_70B_ND100);
+    check(ts != NULL, "TERMINAL-STATUS has a 70B door");
+    MonSession *before = mon_session_serve(&s_batch);
+    ConsoleIO *console = mon_file_table_get_console();
+    const int r = mon_batch_job_begin(1u, why, sizeof why);
+    check(r == 1, "TSJ begins");
+    char line[256];
+    int c = -1;
+    mon_file_table_set_console(mon_mode_console());
+    if (r == 1 && mon_mode_next(line, sizeof line, why, sizeof why) == MON_MODE_RUN)
+    {
+        c = mon_command_begin(line, own, 1u, &s_step);
+    }
+    mon_file_table_set_console(console);
+    check(c == MON_COMMAND_WAIT, "TSJ: @HOLD 120,2 waits");
+    (void)mon_session_serve(before);
+    s_n = 0;
+    s_out[0] = '\0';
+    mon_file_table_set_console(&s_io);
+    const int t = ts ? ts(" 670,,,", why, sizeof why) : -1;
+    mon_file_table_set_console(console);
+    if (t != MON_COMMAND_DONE)
+        printf("got %d [%s] %s\n", t, s_out, why);
+    check(t == MON_COMMAND_DONE &&
+              strcmp(s_out, NL " LOG.NO  USER            MODE    CPU-MIN OUT OF  LAST COMMAND" NL
+                               "    670 SYSTEM           HOLD         0     0  HOLD 120,2" NL) == 0,
+          "MTS3T: a batch job in @HOLD 120,2: its row shows HOLD and the HOLD line");
+    (void)mon_session_serve(&s_batch);
+    mon_file_table_set_console(mon_mode_console());
+    while (mon_mode_next(line, sizeof line, why, sizeof why) == MON_MODE_RUN)
+    {
+        (void)mon_command_begin(line, own, 1u, &s_step);
+    }
+    (void)mon_batch_job_end(1u, why, sizeof why);
+    mon_file_table_set_console(console);
+    (void)mon_session_serve(before);
+}
+
 int main(void)
 {
     setup();
     commands();
     numbers();
+    held();
     jobs();
     mon_file_table_set_console(NULL);
     (void)nftw(s_root, rm_entry, 16, FTW_DEPTH | FTW_PHYS);

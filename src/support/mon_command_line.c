@@ -4628,6 +4628,14 @@ static int run_hold(const Fields* f, const char* text, char* why, size_t why_max
     if (unit < 1 || unit > 4) return no(why, why_max, "HOLD with time unit 0 or above 4 (a run-time error, not modelled)");
     mon_command_put_text("\r\n");
     s_hold_ms = mon_clock_hold_ms((int32_t)count, (int32_t)unit);
+    /* SINTRAN's HOLD command waits in MON 104B (L07 carve 052017B), which puts the RT description in the time queue:
+     * lane 2 read BCH01's word 0 (TLNK) 177777B during a batch job's @HOLD 120,2 (nd-lang probe MTS3T, section 5.21),
+     * and TERMINAL-STATUS showed HOLD. The host carries out the wait (MON_COMMAND_WAIT); a batch job's session is put
+     * in ndmonlib's time queue for it, so that TERMINAL-STATUS sees it, and taken out at its next line or the job's
+     * end. A terminal's HOLD is not put in: an ESCAPE ends it in the host, outside ndmonlib. */
+    MonSession *held = mon_session();
+    if (held != NULL && mon_batch_of_session(held) != 0u)
+        mon_timeq_hold_begin(held, NULL, (s_hold_ms + MON_CLOCK_SLICE_MS - 1) / MON_CLOCK_SLICE_MS);
     return MON_COMMAND_WAIT;
 }
 
@@ -4661,10 +4669,35 @@ static int terminal_status_row(const MonSession *s, bool own, char *row, size_t 
     uint32_t on = 0;
     const unsigned batch = own ? 0u : mon_batch_of_session(s);
     if (batch != 0u && mon_batch_active(batch, NULL))
-        return no(
-            why, why_max,
-            "TERMINAL-STATUS through 70B with a batch process running a job: its mode and last "
-            "command were not read");
+    {
+        /* A job in @HOLD is in the time queue (run_hold): WLINK 0, TLNK not 0, " HOLD" (lane 2 MTS3T, section 5.21:
+         * "    670 SYSTEM           HOLD         0     0  HOLD 120,2"). A job running a program (lane 2 MTS5T: USER) or
+         * between its lines: running and other waits are not told apart, so that stops by name. */
+        if (mon_timeq_hold_left(s) <= 0)
+            return no(why, why_max,
+                      "TERMINAL-STATUS through 70B with a batch process running a job that is not "
+                      "in @HOLD: its mode "
+                      "(USER or RTWT) is not told apart");
+        uint64_t bu = 0;
+        uint32_t bmin = 0;
+        for (int cpu = MON_CPU_ND100; cpu <= MON_CPU_ND500; cpu++)
+        {
+            uint64_t u = 0;
+            if (mon_cpu_time_units(s, (MonCpuKind)cpu, false, &u) != 0)
+                return no(why, why_max,
+                          "TERMINAL-STATUS through 70B: the host gives no instructions-a-second of "
+                          "this machine's CPU");
+            bu += u;
+        }
+        if (bu >= 3000u || (mon_batch_out_of(batch, &bmin) == 1 && bmin != 0u))
+            return no(why, why_max,
+                      "TERMINAL-STATUS through 70B with a batch job in @HOLD of a minute or more "
+                      "of CPU or log-on "
+                      "time: not measured");
+        (void)snprintf(row, row_max, "%7u %-16.16s HOLD   %7u%6u  %.20s\r\n",
+                       (unsigned)s->terminal_no, s->user, 0u, 0u, s->last_command);
+        return 0;
+    }
     /* The MODE text (TERMS, L07 S3CP 115100B-115117B): the RT description's word 13B (WLINK) not 0 gives " USER" when
      * the terminal's word 22B is 2, else " COMMAND"; WLINK 0 gives " HOLD" when word 0 (TLNK) is not 0, else " RTWT"
      * (JAF jumps when A is not 0; lane 2 section 5.21: batch process 1 in @HOLD had word 0 177777B, word 13B 0, HOLD).
@@ -5590,6 +5623,12 @@ static int empty_line(void) {
 
 int mon_command_begin(const char* line, const char* const* own, size_t own_count,
                       MonCommandStep* step) {
+    {
+        /* A batch job's next line: its @HOLD is over (run_hold put it in the time queue) */
+        MonSession *bs = mon_session();
+        if (bs != NULL && mon_batch_of_session(bs) != 0u)
+            mon_timeq_hold_end(bs);
+    }
     const char* p = line ? line : "";
     char name[64];
     const char* command = NULL;
