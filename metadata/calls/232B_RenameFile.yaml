@@ -129,8 +129,8 @@ extraction:
   ocr_corrected: false
 emulation:
   ndmonlib_handler: "src/handlers/mon_232B_RenameFile.c: mon_work_232B_RenameFile, through mon_command_rename_file, the work RENAME-FILE does at the @ prompt and through 70B (src/support/mon_command_line.c, mon_file_rename in mon_file_table.c)"
-  status: "ND-100 form built for what lane 2 gave (probes MONRN, MB7C); every other answer and the ND-500 form stop by name"
-  last_updated: '2026-12-14'
+  status: "ND-100 form built for what lane 2 gave (probes MONRN, MB7C, MBC1, MB73, MRN32); every other answer and the ND-500 form stop by name"
+  last_updated: '2026-12-22'
   note: "The carve (NDInsight tools/sintran-segment-carver/versions/L-VSX-500/re/mon-analysis/232B-RenameFile/) puts the worker MRNFI 106060B in 006-S3FS beside MDLFI (54B DeleteFile), mode 1 to MRENF 117352B; the hop from the GOTAB stub F1723 066172B to MRNFI is not carved."
 calling:
   nd100:
@@ -154,6 +154,8 @@ calling:
         evidence: "nd-lang tools/image/nd100-probes/MBC1.MAC with tools/image/lane2-commands/MBC1.cmds, SINTRAN III VSX/500 L on nd100x (lane 2), nd-lang docs/measurements/monb12-2026-12-14.md section 1"
       - what: "As SYSTEM, a file not there of a user with no pages: after CREATE-USER ND-OPERATIONS (USER-STATISTICS: 0 PAGES USED OUT OF 0 PAGES), X (ND-OPERATIONS)SSY-SYSF-A04:DATA, A ZZA:DATA, D 22B T 33B: 073B (NO SPACE IN DEFAULT DIRECTORIES) at P+1, D T X as loaded; (UTILITY)NOSUCH:DATA in the same run 056B. RENAME-FILE (ND-OPERATIONS)SSY-SYSF-A04:DATA,X:DATA at the @ prompt printed NO SPACE IN DEFAULT DIRECTORIES; before CREATE-USER it printed NO SUCH USER NAME IN MAIN DIRECTORY. SSY-SERVER-A05 itself does not reach 232B in this state on lane 2: its 220B DirectOpen of (ND-OPERATIONS)SSY-SYSF-A05:DATA gives 073B first (see 220B). Carved: GDEFD (055263B, 006-S3FS), asked through GFILI and SEPOB, gives SAA 73 at 055372B."
         evidence: "nd-lang tools/image/nd100-probes/MB73.MAC with tools/image/lane2-commands/MB73.cmds, and tools/image/lane2-commands/R232.cmds (run with ND100X_GUEST_MON_TRACE), SINTRAN III VSX/500 L on nd100x (lane 2, fpp 48), nd-lang docs/measurements/test-system-layout-2026-12-13.md round 40"
+      - what: "As SYSTEM, each case on its own old file (LIST-FILES QR the same before and after: nothing renamed or made in any case), D 22B T 1 loaded: QR1:DATA to QRB:DATA (a file has that name) 076B; to (SYSTEM)QRC:DATA, QR_C:DATA and QRC:DATA;2 021B; to QRABCDEFGHIJKLMNOP:DATA (18 characters) 044B; an empty old name to QRD:DATA 057B; all at P+1, D T X as loaded. QR7:DATA to an empty new name: the skip return, A D T X as loaded, the file kept its name."
+        evidence: "nd-lang tools/image/nd100-probes/MRN32.MAC (lane B, 2026-12-22), SINTRAN III VSX/500 L on nd100x (lane 2); ndmonlib BUGS.md M137"
 changes:
   - date: '2026-12-14'
     field: emulation, calling
@@ -180,3 +182,8 @@ changes:
     old: "073B from the rename routine stopped by name (not measured for 232B)"
     new: "073B at P+1 for a file not there of a user with no pages, as lane 2 gave it (probe MB73)"
     why: "SSY-SERVER-A05 stopped at 232B with 073B on sintranx once ND-OPERATIONS had a user entry with 0 pages (on lane 2 it never gets there: its 220B answers 073B first); nd-lang docs/measurements/test-system-layout-2026-12-13.md round 40"
+  - date: '2026-12-22'
+    field: calling.nd100.measured, emulation
+    old: "a new name a file has, a refused new name, an empty old name and an empty new name stopped by name"
+    new: "076B, 021B, 044B and 057B at P+1, and the skip return with nothing renamed for an empty new name, as lane 2 gave them (probe MRN32)"
+    why: "ndmonlib BUGS.md M137; measured on lane 2 by lane B, 2026-12-22"

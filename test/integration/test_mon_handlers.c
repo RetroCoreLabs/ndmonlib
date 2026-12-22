@@ -9226,11 +9226,60 @@ static void test_nd100_232B(void) {
           "ND-100 220B a file not there of a user with no pages: 073B at P+1 (R232)");
     mon_config_set_current_user("TESTUSER");
 
-    /* not measured for 232B: a refused new name stops by name */
-    m50_text(0100, "R2B:DATA'");
-    m50_text(0140, "(SYSTEM)R2H:DATA'");
-    (void)nd100_regs(&ctx, &c, 0232, 0140, 0100);
-    check(ctx.halt_requested, "ND-100 232B a new name with a user part: stops by name (not measured, BUGS.md M137)");
+    /* nd-lang probe MRN32 on lane 2, as SYSTEM (lane B, 2026-12-22; BUGS.md M137): each case on its own old file,
+     * LIST-FILES QR the same before and after, so no case renamed or made a file. P+1 with the number in A, D T X as
+     * loaded, unless said. */
+    mon_config_set_current_user("SYSTEM");
+    {
+        static const struct
+        {
+            const char *old_name;
+            const char *new_name;
+            unsigned a;
+            const char *what;
+        } refused[] = {
+            {"QR1:DATA'", "QRB:DATA'", 076, "a new name that a file has: 076B (MRN32 1)"},
+            {"QR2:DATA'", "(SYSTEM)QRC:DATA'", 021, "a new name with a user part: 021B (MRN32 2)"},
+            {"QR3:DATA'", "QR_C:DATA'", 021, "a new name with '_': 021B (MRN32 3)"},
+            {"QR4:DATA'", "QRC:DATA;2'", 021, "a new name with a version: 021B (MRN32 4)"},
+            {"QR5:DATA'", "QRABCDEFGHIJKLMNOP:DATA'", 044,
+             "a new name of 18 characters: 044B (MRN32 5)"},
+            {"'", "QRD:DATA'", 057, "an empty old name: 057B (MRN32 6)"},
+        };
+        make_user_file("SYSTEM", "QR1.DATA");
+        make_user_file("SYSTEM", "QR2.DATA");
+        make_user_file("SYSTEM", "QR3.DATA");
+        make_user_file("SYSTEM", "QR4.DATA");
+        make_user_file("SYSTEM", "QR5.DATA");
+        make_user_file("SYSTEM", "QRB.DATA");
+        for (size_t i = 0; i < sizeof refused / sizeof refused[0]; i++)
+        {
+            char what[160];
+            m50_text(0100, refused[i].old_name);
+            m50_text(0140, refused[i].new_name);
+            snprintf(what, sizeof what, "ND-100 232B %s, D T X as loaded, no file renamed",
+                     refused[i].what);
+            check(nd100_regs(&ctx, &c, 0232, 0140, 0100) == MON_ERROR && !ctx.halt_requested &&
+                      c.skip == 0 && c.a == refused[i].a && c.d == 022 && c.t == 033 &&
+                      c.x == 0100 && user_file_there("SYSTEM", "QR1.DATA") &&
+                      user_file_there("SYSTEM", "QR2.DATA") &&
+                      user_file_there("SYSTEM", "QR3.DATA") &&
+                      user_file_there("SYSTEM", "QR4.DATA") &&
+                      user_file_there("SYSTEM", "QR5.DATA") &&
+                      user_file_there("SYSTEM", "QRB.DATA") &&
+                      !user_file_there("SYSTEM", "QRC.DATA") &&
+                      !user_file_there("SYSTEM", "QRD.DATA"),
+                  what);
+        }
+        /* an empty new name: the skip return, A D T X as loaded, and the file keeps its name (MRN32 7) */
+        make_user_file("SYSTEM", "QR7.DATA");
+        m50_text(0100, "QR7:DATA'");
+        m50_text(0140, "'");
+        check(nd100_regs(&ctx, &c, 0232, 0140, 0100) == MON_SUCCESS && !ctx.halt_requested &&
+                  c.skip == 1 && c.a == 0140 && c.d == 022 && c.t == 033 && c.x == 0100 &&
+                  user_file_there("SYSTEM", "QR7.DATA"),
+              "ND-100 232B an empty new name: skip, A D T X as loaded, nothing renamed (MRN32 7)");
+    }
 
     mon_config_set_current_user("TESTUSER");
     console->logged_in = console_in;

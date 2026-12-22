@@ -49,8 +49,11 @@ static void take_text(const uint8_t* text, uint32_t len, size_t max, char* out) 
 }
 
 /* The work part: both names, then the one rename routine of RENAME-FILE (mon_command_rename_file). Only
- * the answers lane 2 gave from an ND-100 program are given back: done, 056B, 070B, 073B and 105B. A refused new name
- * (021B, 044B at the @ prompt), a file of the same name (076B) and the other answers of the rename
+ * the answers lane 2 gave from an ND-100 program are given back: done, 056B, 070B, 073B and 105B, and from nd-lang
+ * probe MRN32 (lane B, 2026-12-22, as SYSTEM, each case on its own file, no file renamed or made in any of them):
+ * 076B for a new name a file has, 021B for a new name with a user part, a '_' or a version, 044B for a new name of
+ * 18 characters, 057B for an empty old name, and the skip return with nothing renamed for an empty new name (the
+ * routine's answer at the @ prompt too: RENAME-FILE ZZZ:DATA printed nothing). The other answers of the rename
  * routine were not measured for 232B and stop by name (ndmonlib BUGS.md M137). */
 MonResult mon_work_232B_RenameFile(MonContext* ctx, MonArgs_232B* a) {
     static char reason[260]; /* halt_reason is kept as a pointer */
@@ -63,12 +66,6 @@ MonResult mon_work_232B_RenameFile(MonContext* ctx, MonArgs_232B* a) {
     take_text(a->NewFileName, a->NewFileName_len, sizeof a->NewFileName, new_name);
     mon_log(MON_LOG_DEBUG, MON_ID_232B ": IN: OldFileName='%s' NewFileName='%s'", old_name, new_name);
 
-    if (old_name[0] == '\0' || new_name[0] == '\0') {
-        snprintf(reason, sizeof reason, "RenameFile (232B) with an empty %s name was not measured",
-                 old_name[0] == '\0' ? "old" : "new");
-        mon_request_halt(ctx, reason);
-        return MON_ERROR;
-    }
     r = mon_command_rename_file(old_name, new_name, &name_refused, why, sizeof why);
     if (r == 0) {
         mon_log(MON_LOG_DEBUG, MON_ID_232B ": OUT: '%s' renamed '%s'", old_name, new_name);
@@ -87,8 +84,13 @@ MonResult mon_work_232B_RenameFile(MonContext* ctx, MonArgs_232B* a) {
      * docs/measurements/test-system-layout-2026-12-13.md round 40). SINTRAN: RNFIL (117354B) looks the name up
      * through GFILI and SEPOB, which asks GDEFD (055263B, 006-S3FS) for the user's default directory; GDEFD gives
      * SAA 73 at 055372B when no directory holds the user with pages (mon_file_table.c find_existing). */
-    if (!name_refused && (r == MON_ERR_NO_SUCH_FILE_NAME || r == MON_ERR_FILE_ALREADY_OPEN ||
-                          r == MON_ERR_NOT_DIRECTORY_ACCESS || r == MON_ERR_NO_SPACE_DEFAULT_DIR))
+    /* MRN32 cases 1 to 6: 076B, 021B (three forms), 044B and 057B, P+1, D T X as loaded */
+    const bool measured_refusal =
+        name_refused ? (r == MON_ERR_ILLEGAL_CHARACTER || r == MON_ERR_TOO_LONG_PARAMETER)
+                     : (r == MON_ERR_FILE_ALREADY_EXISTS || r == MON_ERR_AMBIGUOUS_FILE_NAME);
+    if (measured_refusal ||
+        (!name_refused && (r == MON_ERR_NO_SUCH_FILE_NAME || r == MON_ERR_FILE_ALREADY_OPEN ||
+                           r == MON_ERR_NOT_DIRECTORY_ACCESS || r == MON_ERR_NO_SPACE_DEFAULT_DIR)))
     {
         mon_log(MON_LOG_WARN, MON_ID_232B ": '%s' -> error %o (octal)", old_name, (unsigned)r);
         mon_set_error(ctx, (uint32_t)r);

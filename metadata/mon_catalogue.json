@@ -15307,7 +15307,7 @@
    },
    "state": "in progress",
    "handler_file": "src/handlers/mon_232B_RenameFile.c",
-   "stop_sites": 4,
+   "stop_sites": 3,
    "forms": {
     "nd100": {
      "has_form": true,
@@ -15332,6 +15332,10 @@
       {
        "what": "As SYSTEM, a file not there of a user with no pages: after CREATE-USER ND-OPERATIONS (USER-STATISTICS: 0 PAGES USED OUT OF 0 PAGES), X (ND-OPERATIONS)SSY-SYSF-A04:DATA, A ZZA:DATA, D 22B T 33B: 073B (NO SPACE IN DEFAULT DIRECTORIES) at P+1, D T X as loaded; (UTILITY)NOSUCH:DATA in the same run 056B. RENAME-FILE (ND-OPERATIONS)SSY-SYSF-A04:DATA,X:DATA at the @ prompt printed NO SPACE IN DEFAULT DIRECTORIES; before CREATE-USER it printed NO SUCH USER NAME IN MAIN DIRECTORY. SSY-SERVER-A05 itself does not reach 232B in this state on lane 2: its 220B DirectOpen of (ND-OPERATIONS)SSY-SYSF-A05:DATA gives 073B first (see 220B). Carved: GDEFD (055263B, 006-S3FS), asked through GFILI and SEPOB, gives SAA 73 at 055372B.",
        "evidence": "nd-lang tools/image/nd100-probes/MB73.MAC with tools/image/lane2-commands/MB73.cmds, and tools/image/lane2-commands/R232.cmds (run with ND100X_GUEST_MON_TRACE), SINTRAN III VSX/500 L on nd100x (lane 2, fpp 48), nd-lang docs/measurements/test-system-layout-2026-12-13.md round 40"
+      },
+      {
+       "what": "As SYSTEM, each case on its own old file (LIST-FILES QR the same before and after: nothing renamed or made in any case), D 22B T 1 loaded: QR1:DATA to QRB:DATA (a file has that name) 076B; to (SYSTEM)QRC:DATA, QR_C:DATA and QRC:DATA;2 021B; to QRABCDEFGHIJKLMNOP:DATA (18 characters) 044B; an empty old name to QRD:DATA 057B; all at P+1, D T X as loaded. QR7:DATA to an empty new name: the skip return, A D T X as loaded, the file kept its name.",
+       "evidence": "nd-lang tools/image/nd100-probes/MRN32.MAC (lane B, 2026-12-22), SINTRAN III VSX/500 L on nd100x (lane 2); ndmonlib BUGS.md M137"
       }
      ],
      "note": null
@@ -15395,6 +15399,11 @@
     },
     {
      "date": "2026-12-21",
+     "what": null,
+     "by": null
+    },
+    {
+     "date": "2026-12-22",
      "what": null,
      "by": null
     }

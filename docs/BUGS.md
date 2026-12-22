@@ -989,10 +989,12 @@ out of 0, gave N 000073 000022 000033 with X as loaded, and RENAME-FILE at the @
 MB73.cmds and R232.cmds, lane 2 at 48 bits, 2026-12-21; built 2026-12-21, test_nd100_232B failed before). Carved:
 GDEFD (055263B, 006-S3FS), asked through GFILI and SEPOB, gives SAA 73 at 055372B when no entered directory holds
 the user with a non-zero double word (the pages reserved, read from lane 2 by M170, not from the code). 220B and
-50B take the same answer from the open (MON_OPEN_NO_SPACE_DEFAULT_DIR). Each of these stops by
-name until measured from a program: a new name RENAME-FILE refuses at the @ prompt (a user part, a quote,
-'_', a version: 021B there; too long: 044B), a new name that is already a file (076B there), an empty old
-or new name, the other answers of the rename routine, and the ND-500 form (two descriptors).
+50B take the same answer from the open (MON_OPEN_NO_SPACE_DEFAULT_DIR). Measured from a program and built
+2026-12-22 (nd-lang probe MRN32, lane B, as SYSTEM, each case on its own file, nothing renamed or made; the new
+cases of test_nd100_232B failed before): a new name a file has 076B; a user part, '_' and a version in the new name
+021B; a new name of 18 characters 044B; an empty old name 057B; all at P+1, D T X as loaded; an empty new name the
+skip return with nothing renamed. Still stopped by name until measured from a program: a quote in either name,
+the other answers of the rename routine, and the ND-500 form (two descriptors).
 
 ## M136 - 70B OPERATOR and HOLD from an ND-100 program: ESCAPE at the question (open, 2026-12-13)
 
