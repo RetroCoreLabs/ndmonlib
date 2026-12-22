@@ -3043,8 +3043,8 @@ Built 2026-12-06 (ND-100 calling forms in the YAML, both copies; test_calling te
   page of a segment is in one ring, given by the second parameter of the RT loader's NEW-SEGMENT (RING:, default 0).
   Ring 0 is for background and RT programs, ring 1 for RT programs using RTCOMMON, ring 2 for the operating system
   and RT programs that use privileged instructions, ring 3 not used. So a background program is always ring 0 and
-  105B is legal only for an RT program on a segment loaded with RING: 2 (TADADM is one such; see the 105B RT cases
-  above). Not checked: whether ndmonlib's RT loader keeps the ring of NEW-SEGMENT (M71), and the carve of where the
+  105B is legal only for an RT program on a segment loaded with RING: 2 or 3. Not checked: which ring the
+  RT program of probe MONYK (the 105B RT cases above) ran in. Not checked: whether ndmonlib's RT loader keeps the ring of NEW-SEGMENT (M71), and the carve of where the
   RT loader puts it into the RT description's word 17B.
 
 - 124B from an RT program, device 601B input part, free: RT program 0 reserves it for the caller,
