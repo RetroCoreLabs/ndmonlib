@@ -527,6 +527,41 @@ static void test_322B(void)
     mon_segments_forget();
 }
 
+/* 56B SetUserParam after MON 33B: the five words are read through the alternative page table (nd-lang
+ * probe M2SGU case 1 on lane 2, 2026-12-22: PAR held 1 2 3 4 5 in the program's own page and 11B 12B 13B
+ * 14B 15B behind page table 2; 57B then gave back 11B..15B). Here the list hook's memory holds 11B..15B,
+ * read_word's memory 1..5; 57B, with one page table, gives the five words back. */
+static void test_56B_alt(void)
+{
+    MonContext ctx;
+    MonNd100 c;
+    printf("== 56B after MON 33B ==\n");
+    nd100_init(&c);
+    memset(nd100_mem, 0, sizeof nd100_mem);
+    memset(nd100_alt, 0, sizeof nd100_alt);
+    nd100_mem[01000] = 01010;
+    nd100_alt[01000] = 01010;
+    for (unsigned k = 0; k < 5u; k++)
+    {
+        nd100_mem[01010 + k] = (uint16_t)(1u + k);
+        nd100_alt[01010 + k] = (uint16_t)(011u + k);
+    }
+    c.read_list_word = fake_alt_read;
+    c.a = 01000;
+    (void)run_nd100(&ctx, &c, 056);
+    nd100_init(&c);
+    nd100_mem[01100] = 01110;
+    for (unsigned k = 0; k < 5u; k++)
+        nd100_mem[01110 + k] = 0;
+    c.a = 01100;
+    (void)run_nd100(&ctx, &c, 057);
+    int same = 1;
+    for (unsigned k = 0; k < 5u; k++)
+        if (nd100_mem[01110 + k] != (uint16_t)(011u + k))
+            same = 0;
+    check(same, "ND-100 56B: the five words are read through read_list_word (M2SGU 1)");
+}
+
 /* 336B IOMTY on the ND-100 as lane 2 answered (nd-lang probes MONIB, MONIC, MONID, SINTRAN III
  * VSX/500 L on nd100x, 2026-12-05, nd-lang docs/measurements/moncall-336b-nd100-2026-12-05.md):
  * A = a list of three addresses (function code, array length, array), D T X not read and kept.
@@ -4895,6 +4930,7 @@ int main(void)
     test_14B();
     test_255B();
     test_322B();
+    test_56B_alt();
     test_336B();
     test_343B();
     test_200B();

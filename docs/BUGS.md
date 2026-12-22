@@ -8,6 +8,23 @@ VSX/500 L on the nd100x emulator with its ND-5000 (both emulators, no real ND ha
 written up in nd-lang `docs/measurements/moncalls-lane2-2026-11-30.md` and
 `docs/measurements/moncalls-lane2-break-2026-11-30.md`.
 
+## M183 - outputs of a 1-bank ND-100 program after MON 33B: SINTRAN writes them behind the alternative page table, ndmonlib into the program's own pages (open, 2026-12-22)
+
+**SINTRAN III:** after MON 33B (A 240B) a 1-bank program's MON call outputs go behind page table 2. nd-lang probe
+M2SGU on lane 2 (2026-12-22): 57B GetUserParam's five words and 262B GetSystemInfo's buffer were written behind
+page table 2 only; the same words in the program's own page stayed 0. The parameters are read from there too
+(M2SGR: 322B names, 50B file names; M2SGU: 56B's five words), and those reads are built (read_list_word).
+
+**ndmonlib:** outputs go through MonNd100.write_word, into the program's own page table. MonNd100 has no writer for
+the alternative page table, so a host cannot tell the library where SINTRAN would write. A program that reads an
+output back after MON 33B through its own page sees the words SINTRAN would not have written there.
+
+**Not known:** areas (7B, 117B and the others: block transfers), double words and input buffers after MON 33B; not
+measured.
+
+**To close:** a write hook beside read_list_word (the hosts nd100x and sintranx give it), the outputs sent through it,
+a test that fails first (M2SGU cases 1 and 2).
+
 ## M182 - 412B FileAsSegment from an ND-500 program: what a program reads through the segment is not measured (open, 2026-12-22)
 
 LED-NEW (application lane, ~/app-ue logs) calls 412B with file 100B, logical segment 0 and access type 3; the answer

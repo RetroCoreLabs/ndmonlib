@@ -223,12 +223,14 @@ def gen_fetch_nd100(call, S):
         elif loc == "list" and kind == "int_array" and p.get("io") == "I":
             # an input: count 16-bit words at the address in list entry index (56B: the five
             # user parameters)
+            # Both through the list hook: after MON 33B SINTRAN reads them through the alternative page
+            # table (nd-lang probe M2SGU case 1 on lane 2)
             need(list_reg, w, f"nd100 {n}: loc list with no list_reg")
             cnt = int(p["count"])
             lines += [
                 f"    {{   /* {n}: {cnt} words at the address in list entry {int(p['index'])} */",
-                f"        const uint16_t at = c->read_word(c->cpu, (uint16_t)(list + {int(p['index'])}u));",
-                f"        for (uint32_t k = 0; k < {cnt}u; k++) a->{n}[k] = c->read_word(c->cpu, (uint16_t)(at + k));",
+                f"        const uint16_t at = mon_nd100_list_word(c, (uint16_t)(list + {int(p['index'])}u));",
+                f"        for (uint32_t k = 0; k < {cnt}u; k++) a->{n}[k] = mon_nd100_list_word(c, (uint16_t)(at + k));",
                 f"    }}",
             ]
         elif loc == "reg_addr" and kind == "text" and p.get("io") == "O":

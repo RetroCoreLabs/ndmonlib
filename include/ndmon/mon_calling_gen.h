@@ -1871,8 +1871,9 @@ static inline int mon_fetch_nd100_56B(MonNd100 *c, MonArgs_56B *a)
     const uint16_t list = c->a;   /* address of the parameter list */
     (void)list;                            /* a list of outputs only is read by the return */
     {   /* Params: 5 words at the address in list entry 0 */
-        const uint16_t at = c->read_word(c->cpu, (uint16_t)(list + 0u));
-        for (uint32_t k = 0; k < 5u; k++) a->Params[k] = c->read_word(c->cpu, (uint16_t)(at + k));
+        const uint16_t at = mon_nd100_list_word(c, (uint16_t)(list + 0u));
+        for (uint32_t k = 0; k < 5u; k++)
+            a->Params[k] = mon_nd100_list_word(c, (uint16_t)(at + k));
     }
     return 0;
 }

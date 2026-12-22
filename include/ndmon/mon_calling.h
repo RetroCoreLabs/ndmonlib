@@ -48,7 +48,11 @@ typedef struct MonNd100 {
      * entry that points at it and its bytes (loc: list, kind: text) and the bytes at the address in a
      * register (loc: reg_addr, kind: text): nd-lang probe M2SGR on lane 2 (2026-12-22) wrote a name behind
      * page table 2 only, after MON 33B, and 322B found that name and 50B opened that file. The other
-     * kinds (areas, word arrays, double words, buffers) still use read_word: not measured. NULL: the host has one page table
+     * input word arrays (loc: list, kind: int_array, io: I) are read the same way too: probe M2SGU case 1 (56B
+     * took its five words from page table 2). OUTPUTS go there as well: M2SGU found 57B's five words and
+     * 262B's buffer written behind page table 2 only, and the program's own page left 0. MonNd100 has no
+     * writer for the alternative page table, so outputs still go through write_word (ndmonlib docs/BUGS.md M183).
+     * Areas, double words and input buffers still use read_word: not measured. NULL: the host has one page table
      * for the program (a test, an ND-100 front end without page tables), and read_word is used. */
     uint16_t (*read_list_word)(void *cpu, uint16_t word_addr);
 } MonNd100;
