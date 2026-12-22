@@ -41,6 +41,14 @@ the line on every MONED ESCAPE would be wrong. The rule between the two cases is
   - S3IRPIT at 111015 and 112142: UDMA and C3OUTX.
 - So CMDFF is set when COBST (or input datafield word 22) is 2 at one of those places. GREP had COBST 2; COS-CONN-TO-E02 had 0. Which call reaches 027076 or 013106, and what sets COBST to 2 when 047363 did not run, are not read.
 
+**Word 42, measured 2026-12-23** (lane 2, WSL `~/laneB-keep/qw42`, stop at S3CP 050122B after `LDA ,X 42`):
+- **GREP:** page table 045606B, X 142045B (the input datafield), A = 000040B. The bit `BSKP ZRO 150` tests is 0, so the text is printed, which matches the screen.
+- **COS-CONN-TO-E02:** no stop at 050122B in page table 045606B. The only stops there were in page table 021606B, which is other code at the same address.
+  - In this run the ESCAPE did not end the program. It stayed at `C-T: `, and the script's `LOGOUT` was answered `Illegal command`.
+  - In the run before (`~/laneB-keep/qcob`), the same ESCAPE gave `@`.
+  - In this run the debugger held the machine at the other stops around the time the ESCAPE was typed. Whether that lost the key is not known.
+  - COS-CONN-TO-E02 calls 71B (EscapeOff) at 067201B and 067264B before its read, and 72B (EscapeOn) at 067327B. Whether ESCAPE is off at its `C-T: ` read is NOT VALIDATED.
+
 **Next.**
 1. Read input datafield word 42 at the ESCAPE in both programs, either by a physical address or at a stop on 050120.
 2. Carve who sets CMDFF. The NPL callers are UDMA (RP-P2-MONCALLS 111113-111115) and C3OUTX (112230-112232).
