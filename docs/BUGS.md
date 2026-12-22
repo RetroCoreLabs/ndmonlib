@@ -2945,6 +2945,15 @@ Not measured, so stopped by name:
 - 123B: what A holds after the release of a part nobody holds is not measured (DEV1B did not see
   A); it is given back as loaded, P+1. A bad device number or IOFlag stops by name.
 - The values TADADM's lists hold at run time (105B's word 110410B).
+- Where SINTRAN's 105B goes after CALLP (lane B, nd100x debugger on lane 2, 2026-12-22, nd-lang
+  ue-installer-commands-lane2-2026-12-21.md sections 5.21, 5.22). Proved by single steps at level 2, PCR 051606B
+  (PT 10), on a CALLP pass that was not 105B: MFELL 072114B sets level 2's P to 032201B (CALLP) and starts level 2;
+  032201B is reached by every call that goes through MFELL, so a break there cannot pick out 105B; at 032212B
+  LDT I ,X 70 loads T from the request X points at, and 032213B (RADD CLD ST DP) jumps to T. So the step from
+  032213B to 032247B that 5.22 saw for 105B is this jump with T = 032247B. It is not a fixed side path. Not
+  proved: why T was 032247B and not the worker 036721B (MCTAB[105B]) in 5.22. With breakpoints at 032247B and
+  036721B only, a rerun of probe MSR1 (105B on BOPCOM) hit neither at level 2. 036721B was hit at level 1,
+  PCR 021606B, page table 4: another address space, not shown to be the worker. Still open.
 
 Measured 2026-12-13 (nd-lang probes MOZA, MOZB, MOZE, round19-lane2-2026-12-13.md section 1): 105B from a
 background program, with RT program 0 or with its own RT address (MON 30B gave 023337B), never came back; SINTRAN
