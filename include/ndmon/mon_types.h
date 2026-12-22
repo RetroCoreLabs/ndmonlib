@@ -190,9 +190,13 @@ typedef struct MonContext {
     /* nd100_page_unwritten: page table `pit`, entry `page` goes back to the program's own page (the one the
      * overlay took that entry from, mon_323B), with the words of a swap area this run never wrote. Lane 2
      * (nd-lang probes MONSV, MONSW, MONSX, docs/measurements/reentrant-subsystem-start-2026-12-09.md section 7):
-     * such a page reads words no one in the run wrote and is usable (222 written there read back 222). On a
-     * host whose swap area is new for every run those words are 0; where lane 2's words come from is not
-     * carved (ndmonlib BUGS M139). 0, or -1 with why. NULL: 323B stops by name for such a page. */
+     * such a page reads words no one in the run wrote and is usable (222 written there read back 222). Those
+     * words are the terminal's background segment on the disc: the swap copy the last program on that terminal
+     * wrote, whichever program it was (nd-lang probes MONFW and MONSW, lane2-commands/SSW.cmds,
+     * docs/measurements/reentrant-unwritten-page-2026-12-22.md: 000000B on a fresh pack, then MONFW's words
+     * after MONFW wrote its swap copy with 323B 0). So the host keeps that copy per terminal across programs,
+     * the same copy nd100_swap_write writes; 0 for a page no program has written there yet (ndmonlib BUGS M139).
+     * 0, or -1 with why. NULL: 323B stops by name for such a page. */
     int (*nd100_page_unwritten)(void* cpu, unsigned pit, unsigned page, char* why, size_t why_max);
 
     /* Control flow signals (set by handler or dispatcher) */

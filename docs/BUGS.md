@@ -1024,8 +1024,17 @@ earlier program left (lane C's rule for a :PROG's own bank, nd100x 1c792da, does
 
 Open:
 - Only the first word of the page was read. The rest of the page is not measured.
-- The 2026-12-09 MONSV run read 044602B there (case 2), after DUMP-PROGRAM-REENTRANT of three probes and runs of
-  other probes as files; where that word came from is not known. SINTRAN's page-fault path for such a page (5PAGF
+- Measured 2026-12-22 (nd-lang probes MONFW and MONSW, `lane2-commands/SSW.cmds`,
+  `docs/measurements/reentrant-unwritten-page-2026-12-22.md`): such a page reads the terminal's background segment
+  on the disc, the swap copy the last program on that terminal wrote, whichever program it was. MONSWSUB read
+  000000B on a fresh pack copy; after PMONFW wrote 062001B-062004B and its swap copy (323B 0, WSEGX) it read
+  062002B in page 2 and 062004B in page 4, and so did PMONSW going back to 0. So the 044602B of the 2026-12-09
+  MONSV run is a word an earlier program on that pack left there. ndmonlib's hook contract (nd100_page_unwritten,
+  mon_types.h) now says so. nd100x still gives 0 for such a page (ndmon_page_unwritten), not the last swap copy
+  written on the terminal (not changed here: nd100x is not this lane's). Which other events write the background segment (a swap-out when
+  memory is short, a program's end) is not measured.
+- (Earlier text) The 2026-12-09 MONSV run read 044602B there (case 2), after DUMP-PROGRAM-REENTRANT of three probes and runs of
+  other probes as files. SINTRAN's page-fault path for such a page (5PAGF
   after SPLRE) is not carved.
 
 ## M138 - 200B XFDMM: the task memory limit, what is not measured (open, 2026-12-14)
@@ -4821,7 +4830,7 @@ text that named no way out. Test: test_mon_handlers, two checks (M118) failed be
 Open: ndmonlib reads no NDFS disc images at all (no norskdata-ndfs in the build, every file goes through
 the host folder layer), so the image part waits for that; it is a todo in sintranx PLAN.md.
 
-## M45 - 323B SegmentOverlay from an ND-100 program: only SegmentNo 0 is built (open)
+## M45 - 323B SegmentOverlay from an ND-100 program: built as measured; an area page with no segment page and the rest of a page never written open (open)
 
 What SINTRAN III does (SPLRE 071066B, NDInsight `SINTRAN/NPL-SOURCE/NPL/RP-P2-SEGADM.NPL`; measured
 on lane 2 with nd-lang probe MONSO and in PLANC-100-A-I01, nd-lang
@@ -4850,7 +4859,8 @@ With no swap copy written (nd-lang five-page probes MONSV, MONSW, MONSX, as subs
 another one, a page that leaves the areas read words no one in the run wrote (011546B, 044602B,
 172761B, 050055B in pages 1 to 4, the same in every program; where they come from is not measured); a page the
 program has its own copy of kept it. Such a page's entry is now "not in memory" (WPM, RPM, FPM 0):
-the program stops on a page fault only if it touches it. The same segment over other areas acts as a
+the program stops on a page fault only if it touches it. Those words are the terminal's background segment on the
+disc, the swap copy the last program there wrote (measured 2026-12-22, BUGS M139). The same segment over other areas acts as a
 segment over another one (MONSV cases 4 and 5: the page coming in reads the segment's word, the copy
 written there gone).
 The same segment over other areas with a page in both that the program has its own copy of (nd-lang probe

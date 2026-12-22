@@ -90,10 +90,11 @@ static unsigned entry_of(unsigned p) { return (p + 0100u) & 077u; }
  * 172761B in page 3, 050055B in page 4, the same word in each page across programs, run as a subsystem and as a
  * file). The page is usable: 222 written into it read back 222 (MONSV case 3), and SINTRAN III L drew NOTIS-BG's
  * menu after its program read a file into such a page (117B into 002000B, call page 101B; nd-lang
- * docs/measurements/notis-bg-start-lane2-2026-12-14.md). Where those words come from is not carved (the page
- * faults that fill the page tables after SPLRE are not carved). Here the entry goes back to the program's own page
- * with the words of a swap area this run never wrote (the host's nd100_page_unwritten: 0 on a host whose swap
- * area is new for every run; BUGS M139). */
+ * docs/measurements/notis-bg-start-lane2-2026-12-14.md). Those words are the terminal's background segment on the
+ * disc, the swap copy the last program on the terminal wrote (nd-lang probes MONFW and MONSW,
+ * docs/measurements/reentrant-unwritten-page-2026-12-22.md: 000000B on a fresh pack, MONFW's 062002B and 062004B
+ * after MONFW wrote its swap copy). The page faults that fill the page tables after SPLRE are not carved. Here the
+ * entry goes back to the program's own page with those words (the host's nd100_page_unwritten; BUGS M139). */
 static int swap_never_written(MonContext* ctx, unsigned p, char* why, size_t why_max) {
     char reason[160];
     if (!ctx->nd100_page_unwritten) {
