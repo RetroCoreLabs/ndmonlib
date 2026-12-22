@@ -4590,7 +4590,8 @@ Still open:
   2026-12-22, lane B probe QCF on lane 2 (as SYSTEM, the forms the 14 test-system programs use): 41B pages and
   1 page with A D 0 a contiguous file of 33 and 1 pages, 0 bytes; A 47B with D 155022B or 010221B and 0 pages an
   indexed file, skip, A kept; the same name again 076B; (SYSTEM)QCF-E:SAVE' made; T and X kept. These are the
-  answers mon_file_create_pages already gives. Not explained, so still open: SYSTEM's pages used went up by 68 for
+  answers the comments of mon_221B_CreateFile.c and test_221B_pages_as_sintran describe; NOT VALIDATED by a run
+  of each QCF case against ndmonlib (the (SYSTEM)...:SAVE form above all). Not explained, so still open: SYSTEM's pages used went up by 68 for
   files of 33 + 1 + 33 pages.
 - A file already open, opened again: measured 2026-12-01 with nd-lang probe G5DA on lane 2 (ND-500):
   2 then 2, 0 then 0 and 1 then 2 give 105B; 2 then 1 gives 116B; 1 then 1 opens it again.
