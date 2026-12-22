@@ -4953,6 +4953,19 @@ gives -1 in A for an invalid one, but cannot be told apart from the RT programs 
 
 ## M42 - 321B functions 1 and 2 from an ND-500 program did nothing (fixed 2026-12-02, parts open)
 
+**2026-12-22, function 7 after a program that started another one** (INSTALL-FH-C01 stopped on sintranx after
+INSTALL-DS-D's 317B started DS-XCOM-A06; nd-lang probes M2CE, M2CS and MOZS, lane2-commands/M2C.cmds, lane 2 as
+SYSTEM). Measured:
+- PM2CS's 317B "PMOZS" (the caller ends): PMOZS read 0 0, the same as typed at @. Built
+  (mon_last_error_program_chained; test test_command_files). With an error or a break set before, not measured:
+  function 7 still stops by name.
+- PM2CE's 317B "EMPTYP", an empty :PROG made by CREATE-FILE EMPTYP:PROG,0: SINTRAN III printed NO SUCH PAGE and 317B
+  came back at P+1. The caller went on; it did not end. The next program after its MON 0 read 0 0.
+- EMPTYP typed at @: NO SUCH PAGE, and the next program read 000022B 000003B 000000B (error 22B kept).
+Not built: sintranx ends INSTALL-DS-D when DS-XCOM-A06's file is empty ("Cannot open the program file"), where SINTRAN
+III would print NO SUCH PAGE and go back to the caller at P+1. The host's starter reports success before it opens
+the file. That belongs to the hosts' start_program contract.
+
 **2026-12-13, round 22:** function 7 with T another terminal a second time is built: lane 2 gave 0, 3, 0 again,
 the skip, for T 7 twice and T 44B twice (nd-lang probe MPAD, `docs/measurements/round22-lane2-2026-12-13.md`
 section 3; test `mon_handlers`). Still open: a terminal with a user logged in on it (needs a second log-in on

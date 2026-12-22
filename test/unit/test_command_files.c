@@ -8,6 +8,7 @@
 
 #define _XOPEN_SOURCE 700
 #include "mon_timeq.h"
+#include "mon_terminal_state.h"
 #include "ndmon/mon.h"
 #include "ndmon/mon_command.h"
 #include "ndmon/mon_command_line.h"
@@ -614,6 +615,32 @@ static void test_program_names(void) {
         snprintf(p2, sizeof p2, "%s/SYSTEM/QQR-AA.PROG", root);
         unlink(p2);
         snprintf(p2, sizeof p2, "%s/SYSTEM/QQR-BB.PROG", root);
+        unlink(p2);
+        /* 321B function 7 in a program another program started (lane 2, nd-lang probes M2CS and MOZS,
+         * lane2-commands/M2C.cmds, 2026-12-22): PMOZS run by PM2CS's 317B, with nothing set before, read 0 0, the
+         * same as PMOZS typed at @. Here the caller starts, 317B starts QQS-A (the caller ends), QQS-A starts. */
+        file("SYSTEM", "QQS-A.PROG", "x");
+        g_started = 0;
+        mon_set_start_program(count_start);
+        /* nothing set before: the state the earlier checks left is not this one */
+        mon_last_error_set(0u);
+        mon_last_error_program_exit();
+        mon_last_error_program_start();
+        memset(&ctx, 0, sizeof ctx);
+        out_len = 0;
+        out[0] = '\0';
+        mon_file_table_set_console(&console);
+        const MonResult rs = mon_command_line_nd100(&ctx, "QQS-A", 1, "ExecuteCommand (317B)");
+        mon_file_table_set_console(NULL);
+        mon_last_error_program_start();
+        uint16_t le[3] = {7u, 7u, 7u};
+        const uint32_t ln = mon_last_error_take(le);
+        if (ln != 2u)
+            printf("     got %d %u words\n", (int)rs, (unsigned)ln);
+        check(rs == MON_SUCCESS && g_started == 1 && ln == 2u && le[0] == 0u && le[1] == 0u,
+              "321B function 7 in a program started by 317B, nothing set before: 0 0 (M2CS, MOZS)");
+        mon_set_start_program(NULL);
+        snprintf(p2, sizeof p2, "%s/SYSTEM/QQS-A.PROG", root);
         unlink(p2);
     }
     /* Lane 2 at @ (sintranx core round 16, 2026-12-13): LIST-REMOTE-NAMES (17), 21 and 25

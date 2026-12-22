@@ -4,6 +4,7 @@
  * measured (nd-lang docs/measurements/moncalls-m10-2026-11-30.md, probes MC41 to MC44).
  */
 
+#include "ndmon/mon_terminal_state.h"
 #include "mon_host_services.h"
 #include "mon_host_files.h" /* the host's file entry */
 #include "ndmon/mon.h"
@@ -802,6 +803,7 @@ MonResult mon_command_line_nd100(MonContext* ctx, const char* line, int allow_co
          * open); that the files are closed as at MON 0B is an inference, it was not measured.
          * CC-100-A ends its scratch file with 73B and starts CC-COM-100 this way; on lane 2
          * CC-COM-100 then compiled the source CC-100-A had put there */
+        mon_last_error_program_chained(); /* 321B function 7 in the program started: M2CS, MOZS */
         mon_end_program(ctx, "a program started another program; the caller ends, as under SINTRAN III");
         mon_set_success(ctx);
         return MON_SUCCESS;

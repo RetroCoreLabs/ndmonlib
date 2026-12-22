@@ -186,6 +186,18 @@ void mon_last_error_runtime_error(uint16_t number_text, uint16_t at) {
 /* A program ended by 134B ExitRTProgram ("USER BREAK AT"): measured on lane 2 (MOZQ in UE7, section 7):
  * the next program read 0 0 when nothing was set before, and "00" 2 5 when the program before MOZQ had
  * ended with ERROR 00. So this end leaves the last error as it was; it is not a user break (0 5). */
+/* A program that ended by starting another one (317B or 70B with a program name, mon_command.c): measured on
+ * lane 2 only with nothing set before (nd-lang probes M2CS and MOZS, lane2-commands/M2C.cmds, 2026-12-22): the
+ * started program read 0 0, as at @. With an error or a break set before, what the next program reads is not
+ * measured, so that stays unknown and function 7 stops by name. */
+void mon_last_error_program_chained(void)
+{
+    MonLastError *e = &mon_session()->last_error;
+    if (e->code != 0u || e->user_break || e->rerpr != 0u)
+        e->unknown = true;
+    e->program_running = false;
+}
+
 void mon_last_error_program_end_kept(void) {
     mon_session()->last_error.program_running = false;
 }

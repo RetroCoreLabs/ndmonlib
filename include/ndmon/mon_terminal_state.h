@@ -465,6 +465,13 @@ void mon_error_report_set(const char *text);
  * @return the report's length, 0 when there is none
  */
 size_t mon_error_report_take(char *out, size_t max);
+/**
+ * @brief A program ended by starting another one (317B, or 70B with a program name).
+ *
+ * With nothing set before, the started program reads 0 0 through 321B function 7 (lane 2, nd-lang probes M2CS
+ * and MOZS). With an error or a break set before, the answer is not measured: it stays unknown.
+ */
+void mon_last_error_program_chained(void);
 /* 134B ExitRTProgram ended the program: the last error stays as it was. */
 void mon_last_error_program_end_kept(void);
 /* The program was ended by SINTRAN III's ERROR 24 (PRIVILEGED or ILLEGAL INSTRUCTION); at is the
