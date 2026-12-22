@@ -677,6 +677,27 @@ and the console gives device 1 as 5B (IOFlag 0) and 45B (IOFlag 1) again. So thi
 (025-S3IRPIT 107107B-107132B) takes another path when the device number is 1 before it reaches CHMTA. That path is
 not decoded yet.
 
+**2026-12-22, the carve of that path and why lane 2 cannot measure it** (MON lane high; NDInsight
+tools/sintran-segment-carver/versions/L-VSX-500/re/segments-ref/025-S3IRPIT/025-S3IRPIT.asm):
+- 107107B LDA I 157 reads BACKG (004004B, the word at 107266B; the name from the 52B and 347B carves). BACKG 0:
+  straight to 107131B, the device number to LOGPH (010376B, the word at 107267B), as for any other number.
+- BACKG not 0 and the device number 1 (107111B-107114B): 107115B reads BCHFL (B-103, 144075B). BCHFL not 0 (a MODE or
+  batch job): A from the word at 144032B (107117B). BCHFL 0: X := B-146 (144032B, the pointer to the terminal's
+  datafield, S3CP-PARSER/FRAMES.md); with IOFlag (,B 12) not 0 A := word 26B of that datafield, with IOFlag 0
+  X := word 12B and A := word 23B of the datafield it points to (107121B-107127B). Then 107132B: A to LOGPH, and on
+  through the attribute bits and CHMTA (107236B-107243B) like any other number.
+- So from a session at a terminal, device 1 means the number held in the session's own datafield. That this number is
+  the session's own terminal (input or output side), and so gives 1005B on an MTAD line: NOT VALIDATED - the words 23B
+  and 26B were not read from a datafield. It also does not explain why the console's device 1 gives 45B with IOFlag 1
+  where 44B-47B give 5B.
+- Lane 2 cannot make a session on an MTAD line today. An MTAD line is a TCP/IP telnet session (SINTRAN's MTAD
+  mailbox, xmsg-decode skill remote-login-paths.md). The lane-2 pack (ND5000.IMG, SINTRAN III VSX/500 L) holds no
+  TCP/IP files (ndtool -l: 140 files, none named TCP, TELNET or AIP), and lane 2's machine has no Ethernet card.
+  nd100x's Ethernet II card does run COSMOS TCP/IP (nd100x docs/ETHERNET.md section 6, measured on SINTRAN M with
+  WD0-SINTRAN-M.IMG and a host TAP interface). Measuring this needs a new lane-2 pack with COSMOS TCP/IP installed and
+  configured, an Ethernet card in the machine, and a TAP interface made on the host with sudo - new structure, not
+  done. Device 1 from an MTAD line stays stopped by name.
+
 ## M156 - 220B DirectOpen and 50B OpenFile: 0 bytes in a name from an ND-100 program, built; one case open (open, 2026-12-22)
 
 DS-BSSEG-D04 (NOTIS) starts with 220B on names of zero words (test system round 16). Measured on lane 2 as SYSTEM:
