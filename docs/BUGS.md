@@ -574,6 +574,11 @@ device", set by GDEVT (107243B in 025-S3IRPIT) when CHMTA (resident 016063B) fin
 (065045B or 066225B) in word -2 of the line's datafield. Built (mon_terminal_is_mtad, the lane-2 pack's lines);
 test test_mon_handlers (6 checks failed before). Open: device 1 asked from a session whose own terminal is an
 MTAD line - lane 2 was asked only from the console and from 47B, neither MTAD; it stops by name.
+Checked 2026-12-22 (nd-lang probe M2DV, lane2-commands/M2DV.cmds): lane 2 has no session on an MTAD line to ask
+from. Its telnet server offers terminals 39, 48, 49 and 50 only (47B, 60B, 61B, 62B), all 5B in the table above,
+and the console gives device 1 as 5B (IOFlag 0) and 45B (IOFlag 1) again. So this needs the carve: GDEVT
+(025-S3IRPIT 107107B-107132B) takes another path when the device number is 1 before it reaches CHMTA. That path is
+not decoded yet.
 
 ## M156 - 220B DirectOpen: 0 bytes in a name from an ND-100 program, partly built (open, 2026-12-17)
 
