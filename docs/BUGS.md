@@ -822,6 +822,9 @@ typed BATCH (TSB2). NOT READ: which SINTRAN code sets INLOG and TIMON for the bo
 2026-12-22 (MON lane low): 9TIM2 (004122B) read on lane 2 through the monitor's data page table: 3000, so a batch
 row's CPU-MIN of a minute or more is built (units / 3000, as every row; test test_batch held). A held job with log-on
 minutes still stops: its OUT OF was measured only as 0.
+2026-12-22 (MON lane low, run qtsb): a batch job running a program that is not in a wait showed
+`670 SYSTEM USER 0 0 TIME-USED` on lane 2; built (test test_batch running_job). Still stops: a job between its lines,
+its program in a wait other than 122B, a minute or more of its log-on time.
 
 APPEND-SPOOLING-FILE LINE-PRINTER through 70B (probe MPED, same page section 4): the queue listing after it was
 measured; not built, there is no spooling queue here.

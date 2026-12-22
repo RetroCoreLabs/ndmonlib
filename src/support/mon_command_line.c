@@ -4915,10 +4915,36 @@ static int terminal_status_row(const MonSession *s, bool own, char *row, size_t 
          * "    670 SYSTEM           HOLD         0     0  HOLD 120,2"). A job running a program (lane 2 MTS5T: USER) or
          * between its lines: running and other waits are not told apart, so that stops by name. */
         if (mon_timeq_hold_left(s) <= 0)
-            return no(why, why_max,
-                      "TERMINAL-STATUS through 70B with a batch process running a job that is not "
-                      "in @HOLD: its mode "
-                      "(USER or RTWT) is not told apart");
+        {
+            /* A job running a program that is not inside a call that waits: USER, as for a terminal (lane 2, MON lane
+             * low 2026-12-22, WSL ~/laneB-keep/qtsb/run1: PMBRN, a CPU loop, in TSL:BATC showed
+             * "    670 SYSTEM           USER         0     0  TIME-USED", twice 20 s apart). Its OUT OF was 0 there;
+             * other minutes, a program in a wait and a job between its lines were not measured. */
+            uint64_t ju = 0;
+            uint32_t jmin = 0;
+            if (!s->program.loaded ||
+                (s->mon_call_waits && s->mon_call_waits_number != 0122u))
+                return no(why, why_max,
+                          "TERMINAL-STATUS through 70B with a batch process running a job that is not "
+                          "in @HOLD and not running a program outside a wait: its mode "
+                          "(USER or RTWT) is not told apart");
+            for (int cpu = MON_CPU_ND100; cpu <= MON_CPU_ND500; cpu++)
+            {
+                uint64_t u = 0;
+                if (mon_cpu_time_units(s, (MonCpuKind)cpu, false, &u) != 0)
+                    return no(why, why_max,
+                              "TERMINAL-STATUS through 70B: the host gives no instructions-a-second of "
+                              "this machine's CPU");
+                ju += u;
+            }
+            if (mon_batch_out_of(batch, &jmin) == 1 && jmin != 0u)
+                return no(why, why_max,
+                          "TERMINAL-STATUS through 70B with a batch job running a program of a minute or more "
+                          "of log-on time: not measured");
+            (void)snprintf(row, row_max, "%7u %-16.16s USER   %7u%6u  %.20s\r\n",
+                           (unsigned)s->terminal_no, s->user, (unsigned)(ju / 3000u), 0u, s->last_command);
+            return 0;
+        }
         uint64_t bu = 0;
         uint32_t bmin = 0;
         for (int cpu = MON_CPU_ND100; cpu <= MON_CPU_ND500; cpu++)

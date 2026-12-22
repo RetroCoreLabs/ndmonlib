@@ -458,12 +458,59 @@ static void held(void)
     (void)mon_session_serve(before);
 }
 
+/* A batch job running a program (lane 2, MON lane low 2026-12-22, WSL ~/laneB-keep/qtsb/run1): TSL:BATC ran PMBRN (a
+ * CPU loop that gives TIME-USED through 70B) on batch processor 1; PMTS1 on terminal 1 showed
+ * "    670 SYSTEM           USER         0     0  TIME-USED" twice, 20 s apart. */
+static void running_job(void)
+{
+    char why[300] = "";
+    FILE_WITH("SYSTEM/TSL.BATC", "@ENTER SYSTEM,,,\r@CC ONE\r@CC TWO\r\033\033");
+    FILE_WITH("SYSTEM/TSLO.SYMB", "");
+    told("APPEND-BATCH 1,TSL:BATC,TSLO:SYMB", NULL, NULL, NULL, NL);
+    const MonCommandFn ts = mon_command_at_door("TERMINAL-STATUS", MON_DOOR_70B_ND100);
+    MonSession *before = mon_session_serve(&s_batch);
+    ConsoleIO *console = mon_file_table_get_console();
+    const int r = mon_batch_job_begin(1u, why, sizeof why);
+    check(r == 1, "TSL begins");
+    char line[256];
+    mon_file_table_set_console(mon_mode_console());
+    if (r == 1 && mon_mode_next(line, sizeof line, why, sizeof why) == MON_MODE_RUN)
+        (void)mon_command_begin(line, own, 1u, &s_step);
+    mon_file_table_set_console(console);
+    /* the job's program is running: loaded, not inside a call that waits, its last 70B line TIME-USED */
+    const bool was = s_batch.program.loaded;
+    s_batch.program.loaded = true;
+    s_batch.mon_call_waits = false;
+    (void)snprintf(s_batch.last_command, sizeof s_batch.last_command, "%s", "TIME-USED");
+    (void)mon_session_serve(before);
+    s_n = 0;
+    s_out[0] = '\0';
+    mon_file_table_set_console(&s_io);
+    const int t = ts ? ts(" 670,,,", why, sizeof why) : -1;
+    mon_file_table_set_console(console);
+    if (t != MON_COMMAND_DONE)
+        printf("got %d [%s] %s\n", t, s_out, why);
+    check(t == MON_COMMAND_DONE &&
+              strcmp(s_out, NL " LOG.NO  USER            MODE    CPU-MIN OUT OF  LAST COMMAND" NL
+                               "    670 SYSTEM           USER         0     0  TIME-USED" NL) == 0,
+          "qtsb: a batch job running a program: USER, its last 70B line");
+    s_batch.program.loaded = was;
+    (void)mon_session_serve(&s_batch);
+    mon_file_table_set_console(mon_mode_console());
+    while (mon_mode_next(line, sizeof line, why, sizeof why) == MON_MODE_RUN)
+        (void)mon_command_begin(line, own, 1u, &s_step);
+    (void)mon_batch_job_end(1u, why, sizeof why);
+    mon_file_table_set_console(console);
+    (void)mon_session_serve(before);
+}
+
 int main(void)
 {
     setup();
     commands();
     numbers();
     held();
+    running_job();
     jobs();
     mon_file_table_set_console(NULL);
     (void)nftw(s_root, rm_entry, 16, FTW_DEPTH | FTW_PHYS);
