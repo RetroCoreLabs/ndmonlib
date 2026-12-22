@@ -230,7 +230,9 @@ def gen_fetch_nd100(call, S):
             lines += [
                 f"    {{   /* {n}: {cnt} words at the address in list entry {int(p['index'])} */",
                 f"        const uint16_t at = mon_nd100_list_word(c, (uint16_t)(list + {int(p['index'])}u));",
-                f"        for (uint32_t k = 0; k < {cnt}u; k++) a->{n}[k] = mon_nd100_list_word(c, (uint16_t)(at + k));",
+                # two lines: one would pass the 100 columns of .clang-format, which splits it like this
+                f"        for (uint32_t k = 0; k < {cnt}u; k++)",
+                f"            a->{n}[k] = mon_nd100_list_word(c, (uint16_t)(at + k));",
                 f"    }}",
             ]
         elif loc == "reg_addr" and kind == "text" and p.get("io") == "O":

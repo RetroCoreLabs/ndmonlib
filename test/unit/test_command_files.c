@@ -1335,6 +1335,38 @@ static void test_capitals(void) {
             mon_file_table_set_console(&console);
             check(mo(" QMD1:MODE", why, sizeof why) == MON_COMMAND_NOT_SUPPORTED && !mon_mode_running(),
                   "MODE through 70B without an output file, no job set up: stops by name (not measured)");
+            /* MODE through 317B from an ND-500 program, the line NC-A06 gives with its own scratch file (nd-lang probe
+             * G317M, lane 2, SYSTEM's LANE2 user): "MODE,G317MD:MODE,," printed nothing and gave the normal return,
+             * ERRCODE 0; the program went on (its next text came out on the terminal) and after its end the job's lines
+             * ran, echoed on the terminal ("@CC G317M JOB LINE", "@CREATE-FILE G317MX:DATA,0"). So the empty output
+             * field is the terminal, as with MODE at the @ prompt, and 317B carries MODE out as 70B does (one body,
+             * COMSB and UECOM, see mon_317B_ExecuteCommand.c). */
+            {
+                char dom[64];
+                const char *args = NULL;
+                mon_file_table_set_console(&console);
+                out_len = 0;
+                out[0] = '\0';
+                r = mon_command_execute_317("MODE,QMD1:MODE,,", dom, sizeof dom, &args, why,
+                                            sizeof why);
+                if (r != MON_COMMAND_DONE)
+                    printf("     317B MODE: %s\n", why);
+                check(r == MON_COMMAND_DONE && out_len == 0 && mon_mode_running(),
+                      "G317M: 317B MODE,QMD1:MODE,,: nothing printed, the job set up");
+                if (r == MON_COMMAND_DONE)
+                {
+                    ConsoleIO *job = mon_file_table_get_console();
+                    for (const char *p = "END\r\n"; *p; p++)
+                        job->write_char(job->context, *p);
+                    check(strcmp(out, "END\r\n") == 0,
+                          "G317M: the program's text stays on the terminal");
+                    const MonModeNext k = mon_mode_next(line, sizeof line, why, sizeof why);
+                    check(k == MON_MODE_RUN && strstr(line, "CC QMD1 A") != NULL,
+                          "G317M: after the program the job's first line is carried out");
+                    mon_mode_escape();
+                }
+                mon_file_table_set_console(&console);
+            }
             /* MPDB 03: inside the job a program has set up with TERMINAL as the output, "MODE QMD2:MODE" switched the
              * input to QMD2:MODE, asked OUTPUT FILE: and took QMD2's first line as the answer, NO SUCH FILE NAME,
              * the job was aborted and the program ended (no case 04). Lane 2 bytes (session.log of run

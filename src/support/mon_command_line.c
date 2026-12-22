@@ -3054,9 +3054,27 @@ static int mode_from_program_in_job(const Fields* f, char* why, size_t why_max);
 static int mode_from_program(const char* params, char* why, size_t why_max) {
     Fields f;
     memset(&f, 0, sizeof f);
-    const int cut_rc = cut(params ? params : "", &f);
+    /* "MODE,G317MD:MODE,," (317B, the line NC-A06 gives): the comma after the command name parts it from the
+     * parameters, as a space does */
+    const char *pp = params ? params : "";
+    while (*pp == ' ')
+        pp++;
+    if (*pp == ',')
+        pp++;
+    int cut_rc = cut(pp, &f);
     if (cut_rc == 0 && f.n == 1 && field(&f, 0)[0] != '\0' && mon_mode_running())
         return mode_from_program_in_job(&f, why, why_max);
+    /* Both fields after the input file empty: the output is the terminal. Measured through 317B from an ND-500
+     * program (nd-lang probe G317M, lane 2): "MODE,G317MD:MODE,," printed nothing, the normal return, the program went
+     * on and the job's lines ran on the terminal after its end. 70B was not measured with this form; it takes it as
+     * 317B does because the two are one body (COMSB and UECOM, mon_317B_ExecuteCommand.c). */
+    static const char terminal[] = "TERMINAL";
+    if (cut_rc == 0 && f.n == 3 && field(&f, 0)[0] != '\0' && field(&f, 1)[0] == '\0' &&
+        field(&f, 2)[0] == '\0')
+    {
+        memcpy(f.f[1], terminal, sizeof terminal);
+        f.n = 2;
+    }
     if (cut_rc != 0 || f.n != 2 || field(&f, 0)[0] == '\0' || field(&f, 1)[0] == '\0')
         return no(why, why_max, "MODE through 70B without both files on the line (not measured)");
     if (mon_mode_running()) return no(why, why_max, "MODE through 70B while a MODE job runs (not measured)");
@@ -5309,7 +5327,7 @@ static const Row rows[] = {
     {"DATCL", PROMPT | MON_DOOR_70B_ND100, datcl_from_program, run_datcl, {NULL}, false, false, NULL, JOB_NOT_MEASURED, false},
     {"WHO-IS-ON", PROMPT, NULL, run_who_is_on, {NULL}, false, false, NULL, JOB_NOT_MEASURED, false},
     {"TIME-USED", PROMPT, NULL, run_time_used, {NULL}, false, false, NULL, JOB_NOT_MEASURED, false},
-    {"MODE", PROMPT | MON_DOOR_70B_ND100, mode_from_program, run_mode, {"INPUT FILE: ", "OUTPUT FILE: "}, false, false, mode_before_ask, JOB_ASKS, false},
+    {"MODE", PROMPT | MON_DOOR_70B_ND100 | MON_DOOR_317B, mode_from_program, run_mode, {"INPUT FILE: ", "OUTPUT FILE: "}, false, false, mode_before_ask, JOB_ASKS, false},
     {"LOGOUT", PROMPT | MON_DOOR_70B_ND100, logout_from_program, run_logout, {NULL}, false, true, NULL, JOB_NOT_MEASURED, false},
     {"ENTER", PROMPT, NULL, run_enter, {NULL}, false, true, NULL, JOB_NOT_MEASURED, false},
     {"CLEAR-PASSWORD", PROMPT, NULL, run_clear_password, {NULL}, false, true, NULL, JOB_NOT_MEASURED, false},

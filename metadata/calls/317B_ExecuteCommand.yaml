@@ -120,7 +120,7 @@ emulation:
   answers:
     - line: "WHO-IS-ON (a SINTRAN III command)"
       sintran: "carried out, its list printed, normal return, the caller went on (Q31B)"
-      ndmonlib: "stops by name: of the commands only TERMINAL-MODE is carried out through 317B"
+      ndmonlib: "stops by name: of the commands only TERMINAL-MODE and MODE are carried out through 317B"
     - line: "TERMINAL-MODE,,N,N,, (the line LED-FORTRAN-A01 gives)"
       sintran: >-
         printed nothing, normal return, error number 0, the caller went on (probe G31T,
@@ -132,6 +132,14 @@ emulation:
         ndmonlib's terminal already does (no conversion, no delay, no page stop); nothing
         printed, normal return. Any other answer, text after the third, or no answers stop by
         name
+    - line: "MODE,G317MD:MODE,, (the line NC-A06 gives with its own scratch file)"
+      sintran: >-
+        printed nothing, normal return, error number 0, the caller went on; after its end the
+        job's lines ran, echoed on the terminal (probe G317M, 2026-12-22, lane 2, user LANE2)
+      ndmonlib: >-
+        mode_from_program, as for 70B MODE: the job is set up with the terminal as its output
+        (the two empty fields), the program's file 1 is the job's, and the host runs the job's
+        lines after the program's end
     - line: "LIST-FILES Q31A (a command with a parameter)"
       sintran: "carried out; it asked OUTPUT FILE: on the terminal, as at the @ prompt (Q31G)"
       ndmonlib: "stops by name"
@@ -234,6 +242,11 @@ changes:
     old: (none)
     new: 'calling.nd100: A the text, P+1, A D T X as loaded; the answers of 70B (MONUR, MONUT)'
     why: '9 ND-100 programs of the sintranx sweep stopped for want of it; measured on lane 2. The L07 carve: COMSB (70B) and UECOM (317B) are one body with a mode code'
+  - date: '2026-12-22'
+    field: emulation
+    old: "MODE stops by name through 317B"
+    new: "MODE with an input file and two empty fields is carried out as 70B MODE, the output the terminal (probe G317M)"
+    why: "NC-A06's link command stopped at 317B MODE,SCRATCH-00036:MODE,,"
   - date: '2026-12-17'
     field: calling
     old: 'CREATE-USER from an ND-100 program stopped by name'
