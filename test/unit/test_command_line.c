@@ -2405,6 +2405,28 @@ static void dump_program_no_segment_name(void)
  * (SYSTEM)NOTIS-DS-NO-D04 DSD printed nothing; the segments were 132B, 133B and 134B (the lowest
  * free numbers from 132B on that pack); LIST-REENTRANT then listed NOTIS-DS with start 0B, restart
  * 1B, segment 134B; the names were there after a new start (probe MONSG3). */
+/* CLEAR-REENTRANT-SEGMENT as SYSTEM (lane 2, nd-lang lane2-commands/CRS1.cmds): LOAD-REENTRANT-SEGMENT
+ * (SYSTEM)DS-SEG1-D04 M2C1 took 132B; CLEAR-REENTRANT-SEGMENT M2C1 printed nothing, LIST-FREE-SEGMENTS listed 132B
+ * free again and LIST-REENTRANT was as before; the same name again, a name no segment has (ZZNOSEG) and the short
+ * CLEAR-REENTRANT M2: CR LF ILLEGAL SEGMENT NAME CR LF CR LF; the number 3777, which no segment had: CR LF NO SUCH
+ * REENTRANT SEGMENT CR LF. NOTIS-ID's load file types CLEAR-REENTRANT IDSW2B and ID2B. */
+static void clear_reentrant_segment(void)
+{
+    told("LOAD-REENTRANT-SEGMENT (SYSTEM)DS-SEG1-D04 M2C1", NULL, NULL, "");
+    const int n = mon_segment_number("M2C1", 4);
+    check(n >= 0, "M2C1 made");
+    told("CLEAR-REENTRANT-SEGMENT M2C1", NULL, NULL, "");
+    check(mon_segment_number("M2C1", 4) == -1 && mon_segment_by_number((unsigned)n) == NULL,
+          "CLEAR-REENTRANT-SEGMENT M2C1: the name gone and the number free again");
+    told("CLEAR-REENTRANT-SEGMENT M2C1", NULL, NULL, NL "ILLEGAL SEGMENT NAME" NL NL);
+    told("CLEAR-REENTRANT-SEGMENT ZZNOSEG", NULL, NULL, NL "ILLEGAL SEGMENT NAME" NL NL);
+    told("CLEAR-REENTRANT M2", NULL, NULL, NL "ILLEGAL SEGMENT NAME" NL NL);
+    told("CLEAR-REENTRANT-SEGMENT 3777", NULL, NULL, NL "NO SUCH REENTRANT SEGMENT" NL);
+    stops("CLEAR-REENTRANT-SEGMENT DSD", NULL); /* a subsystem on it (NOTIS-DS): not measured */
+    stops("CLEAR-REENTRANT-SEGMENT 134", NULL); /* the number of a segment there: not measured */
+    stops("CLEAR-REENTRANT-SEGMENT", NULL);     /* no parameter: not measured */
+}
+
 static void segments(void)
 {
     check(mon_session_set_user(NULL, "LANE2") == MON_PASSWORD_OK, "LANE2");
@@ -2495,6 +2517,7 @@ static void segments(void)
         check(r != NULL && strcmp(r->name, "NOTIS-DS") == 0 && r->start == 0u && r->restart == 1u,
               "NOTIS-DS: START 0B and RESTART 1B from its header");
     }
+    clear_reentrant_segment();
     check(mon_session_set_user(NULL, "LANE2") == MON_PASSWORD_OK, "LANE2 again");
 }
 

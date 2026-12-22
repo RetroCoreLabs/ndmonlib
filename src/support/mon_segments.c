@@ -626,6 +626,11 @@ int mon_segment_delete_name(unsigned number, char* why, size_t why_max) {
     return 0;
 }
 
+unsigned mon_segment_first_free(void)
+{
+    return ready()->first_free;
+}
+
 const MonSegment* mon_segment_by_number(unsigned number) {
     const MonSegmentTable* t = ready();
     for (size_t i = 0; i < t->segment_count; i++)

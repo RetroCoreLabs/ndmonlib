@@ -10374,7 +10374,7 @@
     "listed": true,
     "mark": "SYSTEM"
    },
-   "enabled": false,
+   "enabled": true,
    "help_file": {
     "description": "Clear a specified segment, that is, release the space on the segment file occupied by that segment. The segment number will then be free again.",
     "format": "@CLEAR-REENTRANT-SEGMENT <segment name/number>",

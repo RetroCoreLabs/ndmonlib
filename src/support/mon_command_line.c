@@ -3345,6 +3345,63 @@ static bool octal_field(const char* s, unsigned* out) {
     return true;
 }
 
+/* CLEAR-REENTRANT-SEGMENT segment, as SYSTEM (lane 2, nd-lang lane2-commands/CRS1.cmds; the manual, ND-60.128.5:
+ * "release the space on the segment file occupied by that segment. The segment number will then be free again";
+ * the S3CP body is CRESE, L07 carve 046610B, which calls MON 167B and 164B). A segment LOAD-REENTRANT-SEGMENT made
+ * (M2C1, 132B): nothing printed, the number listed free by LIST-FREE-SEGMENTS again and the name gone (a second
+ * CLEAR-REENTRANT-SEGMENT M2C1 gave ILLEGAL SEGMENT NAME); LIST-REENTRANT as before. A name no segment has (ZZNOSEG,
+ * M2): CR LF ILLEGAL SEGMENT NAME CR LF CR LF. A number no segment has (3777, above the first free number): CR LF NO
+ * SUCH REENTRANT SEGMENT CR LF. Stopped by name, not measured: another user than SYSTEM, no parameter or more than
+ * one, a segment with a subsystem name on it, the number of a segment there, a number below the first free one
+ * (SINTRAN III's own segments are not in the table), small letters, a segment the RT LOADER made. */
+static int run_clear_reentrant_segment(const Fields *f, const char *text, char *why, size_t why_max)
+{
+    const char *seg = field(f, 0);
+    unsigned number;
+    (void)text;
+    if (strcmp(mon_session()->user, "SYSTEM") != 0)
+        return no(why, why_max,
+                  "CLEAR-REENTRANT-SEGMENT by another user than SYSTEM (not measured)");
+    if (!seg[0])
+        return no(why, why_max, "CLEAR-REENTRANT-SEGMENT with no segment (not measured)");
+    for (int i = 1; i < f->n; i++)
+        if (field(f, i)[0])
+            return no(why, why_max,
+                      "CLEAR-REENTRANT-SEGMENT with a second parameter (not measured)");
+    if (octal_field(seg, &number))
+    {
+        if (mon_segment_by_number(number) != NULL)
+            return no(why, why_max,
+                      "CLEAR-REENTRANT-SEGMENT of the number of a segment there (not measured)");
+        if (number < mon_segment_first_free())
+            return no(
+                why, why_max,
+                "CLEAR-REENTRANT-SEGMENT of a number below the first free segment (not measured)");
+        mon_command_put_text("\r\nNO SUCH REENTRANT SEGMENT\r\n");
+        return MON_COMMAND_DONE;
+    }
+    for (const char *p = seg; *p; p++)
+        if (*p >= 'a' && *p <= 'z')
+            return no(why, why_max,
+                      "CLEAR-REENTRANT-SEGMENT of a name in small letters (not measured)");
+    if (mon_rt_segment_named(seg))
+        return no(why, why_max,
+                  "CLEAR-REENTRANT-SEGMENT of a segment the RT LOADER made (not measured)");
+    const int n = mon_segment_number(seg, strlen(seg));
+    if (n < 0)
+        return refuse_framed(MON_ERR_ILLEGAL_SEGMENT_NAME);
+    for (size_t i = 0; mon_reentrant_at(i); i++)
+        if (mon_reentrant_at(i)->segment == (unsigned)n)
+            return no(
+                why, why_max,
+                "CLEAR-REENTRANT-SEGMENT of a segment with a subsystem name on it (not measured)");
+    if (mon_segment_clear((unsigned)n, why, why_max) != 0)
+        return MON_COMMAND_NOT_SUPPORTED;
+    if (mon_segment_delete_name((unsigned)n, why, why_max) != 0)
+        return MON_COMMAND_NOT_SUPPORTED;
+    return MON_COMMAND_DONE;
+}
+
 /* DEFINE-REENTRANT-PROGRAM name start restart segment, as SYSTEM (lane 2, nd-lang
  * docs/measurements/reentrant-other-user-define-lane2-2026-12-13.md, runs S99A and S99B; the line of the COSMOS load
  * mode files COS-HENT-E04, DEFINE-REENTRANT-PROGRAM LIST-SYSTEMS 2 3 CCT): nothing printed, the name listed with the
@@ -5505,6 +5562,8 @@ static const Row rows[] = {
      {"FILE NAME: ", "FILE NUMBER (OCT): ", "ACCESS MODE (R,W,RW,RX,WX,WA,RC,WC): "}, false, false, NULL,
      JOB_NOT_MEASURED, false},
     {"CLOSE-FILE", PROMPT, NULL, run_close_file, {"FILE NUMBER (OCT): "}, false, false, NULL, JOB_NOT_MEASURED, false},
+    {"CLEAR-REENTRANT-SEGMENT", PROMPT, NULL, run_clear_reentrant_segment, {NULL}, false, false, NULL, JOB_NOT_MEASURED,
+     false},
     {"DELETE-REENTRANT", PROMPT, NULL, run_delete_reentrant, {"NAME: "}, false, false, NULL, JOB_NOT_MEASURED, false},
     {"HOLD", PROMPT | MON_DOOR_70B_ND100, hold_from_program, run_hold, {"NO. OF UNITS: ", "TIME UNIT: "}, false, false, NULL, JOB_ASKS, false},
     {"PRLS", MON_DOOR_70B_ND100, prls_from_program, NULL, {NULL}, false, false, NULL, JOB_NOT_MEASURED, false},

@@ -166,6 +166,9 @@ int mon_segment_clear(unsigned number, char* why, size_t why_max);
  * SEGMENTS.JSON is written. 0, or -1 with why set. */
 int mon_segment_delete_name(unsigned number, char* why, size_t why_max);
 
+/* The first number LOAD-REENTRANT-SEGMENT and DUMP-PROGRAM-REENTRANT look from (first_free of SEGMENTS.JSON). */
+unsigned mon_segment_first_free(void);
+
 /* The segment with that number; NULL when the table has none. */
 const MonSegment* mon_segment_by_number(unsigned number);
 
