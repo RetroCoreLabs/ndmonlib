@@ -13,8 +13,8 @@ Status is taken from the authoritative registration table in `src/core/mon_regis
 
 | Status | Count | Share |
 |--------|-------|-------|
-| Validated | 34 | 13.9% |
-| In progress | 107 | 43.9% |
+| Validated | 35 | 14.3% |
+| In progress | 106 | 43.4% |
 | Stub | 103 | 42.2% |
 | **Total** | **244** | 100% |
 
@@ -43,7 +43,7 @@ Calls with an ND-100 calling form (`src/core/mon_calling_gen.c`) and no registry
 | `331B` | DiskMirroring | `src/handlers/mon_331B_DiskMirroring.c` |
 | `342B` | UELAMUFunction | `src/handlers/mon_342B_UELAMUFunction.c` |
 
-## Validated - 34
+## Validated - 35
 
 | MON | Name | Status | Code lines | Handler | Notes |
 |-----|------|--------|------------|---------|-------|
@@ -81,8 +81,9 @@ Calls with an ND-100 calling form (`src/core/mon_calling_gen.c`) and no registry
 | `332B` | TerminalLineInfo (TREPP) | Validated | 41 | `mon_332B_TerminalLineInfo` |  |
 | `422B` | GetScratchSegment (GSWSP) | Validated | 41 | `mon_422B_GetScratchSegment` |  |
 | `503B` | InputString (DVINST) | Validated | 320 | `mon_503B_InputString` |  |
+| `504B` | OutputString (DVOUTS) | Validated | 159 | `mon_504B_OutputString` |  |
 
-## In progress - 107
+## In progress - 106
 
 | MON | Name | Status | Code lines | Handler | Notes |
 |-----|------|--------|------------|---------|-------|
@@ -189,7 +190,6 @@ Calls with an ND-100 calling form (`src/core/mon_calling_gen.c`) and no registry
 | `413B` | FileNotAsSegment (FSCDNT) | In progress | 68 | `mon_413B_FileNotAsSegment` |  |
 | `416B` | SaveND500Segment (WSEGN) | In progress | 30 | `mon_416B_SaveND500Segment` |  |
 | `421B` | GetActiveSegment (GASGM) | In progress | 135 | `mon_421B_GetActiveSegment` |  |
-| `504B` | OutputString (DVOUTS) | In progress | 159 | `mon_504B_OutputString` |  |
 | `511B` | DeviceInputOutput (DVIO) | In progress | 67 | `mon_511B_DVIO` |  |
 | `512B` | XMSGCallA (A5XMSG) | In progress | 6 | `mon_512B_XMSGCallA` |  |
 | `513B` | XMSGCallB (B5XMSG) | In progress | 6 | `mon_513B_XMSGCallB` |  |

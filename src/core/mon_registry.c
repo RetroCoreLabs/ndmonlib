@@ -2640,15 +2640,19 @@ void mon_register_all_handlers(void) {
         14             /* Param count */
     );
     mon_register_ex(
-        324,           /* MON number (decimal) */
+        324,            /* MON number (decimal) */
         "504B",         /* Octal string */
-        "DVOUTS",    /* Short name */
-        "OutputString",          /* Long name */
-        "Writes a string to a device, e.g. a terminal or an opened file.\n\n- This is the most efficient way to",  /* Description */
-        "[I] DeviceNo (INTEGER2): Logical device number, e.g. a file number. See appendix B. You may use 1 for your own terminal. Use the SINTRAN III open file number if output to a file.\\n[I] NoOfBytes (INTEGER2): Number of bytes to write (max 2048).\\n[I] Buffer (STRING): String to be output.",  /* Parameter details */
-        mon_504B_OutputString,  /* Handler */
-        MON_STATUS_IN_PROGRESS,    /* Status */
-        3             /* Param count */
+        "DVOUTS",       /* Short name */
+        "OutputString", /* Long name */
+        "Writes a string to a device, e.g. a terminal or an opened file.\n\n- This is the most "
+        "efficient way to", /* Description */
+        "[I] DeviceNo (INTEGER2): Logical device number, e.g. a file number. See appendix B. You "
+        "may use 1 for your own terminal. Use the SINTRAN III open file number if output to a "
+        "file.\\n[I] NoOfBytes (INTEGER2): Number of bytes to write (max 2048).\\n[I] Buffer "
+        "(STRING): String to be output.", /* Parameter details */
+        mon_504B_OutputString,            /* Handler */
+        MON_STATUS_VALIDATED, /* Status: own terminal output backed by the lane-2 compiler check (NC-A06), device 0 by DEV505, other devices by GTNA, GTOT, DEV504 */
+        3                     /* Param count */
     );
     mon_register_ex(
         329,           /* MON number (decimal) - 511 octal */

@@ -11297,6 +11297,24 @@ static int ot_read(void* c) { (void)c; return *ot_keys ? (uint8_t)*ot_keys++ : -
 static bool ot_available(void* c) { (void)c; return *ot_keys != '\0'; }
 static ConsoleIO ot_keyboard = { .read_char = ot_read, .write_char = capture_char, .char_available = ot_available };
 
+/* 504B OutputString from an ND-500 program to its own terminal (device 1), as XA5, XCK5 and NC-A06 call it: the bytes
+ * as they are, in order, K 0. Backed by the compiler check on lane 2 (nd-lang plan page, NC-A06 + LINKER-B01: the whole
+ * output of the program, printed by 504B, the same line by line). Device 0: the bytes taken, nothing printed, K 0
+ * (nd-lang probe DEV505). */
+static void test_nd500_504B(void)
+{
+    ConsoleIO *before = mon_file_table_get_console();
+    MonContext ctx;
+    printf("== 504B OutputString from an ND-500 program, own terminal and device 0 ==\n");
+    mon_file_table_set_console(&capture_console);
+    MonResult r = mt_text(&ctx, 0504u, 1u);
+    check(mt_ok(&ctx, r) && out_len == 8u && strcmp(out_text, "TNTNTNTN") == 0,
+          "504B to device 1: the 8 bytes as they are, in order, K 0");
+    r = mt_text(&ctx, 0504u, 0u);
+    check(mt_ok(&ctx, r) && out_len == 0u, "DEV505: 504B to device 0: nothing printed, K 0");
+    mon_file_table_set_console(before);
+}
+
 static void test_output_to_other_terminals(void) {
     static MonSession s39, s48, s49;
     static const uint32_t text_calls[] = { 0162u, 0504u, 022u, 024u };
@@ -12410,6 +12428,7 @@ int main(void) {
     test_nd100_277B();
     test_nd100_260B();
     test_nd100_257B();
+    test_nd500_504B();
     test_in8andflag_310B_waits_for_line();
     test_inbyte_1B_waits_for_break_M35();
     test_inupto8bytes_21B_as_sintran();

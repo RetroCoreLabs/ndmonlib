@@ -4,8 +4,8 @@
   "source_of_truth": "src/core/mon_registry.c registration status",
   "total": 244,
   "counts": {
-    "VALIDATED": 34,
-    "IN_PROGRESS": 107,
+    "VALIDATED": 35,
+    "IN_PROGRESS": 106,
     "NOT_IMPLEMENTED": 103
   },
   "mismatch_count": 0,
@@ -4050,8 +4050,8 @@
       "decimal": 324,
       "short_name": "DVOUTS",
       "long_name": "OutputString",
-      "status": "IN_PROGRESS",
-      "registry_status": "IN_PROGRESS",
+      "status": "VALIDATED",
+      "registry_status": "VALIDATED",
       "param_count": null,
       "handler": "mon_504B_OutputString",
       "source_file": "src/handlers/mon_504B_OutputString.c",
@@ -4060,7 +4060,7 @@
       "is_stub_body": false,
       "has_evidence": false,
       "notes": [],
-      "description": "Writes a string to a device, e.g. a terminal or an opened file.  - This is the most efficient way to"
+      "description": "Writes a string to a device, e.g. a terminal or an opened file.  - This is the most"
     },
     {
       "octal": "505B",

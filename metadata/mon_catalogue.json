@@ -6,8 +6,8 @@
   "registered": 244,
   "not_started": 25,
   "state": {
-   "validated": 34,
-   "in progress": 107,
+   "validated": 35,
+   "in progress": 106,
    "stub": 103,
    "not started": 25
   },
@@ -25941,10 +25941,10 @@
    "yaml": "metadata/calls/504B_OutputString.yaml",
    "registry": {
     "registered": true,
-    "status": "IN_PROGRESS",
+    "status": "VALIDATED",
     "handler": "mon_504B_OutputString"
    },
-   "state": "in progress",
+   "state": "validated",
    "handler_file": "src/handlers/mon_504B_OutputString.c",
    "stop_sites": 1,
    "forms": {
@@ -25980,7 +25980,9 @@
     "shell_mode_only": null
    },
    "bugs": [],
-   "tests": [],
+   "tests": [
+    "test_nd500_504B"
+   ],
    "variants": null,
    "changes": [
     {
