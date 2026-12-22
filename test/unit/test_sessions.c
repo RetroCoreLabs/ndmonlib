@@ -2016,6 +2016,13 @@ static void set_escape_local_chars(void)
     check(answered(0, 033), "227B A 33B: P+1, A as loaded (ELOCB)");
     call(&s, 0230, "", 012345, 1);
     check(answered(0, 033), "230B after it: 33B (ELOCB)");
+    /* A 066433B, local character 155B, as ERFAR-S, START-OSEBERG and UTBILDNING give it (nd-lang probe M2EC on
+     * lane 2, 2026-12-22, run as LANE2): P+1, A T as loaded; 230B then 066433B. */
+    call(&s, 0227, "", 066433, 1);
+    check(answered(0, 066433) && s_cpu.t == 1u, "227B A 66433B: P+1, A T as loaded (M2EC)");
+    call(&s, 0230, "", 012345, 1);
+    check(answered(0, 066433), "230B after it: 66433B, local character 155B (M2EC)");
+    call(&s, 0227, "", 033, 1);
     call(&s, 0227, "", 034, 1);
     check(s_ctx.halt_requested && strstr(s_ctx.halt_reason, "227B") != NULL,
           "227B with an escape character other than 33B: not measured, stops by name");

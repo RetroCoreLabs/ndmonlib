@@ -8,6 +8,8 @@
  * docs/measurements/escape-local-chars-2026-12-07.md, probe ELOCB, lane 2). COS-CONN-TO-E02 calls it at its
  * end with T 1, A 000033B. A background program always sets its own terminal (manual). On terminal 39 the
  * same answers (nd-lang docs/measurements/escape-local-other-terminal-lane2-2026-12-10.md, ELOCB there).
+ * A 066433B (local character 155B), run as LANE2: the same, 230B then gave 066433B (nd-lang probe M2EC, lane 2,
+ * 2026-12-22); ERFAR-S, START-OSEBERG and UTBILDNING give that A once.
  * Not measured, stopped by name: an escape character other than 33B, a program with no terminal, an RT
  * program, the ND-500 form.
  */
