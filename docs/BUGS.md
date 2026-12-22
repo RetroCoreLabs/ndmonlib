@@ -3037,15 +3037,14 @@ Built 2026-12-06 (ND-100 calling forms in the YAML, both copies; test_calling te
   with BSKP ONE 10 DA. A BOP bit number is written times 8 (ND-06.014.2A section 3.2.2.6: "bits are number 0, 10, 20
   ... because <bn> is contained in bits 3-6"), so this is bit 1, and bits 0-1 of the PCR are the ring number (section
   2.3.8.2). With bit 1 clear (ring 0 or 1) it goes to ILMER (032214B), ILLEGAL MONITOR CALL. RTSA's word was 004214B,
-  ring 0. So 105B is legal only from a program running in ring 2 or 3. Which programs SINTRAN starts in ring 2 or 3,
-  and where it sets that ring, is not carved yet; until it is, 105B from ring 2 or 3 is not measured.
-  Where the ring comes from (manual, not carved): ND-60.133.02A SINTRAN III Real Time Guide section 3.6.2 says every
-  page of a segment is in one ring, given by the second parameter of the RT loader's NEW-SEGMENT (RING:, default 0).
-  Ring 0 is for background and RT programs, ring 1 for RT programs using RTCOMMON, ring 2 for the operating system
-  and RT programs that use privileged instructions, ring 3 not used. So a background program is always ring 0 and
-  105B is legal only for an RT program on a segment loaded with RING: 2 or 3. Not checked: which ring the
-  RT program of probe MONYK (the 105B RT cases above) ran in. Not checked: whether ndmonlib's RT loader keeps the ring of NEW-SEGMENT (M71), and the carve of where the
-  RT loader puts it into the RT description's word 17B.
+  ring 0. The ring reading is NOT the rule, measured: an RT program in ring 0 may give 105B. nd-lang run RTY5
+  (tools/image/lane2-commands/RTY5.cmds, lane 2, 2026-12-22, as RTY3 but MONYK on NEW-SEGMENT 142,0 and RING 0 in
+  CHANGE-RT-DESCRIPTION; LIST-RT-DESCRIPTION MONYK then showed RING 0): 105B of the passive REGSA came back P+1 with
+  A 000445B and 105B of itself ended the program, the same as RTY3 in ring 2. So what makes 105B illegal for a
+  background program is not its ring; it is not known yet which word the BMCAL test reads for an RT program, or
+  whether an RT program reaches 105B by another path. ndmonlib's rule (background program: illegal; RT program:
+  the measured cases) matches every run so far. Also seen in RTY5, not followed up: the 124B cases I and K gave A
+  177777B where RTY3 gave 0.
 
 - 124B from an RT program, device 601B input part, free: RT program 0 reserves it for the caller,
   A 0, P+1; RT program = a passive RT program's description address reserves it for that program
