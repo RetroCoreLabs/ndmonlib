@@ -4068,6 +4068,24 @@ static void test_312B(void)
               ent[k] ? "ND-100 312B on a call that exists: skip, the MCTAB entry in A (MONP7 04, 06)"
                      : "ND-100 312B on a call that is not there: P+1, 0 in A (MONP7 05, 07, 08)");
     }
+    /* The calls programs ask 312B about in round 44 (321B, 322B, 162B, 317B) and the other 200B-and-up calls at the
+     * top of the Phase 1 ranking (nd-lang probe M2P12, lane 2, SYSTEM, 2026-12-22): each the skip with this entry in
+     * A, T and X as loaded - the same words as the MCTAB carved from the L07 image. */
+    static const uint16_t pn[18] = {0321, 0322, 0162, 0317, 0323, 0262, 0263, 0214, 0257,
+                                    0241, 0256, 0221, 0220, 0242, 0347, 0336, 0327, 0267};
+    static const uint16_t pe[18] = {065453,  041424,  0112671, 050701,  071066,  063022,
+                                    0107104, 0105301, 0111212, 0106377, 0111015, 0105562,
+                                    0103026, 0106562, 047072,  051745,  0111563, 040713};
+    for (int k = 0; k < 18; k++)
+    {
+        nd100_init(&c);
+        c.a = pn[k];
+        c.t = 0;
+        c.x = 0;
+        check(run_nd100(&ctx, &c, 0312) == MON_SUCCESS && c.a == pe[k] && c.skip == 1 && c.t == 0 &&
+                  c.x == 0,
+              "ND-100 312B on a call programs ask about: skip, the entry lane 2 gave (M2P12)");
+    }
 
     /* ND-500: the entry in the second argument, as the handler did before */
     mock_init_ctx(&ctx);
