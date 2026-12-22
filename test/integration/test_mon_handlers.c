@@ -3347,6 +3347,37 @@ static void test_nd100_batch4(void) {
     memset(&ctx, 0, sizeof ctx); ctx.mon_number = 0237;
     check(mon_nd100_dispatch(&ctx, &c) == MON_ERROR && c.skip == 0 && c.a == 056 && c.d == 0210 && c.t == 0200,
           "ND-100 237B no such file: 056B at P+1 (MONWE n)");
+    /* A missing file of a user with no pages, as SSY-SERVER-A05 gives (ND-OPERATIONS)SSY-SYSF-A05:DATA' with N'
+     * (nd-lang probe M2SA on lane 2, 2026-12-22, as SYSTEM): (RT)SSY-SYSF-A05:DATA' 073B at P+1, D T as loaded,
+     * RT having no pages there; (RONNY)ZZNOFIL:DATA' 056B. NOPG is such a user in this test's list (274B above). */
+    {
+        char nd[700];
+        snprintf(nd, sizeof nd, "%s/NOPG", root);
+        mkdir(nd, 0700);
+        memset(m50_mem, 0, sizeof m50_mem);
+        m50_text(0100, "(NOPG)SSY-SYSF-A05:DATA'");
+        m50_text(0200, "N'");
+        memset(&c, 0, sizeof c);
+        c.read_word = m50_read;
+        c.write_word = m50_write;
+        c.skip = -1;
+        c.x = 0100;
+        c.t = 0200;
+        c.d = 0200;
+        c.a = 0200;
+        memset(&ctx, 0, sizeof ctx);
+        ctx.mon_number = 0237;
+        check(mon_nd100_dispatch(&ctx, &c) == MON_ERROR && !ctx.halt_requested && c.skip == 0 &&
+                  c.a == 073 && c.d == 0200 && c.t == 0200,
+              "ND-100 237B a user with no pages, no such file: 073B at P+1 (M2SA a)");
+        if (ctx.halt_requested)
+            printf("     halt: %s\n", ctx.halt_reason ? ctx.halt_reason : "?");
+        rmdir(nd);
+        memset(m50_mem, 0, sizeof m50_mem); /* the letters the rows below use, as above */
+        m50_text(0200, "R'");
+        m50_text(0210, "RW'");
+        m50_text(0220, "RWACD'");
+    }
     /* 237B with a directory part (nd-lang MONGA i to p): PACK-ONE, an abbreviation of it or an empty
      * directory, and an empty user part, skip as the name without it; another directory 026B; no
      * such file 056B. */
