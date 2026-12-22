@@ -60,8 +60,13 @@ typedef struct MonNd100 {
      * Measured on lane 2 after MON 33B (2026-12-22): 57B's five words at a list address and 262B's buffer at X (probe
      * M2SGU), 25B's block at X (M2IC), 7B's block in an area at X and 256B's text at A (M2WB), each written behind
      * page table 2 only. Every output the generated returns and mon_area_put write goes through it. NULL: write_word
-     * is used, as read_word is for a NULL read_list_word. */
+     * is used, as read_word is for a NULL read_list_word; and when read_list_word is given, each word is read back
+     * through it: a word it does not see was meant for page table 2, so it is put back and out_unseen is set
+     * (mon_nd100_put_word), and mon_nd100_dispatch_call stops the call by name (ndmonlib docs/BUGS.md M183). */
     void (*write_list_word)(void *cpu, uint16_t word_addr, uint16_t val);
+    /* Set by mon_nd100_put_word as above; cleared and read by mon_nd100_dispatch_call. */
+    int out_unseen;
+    uint16_t out_unseen_addr;
 } MonNd100;
 
 /* A parameter-list word: through read_list_word when the host gives one, else read_word. */
@@ -69,13 +74,28 @@ static inline uint16_t mon_nd100_list_word(MonNd100 *c, uint16_t word_addr) {
     return c->read_list_word ? c->read_list_word(c->cpu, word_addr) : c->read_word(c->cpu, word_addr);
 }
 
-/* An output word: through write_list_word when the host gives one, else write_word. */
+/* An output word: through write_list_word when the host gives one, else write_word. With read_list_word and no
+ * write_list_word the word is read back through read_list_word; if it is not seen there, the two page tables map
+ * different pages at that address (after MON 33B), SINTRAN would have written it behind page table 2, and the own
+ * word is put back and out_unseen set, so the call stops by name instead of leaving a wrong word (BUGS.md M183). */
 static inline void mon_nd100_put_word(MonNd100 *c, uint16_t word_addr, uint16_t val)
 {
     if (c->write_list_word)
+    {
         c->write_list_word(c->cpu, word_addr, val);
-    else
-        c->write_word(c->cpu, word_addr, val);
+        return;
+    }
+    const uint16_t old = c->read_list_word ? c->read_word(c->cpu, word_addr) : 0u;
+    c->write_word(c->cpu, word_addr, val);
+    if (c->read_list_word && c->read_list_word(c->cpu, word_addr) != val)
+    {
+        c->write_word(c->cpu, word_addr, old);
+        if (!c->out_unseen)
+        {
+            c->out_unseen = 1;
+            c->out_unseen_addr = word_addr;
+        }
+    }
 }
 
 /*

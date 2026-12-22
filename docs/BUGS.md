@@ -91,8 +91,14 @@ return and mon_area_put write through (NULL: write_word); the list entry an outp
 read_list_word too (test test_calling, test_out_alt).
 
 **Still open:**
-- The hosts must give write_list_word, as they give read_list_word (nd100x and sintranx). Until they do, outputs still
-  go into the program's own pages.
+- The hosts must give write_list_word, as they give read_list_word (nd100x and sintranx); that is a change to the host
+  interface and waits for Ronny (Question 40 on nd-lang's plan page). Until then nothing goes wrong silently: with
+  read_list_word and no write_list_word, mon_nd100_put_word writes the word into the own pages and reads it back
+  through read_list_word. When the two page tables map the same page there (no MON 33B), the word is seen and the write
+  stands, as before. When it is not seen, SINTRAN would have written it behind page table 2: the own word is put back,
+  and mon_nd100_dispatch_call stops the call by name ("an output word at ... goes behind page table 2"). Test
+  test_calling, test_out_no_writer (25B both ways). Not caught: a word the two tables happen to hold alike, and the
+  writes that do not go through mon_nd100_put_word (below).
 - mon_27B_GetRTDescr.c writes the RT description through write_word: not measured after MON 33B.
 - 117B and 120B are refused after MON 33B on lane 2 and carried out by ndmonlib, which does not see MON 33B
   (Question 38 on nd-lang's plan page).

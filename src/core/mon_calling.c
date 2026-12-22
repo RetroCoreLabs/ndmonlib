@@ -59,6 +59,7 @@ MonResult mon_nd100_dispatch_call(MonContext *ctx, MonNd100 *cpu)
     const uint16_t before_regs[6] = { cpu->t, cpu->a, cpu->d, cpu->x, cpu->l, cpu->b };
     const uint32_t kept = mon_call_ring_begin(ctx, before_regs);
     MonResult r;
+    cpu->out_unseen = 0;
     if (mon_session_call_refused(ctx)) {
         r = MON_ERROR;
     } else if (ctx->mon_number >= MON_ND100_CALLS) {
@@ -67,6 +68,20 @@ MonResult mon_nd100_dispatch_call(MonContext *ctx, MonNd100 *cpu)
         MonNd100Entry e = mon_nd100_calls[ctx->mon_number];
         if (!e) e = host_calls[ctx->mon_number];
         r = e ? e(ctx, cpu) : mon_nd100_no_form(ctx, cpu);
+    }
+    if (cpu->out_unseen && !ctx->halt_requested)
+    {
+        /* An output word the host's alternative page table does not show: SINTRAN III writes it behind page
+         * table 2 (after MON 33B), and the host gives no writer for that (MonNd100.write_list_word; BUGS.md M183,
+         * nd-lang plan Question 40). The own word was put back. */
+        char why[200];
+        snprintf(why, sizeof why,
+                 "MON %oB from an ND-100 program: an output word at %06oB goes behind page table 2 "
+                 "(after MON 33B), "
+                 "and this host gives no writer for page table 2",
+                 (unsigned)ctx->mon_number, (unsigned)cpu->out_unseen_addr);
+        mon_request_halt(ctx, why);
+        r = MON_ERROR;
     }
     const uint16_t after_regs[6] = { cpu->t, cpu->a, cpu->d, cpu->x, cpu->l, cpu->b };
     mon_call_ring_end(kept, ctx, (int)r, after_regs);

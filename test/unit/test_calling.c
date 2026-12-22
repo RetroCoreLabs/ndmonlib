@@ -720,6 +720,48 @@ static void test_out_alt(void)
           "ND-100 7B: an area goes behind page table 2 (M2WB 2)");
 }
 
+/* A host that gives read_list_word but no write_list_word (nd100x and sintranx today, nd-lang plan Question 40): an
+ * output word written into the program's own pages that read_list_word does not then see is a word SINTRAN would
+ * have written behind page table 2 (M183). That must not pass silently: the word is put back and the call stops by
+ * name. Where both tables show the word (no MON 33B: the same pages), the write stands. */
+static uint16_t fake_same_read(void *cpu, uint16_t a)
+{
+    (void)cpu;
+    return nd100_mem[a];
+}
+
+static void test_out_no_writer(void)
+{
+    MonContext ctx;
+    MonNd100 c;
+    printf("== outputs with read_list_word and no write_list_word ==\n");
+    nd100_init(&c);
+    memset(nd100_mem, 0, sizeof nd100_mem);
+    memset(nd100_alt, 0, sizeof nd100_alt);
+    for (unsigned k = 0; k < 5u; k++)
+    {
+        nd100_mem[02100 + k] = 01000;
+        nd100_alt[02100 + k] = 05000;
+    }
+    c.read_list_word = fake_alt_read;
+    c.x = 02100;
+    c.d = 2;
+    const MonResult r = run_nd100(&ctx, &c, 025);
+    check(r == MON_ERROR && ctx.halt_requested && ctx.halt_reason != NULL &&
+              strstr(ctx.halt_reason, "page table 2") != NULL && nd100_mem[02102] == 01000,
+          "ND-100 25B, the tables differ, no writer: stops by name, the own word put back (M183)");
+    nd100_init(&c);
+    memset(nd100_mem, 0, sizeof nd100_mem);
+    for (unsigned k = 0; k < 5u; k++)
+        nd100_mem[02100 + k] = 01000;
+    c.read_list_word = fake_same_read;
+    c.x = 02100;
+    c.d = 2;
+    check(run_nd100(&ctx, &c, 025) == MON_SUCCESS && !ctx.halt_requested &&
+              nd100_mem[02102] == 01001,
+          "ND-100 25B, the same pages in both tables, no writer: written (M183)");
+}
+
 /* 336B IOMTY on the ND-100 as lane 2 answered (nd-lang probes MONIB, MONIC, MONID, SINTRAN III
  * VSX/500 L on nd100x, 2026-12-05, nd-lang docs/measurements/moncall-336b-nd100-2026-12-05.md):
  * A = a list of three addresses (function code, array length, array), D T X not read and kept.
@@ -5119,6 +5161,7 @@ int main(void)
     test_10B_alt();
     test_inbuf_alt();
     test_out_alt();
+    test_out_no_writer();
     test_336B();
     test_343B();
     test_200B();
