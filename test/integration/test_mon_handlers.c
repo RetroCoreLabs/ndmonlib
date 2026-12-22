@@ -2063,6 +2063,24 @@ static void test_nd100_205B(void) {
     check(mon_nd100_page_fault(&ctx, 0100100u, 012u, text, sizeof text, why, sizeof why) == 1 &&
               strcmp(text, "\n  ERROR 14 AT     12; OUTSIDE SEGMENT BOUNDS\nPAGE NO.:     100") == 0,
           "ND-100 the same at 12B: AT     12 (ERDB bytes)");
+    /* The error device's block for ERROR 14 (nd-lang docs/measurements/error-device-report-faults-lane2-2026-12-11.md
+     * section 3, ERDB on terminal 1; DEBUGGER-F01:BPUN the same, lane 2 M2DBU 2026-12-22): CR LF, ERROR 15B:16B, the
+     * date, BAK01 and the address of the fault, then Runtime System, Outside segment bounds and the page, for the
+     * host to print after its @ (mon_error_report_take). The last fault's block is the one kept. */
+    {
+        char rep[400];
+        const size_t rn = mon_error_report_take(rep, sizeof rep);
+        static const char tail[] =
+            " * BAK01.12B\r\n          SINTRAN III Runtime System\r\n"
+            "          Outside segment bounds\r\n          Page number...........100B\r\n";
+        check(rn > 0 && strncmp(rep, "\r\nERROR   * 15B:16B * ", 22) == 0 && rn > sizeof tail &&
+                  strcmp(rep + rn - (sizeof tail - 1u), tail) == 0 &&
+                  rn == 22u + 19u + sizeof tail - 1u,
+              "ND-100 ERROR 14 after 205B: the error device's block 15B:16B, BAK01.12B, Outside "
+              "segment bounds, "
+              "Page number...........100B (ERDB)");
+        check(mon_error_report_take(rep, sizeof rep) == 0, "the block is given once");
+    }
     check(mon_nd100_page_fault(&ctx, 0100102u, 02000u, text, sizeof text, why, sizeof why) == -1 && why[0] != '\0',
           "ND-100 fetch fault on page 102B after 205B function 0: not measured, stops by name");
     check(mon_nd100_page_fault(&ctx, 0000100u, 7u, text, sizeof text, why, sizeof why) == -1,

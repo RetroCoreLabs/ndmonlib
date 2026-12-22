@@ -41,9 +41,13 @@
 #include "mon_log.h"
 #include "mon_session.h"
 #include "mon_calling_gen.h"
+#include "mon_terminal_state.h" /* mon_error_report_set */
+#include "ndmon/mon_clock.h"    /* mon_clock_now, mon_date_host_to_sintran */
+#include "mon_batch.h"          /* mon_error_device_get */
 
 #include <stdio.h>
 #include <string.h>
+#include <time.h>
 
 /* SGNUM, the first debugger data segment less one: the word in 106244B (L07), "SGNUM" + X in NPL */
 #define MON_205B_SGNUM 01062u
@@ -128,9 +132,53 @@ int mon_nd100_page_fault(MonContext* ctx, uint16_t pgs, uint16_t at, char* text,
         if (fetch && pvpage == 0100u && (p->debug_old_pt1_pages & 1u) != 0u) {
             /* page 0 of page table 1: in the old first segment only, which 205B made inactive
              * (lane 2: DEBUGGER AT 7, MONHB AT 55, MONHD AT 54, ERDB AT 12, all PAGE NO. 100) */
-            snprintf(text, text_max, "\n  ERROR 14 AT%7o; OUTSIDE SEGMENT BOUNDS\nPAGE NO.:%8o", (unsigned)at,
-                     pvpage);
-            r = 1;
+            /* The error device's block that follows (nd-lang docs/measurements/
+             * error-device-report-faults-lane2-2026-12-11.md section 3, ERDB; DEBUGGER-F01:BPUN the same on lane 2,
+             * M2DBU 2026-12-22): CR LF, "ERROR   * 15B:16B * <date> * BAKnn.<address>B", then "SINTRAN III Runtime
+             * System", "Outside segment bounds" and "Page number...........<page>B", indented 10, for the host to
+             * print after its @ (mon_error_report_take), as for 65B. Measured for BAK01 on terminal 1 with error device 1;
+             * BAKnn is the terminal's background program as 65B and 105B showed from terminal 39 (BAK02, to the
+             * console). An RT program, no background program and another error device stop by name. */
+            const MonSession *s = mon_session();
+            uint16_t dev = 1u;
+            struct tm d;
+            if (mon_error_device_get(&dev) && dev != 1u)
+            {
+                snprintf(
+                    why, why_max,
+                    "ERROR 14 after Debug (205B): the report on error device %oB is not measured",
+                    (unsigned)dev);
+                r = -1;
+            }
+            else if (s->rt_program != NULL || s->background_no == 0u)
+            {
+                snprintf(why, why_max,
+                         "ERROR 14 after Debug (205B): the error device's report for an RT program "
+                         "or a program with no background program is not measured");
+                r = -1;
+            }
+            else if (mon_date_host_to_sintran(mon_clock_now(), &d) == NULL)
+            {
+                snprintf(
+                    why, why_max,
+                    "ERROR 14 after Debug (205B): no time of day for the error device's report");
+                r = -1;
+            }
+            else
+            {
+                char report[320];
+                snprintf(report, sizeof report,
+                         "\r\nERROR   * 15B:16B * %04d-%02d-%02d %02d:%02d:%02d * BAK%02u.%oB\r\n"
+                         "          SINTRAN III Runtime System\r\n"
+                         "          Outside segment bounds\r\n"
+                         "          Page number...........%oB\r\n",
+                         d.tm_year + 1900, d.tm_mon + 1, d.tm_mday, d.tm_hour, d.tm_min, d.tm_sec,
+                         (unsigned)s->background_no, (unsigned)at, pvpage);
+                mon_error_report_set(report);
+                snprintf(text, text_max, "\n  ERROR 14 AT%7o; OUTSIDE SEGMENT BOUNDS\nPAGE NO.:%8o",
+                         (unsigned)at, pvpage);
+                r = 1;
+            }
         } else {
             snprintf(why, why_max, "a %s fault on page %oB after Debug (205B) function 0: whether segment %oB "
                      "covers it was not read", fetch ? "fetch" : "data", pvpage, (unsigned)p->debug_act1seg);

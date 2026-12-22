@@ -268,7 +268,12 @@ Open, each stops by name:
 - a code with no entry in the descriptor file (1, 2, 6, 7, 10B-21B), a code above 377B that has a text;
 - whether `ERROR` is padded to a fixed width (FATAL and INFO were seen in other blocks);
 - 65B from an ND-500 program writes no block: none was measured.
-- The hosts (sintranx, nd100x) do not print the block yet.
+- The hosts: sintranx prints the block on the console after the program (shell.c, sx_session_take_mon_report);
+  nd100x does not print it yet.
+- Built 2026-12-22: the block for ERROR 14 OUTSIDE SEGMENT BOUNDS after 205B (mon_nd100_page_fault): 15B:16B,
+  BAKnn.<the fault's address>B, Outside segment bounds, Page number...........100B (new-planc
+  error-device-report-faults-lane2-2026-12-11.md section 3, ERDB; DEBUGGER-F01:BPUN the same on lane 2, M2DBU).
+  For an RT program, a program with no background program or another error device it stops by name.
 
 ## M172 - Background termination commands: the cases not measured (open, 2026-12-20)
 
