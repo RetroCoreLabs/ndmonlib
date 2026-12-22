@@ -6315,6 +6315,103 @@ static void test_nd100_50B(void) {
                   "ND-100 257B a file open with access 0: the skip, T the file, A 1 (MONQA 02)");
             mon_file_close(f0);
         }
+        /* 257B with the type, the own user or a shortened part in the name (nd-lang probe M2QT on lane 2, SYSTEM,
+         * 2026-12-22; XIN0001U-A00 asks for UE-ERMSG--C:ERR with A the type ERR): MQT-AB-CD:ERR, MQT--CD:ERR and
+         * (SYSTEM)MQT-AB-CD:ERR the skip as the bare name, T the file, A 1 for access 0; MQT-AB-CD:DATA (a type
+         * the file has not) 056B; MQT-AB-CD:ERR after 43B 255B. A is the type ERR in every case: the type in the
+         * name is the one used. */
+        {
+            char own[96];
+            snprintf(own, sizeof own, "(%s)M221N-A:DATA'", mon_config_get_current_user());
+            static const char *const nm[4] = {"M221N-A:DATA'", "M2-A:DATA'", NULL, "M221N-A:ERR'"};
+            const uint16_t fq =
+                (uint16_t)(nd100_open(&ctx, &c, "M221N-A'", "DATA'", 0) == MON_SUCCESS ? c.a : 0);
+            for (int k = 0; k < 5; k++)
+            {
+                memset(m50_mem, 0, sizeof m50_mem);
+                if (k == 4)
+                    mon_file_close(fq);
+                m50_text(03200, k == 2 ? own : (k == 4 ? nm[0] : nm[k]));
+                m50_text(03240, "ERR'");
+                memset(&c, 0, sizeof c);
+                c.read_word = m50_read;
+                c.write_word = m50_write;
+                c.skip = -1;
+                c.x = 03200;
+                c.a = 03240;
+                c.t = 1;
+                memset(&ctx, 0, sizeof ctx);
+                ctx.mon_number = 0257;
+                const MonResult rq = mon_nd100_dispatch(&ctx, &c);
+                char what[260];
+                if (k < 3)
+                {
+                    snprintf(
+                        what, sizeof what,
+                        "ND-100 257B %s, type ERR in A, open: the skip, T the file, A 1 (M2QT %d)",
+                        k == 2 ? own : nm[k], k == 2 ? 4 : k + 1);
+                    check(fq >= 0100 && rq == MON_SUCCESS && !ctx.halt_requested && c.skip == 1 &&
+                              c.t == fq && c.a == 1,
+                          what);
+                }
+                else
+                {
+                    snprintf(what, sizeof what, "ND-100 257B %s: %s (M2QT %d)",
+                             k == 3 ? nm[3] : nm[0],
+                             k == 3 ? "a type the file has not, 056B" : "after 43B, 255B",
+                             k == 3 ? 3 : 5);
+                    check(rq == MON_ERROR && !ctx.halt_requested && c.skip == 0 &&
+                              c.a == (k == 3 ? 056u : 0255u),
+                          what);
+                }
+                if (ctx.halt_requested)
+                    printf("     halt: %s\n", ctx.halt_reason ? ctx.halt_reason : "?");
+            }
+            m50_text(03200, "M221N-A'");
+            m50_text(03240, "DATA'");
+        }
+        /* A file only user SYSTEM has, not open, asked for by another user with no user named (nd-lang probe M2QU on
+         * lane 2, run as LANE2, 2026-12-22: FMAC-1408D and the shortened FMAC-14 with type PROG 255B FILE NOT OPEN,
+         * ZZNOFIL 056B): the own directory first, then SYSTEM's, as 50B looks (UE-RUN-C03 asks for UE-ERMSG-SW-D:ERR,
+         * the file being (SYSTEM)UE-ERMSG-SW-D00:ERR). */
+        {
+            char sd[700], sf[760];
+            snprintf(sd, sizeof sd, "%s/SYSTEM", root);
+            mkdir(sd, 0700);
+            snprintf(sf, sizeof sf, "%s/M2QU-ABCDEF.ERR", sd);
+            FILE *qf = fopen(sf, "wb");
+            if (qf)
+            {
+                fputs("x", qf);
+                fclose(qf);
+            }
+            static const char *const qn[3] = {"M2QU-ABCDEF'", "M2QU-AB'", "ZZNOFILQ'"};
+            static const unsigned qa[3] = {0255u, 0255u, 056u};
+            for (int k = 0; k < 3; k++)
+            {
+                memset(m50_mem, 0, sizeof m50_mem);
+                m50_text(03200, qn[k]);
+                m50_text(03240, "ERR'");
+                memset(&c, 0, sizeof c);
+                c.read_word = m50_read;
+                c.write_word = m50_write;
+                c.skip = -1;
+                c.x = 03200;
+                c.a = 03240;
+                c.t = 1;
+                memset(&ctx, 0, sizeof ctx);
+                ctx.mon_number = 0257;
+                const MonResult rq = mon_nd100_dispatch(&ctx, &c);
+                char what[200];
+                snprintf(what, sizeof what,
+                         "ND-100 257B %s, SYSTEM's file or none, not open: %03oB (M2QU %d)", qn[k],
+                         qa[k], k + 1);
+                check(rq == MON_ERROR && !ctx.halt_requested && c.skip == 0 && c.a == qa[k], what);
+            }
+            remove(sf);
+            m50_text(03200, "M221N-A'");
+            m50_text(03240, "DATA'");
+        }
         /* 257B on the same file open with access 0 to 5 (nd-lang probe M2QAC on lane 2, SYSTEM, 2026-12-22;
          * DS-SUPPORT-D04 opens with access 3): the skip, T the file, and the code 1 0 2 0 2 1 in A and
          * in D (D was loaded with 125252B before the call). Access 6 and 7 did not open there (112B and

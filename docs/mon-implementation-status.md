@@ -68,7 +68,7 @@ Calls with an ND-100 calling form (`src/core/mon_calling_gen.c`) and no registry
 | `245B` | GetNameEntry (GNAEN) | Validated | 63 | `mon_245B_GetNameEntry` |  |
 | `255B` | PIOCFunction (PIOCM) | Validated | 25 | `mon_255B_PIOCFunction` |  |
 | `256B` | FullFileName (DEABF) | Validated | 281 | `mon_256B_FullFileName` |  |
-| `257B` | OpenFileInfo (FOPEN) | Validated | 170 | `mon_257B_OpenFileInfo` |  |
+| `257B` | OpenFileInfo (FOPEN) | Validated | 235 | `mon_257B_OpenFileInfo` |  |
 | `260B` | UserControl (USCNT) | Validated | 18 | `mon_260B_UserControl` |  |
 | `262B` | GetSystemInfo (CPUST) | Validated | 50 | `mon_262B_GetSystemInfo` |  |
 | `277B` | DisableLocal (DLOFU) | Validated | 19 | `mon_277B_DisableLocal` |  |

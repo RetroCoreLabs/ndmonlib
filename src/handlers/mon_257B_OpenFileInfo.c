@@ -24,6 +24,7 @@
  */
 
 #include "mon.h"
+#include "mon_config.h"
 #include "mon_host_files.h" /* the host's file entry */
 #include "mon_log.h"
 #include "mon_errors.h"
@@ -33,6 +34,7 @@
 #include <unistd.h>
 #include <stdio.h>
 #include <string.h>
+#include <strings.h>
 #include <ctype.h>
 
 /* Read an ND-500 STRING argument that is a [len:4][ptr:4] descriptor. Copies
@@ -144,9 +146,45 @@ MonResult mon_work_257B_OpenFileInfo(MonContext* ctx, MonArgs_257B* a) {
     char want_type[17];
     mon_text_to_cstring(a->FileName, a->FileName_len, want_name, (int)sizeof want_name);
     mon_text_to_cstring(a->FileType, a->FileType_len, want_type, (int)sizeof want_type);
-    if (strchr(want_name, ':') || strchr(want_name, '(') || strchr(want_name, '"')) {
-        mon_request_halt(ctx, "OpenFileInfo (257B) from an ND-100 program with a type, a user or "
-                              "quotes in the name was not measured");
+    if (strchr(want_name, '"'))
+    {
+        mon_request_halt(
+            ctx,
+            "OpenFileInfo (257B) from an ND-100 program with quotes in the name was not measured");
+        return MON_ERROR;
+    }
+    /* The own user and a type in the name (nd-lang probe M2QT on lane 2, SYSTEM, 2026-12-22; XIN0001U-A00 asks
+     * for UE-ERMSG--C:ERR with A the type ERR): (SYSTEM)MQT-AB-CD:ERR answered as MQT-AB-CD:ERR, and the type
+     * in the name is the one used (MQT-AB-CD:DATA with A ERR gave 056B, the file being ERR). Another user's
+     * name, or a directory in it, was not measured and stops by name. */
+    const int named_user = want_name[0] == '(';
+    if (named_user)
+    {
+        const char *close = strchr(want_name, ')');
+        const char *me = mon_config_get_current_user();
+        const size_t ulen = close ? (size_t)(close - want_name - 1) : 0u;
+        if (!close || !me || ulen == 0u || ulen != strlen(me) ||
+            strncasecmp(want_name + 1, me, ulen) != 0 || memchr(want_name + 1, ':', ulen) != NULL)
+        {
+            mon_request_halt(
+                ctx, "OpenFileInfo (257B) from an ND-100 program with another user or a directory "
+                     "in the name was not measured");
+            return MON_ERROR;
+        }
+        memmove(want_name, close + 1, strlen(close + 1) + 1u);
+    }
+    char *colon = strchr(want_name, ':');
+    if (colon)
+    {
+        snprintf(want_type, sizeof want_type, "%s", colon + 1);
+        *colon = '\0';
+    }
+    if (strchr(want_name, '(') || strchr(want_type, ':') || strchr(want_type, ';') ||
+        strchr(want_name, ';'))
+    {
+        mon_request_halt(
+            ctx, "OpenFileInfo (257B) from an ND-100 program with a version or a second user part "
+                 "in the name was not measured");
         return MON_ERROR;
     }
     /* A shortened name answers as the full one (nd-lang probe M2QAB on lane 2, 2026-12-22: MQAB-ABC for
@@ -229,6 +267,42 @@ MonResult mon_work_257B_OpenFileInfo(MonContext* ctx, MonArgs_257B* a) {
             return MON_ERROR;
         }
         there = ra == 0;
+    }
+    if (!there && !named_user)
+    {
+        /* With no user named, the own directory first and then SYSTEM's, the whole name and then the one
+         * file it shortens, as 50B looks (nd-lang probe M2QU on lane 2, run as LANE2: SYSTEM's FMAC-1408D
+         * and the shortened FMAC-14, not open, 255B; UE-RUN-C03 asks for UE-ERMSG-SW-D:ERR, the file being
+         * (SYSTEM)UE-ERMSG-SW-D00:ERR). */
+        char sys_path[256];
+        if (mon_translate_path_lookup(want_name, want_type[0] ? want_type : NULL, sys_path,
+                                      sizeof sys_path) == 0 &&
+            mon_hf_exists(sys_path))
+        {
+            there = 1;
+        }
+        else
+        {
+            char sys_spec[96];
+            snprintf(sys_spec, sizeof sys_spec, "(SYSTEM)%s", want_name);
+            if (mon_translate_path(sys_spec, want_type[0] ? want_type : NULL, sys_path,
+                                   sizeof sys_path) == 0)
+            {
+                char resolved[256];
+                const int rs = mon_hf_exists(sys_path)
+                                   ? 0
+                                   : mon_resolve_abbrev(sys_path, resolved, sizeof resolved);
+                if (rs == -47)
+                {
+                    mon_request_halt(
+                        ctx,
+                        "OpenFileInfo (257B) from an ND-100 program with a name that shortens two "
+                        "of SYSTEM's files, none open, was not measured");
+                    return MON_ERROR;
+                }
+                there = rs == 0;
+            }
+        }
     }
     mon_set_error(ctx, there ? 0255 : MON_ERR_NO_SUCH_FILE_NAME);
     return MON_ERROR;

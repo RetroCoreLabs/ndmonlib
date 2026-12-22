@@ -8,6 +8,19 @@ VSX/500 L on the nd100x emulator with its ND-5000 (both emulators, no real ND ha
 written up in nd-lang `docs/measurements/moncalls-lane2-2026-11-30.md` and
 `docs/measurements/moncalls-lane2-break-2026-11-30.md`.
 
+## M185 - 257B OpenFileInfo from an ND-100 program: a type, the own user or a shortened part in the name, and SYSTEM's files (built, 2026-12-22)
+
+Round 51 (sintranx): XIN0001U-A00 (user UTILITY) stopped at 257B on UE-ERMSG--C:ERR with A the type ERR, and
+UE-RUN-C03 (user USER-ENVIRONMENT) got 056B for UE-ERMSG-SW-D:ERR, the file being (SYSTEM)UE-ERMSG-SW-D00:ERR,
+where 50B right after found it. Measured on lane 2 (nd-lang probes M2QT as SYSTEM and M2QU as LANE2):
+- with the file open: MQT-AB-CD:ERR, MQT--CD:ERR and (SYSTEM)MQT-AB-CD:ERR the skip as the bare name;
+  MQT-AB-CD:DATA, a type the file has not, 056B: the type in the name is the one used; after 43B 255B;
+- as LANE2, SYSTEM's FMAC-1408D and the shortened FMAC-14 with type PROG, not open, 255B; ZZNOFIL 056B.
+Built in mon_work_257B_OpenFileInfo (`test_mon_handlers`, 7 checks failed first): the own user part taken off,
+the type in the name used, and with no user named SYSTEM's directory looked in after the own one, as 50B does.
+Not measured, each stops by name: another user or a directory in the name, a version, quotes; a name that shortens two
+of SYSTEM's files.
+
 ## M184 - 323B: the exits that leave ESCAPE off, read in the NPL; ERROR 15 and 16 measured (open, 2026-12-22)
 
 **Measured on lane 2 (2026-12-22, as SYSTEM on terminal 1, nd-lang probes M2E15, M2E16 and M2EZL):**
