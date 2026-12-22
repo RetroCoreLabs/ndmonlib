@@ -36,6 +36,17 @@ application lane (`)9BEG`, `% APPM1 - a loop`, `START,  JMP     START`, `)FILL`,
 words at A, the segment number they lead to, the registers after the call, and whether the program comes back
 to @ with APPM1:BRF closed.
 
+Measured 2026-12-22 (MON lane low, lane 2, user SYSTEM, DMAC-1915E:PROG put on a private pack copy, nd100x
+debugger; nd-lang `docs/measurements/moncall-164b-dmac-lane2-2026-12-22.md`): at `)9TSS` DMAC makes two 164B
+calls, at 136711B (A=136723B, D=042323B, T=0, X=0, L=136703B, the registers sintranx saw) and at 136715B
+(A=136725B). The list words are 136724B and 137260B; both hold 7, so both calls save segment 7. Each came back
+at P+1 with A as loaded (D as loaded after the first). The instruction words at 136711B and 136715B are 153164B
+(MON 164). Not known: what segment 7 is (the program's own, or another), so which part of ndmonlib's segment
+model it is. Not like sintranx in this run: the assembly before it failed (`I/O-ERROR`, `NO SUCH PAGE`; the
+source file was a host text file with no parity, not the application lane's), and after the two 164B the
+program stopped with `ERROR 00 AT 136723; ILLEGAL MONITOR CALL 133` (MON 133B at 136722B), back at @.
+Whether that 133B answer depends on the failed assembly was not checked.
+
 ## M180 - PLACE-PROGRAM, LOOK-AT ALT-MEMORY and DUMP in a MODE job have no rows (open, 2026-12-21)
 
 The UE installer's PATCH_SERVER (UE-INSTAL-EN-C02:COM lines 1267-1291) runs, in a MODE job:
