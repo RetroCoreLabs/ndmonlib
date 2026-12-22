@@ -46,6 +46,11 @@ model it is. Not like sintranx in this run: the assembly before it failed (`I/O-
 source file was a host text file with no parity, not the application lane's), and after the two 164B the
 program stopped with `ERROR 00 AT 136723; ILLEGAL MONITOR CALL 133` (MON 133B at 136722B), back at @.
 Whether that 133B answer depends on the failed assembly was not checked.
+Segment 7 on lane 2 is S3DMAC, SINTRAN's own segment for DMAC (lane B, RT-LOADER LIST-SEGMENT on the base pack,
+2026-12-22: S3IMAGE 2, S3CP 3, S3RTL 4, S3FS 6, S3DMAC 7, S3RTFIL 10B). So )9TSS writes SINTRAN's DMAC segment
+back to disc. sintranx runs DMAC from a :PROG file and has no S3DMAC segment, so there is nothing in ndmonlib
+that this call could write. How to give it a meaning is a question for Ronny (nd-lang plan page, Questions for
+Ronny 32). Until then it stops by name.
 
 ## M180 - PLACE-PROGRAM, LOOK-AT ALT-MEMORY and DUMP in a MODE job have no rows (open, 2026-12-21)
 
