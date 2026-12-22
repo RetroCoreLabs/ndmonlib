@@ -52,8 +52,12 @@ in T) and 10B's block (an area at the address in X) are read from behind page ta
 there with 0 0 in the program's own page, and block 0 of the file held page table 2's 2222B, not the own page's 1111B.
 Built: double words and every area (mon_area_get) are read through read_list_word (test test_calling).
 
-**Not known:** an area whose address is in a parameter list (120B, 117B and others): M2SGX case 3 (120B) came back
-with 174B, so it said nothing; it is read like the 10B area, not measured. Input buffers (25B, 330B, 3B, 4B) after MON
+**120B after MON 33B is refused (measured, not built):** nd-lang probe M2SGY (M2SGX with block 0): 120B with the
+list (file, wait flag 0, buffer 3000B, block 0, count 20B 0) came back at P+1 with A 174B ILLEGAL PARAMETER; the
+control M2SGZ, the same program without MON 33B, got A 0 and the words were written. Why SINTRAN refuses it is not
+carved. ndmonlib does not see MON 33B (its 33B and 34B handlers are stubs; nd100x keeps the page tables), so it
+carries out such a 120B: open. An area whose address is in a list is read like the 10B area; for 120B that read
+is not reached on lane 2, and for 117B and the others it is not measured. Input buffers (25B, 330B, 3B, 4B) after MON
 33B: not measured.
 
 **To close:** a write hook beside read_list_word (the hosts nd100x and sintranx give it), the outputs sent through it,
