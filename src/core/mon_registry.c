@@ -2306,15 +2306,17 @@ void mon_register_all_handlers(void) {
         4             /* Param count */
     );
     mon_register_ex(
-        267,           /* MON number (decimal) */
-        "413B",         /* Octal string */
-        "FSCDNT",    /* Short name */
-        "FileNotAsSegment",          /* Long name */
-        "Disconnects a file as a segment in your domain. FileAsSegment allows files to be accessed as segment",  /* Description */
-        "[I] FileNumber (INTEGER2): File number. See OpenFile.\\n[I] LogSegmentNumber (INTEGER2): Segment number (optional parameter).",  /* Parameter details */
-        mon_413B_FileNotAsSegment,  /* Handler */
-        MON_STATUS_IN_PROGRESS,    /* Status */
-        2             /* Param count */
+        267,                /* MON number (decimal) */
+        "413B",             /* Octal string */
+        "FSCDNT",           /* Short name */
+        "FileNotAsSegment", /* Long name */
+        "Disconnects a file as a segment in your domain. FileAsSegment allows files to be accessed "
+        "as segment", /* Description */
+        "[I] FileNumber (INTEGER2): File number. See OpenFile.\\n[I] LogSegmentNumber (INTEGER2): "
+        "Segment number (optional parameter).", /* Parameter details */
+        mon_413B_FileNotAsSegment,              /* Handler */
+        MON_STATUS_VALIDATED, /* Status: after 412B with segment 0, types 0 and 1, measured on lane 2 (M2G43); the rest stops by name */
+        2                     /* Param count */
     );
     mon_register_ex(
         268,           /* MON number (decimal) */

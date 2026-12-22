@@ -4,8 +4,8 @@
   "source_of_truth": "src/core/mon_registry.c registration status",
   "total": 244,
   "counts": {
-    "VALIDATED": 35,
-    "IN_PROGRESS": 106,
+    "VALIDATED": 36,
+    "IN_PROGRESS": 105,
     "NOT_IMPLEMENTED": 103
   },
   "mismatch_count": 0,
@@ -3659,17 +3659,17 @@
       "decimal": 267,
       "short_name": "FSCDNT",
       "long_name": "FileNotAsSegment",
-      "status": "IN_PROGRESS",
-      "registry_status": "IN_PROGRESS",
+      "status": "VALIDATED",
+      "registry_status": "VALIDATED",
       "param_count": null,
       "handler": "mon_413B_FileNotAsSegment",
       "source_file": "src/handlers/mon_413B_FileNotAsSegment.c",
-      "loc": 68,
+      "loc": 70,
       "has_stub_marker": false,
       "is_stub_body": false,
       "has_evidence": false,
       "notes": [],
-      "description": "Disconnects a file as a segment in your domain. FileAsSegment allows files to be accessed as segment"
+      "description": "Disconnects a file as a segment in your domain. FileAsSegment allows files to be accessed"
     },
     {
       "octal": "414B",

@@ -14,6 +14,10 @@
  *       it is currently mapped to.
  *
  * Reference: SINTRAN III Monitor Calls (ND-860228.2 EN)
+ *
+ * Measured on lane 2 (nd-lang probe M2G43, 2026-12-22, as CAT-CAT5-B06 calls it): after 412B with segment 0 and
+ * access type 0 or 1, 413B with the file and the segment 412B gave: the normal return, error code 0, and the
+ * segment free again (the next 412B got the same segment). Every other case stops by name: not measured.
  */
 
 #include "mon.h"
@@ -25,9 +29,8 @@ MonResult mon_413B_FileNotAsSegment(MonContext* ctx) {
     /* LogSegmentNumber is an OPTIONAL parameter, so one argument is legal.
      * Only FileNumber is mandatory. */
     if (ctx->arg_count < 1) {
-        mon_log(MON_LOG_WARN, MON_ID_413B ": Missing parameters (need at least 1, got %u)",
-                ctx->arg_count);
-        mon_set_error(ctx, MON_ERR_MISSING_PARAMETER);  /* 157B Missing parameter */
+        /* Not measured on SINTRAN III: stops by name, no made-up error number */
+        mon_request_halt(ctx, "FileNotAsSegment (413B) with no argument was not measured");
         return MON_ERROR;
     }
 
@@ -48,32 +51,32 @@ MonResult mon_413B_FileNotAsSegment(MonContext* ctx) {
 
     /* Validate file number is in mass storage range */
     if (!is_mass_storage_file(file_no)) {
-        mon_log(MON_LOG_WARN, MON_ID_413B ": Invalid file number %o (must be 100-177)", file_no);
-        mon_set_error(ctx, MON_ERR_FILE_NUMBER_RANGE);  /* 127B File number out of range */
+        mon_request_halt(
+            ctx,
+            "FileNotAsSegment (413B) of a number that is no mass-storage file was not measured");
         return MON_ERROR;
     }
 
     /* Check file is open (file should still be open when disconnecting segment) */
     OpenFileEntry* entry = mon_file_table_get((int)file_no);
     if (!entry || !entry->in_use) {
-        mon_log(MON_LOG_WARN, MON_ID_413B ": File %o not open", file_no);
-        mon_set_error(ctx, MON_ERR_FILE_NOT_OPEN);  /* 132B No file opened with this number */
+        mon_request_halt(ctx,
+                         "FileNotAsSegment (413B) of a file that is not open was not measured");
         return MON_ERROR;
     }
 
     /* Check if this file is actually mapped as a segment */
     if (!entry->mapped_as_segment) {
-        mon_log(MON_LOG_WARN, MON_ID_413B ": File %o not mapped as segment", file_no);
-        mon_set_error(ctx, MON_ERR_ILLEGAL_PARAMETER);  /* 174B Illegal parameter */
+        mon_request_halt(
+            ctx, "FileNotAsSegment (413B) of a file not connected as a segment was not measured");
         return MON_ERROR;
     }
 
     /* If the caller named a segment, it must be the one the file is mapped to.
      * If the caller omitted it, disconnect whichever segment that is. */
     if (have_segment_no && entry->mapped_segment_no != log_segment_no) {
-        mon_log(MON_LOG_WARN, MON_ID_413B ": File %o mapped to segment %o, not %o",
-                file_no, entry->mapped_segment_no, log_segment_no);
-        mon_set_error(ctx, MON_ERR_ILLEGAL_PARAMETER);  /* 174B Illegal parameter */
+        mon_request_halt(
+            ctx, "FileNotAsSegment (413B) naming another segment than the file's was not measured");
         return MON_ERROR;
     }
 
@@ -90,8 +93,13 @@ MonResult mon_413B_FileNotAsSegment(MonContext* ctx) {
         int wrc = ctx->writeback_file_segment(ctx->cpu, 0xFF /* CED */,
                                               disconnected_from, entry->host_path);
         if (wrc < 0) {
+            /* The program's data would be lost without a sign: stop by name */
             mon_log(MON_LOG_WARN, MON_ID_413B ": write-back of segment %o to '%s' FAILED",
                     disconnected_from, entry->host_path);
+            mon_request_halt(
+                ctx,
+                "FileNotAsSegment (413B): the host could not write the segment back to its file");
+            return MON_ERROR;
         } else if (wrc > 0) {
             mon_log(MON_LOG_INFO, MON_ID_413B ": segment %o written back to '%s'",
                     disconnected_from, entry->host_path);

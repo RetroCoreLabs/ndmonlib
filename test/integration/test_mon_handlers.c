@@ -860,6 +860,61 @@ static void test_412B_segment_above_37B(void)
     mon_file_table_init();
 }
 
+/* 413B after 412B, as CAT-CAT5-B06 calls it (nd-lang probe M2G43 on lane 2): 412B segment 0 type 0 gives segment 2;
+ * 413B with the file and segment 2: the normal return, error 0; then 412B type 1 gets segment 2 again. A file not
+ * connected and another segment: not measured, they stop by name. */
+static void test_413B_after_412B(void)
+{
+    MonContext ctx;
+    printf("== 413B FileNotAsSegment after 412B (M2G43) ==\n");
+    mon_file_table_init();
+    mon_program_load(MON_CPU_ND500, "M2G43", 0);
+    OpenFileEntry *e = mon_file_table_get(0101);
+    memset(e, 0, sizeof *e);
+    e->in_use = true;
+    e->access_mode = ACCESS_RAND_RDWR;
+    memcpy(e->object_entry.object_name, "M2G43-1'", 8);
+    snprintf(e->host_path, sizeof e->host_path, "/nowhere/M2G43-1.DATA");
+    for (int k = 0; k < 2; k++)
+    {
+        init_ctx(&ctx);
+        memset(mock_mem, 0, sizeof(mock_mem));
+        ctx.connect_file_as_segment = counting_connect;
+        ctx.set_error_code = mock_set_w1;
+        mock_write_word(NULL, 0x100, 0101u);
+        mock_write_word(NULL, 0x104, 0u);
+        mock_write_word(NULL, 0x108, (uint32_t)k);
+        mock_write_word(NULL, 0x10C, 0xFFFFFFFFu);
+        ctx.arg_count = 4;
+        for (int i = 0; i < 4; i++)
+            ctx.arg_addresses[i] = 0x100u + 4u * (uint32_t)i;
+        ctx.mon_number = 0412u;
+        check(mon_dispatch(&ctx) == MON_SUCCESS && mock_read_word(NULL, 0x10C) == 2u,
+              "M2G43: 412B segment 0, type 0 then 1: segment 2 each time");
+        init_ctx(&ctx);
+        mock_write_word(NULL, 0x200, 0101u);
+        mock_write_word(NULL, 0x204, 2u);
+        ctx.arg_count = 2;
+        ctx.arg_addresses[0] = 0x200;
+        ctx.arg_addresses[1] = 0x204;
+        ctx.mon_number = 0413u;
+        check(mon_dispatch(&ctx) == MON_SUCCESS && !ctx.halt_requested && ctx.error_code == 0 &&
+                  !mon_file_table_get(0101)->mapped_as_segment,
+              "M2G43: 413B the file and segment 2: normal return, error 0, the file no longer a "
+              "segment");
+    }
+    init_ctx(&ctx);
+    mock_write_word(NULL, 0x200, 0101u);
+    mock_write_word(NULL, 0x204, 2u);
+    ctx.arg_count = 2;
+    ctx.arg_addresses[0] = 0x200;
+    ctx.arg_addresses[1] = 0x204;
+    ctx.mon_number = 0413u;
+    check(mon_dispatch(&ctx) == MON_ERROR && ctx.halt_requested,
+          "413B of a file not connected as a segment: not measured, stops by name");
+    mon_file_table_init();
+}
+
 static void test_outnumber_35B_as_sintran(void) {
     MonContext ctx;
     printf("== 35B OutNumber: the four forms, 32 bits ==\n");
@@ -12429,6 +12484,7 @@ int main(void) {
     test_nd100_260B();
     test_nd100_257B();
     test_nd500_504B();
+    test_413B_after_412B();
     test_in8andflag_310B_waits_for_line();
     test_inbyte_1B_waits_for_break_M35();
     test_inupto8bytes_21B_as_sintran();
