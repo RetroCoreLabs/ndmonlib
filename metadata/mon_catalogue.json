@@ -52,7 +52,7 @@
    {
     "octal": "70B",
     "name": "CallCommand",
-    "score": 59
+    "score": 60
    },
    {
     "octal": "1B",
@@ -6300,6 +6300,10 @@
       {
        "what": "Cases 06 to 12: CR-FIL and CRE made the file (normal return); WH, CREATE-FILES, CRE-FI-X, XYZZY and C-F: 174B, nothing printed",
        "evidence": "nd-lang tests/moncall/golden/nd500/M70.out, lane 2, 2026-11-30 (nd-lang docs/measurements/sintran-commands-2026-11-30.md)"
+      },
+      {
+       "what": "SET-FILE-ACCESS (LINKAGE-LOAD-H02:DOM's 45th call, \"SET-FI-ACC,DESCRIPTION-FILE:DESC,R,R,RWACD\"), user LANE2: no error return in any case; file not there: CR LF NO SUCH FILE NAME CR LF; file there: set (R/R/RWACD), nothing printed; the full name the same; a parameter left out asked OWN ACCESS (R,W,A,C,D IN COMBINATIONS OR N): at the terminal. The same answers as from an ND-100 program (MONSF). A comma straight after the command name is the separator.",
+       "evidence": "nd-lang tools/image/nd500-probes/M70SF.PLNC on lane 2, 2026-12-22 (nd-lang docs/measurements/moncall-70b-set-file-access-nd500-2026-12-22.md)"
       }
      ],
      "note": "The ND-500 entry is the hand-written mon_70B_CallCommand (command runner, 174B for a name that is no command); the ND-100 work part follows the ND-100 measurements (mon_command_line_nd100)."
@@ -6388,6 +6392,7 @@
    "tests": [
     "test_callcommand_70B_create_file_M10",
     "test_callcommand_70B_record",
+    "test_callcommand_70B_set_file_access_nd500",
     "test_delete_file_70B_54B_as_sintran",
     "test_nd100_70B_questions",
     "test_nd100_70B_release_directory_asks"
@@ -6603,11 +6608,16 @@
      "date": "2026-12-21",
      "what": null,
      "by": null
+    },
+    {
+     "date": "2026-12-22",
+     "what": null,
+     "by": null
     }
    ],
    "variant_summary": null,
    "validated_problems": [],
-   "complexity": 59
+   "complexity": 60
   },
   {
    "octal": "71B",
