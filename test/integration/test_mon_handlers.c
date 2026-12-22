@@ -9558,6 +9558,29 @@ static void test_nd100_232B(void) {
     check(nd100_regs(&ctx, &c, 0232, 0140, 0100) == MON_ERROR && !ctx.halt_requested && c.skip == 0 &&
               c.a == 056 && c.d == 022 && c.t == 033 && c.x == 0100,
           "ND-100 232B the same again: 056B at P+1, D T X as loaded (MONRN d)");
+    /* A quote in either name (nd-lang probe M2RNQ on lane 2, SYSTEM, 2026-12-22): "QR1:DATA" to QRQ1:DATA, QR2:DATA to
+     * "QRQ2:DATA", QR3:DATA to "QRB:DATA" (QRB there), "QRX:DATA" (no such file) to QRQ4:DATA and QR5:DATA to
+     * "QRQ5":DATA all gave 021B at P+1, D T X as loaded, and nothing was renamed (ndtool listing after the run). */
+    {
+        static const char *const q[4][2] = {{"\"R2Q:DATA\"'", "R2R:DATA'"},
+                                            {"R2Q:DATA'", "\"R2R:DATA\"'"},
+                                            {"R2Q:DATA'", "\"R2R\":DATA'"},
+                                            {"\"R2X:DATA\"'", "R2R:DATA'"}};
+        make_file("R2Q.DATA", 0);
+        for (unsigned i = 0; i < 4u; i++)
+        {
+            char what[120];
+            m50_text(0100, q[i][0]);
+            m50_text(0140, q[i][1]);
+            snprintf(what, sizeof what,
+                     "ND-100 232B %s to %s: 021B at P+1, nothing renamed (M2RNQ)", q[i][0],
+                     q[i][1]);
+            check(nd100_regs(&ctx, &c, 0232, 0140, 0100) == MON_ERROR && !ctx.halt_requested &&
+                      c.skip == 0 && c.a == 021 && c.d == 022 && c.t == 033 && c.x == 0100 &&
+                      file_there("R2Q.DATA") && !file_there("R2R.DATA"),
+                  what);
+        }
+    }
 
     make_file("R2C.DATA", 0);
     m50_text(0100, "R2D:DATA'");

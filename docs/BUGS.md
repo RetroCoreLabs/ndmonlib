@@ -1100,7 +1100,10 @@ the user with a non-zero double word (the pages reserved, read from lane 2 by M1
 2026-12-22 (nd-lang probe MRN32, lane B, as SYSTEM, each case on its own file, nothing renamed or made; the new
 cases of test_nd100_232B failed before): a new name a file has 076B; a user part, '_' and a version in the new name
 021B; a new name of 18 characters 044B; an empty old name 057B; all at P+1, D T X as loaded; an empty new name the
-skip return with nothing renamed. Still stopped by name until measured from a program: a quote in either name,
+skip return with nothing renamed. A quote in either name measured 2026-12-22 (nd-lang probe M2RNQ, lane 2,
+SYSTEM: "QR1:DATA" to QRQ1:DATA, QR2:DATA to "QRQ2:DATA", QR3:DATA to "QRB:DATA" with QRB there, "QRX:DATA" not
+there to QRQ4:DATA, QR5:DATA to "QRQ5":DATA): 021B at P+1, D T X as loaded, nothing renamed. ndmonlib already gave
+that (the four cases in test_nd100_232B passed when added). Still stopped by name until measured from a program:
 the other answers of the rename routine, and the ND-500 form (two descriptors).
 
 ## M136 - 70B OPERATOR and HOLD from an ND-100 program: ESCAPE at the question (open, 2026-12-13)
