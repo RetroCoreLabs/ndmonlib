@@ -47,7 +47,8 @@ the line on every MONED ESCAPE would be wrong. The rule between the two cases is
   - In this run the ESCAPE did not end the program. It stayed at `C-T: `, and the script's `LOGOUT` was answered `Illegal command`.
   - In the run before (`~/laneB-keep/qcob`), the same ESCAPE gave `@`.
   - In this run the debugger held the machine at the other stops around the time the ESCAPE was typed. Whether that lost the key is not known.
-  - COS-CONN-TO-E02 calls 71B (EscapeOff) at 067201B and 067264B before its read, and 72B (EscapeOn) at 067327B. Whether ESCAPE is off at its `C-T: ` read is NOT VALIDATED.
+  - Correction: the 71B calls at 067201B and 067264B and the 72B call at 067327B are the command processor's own calls (B 144200B), not COS-CONN-TO-E02's (lane-2 MON trace, WSL `~/laneB-keep/qcct71`). That trace holds none of the program's own calls after the command processor's 105B at 067416B.
+  - Lead, NOT VALIDATED: COS-CONN-TO-E02.PROG holds MON 300B (153300B) at file words 131507B and 432505B. If a 300B escape handler is on at its `C-T: ` read, its `@` comes from its own handler, and the rule would be: ESCAPE at a MONED read with no 300B handler prints `USER BREAK AT    2176B`. Breakpoints at those file offsets did not fire (`~/laneB-keep/qcct3`); that the file offsets are the program's addresses is not checked.
 
 **Next.**
 1. Read input datafield word 42 at the ESCAPE in both programs, either by a physical address or at a stop on 050120.
