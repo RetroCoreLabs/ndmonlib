@@ -4346,7 +4346,8 @@ static inline int mon_fetch_nd100_221B(MonNd100 *c, MonArgs_221B *a)
         a->FileName_len = i;
     }
     a->StartAddress = ((uint32_t)c->a << 16) | c->d;   /* A high, D low */
-    a->NoOfPages = ((uint32_t)c->read_word(c->cpu, c->t) << 16) | c->read_word(c->cpu, (uint16_t)(c->t + 1u));   /* NoOfPages: the double word at the address in T */
+    a->NoOfPages = ((uint32_t)mon_nd100_list_word(c, c->t) << 16) |
+            mon_nd100_list_word(c, (uint16_t)(c->t + 1u));   /* NoOfPages: the double word at the address in T */
     return 0;
 }
 static inline void mon_return_nd100_221B(MonContext *ctx, MonNd100 *c, const MonArgs_221B *a, MonResult r)

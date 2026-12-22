@@ -373,3 +373,8 @@ changes:
     old: 'a start address with a page count stopped by name on the ND-100 only; the ND-500 entry made the file and ignored the start address'
     new: 'on a PC folder root refused by name on both CPUs, the text naming the reason: placing a file at a chosen page needs an ND disc image'
     why: 'owner decision 2026-12-11 (sintranx PLAN.md H14); ndmonlib reads no NDFS images, so the image part is a sintranx PLAN todo (BUGS.md M118)'
+  - date: '2026-12-22'
+    field: calling
+    old: 'ND-100: the input read through read_word (the program''s own page table), also after MON 33B'
+    new: 'ND-100: the input read through read_list_word (page table 2 after MON 33B), as lane 2 did'
+    why: 'nd-lang probe M2SGX on lane 2: 221B made a 2-page file from the page count behind page table 2, and 10B wrote the words behind page table 2 to block 0; BUGS.md M183'

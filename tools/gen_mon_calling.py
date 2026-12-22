@@ -266,7 +266,10 @@ def gen_fetch_nd100(call, S):
             # address of the page count, LDT (SIZE in the manual example)
             need(len(p["regs"]) == 1, w, f"nd100 {n}: reg_addr int32 takes one register")
             r = REGS[p["regs"][0]]
-            lines.append(f"    a->{n} = ((uint32_t)c->read_word(c->cpu, c->{r}) << 16) | c->read_word(c->cpu, (uint16_t)(c->{r} + 1u));   /* {n}: the double word at the address in {p['regs'][0]} */")
+            # through the list hook, as the list entries: after MON 33B SINTRAN reads it through page table 2
+            # (nd-lang probe M2SGX case 1, 221B's page count)
+            lines.append(f"    a->{n} = ((uint32_t)mon_nd100_list_word(c, c->{r}) << 16) |")
+            lines.append(f"            mon_nd100_list_word(c, (uint16_t)(c->{r} + 1u));   /* {n}: the double word at the address in {p['regs'][0]} */")
         elif loc == "reg_addr" and kind == "area":
             need(len(p["regs"]) == 1, w, f"nd100 {n}: reg_addr area takes one register")
             lines.append(f"    a->{n}.ctx = NULL; a->{n}.c = c; a->{n}.addr = c->{REGS[p['regs'][0]]};   /* {n}: the area at the word address in {p['regs'][0]} */")

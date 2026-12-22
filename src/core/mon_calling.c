@@ -91,7 +91,11 @@ void mon_area_get(const MonArea *area, uint8_t *dst, uint32_t n)
 {
     if (area->c) {
         for (uint32_t k = 0; k < n; k += 2u) {
-            const uint16_t w = area->c->read_word(area->c->cpu, (uint16_t)(area->addr + k / 2u));
+            /* Through the list hook: after MON 33B SINTRAN reads an area through page table 2 (nd-lang probe M2SGX
+             * case 2, lane 2, 2026-12-22: 10B wrote the words behind page table 2, not the program's own). Measured for
+             * an area at a register address (10B); an area whose address is in a parameter list is read here too,
+             * that one not measured (ndmonlib docs/BUGS.md M183). */
+            const uint16_t w = mon_nd100_list_word(area->c, (uint16_t)(area->addr + k / 2u));
             dst[k] = (uint8_t)(w >> 8);
             if (k + 1u < n) dst[k + 1u] = (uint8_t)w;
         }

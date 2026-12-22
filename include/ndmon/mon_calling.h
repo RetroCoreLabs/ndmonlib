@@ -52,7 +52,8 @@ typedef struct MonNd100 {
      * took its five words from page table 2). OUTPUTS go there as well: M2SGU found 57B's five words and
      * 262B's buffer written behind page table 2 only, and the program's own page left 0. MonNd100 has no
      * writer for the alternative page table, so outputs still go through write_word (ndmonlib docs/BUGS.md M183).
-     * Areas, double words and input buffers still use read_word: not measured. NULL: the host has one page table
+     * Areas (mon_area_get) and double words are read here too: probe M2SGX cases 1 and 2 (221B's page count and 10B's
+     * block came from page table 2). Input buffers still use read_word: not measured. NULL: the host has one page table
      * for the program (a test, an ND-100 front end without page tables), and read_word is used. */
     uint16_t (*read_list_word)(void *cpu, uint16_t word_addr);
 } MonNd100;

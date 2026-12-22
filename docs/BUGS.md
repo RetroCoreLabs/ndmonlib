@@ -47,8 +47,14 @@ page table 2 only; the same words in the program's own page stayed 0. The parame
 the alternative page table, so a host cannot tell the library where SINTRAN would write. A program that reads an
 output back after MON 33B through its own page sees the words SINTRAN would not have written there.
 
-**Not known:** areas (7B, 117B and the others: block transfers), double words and input buffers after MON 33B; not
-measured.
+**Inputs measured since (2026-12-22, nd-lang probe M2SGX on lane 2):** 221B's page count (a double word at the address
+in T) and 10B's block (an area at the address in X) are read from behind page table 2: a 2-page file was made from 0 2
+there with 0 0 in the program's own page, and block 0 of the file held page table 2's 2222B, not the own page's 1111B.
+Built: double words and every area (mon_area_get) are read through read_list_word (test test_calling).
+
+**Not known:** an area whose address is in a parameter list (120B, 117B and others): M2SGX case 3 (120B) came back
+with 174B, so it said nothing; it is read like the 10B area, not measured. Input buffers (25B, 330B, 3B, 4B) after MON
+33B: not measured.
 
 **To close:** a write hook beside read_list_word (the hosts nd100x and sintranx give it), the outputs sent through it,
 a test that fails first (M2SGU cases 1 and 2).

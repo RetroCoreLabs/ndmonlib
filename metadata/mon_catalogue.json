@@ -1468,11 +1468,18 @@
     "shell_mode_only": null
    },
    "bugs": [],
-   "tests": [],
+   "tests": [
+    "test_10B_alt"
+   ],
    "variants": null,
    "changes": [
     {
      "date": "2026-11-30",
+     "what": null,
+     "by": null
+    },
+    {
+     "date": "2026-12-22",
      "what": null,
      "by": null
     }
@@ -14963,6 +14970,7 @@
     }
    ],
    "tests": [
+    "test_221B_alt",
     "test_221B_pages_as_sintran",
     "test_m23_50B_221B_as_sintran"
    ],
@@ -15010,6 +15018,11 @@
     },
     {
      "date": "2026-12-11",
+     "what": null,
+     "by": null
+    },
+    {
+     "date": "2026-12-22",
      "what": null,
      "by": null
     }

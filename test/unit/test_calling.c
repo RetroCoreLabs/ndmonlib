@@ -562,6 +562,57 @@ static void test_56B_alt(void)
     check(same, "ND-100 56B: the five words are read through read_list_word (M2SGU 1)");
 }
 
+/* 221B CreateFile after MON 33B: T the address of the page count, a double word. Lane 2 (nd-lang probe M2SGX case 1,
+ * 2026-12-22): the program's own page held 0 0 and page table 2 held 0 2 at that address, A D 0 060000B; the file
+ * made, M2X1:DATA, had 2 pages, so the double word is read through page table 2. Here the list hook's memory holds
+ * 0 2, read_word's memory 0 0. */
+static void test_221B_alt(void)
+{
+    MonNd100 c;
+    MonArgs_221B a;
+    printf("== 221B after MON 33B ==\n");
+    nd100_init(&c);
+    memset(nd100_mem, 0, sizeof nd100_mem);
+    memset(nd100_alt, 0, sizeof nd100_alt);
+    nd100_alt[01200] = 0;
+    nd100_alt[01201] = 2;
+    c.read_list_word = fake_alt_read;
+    c.t = 01200;
+    memset(&a, 0, sizeof a);
+    (void)mon_fetch_nd100_221B(&c, &a);
+    check(a.NoOfPages == 2u,
+          "ND-100 221B: the page count is read through read_list_word (M2SGX 1)");
+}
+
+/* 10B WriteBlock after MON 33B: X the block. Lane 2 (nd-lang probe M2SGX case 2, 2026-12-22): words 2000B-2377B held
+ * 1111B in the program's own pages and 2222B behind page table 2; block 0 of the file then held 2222B, so the area is
+ * read through page table 2. Here: mon_area_get on the fetched area, the list hook's memory 2222B, read_word's 1111B. */
+static void test_10B_alt(void)
+{
+    MonNd100 c;
+    MonArgs_10B a;
+    printf("== 10B after MON 33B ==\n");
+    nd100_init(&c);
+    memset(nd100_mem, 0, sizeof nd100_mem);
+    memset(nd100_alt, 0, sizeof nd100_alt);
+    for (unsigned k = 0; k < 4u; k++)
+    {
+        nd100_mem[02000 + k] = 01111;
+        nd100_alt[02000 + k] = 02222;
+    }
+    c.read_list_word = fake_alt_read;
+    c.x = 02000;
+    memset(&a, 0, sizeof a);
+    (void)mon_fetch_nd100_10B(&c, &a);
+    uint8_t got[8];
+    mon_area_get(&a.Buffer, got, sizeof got);
+    int same = 1;
+    for (unsigned k = 0; k < 8u; k += 2u)
+        if (got[k] != 04 || got[k + 1u] != 0222)
+            same = 0;
+    check(same, "ND-100 10B: the block is read through read_list_word (M2SGX 2)");
+}
+
 /* 336B IOMTY on the ND-100 as lane 2 answered (nd-lang probes MONIB, MONIC, MONID, SINTRAN III
  * VSX/500 L on nd100x, 2026-12-05, nd-lang docs/measurements/moncall-336b-nd100-2026-12-05.md):
  * A = a list of three addresses (function code, array length, array), D T X not read and kept.
@@ -4957,6 +5008,8 @@ int main(void)
     test_255B();
     test_322B();
     test_56B_alt();
+    test_221B_alt();
+    test_10B_alt();
     test_336B();
     test_343B();
     test_200B();
