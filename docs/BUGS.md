@@ -4979,7 +4979,10 @@ EMPTYP typed at @ under sintranx (the host's start), not compared here.
 **2026-12-13, round 22:** function 7 with T another terminal a second time is built: lane 2 gave 0, 3, 0 again,
 the skip, for T 7 twice and T 44B twice (nd-lang probe MPAD, `docs/measurements/round22-lane2-2026-12-13.md`
 section 3; test `mon_handlers`). Still open: a terminal with a user logged in on it (needs a second log-in on
-lane 2).
+lane 2). Measured and built 2026-12-22 for function 7 (nd-lang probe M2PE, lane2-commands/M2PE.cmds, SET-AVAILABLE
+first, SYSTEM logged in on telnet terminal 39 = 47B; test mon_handlers): idle, 0 3 0; after its PMOZP ended with
+ERROR 00 AT 5, 030060B 2 5, then 0 3 0 (taken). Still open there: other functions, and a terminal whose last program
+ended by a break or in a way not measured (they stop by name).
 
 What SINTRAN III does, measured on lane 2 (SINTRAN III VSX/500 L on nd100x) with a direct
 `call 37000000321B, 3, function, user, descriptor`, the form WP-500-N08 uses at 0x0809D6DC

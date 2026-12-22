@@ -186,6 +186,8 @@ emulation:
       evidence: 'nd-lang docs/measurements/moncall-321b-other-terminal-lane2-2026-12-13.md, probes MOZY and R21A (SINTRAN III VSX/500 L on nd100x, lane 2); the worker read with nd100-dis in the carved 003-S3CP. ndmonlib builds these; a terminal with a user on it, the own terminal number other than 1, functions 3 and 4 with bit 1 clear, 5 and 8, and a device not on its tables stop by name (BUGS.md M42).'
     - claim: 'ND-100, function 7 with T 7 twice and T 44B twice in one program (nobody on either terminal): the skip, A D T as loaded, the words 0, 3, 0 each time.'
       evidence: 'nd-lang docs/measurements/round22-lane2-2026-12-13.md section 3, probe MPAD (SINTRAN III VSX/500 L on nd100x, lane 2)'
+    - claim: 'ND-100, function 7 with T a terminal with a user logged in (SYSTEM on 47B): idle, the words 0, 3, 0; after that terminal''s program ended with ERROR 00 AT 5, the words 030060B, 2, 5, and then 0, 3, 0 again (taken).'
+      evidence: 'nd-lang tools/image/nd100-probes/M2PE.MAC, lane2-commands/M2PE.cmds (SINTRAN III VSX/500 L on nd100x, lane 2, 2026-12-22); BUGS.md M42'
   unverified:
     - >-
       "DEPRECATED" IS AN EMULATOR CLASSIFICATION, NOT A DOCUMENTED FACT. The

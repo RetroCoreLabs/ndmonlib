@@ -4765,6 +4765,50 @@ static void test_nd100_50B(void) {
                 ok = u == MON_SUCCESS && !ctx.halt_requested && c.skip == 1 && c.a == 7 && c.t == 044
                      && m50_mem[03600] == 0 && m50_mem[03601] == 3 && m50_mem[03602] == 0 && m50_mem[03603] == 07777;
                 check(ok, "ND-100 321B function 7 T 44B a second time: 0 3 0 again, the skip (MPAD 4)");
+                {
+                    /* T a terminal with a user logged in: nd-lang probe M2PE on lane 2 (lane2-commands/M2PE.cmds,
+                     * 2026-12-22): SYSTEM on terminal 47B, idle: 0 3 0; after its PMOZP ended with ERROR 00 AT 5:
+                     * 030060B 2 5, then 0 3 0 (taken). */
+                    static MonSession s47;
+                    mon_session_init(&s47);
+                    (void)mon_session_add(&s47, 047);
+                    s47.logged_in = true;
+                    for (uint16_t k = 0; k < 040u; k++)
+                    {
+                        m50_mem[03600 + k] = 07777;
+                    }
+                    UE_CALL(7, 047, 03600);
+                    u = mon_nd100_dispatch(&ctx, &c);
+                    ok = u == MON_SUCCESS && !ctx.halt_requested && c.skip == 1 && c.t == 047 &&
+                         m50_mem[03600] == 0 && m50_mem[03601] == 3 && m50_mem[03602] == 0 &&
+                         m50_mem[03603] == 07777;
+                    check(ok, "ND-100 321B function 7 T 47B, a user logged in there, nothing set: "
+                              "0 3 0 (M2PE 3)");
+                    s47.last_error.code = 030060u;
+                    s47.last_error.rerpr = 5u;
+                    for (uint16_t k = 0; k < 040u; k++)
+                    {
+                        m50_mem[03600 + k] = 07777;
+                    }
+                    UE_CALL(7, 047, 03600);
+                    u = mon_nd100_dispatch(&ctx, &c);
+                    ok = u == MON_SUCCESS && !ctx.halt_requested && c.skip == 1 &&
+                         m50_mem[03600] == 030060 && m50_mem[03601] == 2 && m50_mem[03602] == 5 &&
+                         m50_mem[03603] == 07777;
+                    check(ok, "ND-100 321B function 7 T 47B after its ERROR 00 AT 5: 030060B 2 5 "
+                              "(M2PE 3, second run)");
+                    for (uint16_t k = 0; k < 040u; k++)
+                    {
+                        m50_mem[03600 + k] = 07777;
+                    }
+                    UE_CALL(7, 047, 03600);
+                    u = mon_nd100_dispatch(&ctx, &c);
+                    ok = u == MON_SUCCESS && !ctx.halt_requested && m50_mem[03600] == 0 &&
+                         m50_mem[03601] == 3 && m50_mem[03602] == 0;
+                    check(ok,
+                          "ND-100 321B function 7 T 47B again: 0 3 0, the error taken (M2PE 4)");
+                    mon_session_remove(&s47);
+                }
                 for (uint16_t k = 0; k < 040u; k++) { m50_mem[03600 + k] = 07777; }
                 UE_CALL(6, 7, 03600);
                 u = mon_nd100_dispatch(&ctx, &c);

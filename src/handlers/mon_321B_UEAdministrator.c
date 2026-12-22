@@ -331,9 +331,37 @@ static MonResult ue_other_device(MonContext* ctx, MonArgs_321B* a, uint32_t fn, 
         return MON_ERROR;
     }
     MonSession* other = NULL;
-    if (!mon_terminal_other_session(t, &other)) {
-        snprintf(why, sizeof why, "UEAdministrator (321B) with T %oB, the caller's own terminal or a "
-                                  "terminal with a user logged in: not measured", t);
+    if (!mon_terminal_other_session(t, &other) && other != NULL && other->logged_in && fn == 7u &&
+        !other->last_error.unknown && !other->last_error.user_break)
+    {
+        /* A user logged in on terminal T: that terminal's last error, taken. nd-lang probe M2PE on lane 2
+         * (lane2-commands/M2PE.cmds, 2026-12-22), SYSTEM on terminal 47B: idle, 0 3 0 (as with nobody there);
+         * after its program ended with ERROR 00 AT 5, 030060B 2 5, and then 0 3 0 again. Word 1 as for the own
+         * terminal (mon_last_error_take). A break or an end not measured on that terminal stops below. */
+        MonLastError *e = &other->last_error;
+        uint8_t w[6] = {0u, 0u, 0u, 3u, 0u, 0u};
+        if (e->code != 0u)
+        {
+            const uint16_t kind = (int16_t)(e->code & 0177400u) > 0 ? 2u : 3u;
+            w[0] = (uint8_t)(e->code >> 8);
+            w[1] = (uint8_t)e->code;
+            w[2] = 0u;
+            w[3] = (uint8_t)kind;
+            w[4] = (uint8_t)(e->rerpr >> 8);
+            w[5] = (uint8_t)e->rerpr;
+            e->code = 0u;
+            e->rerpr = 0u;
+        }
+        mon_area_put(&a->Data, w, sizeof w);
+        mon_set_success(ctx);
+        return MON_SUCCESS;
+    }
+    if (other != NULL || !mon_is_other_terminal(t))
+    {
+        snprintf(why, sizeof why,
+                 "UEAdministrator (321B) with T %oB, the caller's own terminal or a "
+                 "terminal with a user logged in (only function 7 with no break there is measured)",
+                 t);
         mon_request_halt(ctx, why);
         return MON_ERROR;
     }
