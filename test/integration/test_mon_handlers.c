@@ -412,6 +412,22 @@ static void test_inbt_on_write_open_reports_124B(void) {
             check(mon_file_close((int)fno) == 0, "close");
         }
     }
+    /* access 8 (random read or write, direct transfer for RT) on a contiguous file: 124B as well. Lane 2,
+     * probe MXCC: CREATE-FILE MXC-C:DATA,1 (one page, contiguous), opened with 8, 1B: P+1, A 124B. */
+    {
+        char hp[1024], why[200];
+        host_path_of(hp, sizeof hp, "M1C-C.DATA");
+        make_file("M1C-C.DATA", 0);
+        if (mon_xat_set_number(hp, MON_XAT_FILE_TYPE_FLAGS_KEY, FILETYPE_CONTIGUOUS, why, sizeof why) != 0 ||
+            call_open(&ctx, 0, ACCESS_RAND_RDWR_RT, "M1C-C", "DATA") != MON_SUCCESS) {
+            check(0, "access-8 open of a contiguous file succeeds");
+            return;
+        }
+        fno = mock_read_word(NULL, 0x100);
+        check(call_inbt(&ctx, fno) == MON_ERROR && ctx.error_code == MON_ERR_NOT_OPEN_SEQ_READ,
+              "access 8 on a contiguous file: 124B");
+        check(mon_file_close((int)fno) == 0, "close");
+    }
 }
 
 /* OutByte to a character device other than 0, 1 and 2: error 5 "Device not reserved"
@@ -5820,6 +5836,25 @@ static void test_nd100_50B(void) {
             check(f0 >= 0100 && r257 == MON_SUCCESS && c.skip == 1 && c.t == f0 && c.a == 1,
                   "ND-100 257B a file open with access 0: the skip, T the file, A 1 (MONQA 02)");
             mon_file_close(f0);
+        }
+        /* 257B on the same file open with access 0 to 5 (nd-lang probe M2QAC on lane 2, SYSTEM, 2026-12-22;
+         * DS-SUPPORT-D04 opens with access 3): the skip, T the file, and the code 1 0 2 0 2 1 in A and
+         * in D (D was loaded with 125252B before the call). Access 6 and 7 did not open there (112B and
+         * 114B: the file was not contiguous), so 257B on them was not measured. */
+        {
+            static const uint16_t code[6] = {1u, 0u, 2u, 0u, 2u, 1u};
+            for (uint16_t k = 0u; k < 6u; k++) {
+                const uint16_t fk = (uint16_t)(nd100_open(&ctx, &c, "M221N-A'", "DATA'", k) == MON_SUCCESS ? c.a : 0);
+                m50_text(03200, "M221N-A'"); m50_text(03240, "DATA'");
+                memset(&c, 0, sizeof c); c.read_word = m50_read; c.write_word = m50_write; c.skip = -1;
+                c.x = 03200; c.a = 03240; c.t = 1; c.d = 0125252; memset(&ctx, 0, sizeof ctx); ctx.mon_number = 0257;
+                const MonResult rk = mon_nd100_dispatch(&ctx, &c);
+                char what[120];
+                snprintf(what, sizeof what, "ND-100 257B a file open with access %u: the skip, T the file, A and D %u (M2QAC)",
+                         (unsigned)k, (unsigned)code[k]);
+                check(fk >= 0100 && rk == MON_SUCCESS && c.skip == 1 && c.t == fk && c.a == code[k] && c.d == code[k], what);
+                if (fk >= 0100) mon_file_close(fk);
+            }
         }
         /* 257B with a SHORTENED name, X the name, A the type (nd-lang probe M2QAB on lane 2, SYSTEM, 2026-12-22;
          * NOTIS-DRAW-B asks for UE-ERMSG-EN-C:ERR, the file being UE-ERMSG-EN-C09:ERR): the short name answers as
