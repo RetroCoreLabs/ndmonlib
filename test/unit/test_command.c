@@ -10,6 +10,7 @@
 
 #include "ndmon/mon_command.h"
 #include "ndmon/mon_error_text.h"
+#include "ndmon/mon_terminal_state.h"
 #include <stdlib.h>
 
 #include <stdio.h>
@@ -190,10 +191,20 @@ static void test_terminal_mode_317(void) {
           "317B TERMINAL-MODE,,,,,,,: carried out (no change)");
     check(mon_command_terminal_mode(",NO,N,", why, sizeof why) == MON_COMMAND_DONE,
           "TERMINAL-MODE ,NO,N,: carried out");
-    check(mon_command_execute_317("TERMINAL-MODE,Y,N,N", dom, sizeof dom, &args, why,
+    /* TER-MOD Y N N N through 70B from an ND-100 program (the line SPILL-48 gives): back at P+1,
+     * and after it a typed "a" was echoed "A" and 1B gave 101B; after TER-MOD N N N N the same key
+     * was echoed "a" and 1B gave 341B (nd-lang probe MOYY, lane 2). So Y turns capital letters on
+     * (52B bit 0) and N turns them off. YES to CAPITAL LETTERS? was not measured and stops. */
+    check(mon_command_terminal_mode(" Y N N N", why, sizeof why) == MON_COMMAND_DONE
+              && (mon_get_terminal_mode(1u) & 1) != 0,
+          "TERMINAL-MODE Y N N N: carried out, capital letters on (MOYY 01)");
+    check(mon_command_terminal_mode(" N N N N", why, sizeof why) == MON_COMMAND_DONE
+              && (mon_get_terminal_mode(1u) & 1) == 0,
+          "TERMINAL-MODE N N N N after Y: capital letters off (MOYY 04)");
+    check(mon_command_execute_317("TERMINAL-MODE,YES,N,N", dom, sizeof dom, &args, why,
                                   sizeof why) == MON_COMMAND_NOT_SUPPORTED
               && strstr(why, "CAPITAL LETTERS?") != NULL,
-          "317B TERMINAL-MODE,Y,N,N: stops, names the question");
+          "317B TERMINAL-MODE,YES,N,N: stops, names the question");
     check(mon_command_terminal_mode(",N,N,N,X", why, sizeof why) == MON_COMMAND_NOT_SUPPORTED,
           "TERMINAL-MODE with text in a fourth field: stops");
     check(mon_command_terminal_mode("", why, sizeof why) == MON_COMMAND_NOT_SUPPORTED,

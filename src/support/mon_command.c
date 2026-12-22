@@ -897,7 +897,7 @@ int mon_command_run(const char* line, char* why, size_t why_max) {
 /* One answer of TERMINAL-MODE (len characters, spaces at both ends removed by the caller):
  * 0 when it asks for what ndmonlib's terminal already does, else MON_COMMAND_NOT_SUPPORTED. */
 static int terminal_mode_answer(size_t field, const char* question, const char* a, size_t len,
-                                int* page, char* why, size_t why_max) {
+                                int* page, int* caps, char* why, size_t why_max) {
     /* Empty: no change ("Other answers will give no change in the mode", ND-60.050.06 3.3.12,
      * and the empty fields of the lines below). N or NO: no conversion to capital letters, no
      * dummy characters after CR, no stop on a full page. For the first two ndmonlib's terminal
@@ -905,11 +905,19 @@ static int terminal_mode_answer(size_t field, const char* question, const char* 
      * page off (TERMO bit 2). YES to the third turns it on: lane 2 took TERMINAL-MODE,,,YES,
      * without a word and then stopped LIST-FILES after 20 lines (nd-lang
      * docs/measurements/page-stop-lane2-2026-12-09.md; the stop is mon_terminal_page_before).
-     * YES to the first two would ask for something ndmonlib does not do; what SINTRAN III does
-     * with other text was not measured. */
+     * Y to the first (TER-MOD Y N N N, the line SPILL-48 gives) turns capital letters on (TERMO
+     * bit 0, as 52B sets it): on lane 2 a typed "a" was then echoed "A" and 1B gave 101B, and
+     * after TER-MOD N N N N the same key was echoed "a" and 1B gave 341B (nd-lang probe MOYY), so
+     * N to the first turns them off. YES to the first and Y or YES to the second would ask for
+     * something not measured; what SINTRAN III does with other text was not measured. */
     if (len == 0) return 0;
     if ((len == 1 && a[0] == 'N') || (len == 2 && a[0] == 'N' && a[1] == 'O')) {
+        if (field == 0u) *caps = 0;
         if (field == 2u) *page = 0;
+        return 0;
+    }
+    if (field == 0u && len == 1 && a[0] == 'Y') {
+        *caps = 1;
         return 0;
     }
     if (field == 2u && len == 3 && a[0] == 'Y' && a[1] == 'E' && a[2] == 'S') {
@@ -917,7 +925,7 @@ static int terminal_mode_answer(size_t field, const char* question, const char* 
         return 0;
     }
     if (why && why_max) snprintf(why, why_max, "TERMINAL-MODE: the answer '%.*s' to %s was not "
-                                 "measured (only an empty answer and N)",
+                                 "measured (only an empty answer, N, and Y to the first)",
                                  (int)(len > 20 ? 20 : len), a, question);
     return MON_COMMAND_NOT_SUPPORTED;
 }
@@ -928,6 +936,7 @@ int mon_command_terminal_mode(const char* params, char* why, size_t why_max) {
     const char* p = params ? params : "";
     size_t field = 0;
     int page = -1;   /* the third answer: -1 no change, 0 NO, 1 YES */
+    int caps = -1;   /* the first answer: -1 no change, 0 N, 1 Y */
 
     /* With no answers on the line SINTRAN III asks the three questions on the terminal (at
      * the @ prompt: CAPITAL LETTERS?, DELAY AFTER CR?, STOP ON FULL PAGE?, in that order);
@@ -952,7 +961,7 @@ int mon_command_terminal_mode(const char* params, char* why, size_t why_max) {
         while (*p == ' ') p++;
         if (field < 3) {
             int r = terminal_mode_answer(field, questions[field], start, (size_t)(end - start),
-                                         &page, why, why_max);
+                                         &page, &caps, why, why_max);
             if (r != 0) return r;
         } else if (end != start && !(end - start == 1 && start[0] == 'N')) {
             /* More than three fields: SINTRAN III said nothing to TERMINAL-MODE,,,,,,, at the @
@@ -969,10 +978,12 @@ int mon_command_terminal_mode(const char* params, char* why, size_t why_max) {
         if (*p == '\0') break;
         /* otherwise the spaces just passed were the separator */
     }
-    /* Every answer was taken: only now the mode changes (TERMO bit 2, as 52B sets it). */
-    if (page >= 0) {
-        const int32_t mode = mon_get_terminal_mode(1u);
-        mon_terminal_mode_of(1u, page ? (mode | 4) : (mode & ~4));
+    /* Every answer was taken: only now the mode changes (TERMO bits 0 and 2, as 52B sets them). */
+    if (page >= 0 || caps >= 0) {
+        int32_t mode = mon_get_terminal_mode(1u);
+        if (page >= 0) mode = page ? (mode | 4) : (mode & ~4);
+        if (caps >= 0) mode = caps ? (mode | 1) : (mode & ~1);
+        mon_terminal_mode_of(1u, mode);
     }
     return MON_COMMAND_DONE;
 }
