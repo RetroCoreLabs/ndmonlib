@@ -642,6 +642,37 @@ static void test_program_names(void) {
         mon_set_start_program(NULL);
         snprintf(p2, sizeof p2, "%s/SYSTEM/QQS-A.PROG", root);
         unlink(p2);
+        /* 317B of an empty :PROG (BUGS M42; nd-lang probe M2CE, lane2-commands/M2C.cmds, lane 2 as SYSTEM, rerun
+         * 2026-12-22, session log): "EMPTYP", made by CREATE-FILE EMPTYP:PROG,0, printed CR LF, NO SUCH PAGE, CR LF;
+         * 317B came back at P+1 and the caller went on; the next program after its MON 0 read 0 0 with 321B function
+         * 7. The host's starter is not asked: a file of no pages is not started. */
+        file("SYSTEM", "QQS-E.PROG", "");
+        g_started = 0;
+        mon_set_start_program(count_start);
+        mon_last_error_set(0u);
+        mon_last_error_program_exit();
+        mon_last_error_program_start();
+        memset(&ctx, 0, sizeof ctx);
+        out_len = 0;
+        out[0] = '\0';
+        mon_file_table_set_console(&console);
+        const MonResult re = mon_command_line_nd100(&ctx, "QQS-E", 1, "ExecuteCommand (317B)");
+        mon_file_table_set_console(NULL);
+        if (strcmp(out, "\r\nNO SUCH PAGE\r\n") != 0 || g_started != 0) printf("     got %d '%s' started %d\n", (int)re, out, g_started);
+        check(re == MON_SUCCESS && !ctx.halt_requested && !ctx.program_ended && g_started == 0 &&
+                  strcmp(out, "\r\nNO SUCH PAGE\r\n") == 0,
+              "317B of an empty :PROG: CR LF NO SUCH PAGE CR LF, P+1, the caller goes on, nothing started (M2CE)");
+        mon_last_error_program_exit();
+        mon_last_error_program_start();
+        {
+            uint16_t le2[3] = {7u, 7u, 7u};
+            const uint32_t ln2 = mon_last_error_take(le2);
+            check(ln2 == 2u && le2[0] == 0u && le2[1] == 0u,
+                  "the program after the caller's end reads 0 0 with 321B function 7 (M2CE, MOZS)");
+        }
+        mon_set_start_program(NULL);
+        snprintf(p2, sizeof p2, "%s/SYSTEM/QQS-E.PROG", root);
+        unlink(p2);
     }
     /* Lane 2 at @ (sintranx core round 16, 2026-12-13): LIST-REMOTE-NAMES (17), 21 and 25
      * characters, each "NAME", CR LF, TOO LONG PARAMETER, an empty line, @; EXIT is no command

@@ -788,12 +788,33 @@ MonResult mon_command_line_nd100(MonContext* ctx, const char* line, int allow_co
          * QQR-BB:PROG made, 70B "QQR" printed "QQR" CR LF AMBIGUOUS FILE NAME CR LF, then the next 70B ran. The same
          * lookup as at the @ prompt (mon_file_find_program; BUGS M149 for the forms it still stops on). */
         char found[512], fwhy[200];
-        if (mon_file_find_program(name, found, sizeof found, fwhy, sizeof fwhy) == MON_ERR_AMBIGUOUS_FILE_NAME) {
+        const int fr = mon_file_find_program(name, found, sizeof found, fwhy, sizeof fwhy);
+        if (fr == MON_ERR_AMBIGUOUS_FILE_NAME) {
             mon_command_put_text("\"");
             mon_command_put_text(name);
             mon_command_put_text("\"\r\nAMBIGUOUS FILE NAME\r\n");
             mon_set_success(ctx);
             return MON_SUCCESS;
+        }
+        /* A program file of no pages: CR LF, NO SUCH PAGE, CR LF, nothing started, back at P+1, the caller goes on, and
+         * the next program after its end reads 0 0 with 321B function 7 (no error kept). Lane 2 as SYSTEM, nd-lang probe
+         * M2CE with "EMPTYP" made by CREATE-FILE EMPTYP:PROG,0 (BUGS M42, lane2-commands/M2C.cmds, session log
+         * 2026-12-22). The host's starter is not asked. Typed at @ the same file printed one more CR LF and kept error
+         * 22B: that path is the host's start, not this one. 70B goes here too: COMSB and UECOM are
+         * one body in the carve (mon_work_317B_ExecuteCommand); 70B of an empty file was not run on its own. */
+        if (fr == 0) {
+            uint32_t pages = 0;
+            if (mon_file_host_pages(found, &pages, fwhy, sizeof fwhy) != 0) {
+                snprintf(reason, sizeof reason, "%s from an ND-100 program: the pages of '%s' cannot be read: %s", call,
+                         name, fwhy);
+                mon_request_halt(ctx, reason);
+                return MON_ERROR;
+            }
+            if (pages == 0u) {
+                mon_command_put_text("\r\nNO SUCH PAGE\r\n");
+                mon_set_success(ctx);
+                return MON_SUCCESS;
+            }
         }
     }
     const int s = own->start_program ? own->start_program(own->host, name, rest)

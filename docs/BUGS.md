@@ -4962,9 +4962,12 @@ SYSTEM). Measured:
 - PM2CE's 317B "EMPTYP", an empty :PROG made by CREATE-FILE EMPTYP:PROG,0: SINTRAN III printed NO SUCH PAGE and 317B
   came back at P+1. The caller went on; it did not end. The next program after its MON 0 read 0 0.
 - EMPTYP typed at @: NO SUCH PAGE, and the next program read 000022B 000003B 000000B (error 22B kept).
-Not built: sintranx ends INSTALL-DS-D when DS-XCOM-A06's file is empty ("Cannot open the program file"), where SINTRAN
-III would print NO SUCH PAGE and go back to the caller at P+1. The host's starter reports success before it opens
-the file. That belongs to the hosts' start_program contract.
+Built 2026-12-22 (MON lane low): 70B and 317B from an ND-100 program (one body, mon_work_317B_ExecuteCommand) of a
+program file with no pages (mon_file_host_pages) print CR LF, NO SUCH PAGE, CR LF and come back at P+1; the host's
+starter is not asked, so INSTALL-DS-D goes on past DS-XCOM-A06. The bytes are from a rerun of M2C.cmds (session log:
+CR LF NO SUCH PAGE CR LF, then the probe's RN; at @ one CR LF more and error 22B kept). Test: test_command_files
+(M2CE), which failed before. Still open: an ND-500 program's 317B of such a file, and EMPTYP typed at @ under
+sintranx (the host's start), not measured against sintranx here.
 
 **2026-12-13, round 22:** function 7 with T another terminal a second time is built: lane 2 gave 0, 3, 0 again,
 the skip, for T 7 twice and T 44B twice (nd-lang probe MPAD, `docs/measurements/round22-lane2-2026-12-13.md`
