@@ -87,7 +87,7 @@ is not reached on lane 2, and for 117B and the others it is not measured.
 **2026-12-22, the switch signal (Ronny's answer to question 38):** ndmonlib now has the place the host tells:
 mon_program_page_table_switched(bool alternative), true after MON 33B and false after 34B, kept in
 MonProgram.alternative_page_table and cleared at every program load. 120B from an ND-100 program on the alternative
-page table now stops by name instead of writing (test test_page_table_switch_120B, which did not build before). The
+page table stopped by name (removed 2026-12-22, see the correction at the end of this entry). The
 core lane wires nd100x to the call; until then nothing sets it.
 
 **Input buffers at a register address after MON 33B (measured 2026-12-22, nd-lang probes M2IB and M2IC on lane 2).**
@@ -121,8 +121,23 @@ read_list_word too (test test_calling, test_out_alt).
 - 27B (measured 2026-12-22, nd-lang probe M2RD on lane 2): after MON 33B the RT description went behind page table 2
   only (words 0 and 25B 0 there, word 27B kept 2222B there, the own pages kept 1111B). Built: mon_27B_GetRTDescr.c
   writes through mon_nd100_put_word (test test_mon_handlers, M2RD).
-- 117B and 120B are refused after MON 33B on lane 2 and carried out by ndmonlib, which does not see MON 33B
-  (Question 38 on nd-lang's plan page).
+- 117B and 120B after MON 33B: corrected 2026-12-22, see below. They are NOT refused.
+
+**Correction, 2026-12-22 (lane B, MON lane low): 120B and 117B after MON 33B are carried out; the 174B was the
+probes'.** Probe LBWA on lane 2 (a 1-bank ND-100 program, SYSTEM; WSL ~/laneB-keep/q33w): after 33B, 120B (count
+20B, count 0, on a file opened before 33B) and 117B gave P+1, A 0; the file's block 0 held page table 2's 4444B, not
+the own 3333B. The debugger trace showed SINTRAN's parameter fetch (level 1, 000577B-000673B) reading each list
+entry behind page table 2 and getting file number 0 in M2SGY and M2WB, which go to `SAA 174` at 121322B: those probes
+stored the file number with a P-relative `STA FN` between 174200 and 174000, and it did not land where SINTRAN reads.
+With the number stored through X every call answered A 0. So the 120B and 117B results of M2SGX, M2SGY (case 3)
+and M2WB above are not valid. UE-INSTALL-C01 at P=103626B on lane 2 (WSL ~/laneB-keep/queinst): the list at 53B
+behind page table 2 is 44B 45B 020254B 51B 52B (the buffer address is in the list itself), P+1, A 0, and
+X-COM-001:SAVE starts with the bytes behind page table 2 at 020254B. Built: the guard that stopped 120B after 33B
+is gone; the generated fetch now reads an area's address from its list entry through read_list_word, as every other
+list word (it read it through read_word: tools/gen_mon_calling.py), so the buffer, the list and the words it
+points to are all read behind page table 2 (test test_page_table_switch_120B: 120B and 117B). Lane B's GUESS that
+the ND-100 maps only register- or indirect-based data addresses through the alternative page table is NOT
+VALIDATED here and is not needed for this fix.
 
 ## M182 - 412B FileAsSegment from an ND-500 program: what a program reads through the segment is not measured (open, 2026-12-22)
 

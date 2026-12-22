@@ -1084,7 +1084,7 @@ static inline int mon_fetch_nd100_27B(MonNd100 *c, MonArgs_27B *a)
     const uint16_t list = c->a;   /* address of the parameter list */
     (void)list;                            /* a list of outputs only is read by the return */
     a->RTProgram = mon_nd100_list_word(c, mon_nd100_list_word(c, (uint16_t)(list + 0u)));
-    a->RTDescriptor.ctx = NULL; a->RTDescriptor.c = c; a->RTDescriptor.addr = c->read_word(c->cpu, (uint16_t)(list + 1u));   /* RTDescriptor: the area at the address in list entry 1 */
+    a->RTDescriptor.ctx = NULL; a->RTDescriptor.c = c; a->RTDescriptor.addr = mon_nd100_list_word(c, (uint16_t)(list + 1u));   /* RTDescriptor: the area at the address in list entry 1, the entry read as any list word (behind page table 2 after 33B: BUGS M183) */
     return 0;
 }
 static inline void mon_return_nd100_27B(MonContext *ctx, MonNd100 *c, const MonArgs_27B *a, MonResult r)
@@ -1961,9 +1961,9 @@ static inline int mon_fetch_nd100_60B(MonNd100 *c, MonArgs_60B *a)
     (void)list;                            /* a list of outputs only is read by the return */
     a->FuncCode = mon_nd100_list_word(c, mon_nd100_list_word(c, (uint16_t)(list + 0u)));
     a->Param1 = mon_nd100_list_word(c, mon_nd100_list_word(c, (uint16_t)(list + 1u)));
-    a->Area1.ctx = NULL; a->Area1.c = c; a->Area1.addr = c->read_word(c->cpu, (uint16_t)(list + 1u));   /* Area1: the area at the address in list entry 1 */
-    a->Area2.ctx = NULL; a->Area2.c = c; a->Area2.addr = c->read_word(c->cpu, (uint16_t)(list + 2u));   /* Area2: the area at the address in list entry 2 */
-    a->Area3.ctx = NULL; a->Area3.c = c; a->Area3.addr = c->read_word(c->cpu, (uint16_t)(list + 3u));   /* Area3: the area at the address in list entry 3 */
+    a->Area1.ctx = NULL; a->Area1.c = c; a->Area1.addr = mon_nd100_list_word(c, (uint16_t)(list + 1u));   /* Area1: the area at the address in list entry 1, the entry read as any list word (behind page table 2 after 33B: BUGS M183) */
+    a->Area2.ctx = NULL; a->Area2.c = c; a->Area2.addr = mon_nd100_list_word(c, (uint16_t)(list + 2u));   /* Area2: the area at the address in list entry 2, the entry read as any list word (behind page table 2 after 33B: BUGS M183) */
+    a->Area3.ctx = NULL; a->Area3.c = c; a->Area3.addr = mon_nd100_list_word(c, (uint16_t)(list + 3u));   /* Area3: the area at the address in list entry 3, the entry read as any list word (behind page table 2 after 33B: BUGS M183) */
     return 0;
 }
 static inline void mon_return_nd100_60B(MonContext *ctx, MonNd100 *c, const MonArgs_60B *a, MonResult r)
@@ -2939,7 +2939,7 @@ static inline int mon_fetch_nd100_117B(MonNd100 *c, MonArgs_117B *a)
     (void)list;                            /* a list of outputs only is read by the return */
     a->FileNo = mon_nd100_list_word(c, mon_nd100_list_word(c, (uint16_t)(list + 0u)));
     a->WaitFlag = mon_nd100_list_word(c, mon_nd100_list_word(c, (uint16_t)(list + 1u)));
-    a->Buff.ctx = NULL; a->Buff.c = c; a->Buff.addr = c->read_word(c->cpu, (uint16_t)(list + 2u));   /* Buff: the area at the address in list entry 2 */
+    a->Buff.ctx = NULL; a->Buff.c = c; a->Buff.addr = mon_nd100_list_word(c, (uint16_t)(list + 2u));   /* Buff: the area at the address in list entry 2, the entry read as any list word (behind page table 2 after 33B: BUGS M183) */
     a->BlockNo = (uint32_t)(int32_t)(int16_t)mon_nd100_list_word(c, mon_nd100_list_word(c, (uint16_t)(list + 3u)));   /* signed */
     a->Count = 2u * (uint32_t)mon_nd100_list_word(c, mon_nd100_list_word(c, (uint16_t)(list + 4u)));   /* words to bytes */
     return 0;
@@ -2989,7 +2989,7 @@ static inline int mon_fetch_nd100_120B(MonNd100 *c, MonArgs_120B *a)
     (void)list;                            /* a list of outputs only is read by the return */
     a->FileNo = mon_nd100_list_word(c, mon_nd100_list_word(c, (uint16_t)(list + 0u)));
     a->WaitFlag = mon_nd100_list_word(c, mon_nd100_list_word(c, (uint16_t)(list + 1u)));
-    a->Buff.ctx = NULL; a->Buff.c = c; a->Buff.addr = c->read_word(c->cpu, (uint16_t)(list + 2u));   /* Buff: the area at the address in list entry 2 */
+    a->Buff.ctx = NULL; a->Buff.c = c; a->Buff.addr = mon_nd100_list_word(c, (uint16_t)(list + 2u));   /* Buff: the area at the address in list entry 2, the entry read as any list word (behind page table 2 after 33B: BUGS M183) */
     a->BlockNo = (uint32_t)(int32_t)(int16_t)mon_nd100_list_word(c, mon_nd100_list_word(c, (uint16_t)(list + 3u)));   /* signed */
     a->Count = 2u * (uint32_t)mon_nd100_list_word(c, mon_nd100_list_word(c, (uint16_t)(list + 4u)));   /* words to bytes */
     return 0;
@@ -3424,10 +3424,10 @@ static inline int mon_fetch_nd100_144B(MonNd100 *c, MonArgs_144B *a)
     const uint16_t list = c->a;   /* address of the parameter list */
     (void)list;                            /* a list of outputs only is read by the return */
     a->FunctionCode = mon_nd100_list_word(c, mon_nd100_list_word(c, (uint16_t)(list + 0u)));
-    a->Buffer.ctx = NULL; a->Buffer.c = c; a->Buffer.addr = c->read_word(c->cpu, (uint16_t)(list + 1u));   /* Buffer: the area at the address in list entry 1 */
+    a->Buffer.ctx = NULL; a->Buffer.c = c; a->Buffer.addr = mon_nd100_list_word(c, (uint16_t)(list + 1u));   /* Buffer: the area at the address in list entry 1, the entry read as any list word (behind page table 2 after 33B: BUGS M183) */
     a->DeviceNo = mon_nd100_list_word(c, mon_nd100_list_word(c, (uint16_t)(list + 2u)));
     a->DeviceParam1 = mon_nd100_list_word(c, mon_nd100_list_word(c, (uint16_t)(list + 3u)));
-    a->DeviceParam2.ctx = NULL; a->DeviceParam2.c = c; a->DeviceParam2.addr = c->read_word(c->cpu, (uint16_t)(list + 4u));   /* DeviceParam2: the area at the address in list entry 4 */
+    a->DeviceParam2.ctx = NULL; a->DeviceParam2.c = c; a->DeviceParam2.addr = mon_nd100_list_word(c, (uint16_t)(list + 4u));   /* DeviceParam2: the area at the address in list entry 4, the entry read as any list word (behind page table 2 after 33B: BUGS M183) */
     return 0;
 }
 static inline void mon_return_nd100_144B(MonContext *ctx, MonNd100 *c, const MonArgs_144B *a, MonResult r)
@@ -6539,7 +6539,7 @@ static inline int mon_fetch_nd100_331B(MonNd100 *c, MonArgs_331B *a)
     (void)list;                            /* a list of outputs only is read by the return */
     a->SubFunction = mon_nd100_list_word(c, mon_nd100_list_word(c, (uint16_t)(list + 0u)));
     a->ParamArray = mon_nd100_list_word(c, mon_nd100_list_word(c, (uint16_t)(list + 1u)));
-    a->Amount.ctx = NULL; a->Amount.c = c; a->Amount.addr = c->read_word(c->cpu, (uint16_t)(list + 2u));   /* Amount: the area at the address in list entry 2 */
+    a->Amount.ctx = NULL; a->Amount.c = c; a->Amount.addr = mon_nd100_list_word(c, (uint16_t)(list + 2u));   /* Amount: the area at the address in list entry 2, the entry read as any list word (behind page table 2 after 33B: BUGS M183) */
     return 0;
 }
 static inline void mon_return_nd100_331B(MonContext *ctx, MonNd100 *c, const MonArgs_331B *a, MonResult r)
@@ -6705,7 +6705,7 @@ static inline int mon_fetch_nd100_336B(MonNd100 *c, MonArgs_336B *a)
     (void)list;                            /* a list of outputs only is read by the return */
     a->FunctionCode = mon_nd100_list_word(c, mon_nd100_list_word(c, (uint16_t)(list + 0u)));
     a->ArrayLength = mon_nd100_list_word(c, mon_nd100_list_word(c, (uint16_t)(list + 1u)));
-    a->ParameterArray.ctx = NULL; a->ParameterArray.c = c; a->ParameterArray.addr = c->read_word(c->cpu, (uint16_t)(list + 2u));   /* ParameterArray: the area at the address in list entry 2 */
+    a->ParameterArray.ctx = NULL; a->ParameterArray.c = c; a->ParameterArray.addr = mon_nd100_list_word(c, (uint16_t)(list + 2u));   /* ParameterArray: the area at the address in list entry 2, the entry read as any list word (behind page table 2 after 33B: BUGS M183) */
     a->ListAddress = c->a;
     return 0;
 }

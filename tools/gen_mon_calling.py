@@ -214,7 +214,7 @@ def gen_fetch_nd100(call, S):
         elif loc == "list" and kind == "area":
             # an area at the word address held in a list entry (117B: the buffer)
             need(list_reg, w, f"nd100 {n}: loc list with no list_reg")
-            lines.append(f"    a->{n}.ctx = NULL; a->{n}.c = c; a->{n}.addr = c->read_word(c->cpu, (uint16_t)(list + {int(p['index'])}u));   /* {n}: the area at the address in list entry {int(p['index'])} */")
+            lines.append(f"    a->{n}.ctx = NULL; a->{n}.c = c; a->{n}.addr = mon_nd100_list_word(c, (uint16_t)(list + {int(p['index'])}u));   /* {n}: the area at the address in list entry {int(p['index'])}, the entry read as any list word (behind page table 2 after 33B: BUGS M183) */")
         elif loc == "list" and kind == "text":
             pass  # after the count, below
         elif loc == "list" and kind == "int_array" and p.get("io") == "O":

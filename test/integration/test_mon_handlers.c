@@ -941,28 +941,6 @@ static void test_outnumber_35B_as_sintran(void) {
  * to its alternative page table with MON 33B and back with 34B (mon_program_page_table_switched). 120B from an
  * ND-100 program after 33B: lane 2 gave 174B for one list (nd-lang probe M2SGY, BUGS M183), why not carved, so it
  * stops by name; a new program starts on its normal page table. */
-static void test_page_table_switch_120B(void)
-{
-    MonContext ctx;
-    MonArgs_120B a;
-    printf("== the page-table switch and 120B (M183) ==\n");
-    init_ctx(&ctx);
-    ctx.caller_nd100 = true;
-    memset(&a, 0, sizeof a);
-    mon_program_load(MON_CPU_ND100, "PT", 0);
-    check(!mon_program()->alternative_page_table, "a program starts on its normal page table");
-    mon_program_page_table_switched(true);
-    check(mon_program()->alternative_page_table,
-          "after 33B the host says: the alternative page table");
-    check(mon_work_120B_WriteToFile(&ctx, &a) == MON_ERROR && ctx.halt_requested,
-          "120B from an ND-100 program after 33B: stops by name (lane 2 gave 174B, M2SGY)");
-    mon_program_page_table_switched(false);
-    check(!mon_program()->alternative_page_table, "after 34B: the normal page table again");
-    mon_program_page_table_switched(true);
-    mon_program_load(MON_CPU_ND100, "PT", 0);
-    check(!mon_program()->alternative_page_table, "a new program: the normal page table");
-}
-
 static void test_321B_nd500_function_outside(void) {
     static const uint32_t fns[] = {9u, 10u, 100u, 1000u, 0xFFFFFFFFu};
     printf("== 321B from the ND-500, a function outside 1 to 8 (probe G321N) ==\n");
@@ -2369,6 +2347,98 @@ static uint16_t m50_alt[01000];
 static uint16_t m50_alt_read(void* cpu, uint16_t a) {
     (void)cpu;
     return a < 01000u ? m50_alt[a] : 0;
+}
+
+static void m50_alt_write(void *cpu, uint16_t a, uint16_t v)
+{
+    (void)cpu;
+    if (a < 01000u)
+        m50_alt[a] = v;
+}
+
+/* 120B and 117B from a 1-bank ND-100 program after MON 33B (lane B, probe LBWA and UE-INSTALL-C01 at P=103626B on
+ * lane 2, 2026-12-22; BUGS.md M183): SINTRAN reads the list, the words it points to and the buffer behind page
+ * table 2, the write is taken (P+1, A 0), and 117B puts the read words behind page table 2. Here m50_alt is page
+ * table 2 and m50_mem the program's own pages; the list is the installer's: 44B 45B 254B (the buffer address
+ * itself) 51B 52B at 53B. */
+static void test_page_table_switch_120B(void)
+{
+    MonContext ctx;
+    MonNd100 c;
+    printf("== 120B and 117B after the page-table switch (M183, LBWA, UE-INSTALL-C01) ==\n");
+    mon_program_load(MON_CPU_ND100, "PT", 0);
+    check(!mon_program()->alternative_page_table, "a program starts on its normal page table");
+    const uint16_t fw =
+        (uint16_t)(nd100_open(&ctx, &c, "\"PTW-A\"'", "DATA'", 2) == MON_SUCCESS ? c.a : 0);
+    check(fw >= 0100, "ND-100 50B PTW-A, access 2");
+    mon_program_page_table_switched(true);
+    check(mon_program()->alternative_page_table,
+          "after 33B the host says: the alternative page table");
+    static const uint16_t list[] = {044, 045, 0254, 051, 052};
+    memset(m50_alt, 0, sizeof m50_alt);
+    for (unsigned i = 0; i < 5u; i++)
+    {
+        m50_alt[053 + i] = list[i];
+        m50_mem[053 + i] = (uint16_t)(0700 + i);
+    }
+    m50_alt[044] = fw;
+    m50_alt[045] = 0;
+    m50_alt[051] = 0;
+    m50_alt[052] = 4;
+    for (unsigned w = 0; w < 4u; w++)
+    {
+        m50_alt[0254 + w] = 04444;
+        m50_mem[0254 + w] = 03333;
+    }
+    memset(&c, 0, sizeof c);
+    c.read_word = m50_read;
+    c.write_word = m50_write;
+    c.read_list_word = m50_alt_read;
+    c.skip = -1;
+    c.a = 053;
+    c.d = 0177777;
+    c.t = 020254;
+    c.x = 053;
+    memset(&ctx, 0, sizeof ctx);
+    ctx.mon_number = 0120;
+    check(mon_nd100_dispatch(&ctx, &c) == MON_SUCCESS && !ctx.halt_requested && c.skip == 0 &&
+              c.a == 0 && c.d == 0177777 && c.t == 020254 && c.x == 053,
+          "ND-100 120B after 33B: P+1, A 0, D T X as loaded (LBWA, UE-INSTALL-C01)");
+    {
+        char path[1024];
+        unsigned char got[8] = {0};
+        host_path_of(path, sizeof path, "PTW-A.DATA");
+        FILE *f = fopen(path, "rb");
+        const size_t n = f ? fread(got, 1, sizeof got, f) : 0;
+        if (f)
+            fclose(f);
+        check(n == 8 && got[0] == 0x09 && got[1] == 0x24 && got[6] == 0x09 && got[7] == 0x24,
+              "ND-100 120B after 33B: the file holds the words behind page table 2 (4444B), not "
+              "the own 3333B");
+    }
+    /* 117B, the same list: the words read go behind page table 2, the own pages are left (LBWA) */
+    for (unsigned w = 0; w < 4u; w++)
+        m50_alt[0254 + w] = 0;
+    memset(&c, 0, sizeof c);
+    c.read_word = m50_read;
+    c.write_word = m50_write;
+    c.read_list_word = m50_alt_read;
+    c.write_list_word = m50_alt_write;
+    c.skip = -1;
+    c.a = 053;
+    memset(&ctx, 0, sizeof ctx);
+    ctx.mon_number = 0117;
+    check(mon_nd100_dispatch(&ctx, &c) == MON_SUCCESS && !ctx.halt_requested && c.a == 0 &&
+              m50_alt[0254] == 04444 && m50_alt[0257] == 04444 && m50_mem[0254] == 03333 &&
+              m50_mem[0257] == 03333,
+          "ND-100 117B after 33B: the words read go behind page table 2, the own pages untouched "
+          "(LBWA)");
+    mon_file_close(fw);
+    mon_program_page_table_switched(false);
+    check(!mon_program()->alternative_page_table, "after 34B: the normal page table again");
+    mon_program_page_table_switched(true);
+    mon_program_load(MON_CPU_ND100, "PT", 0);
+    check(!mon_program()->alternative_page_table, "a new program: the normal page table");
 }
 
 static MonResult nd100_splre(MonContext* ctx, MonNd100* c, const uint16_t w[6]) {
