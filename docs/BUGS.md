@@ -3578,10 +3578,11 @@ known without one. `tools/users_json_from_pack.py` fills the six keys from a nam
 Open: the owner's test root (`~/sintranx-test/root`) was not filled, its sintranx was running on 5850;
 GUEST is on no pack, so 44B of GUEST stops until its keys are given.
 
-**DISABLE-ESCAPE-FUNCTION, ENABLE-ESCAPE-FUNCTION**: measured on lane 2 (same document, section 3), not built.
-SKATTEJAKT and XKATTEJAKT stop at 70B with `  SABLE-ESCAPE-FUNCTION,'`: that is the program's own text at A
-(word 022035 of its memory and byte 19002 of the :PROG), read right; what SINTRAN III answers a program for it is
-not measured (section 4).
+**DISABLE-ESCAPE-FUNCTION, ENABLE-ESCAPE-FUNCTION**: measured on lane 2 (same document, section 3); built since in
+313a3ba, at the @ prompt and through ND-100 70B (rows in mon_command_line.c). SKATTEJAKT's text
+`  SABLE-ESCAPE-FUNCTION,'` (word 022035 of its memory, byte 19002 of the :PROG) was measured too (nd-lang probes
+MONSK, MONSL, MONSN): a text that begins with a space runs nothing, back at P+1 (mon_work_70B_CallCommand).
+Through 70B from an ND-500 program neither command was measured.
 
 **CPU time** (built 2026-12-03; nd-lang probes GTPC, MONPF, MONPD, MONUS, `docs/measurements/terminal-numbers-2026-12-02.md` section 11):
 the run libraries report the instructions their CPU executed (`mon_cpu_executed`) and the machine's instructions a second
