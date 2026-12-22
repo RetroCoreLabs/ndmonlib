@@ -1275,7 +1275,12 @@ Settled by: naming the B+1/B+24 words and FLAGB bit 8 of the ESCAPE routine, a l
 2026-12-22: three more programs show it. PG-UTILITY-K66 (SYSTEM), OWS-UTIL-B00 (UTILITY) and OES-NEXT-A00
 (ND-OPERATIONS) loop on 34B, 33B, 27B and 323B and make no 71B. On lane 2 an ESCAPE with a 20 s wait gives no
 break (nd-lang docs/measurements/ue-installer-commands-lane2-2026-12-21.md section 5.33 and recipe 14); on
-sintranx it breaks them (PG-UTILITY-K66 at 271B, the other two at 22B and 23B). Plan-page question 24 had
+sintranx PG-UTILITY-K66 broke at 271B (application lane). Read from the sintranx MON log on 2026-12-22 (fresh root
+copy, SYSTEM, the name, 10 s, ESC, 20 s, one run each): OWS-UTIL-B00 broke, USER BREAK AT 54B, the log ends after
+the loop's 27B; OES-NEXT-A00 did not break in 20 s (the loop ran on). The 22B and 23B of an earlier note came from
+the screen only and were not seen again. Lane 2 is not one answer either: OES-NEXT-A00 broke once (USER BREAK AT
+304B, nd-lang test-system-layout-2026-12-13.md) and not in recipe 14. That fits an ESCAPE that breaks only when it
+lands between two 323B calls. Plan-page question 24 had
 Ronny's answer on 2026-12-18 (carve 323B); the carve (nd-lang docs/measurements/323b-carve-2026-12-18.md)
 shows: 323B (SPLRE) sets 5IESC at 071075B before any check and clears it in ESPLRE at 071052B only if it was
 clear on entry; between the two, nearly all the time is the swap write in WSEGX (and any wait for the disc or
