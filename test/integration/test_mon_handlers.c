@@ -12634,6 +12634,18 @@ static void test_terminal_numbers_nd500(void) {
     }
     r = mt_call(&ctx, 0263, 4, 1, 1);
     check(mt_ok(&ctx, r) && mock_read_word(NULL, 0x318) == 5u, "263B of 1 at 47B, output part: 5B");
+    /* nd-lang probe G2DT run on terminal 39 (47B) of lane 2 (lane2-commands/G2DT2.cmds, 2026-12-22): its own terminal
+     * by number (47B), 44B, IOFlag 0 and 1, and 1 input: type 1, DevAttr 5B. sintranx runs the ND-500 compilers on 44B. */
+    {
+        static const uint32_t g2[][2] = {{047u, 0u}, {047u, 1u}, {044u, 0u}, {044u, 1u}, {1u, 0u}};
+        for (size_t k = 0; k < sizeof g2 / sizeof g2[0]; k++)
+        {
+            r = mt_call(&ctx, 0263, 4, g2[k][0], g2[k][1]);
+            check(mt_ok(&ctx, r) && mock_read_word(NULL, 0x310) == 1u &&
+                      mock_read_word(NULL, 0x318) == 5u,
+                  "263B at 47B: its own number, 44B and 1: type 1, 5B (G2DT on terminal 39)");
+        }
+    }
     for (uint32_t io = 0; io < 2u; io++) {
         r = mt_call(&ctx, 0263, 4, 01400, io);
         check(mt_ok(&ctx, r) && mock_read_word(NULL, 0x310) == 2u && mock_read_word(NULL, 0x318) == 5u, "263B of a TAD");
