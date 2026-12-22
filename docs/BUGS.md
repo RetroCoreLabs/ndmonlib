@@ -3590,8 +3590,15 @@ kept (ndmonlib wrote zero bytes to 16 before; YAML calling.nd100 UserName now ki
 250B at P+1, X 400B and 3400B give 026B at P+1, the buffer untouched and D T X kept. Test test_mon_handlers:
 2 checks failed before, pass now.
 
-Still open, stopped by name: bit 15 of X (a remote user, T the remote system name), not measured; a user name
-of 16 characters or more.
+Still open, stopped by name: bit 15 of X (a remote user, T the remote system name), not measured.
+
+2026-12-22, the long names, measured on lane 2 with nd-lang probe M2UL (CREATE-USER, then 214B from the ND-100 with
+a 12-word buffer filled with 177777B): CREATE-USER took ABCDEFGHIJKLMNO (15 characters, user 9) and
+ABCDEFGHIJKLMNOP (16, user 10) and refused 17 characters with TOO LONG PARAMETER. 214B gave the skip with A D T X
+as loaded: for 15 characters the name and an apostrophe; for 16 the 16 bytes and no apostrophe, the word after
+them kept. Built for the ND-100 (test_mon_handlers, M2UL 02 to 04; the 16-character row failed before). A name of
+16 characters from the ND-500 is not measured and still stops by name; more than 16 in USERS.JSON is no SINTRAN
+user and stops by name.
 
 ## M61 - The command class (PROTECTED COMMAND) and capitals at the @ prompt (fixed 2026-12-04; open parts below)
 

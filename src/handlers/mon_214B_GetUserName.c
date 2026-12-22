@@ -38,8 +38,9 @@
  *     example LANE2'DEMO-A00'); why was not measured; zero is kept.
  *
  * The user list is USERS.JSON in the SINTRAN root (mon_config_get_user_name), the same
- * file 143B and 217B read. A name of 16 characters or more (no room for the apostrophe)
- * was not measured and stops by name.
+ * file 143B and 217B read. A name of 16 characters (no room for the apostrophe): from the
+ * ND-100 the 16 bytes and no apostrophe (nd-lang probe M2UL); from the ND-500 not measured and
+ * stopped by name. More than 16: SINTRAN III refuses such a user, stopped by name.
  *
  * ND-100 form: the manual's MAC example (ND-860228.2 EN page 299), not measured on lane 2:
  * A the address of the 16 bytes, X the directory index in its left byte and the user index
@@ -120,8 +121,19 @@ MonResult mon_work_214B_GetUserName(MonContext* ctx, MonArgs_214B* a) {
         return gusna_stop(ctx, "USERS.JSON in the SINTRAN root is missing or not valid JSON");
     }
     len = strlen(name);
-    if (len >= GUSNA_NAME_BYTES) {
-        return gusna_stop(ctx, "a user name of 16 characters or more is not measured");
+    /* SINTRAN III keeps no name longer than 16 characters: CREATE-USER refused 17 with TOO LONG
+     * PARAMETER (nd-lang probe M2UL on lane 2, 2026-12-22), so such a name in USERS.JSON is not a
+     * SINTRAN user. A name of exactly 16 was measured from the ND-100 only (M2UL 03: the 16 bytes, no
+     * apostrophe, the word after them kept); from the ND-500 it was not. */
+    if (len > GUSNA_NAME_BYTES)
+    {
+        return gusna_stop(ctx, "a user name of more than 16 characters in USERS.JSON: SINTRAN III "
+                               "refuses such a name (CREATE-USER: TOO LONG PARAMETER)");
+    }
+    if (len == GUSNA_NAME_BYTES && !ctx->caller_nd100)
+    {
+        return gusna_stop(ctx,
+                          "a user name of 16 characters from an ND-500 program is not measured");
     }
 
     /* The name in capitals as the user file holds it, the apostrophe, zero bytes to 16. The
@@ -137,7 +149,8 @@ MonResult mon_work_214B_GetUserName(MonContext* ctx, MonArgs_214B* a) {
     /* On the ND-100 only the name and the apostrophe are written, byte by byte; the byte after
      * the apostrophe and the words after it keep what they held (nd-lang probe MONUX on lane 2,
      * docs/measurements/moncall-214b-nd100-2026-12-11.md: SYSTEM' then 377B of the 177777B fill). */
-    a->UserName_len = ctx->caller_nd100 ? (uint32_t)(len + 1u) : GUSNA_NAME_BYTES;
+    a->UserName_len =
+        ctx->caller_nd100 ? (uint32_t)(len < GUSNA_NAME_BYTES ? len + 1u : len) : GUSNA_NAME_BYTES;
     mon_log(MON_LOG_INFO, MON_ID_214B ": OUT: (%o,%o) %s'", (unsigned)a->DirectoryIndex,
             (unsigned)a->UserIndex, name);
     mon_set_success(ctx);

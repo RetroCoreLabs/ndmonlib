@@ -9437,7 +9437,7 @@ static void test_gusna_214B(void) {
     }
     new_run_214B();
     check(call_214B(&ctx, 0, 12, 3) == MON_ERROR && ctx.halt_requested && untouched_214B(),
-          "214B a 16-character name: stopped by name");
+          "214B a 16-character name from the ND-500 (not measured): stopped by name");
     new_run_214B();
     write_user_list("{ \"users\": [ ");
     check(call_214B(&ctx, 0, 0, 3) == MON_ERROR && ctx.halt_requested && untouched_214B(),
@@ -9449,36 +9449,60 @@ static void test_gusna_214B(void) {
      * D 12345B and T 54321B loaded, the buffer filled with 177777B. A known user: the skip, A D T X as loaded,
      * the name and an apostrophe, the byte after it and the words after that kept. No such user in
      * directory 0: P+1, 250B in A, D T X kept, the buffer untouched. Directory 1 or 7: P+1, 026B. */
-    write_user_list("{ \"users\": [\n"
-                    "  { \"name\": \"SYSTEM\", \"directory_index\": 0, \"user_index\": 0 },\n"
-                    "  { \"name\": \"RONNY\", \"directory_index\": 0, \"user_index\": 7 }\n"
-                    "] }\n");
+    write_user_list(
+        "{ \"users\": [\n"
+        "  { \"name\": \"SYSTEM\", \"directory_index\": 0, \"user_index\": 0 },\n"
+        "  { \"name\": \"RONNY\", \"directory_index\": 0, \"user_index\": 7 },\n"
+        "  { \"name\": \"ABCDEFGHIJKLMNO\", \"directory_index\": 0, \"user_index\": 9 },\n"
+        "  { \"name\": \"ABCDEFGHIJKLMNOP\", \"directory_index\": 0, \"user_index\": 10 },\n"
+        "  { \"name\": \"ABCDEFGHIJKLMNOPQ\", \"directory_index\": 0, \"user_index\": 12 }\n"
+        "] }\n");
     {
+        /* nd-lang probe M2UL on lane 2 (2026-12-22): CREATE-USER made ABCDEFGHIJKLMNO (user 9) and
+         * ABCDEFGHIJKLMNOP (user 10) and refused a 17-character name with TOO LONG PARAMETER. 214B: 15
+         * characters, the name and an apostrophe; 16 characters, the 16 bytes and no apostrophe, the word
+         * after them kept (the probe's 12-word buffer showed 177777B from word 8 on). */
+        static const uint16_t n15_words[8] = {0040502u, 0041504u, 0042506u, 0043510u,
+                                              0044512u, 0045514u, 0046516u, 0047447u};
+        static const uint16_t n16_words[8] = {0040502u, 0041504u, 0042506u, 0043510u,
+                                              0044512u, 0045514u, 0046516u, 0047520u};
         static const uint16_t sys_words[8] = { 0051531u, 0051524u, 0042515u, 0023777u,
                                                0177777u, 0177777u, 0177777u, 0177777u };
         static const uint16_t ronny_words[8] = { 0051117u, 0047116u, 0054447u, 0177777u,
                                                  0177777u, 0177777u, 0177777u, 0177777u };
-        static const struct { uint16_t x; int skip; uint16_t a; const uint16_t* words; const char* what; } rows[] = {
-            { 0000000u, 1, 0004402u, sys_words,   "ND-100 214B X 0: the skip, SYSTEM' and the byte after it kept (MONUX 01)" },
-            { 0000007u, 1, 0004402u, ronny_words, "ND-100 214B X 7: the skip, RONNY' and the words after it kept (MONUX 03)" },
-            { 0000011u, 0, 0000250u, NULL,        "ND-100 214B X 11B, no such user: P+1, 250B, the buffer untouched (MONUX 05)" },
-            { 0000377u, 0, 0000250u, NULL,        "ND-100 214B X 377B: P+1, 250B, the buffer untouched (MONUX 07)" },
-            { 0000400u, 0, 0000026u, NULL,        "ND-100 214B X 400B, directory 1: P+1, 026B, the buffer untouched (MONUX 08)" },
-            { 0003400u, 0, 0000026u, NULL,        "ND-100 214B X 3400B, directory 7: P+1, 026B (MONUX 09)" },
+        static const struct { uint16_t x; int skip; uint16_t a; const uint16_t* words; const char* what;
+        } rows[] = {
+            {0000000u, 1, 0004402u, sys_words,
+             "ND-100 214B X 0: the skip, SYSTEM' and the byte after it kept (MONUX 01)"},
+            {0000007u, 1, 0004402u, ronny_words,
+             "ND-100 214B X 7: the skip, RONNY' and the words after it kept (MONUX 03)"},
+            {0000011u, 1, 0004402u, n15_words,
+             "ND-100 214B, a 15-character name: the name and an apostrophe (M2UL 02)"},
+            {0000012u, 1, 0004402u, n16_words,
+             "ND-100 214B, a 16-character name: 16 bytes, no apostrophe (M2UL 03)"},
+            {0000013u, 0, 0000250u, NULL,
+             "ND-100 214B X 13B, no such user: P+1, 250B, the buffer untouched (M2UL 04)"},
+            {0000377u, 0, 0000250u, NULL,
+             "ND-100 214B X 377B: P+1, 250B, the buffer untouched (MONUX 07)"},
+            {0000400u, 0, 0000026u, NULL,
+             "ND-100 214B X 400B, directory 1: P+1, 026B, the buffer untouched (MONUX 08)"},
+            {0003400u, 0, 0000026u, NULL, "ND-100 214B X 3400B, directory 7: P+1, 026B (MONUX 09)"},
         };
         for (size_t r = 0; r < sizeof rows / sizeof rows[0]; r++) {
             MonNd100 c;
             int same = 1;
             memset(m50_mem, 0, sizeof m50_mem);
-            for (int i = 0; i < 8; i++) m50_mem[04402 + i] = 0177777u;
+            for (int i = 0; i < 12; i++)
+                m50_mem[04402 + i] = 0177777u;
             memset(&c, 0, sizeof c);
             c.read_word = m50_read; c.write_word = m50_write; c.skip = -1;
             c.a = 04402; c.x = rows[r].x; c.d = 012345; c.t = 054321;
             memset(&ctx, 0, sizeof ctx);
             ctx.mon_number = 0214;
             MonResult res = mon_nd100_dispatch(&ctx, &c);
-            for (int i = 0; i < 8; i++)
-                if (m50_mem[04402 + i] != (rows[r].words ? rows[r].words[i] : 0177777u)) same = 0;
+            for (int i = 0; i < 12; i++)
+                if (m50_mem[04402 + i] != (rows[r].words && i < 8 ? rows[r].words[i] : 0177777u))
+                    same = 0;
             check(res == (rows[r].skip ? MON_SUCCESS : MON_ERROR) && c.skip == rows[r].skip && c.a == rows[r].a &&
                       c.d == 012345 && c.t == 054321 && c.x == rows[r].x && same && !ctx.halt_requested,
                   rows[r].what);
@@ -9486,6 +9510,17 @@ static void test_gusna_214B(void) {
         MonNd100 c;
         memset(&c, 0, sizeof c);
         c.read_word = m50_read; c.write_word = m50_write; c.skip = -1;
+        c.a = 04402;
+        c.x = 014;
+        memset(&ctx, 0, sizeof ctx);
+        ctx.mon_number = 0214;
+        check(mon_nd100_dispatch(&ctx, &c) == MON_ERROR && ctx.halt_requested,
+              "ND-100 214B, a 17-character name in USERS.JSON (SINTRAN III refuses it): stopped by "
+              "name");
+        memset(&c, 0, sizeof c);
+        c.read_word = m50_read;
+        c.write_word = m50_write;
+        c.skip = -1;
         c.a = 04402; c.x = 0100000;
         memset(&ctx, 0, sizeof ctx);
         ctx.mon_number = 0214;
