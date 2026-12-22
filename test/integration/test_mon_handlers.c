@@ -6133,6 +6133,40 @@ static void test_nd100_50B(void) {
         c.x = 03200; c.t = 03300; c.a = 047; c.d = 0155023; memset(&ctx, 0, sizeof ctx); ctx.mon_number = 0221;
         check(mon_nd100_dispatch(&ctx, &c) == MON_SUCCESS && c.skip == 1,
               "ND-100 221B A 47B D 155023B, page count 0: made, the skip (MONPW 01)");
+        /* lane B QC4, QC5, QC6 and QC8 on lane 2 (2026-12-22, ~/laneB-keep/q221b): with 0 pages the start
+         * address is never used: an indexed file, the skip return, A left as loaded */
+        {
+            static const struct
+            {
+                const char *name;
+                uint16_t a, d;
+                const char *what;
+            } q[] = {
+                {"QC4N'", 047u, 0155022u,
+                 "ND-100 221B A 47B D 155022B, 0 pages: made, skip, A 47B kept (QC4)"},
+                {"QC5N'", 0u, 1u, "ND-100 221B A 0 D 1, 0 pages: made, skip, A 0 (QC5)"},
+                {"QC6N'", 1u, 0u, "ND-100 221B A 1 D 0, 0 pages: made, skip, A 1 kept (QC6)"},
+                {"QC8N'", 0177777u, 0177777u,
+                 "ND-100 221B A D 177777B, 0 pages: made, skip, A kept (QC8)"},
+            };
+            for (size_t k = 0; k < sizeof q / sizeof q[0]; k++)
+            {
+                m50_text(03200, q[k].name);
+                memset(&c, 0, sizeof c);
+                c.read_word = m50_read;
+                c.write_word = m50_write;
+                c.skip = -1;
+                c.x = 03200;
+                c.t = 03300;
+                c.a = q[k].a;
+                c.d = q[k].d;
+                memset(&ctx, 0, sizeof ctx);
+                ctx.mon_number = 0221;
+                check(mon_nd100_dispatch(&ctx, &c) == MON_SUCCESS && c.skip == 1 && c.a == q[k].a &&
+                          c.t == 03300 && c.x == 03200 && !ctx.halt_requested,
+                      q[k].what);
+            }
+        }
         memset(&c, 0, sizeof c); c.read_word = m50_read; c.write_word = m50_write; c.skip = -1;
         m50_mem[03301] = 1;
         c.x = 03200; c.t = 03300; c.d = 5; memset(&ctx, 0, sizeof ctx); ctx.mon_number = 0221;
