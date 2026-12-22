@@ -20109,7 +20109,7 @@
    },
    "state": "validated",
    "handler_file": "src/handlers/mon_317B_ExecuteCommand.c",
-   "stop_sites": 2,
+   "stop_sites": 3,
    "forms": {
     "nd100": {
      "has_form": true,
@@ -20199,7 +20199,7 @@
    ],
    "variant_summary": null,
    "validated_problems": [],
-   "complexity": 8
+   "complexity": 9
   },
   {
    "octal": "320B",
