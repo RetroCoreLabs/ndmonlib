@@ -2960,6 +2960,9 @@ static void hold_files_batch(void)
 
     file("SYSTEM/CF1.DATA");
     file("SYSTEM/CF2.DATA");
+    /* UE-RUN-C03's line, the user's own file missing (lane 2, MON lane low 2026-12-22, ~/laneB-keep/qdel2, as
+     * USER-ENVIRONMENT: CONNECT-FILE (USER-ENVIRONMENT)NEW-MENU-SW:NDPF  90D RX gave CR LF NO SUCH FILE NAME CR LF) */
+    told("CONNECT-FILE (SYSTEM)QQNEW-MENU-SW:NDPF  90D RX", NULL, NULL, NL "NO SUCH FILE NAME" NL);
     asked("LIST-OPEN-FILES", NULL, NULL, "OUTPUT FILE: ");
     told("LIST-OPEN-FILES TERMINAL", NULL, NULL, NL NL);
     asked("CONNECT-FILE", NULL, NULL, "FILE NAME: ");

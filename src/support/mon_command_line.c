@@ -4726,7 +4726,13 @@ static int run_connect_file(const Fields* f, const char* text, char* why, size_t
     int r = mon_file_host_path(spec, "", path, sizeof path, text2, sizeof text2);
     if (r == MON_FILE_DELETE_STOP) return no(why, why_max, text2);
     if (r == MON_ERR_NO_SUCH_FILE_NAME) return refuse(MON_ERR_NO_SUCH_FILE_NAME);
-    if (r != 0) return no(why, why_max, "CONNECT-FILE: a lookup refusal other than NO SUCH FILE NAME (not measured)");
+    if (r != 0) {
+        /* the refusal's number in the text, so a stop says which one it is */
+        char m[96];
+        (void)snprintf(m, sizeof m, "CONNECT-FILE: the lookup refusal %oB, other than NO SUCH FILE NAME (not measured)",
+                       (unsigned)r);
+        return no(why, why_max, m);
+    }
     for (int i = 0; i < FILE_TABLE_SIZE; i++) {
         const OpenFileEntry* e = &mon_session()->open_files[i];
         if (!e->in_use || strcmp(e->host_path, path) != 0) continue;
