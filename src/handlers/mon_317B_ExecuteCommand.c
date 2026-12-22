@@ -111,6 +111,17 @@ MonResult mon_317B_ExecuteCommand(MonContext* ctx) {
         mon_set_success(ctx);
         return MON_SUCCESS;
     }
+    if (r == MON_COMMAND_END_PROGRAM) {
+        /* The program ends, nothing started: an empty :PROG of the own user (BUGS M42, nd-lang probe G31E, lane 2;
+         * mon_command_execute_317 printed NO SUCH PAGE). That its files are closed as at MON 0B is an inference. */
+        mon_command_record_317(command, MON_COMMAND_ACT_DONE, "NO SUCH PAGE, caller ended");
+        mon_file_table_close_all_for_exit(ctx);
+        mon_request_halt(ctx, "ExecuteCommand (317B) of an empty program file: NO SUCH PAGE, the caller ends, "
+                              "as under SINTRAN III");
+        ctx->program_ended = 1;
+        mon_set_success(ctx);
+        return MON_SUCCESS;
+    }
     if (r == MON_COMMAND_START_PROGRAM) {
         MonSessionHooks own_hooks;
         const MonSessionHooks* own = &own_hooks;

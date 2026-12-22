@@ -670,6 +670,18 @@ static void test_program_names(void) {
             check(ln2 == 2u && le2[0] == 0u && le2[1] == 0u,
                   "the program after the caller's end reads 0 0 with 321B function 7 (M2CE, MOZS)");
         }
+        /* 70B of the same empty file on its own (nd-lang probe M70E, M2CE with MON 70, lane 2 as SYSTEM, 2026-12-22,
+         * session log): the same CR LF NO SUCH PAGE CR LF, back at P+1, the caller went on, the next program read 0 0. */
+        g_started = 0;
+        memset(&ctx, 0, sizeof ctx);
+        out_len = 0;
+        out[0] = '\0';
+        mon_file_table_set_console(&console);
+        const MonResult r7 = mon_command_line_nd100(&ctx, "QQS-E", 1, "CallCommand (70B)");
+        mon_file_table_set_console(NULL);
+        check(r7 == MON_SUCCESS && !ctx.halt_requested && !ctx.program_ended && g_started == 0 &&
+                  strcmp(out, "\r\nNO SUCH PAGE\r\n") == 0,
+              "70B of an empty :PROG: CR LF NO SUCH PAGE CR LF, P+1, nothing started (M70E)");
         mon_set_start_program(NULL);
         snprintf(p2, sizeof p2, "%s/SYSTEM/QQS-E.PROG", root);
         unlink(p2);

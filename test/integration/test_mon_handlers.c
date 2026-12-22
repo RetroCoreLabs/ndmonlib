@@ -8305,6 +8305,20 @@ static void test_executecommand_317B(void) {
               strstr(log_lines[0], "-> 317B WHO-IS-ON: stopped") != NULL,
           "317B WHO-IS-ON: stopped by name, line printed with logging off");
 
+    /* An empty :PROG of the own user, its full name (BUGS M42; nd-lang probe G31E, lane 2 as LANE2, 2026-12-22,
+     * session log; docs/measurements/moncall-m42-empty-program-lane2-2026-12-22.md): EMPTYP made by 70B CREATE-FILE
+     * EMPTYP:PROG,0, then 317B 'EMPTYP' printed CR LF, NO SUCH PAGE, CR LF, CR LF and the program ended (@ came, the
+     * line after the call never ran). Nothing is started. */
+    snprintf(path, sizeof path, "%s/QQEMP.PROG", userdir);
+    f = fopen(path, "wb"); if (f) fclose(f);
+    mon_set_execute_command(exec_runner);
+    r = call_317B(&ctx, "QQEMP'");
+    if (strcmp(out_text, "\r\nNO SUCH PAGE\r\n\r\n") != 0) printf("     got %d '%s' path '%s'\n", (int)r, out_text, exec_path);
+    check(r == MON_SUCCESS && ctx.program_ended && exec_path[0] == '\0' &&
+              strcmp(out_text, "\r\nNO SUCH PAGE\r\n\r\n") == 0,
+          "ND-500 317B of an empty own :PROG: CR LF NO SUCH PAGE CR LF CR LF, the program ends, nothing started (G31E)");
+    unlink(path);
+
     /* No program starter in the frontend: stop by name. */
     mon_set_execute_command(NULL);
     r = call_317B(&ctx, "CAT-CAT5-B'");

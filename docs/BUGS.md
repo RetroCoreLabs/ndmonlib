@@ -4966,8 +4966,15 @@ Built 2026-12-22 (MON lane low): 70B and 317B from an ND-100 program (one body, 
 program file with no pages (mon_file_host_pages) print CR LF, NO SUCH PAGE, CR LF and come back at P+1; the host's
 starter is not asked, so INSTALL-DS-D goes on past DS-XCOM-A06. The bytes are from a rerun of M2C.cmds (session log:
 CR LF NO SUCH PAGE CR LF, then the probe's RN; at @ one CR LF more and error 22B kept). Test: test_command_files
-(M2CE), which failed before. Still open: an ND-500 program's 317B of such a file, and EMPTYP typed at @ under
-sintranx (the host's start), not measured against sintranx here.
+(M2CE), which failed before. 70B on its own measured the same (probe M70E: CR LF NO SUCH PAGE CR LF, P+1, the next
+program read 0 0; test M70E).
+An ND-500 program's 317B, built 2026-12-22 (probe G31E as LANE2, nd-lang
+docs/measurements/moncall-m42-empty-program-lane2-2026-12-22.md): 317B 'EMPTYP' of the own user's empty :PROG printed
+CR LF, NO SUCH PAGE, CR LF, CR LF and the ND-500 program ended, unlike the ND-100 side. mon_command_execute_317 gives
+MON_COMMAND_END_PROGRAM and the 317B handler ends the caller, nothing started (test G31E, failed before). Not
+measured from an ND-500 program: a :PROG of the own user with pages, a shortened name, SYSTEM's empty :PROG (those
+still get "" AMBIGUOUS FILE NAME, as Q31C/Q31D measured for SYSTEM's :PROG), the last error after it. Still open:
+EMPTYP typed at @ under sintranx (the host's start), not compared here.
 
 **2026-12-13, round 22:** function 7 with T another terminal a second time is built: lane 2 gave 0, 3, 0 again,
 the skip, for T 7 twice and T 44B twice (nd-lang probe MPAD, `docs/measurements/round22-lane2-2026-12-13.md`

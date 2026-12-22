@@ -1026,6 +1026,31 @@ int mon_command_execute_317(const char* line, char* dom_path, size_t dom_path_ma
         }
     }
 
+    /* The full name of an empty :PROG of the own user (BUGS M42; nd-lang probe G31E, lane 2 as LANE2, 2026-12-22,
+     * docs/measurements/moncall-m42-empty-program-lane2-2026-12-22.md): EMPTYP made by 70B CREATE-FILE EMPTYP:PROG,0,
+     * then 317B 'EMPTYP' printed CR LF, NO SUCH PAGE, CR LF, CR LF and the ND-500 program ended. Nothing is started.
+     * A :PROG of the own user with pages, a shortened name, and SYSTEM's empty :PROG were not measured from an
+     * ND-500 program and go on to the answer below, as before (an ND-100 :PROG of SYSTEM: Q31C, Q31D). */
+    if (!strchr(name, ':')) {
+        const char* me = mon_config_get_current_user();
+        char sname[96], host[1024], pwhy[160];
+        uint32_t pages = 1;
+        if (me && *me) {
+            snprintf(sname, sizeof sname, "(%s)%s", me, name);
+            if (mon_translate_path(sname, "PROG", host, sizeof host) == 0 && mon_hf_exists(host)) {
+                if (mon_file_host_pages(host, &pages, pwhy, sizeof pwhy) != 0) return not_measured(why, why_max, pwhy);
+                if (pages == 0u) {
+                    con = mon_file_table_get_console();
+                    if (con && con->write_char) {
+                        static const char nsp[] = "\r\nNO SUCH PAGE\r\n\r\n";
+                        for (i = 0; nsp[i]; i++) console_put(con, (unsigned char)nsp[i]);
+                    }
+                    return MON_COMMAND_END_PROGRAM;
+                }
+            }
+        }
+    }
+
     /* Every other name SINTRAN III answered with "" and AMBIGUOUS FILE NAME, the normal
      * return, and the caller went on: the full name of a SYSTEM :DOM (NC-A06), with its type
      * (NC-A06:DOM), a :DOM of the user only (ZQRUN, ZQRU), an ND-100 :PROG in full or
