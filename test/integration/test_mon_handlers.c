@@ -13115,20 +13115,27 @@ static void test_nd100_315B(void) {
     memcpy(saved_user, ses->user, sizeof saved_user);
     ses->rt_program = NULL;
     (void)snprintf(ses->user, sizeof ses->user, "%s", "SYSTEM");
-    static const struct { uint16_t fn, p2, p3, p4, code; const char* what; } rows[] = {
-        { 0, 0, 0, 0, 0174, "function 0: 174B (MONLB f)" },
-        { 013, 1, 0, 0, 0174, "function 13B: 174B (MONLC m)" },
-        { 0177777, 0, 0, 0, 0174, "function 177777B: 174B (MONLB a)" },
-        { 010, 1, 0, 0, 0300, "function 10B LAMU 1: 300B not defined (MONLC b)" },
-        { 010, 2, 0, 0, 0300, "function 10B LAMU 2: 300B (MONLC c)" },
-        { 010, 0, 0, 0, 0271, "function 10B LAMU 0: 271B (MONLC a)" },
-        { 3, 1, 0, 0, 0300, "function 3 LAMU 1: 300B (MONLC i)" },
-        { 2, 1, 0, 0, 0300, "function 2 LAMU 1: 300B (MONLC o)" },
-        { 4, 0, 0, 0, 0271, "function 4 LAMU 0: 271B (MONLB c)" },
-        { 4, 0400, 0, 0, 0271, "function 4 LAMU 400B: 271B (MONLC g)" },
-        { 4, 1, 0, 0, 0276, "function 4 LAMU 1: 276B not connected (MONLB d)" },
-        { 4, 1, 1, 1, 0274, "function 4 LAMU 1, 1, 1: 274B (MONLC p)" },
-        { 011, 0, 0, 0, 0277, "function 11B: 277B (MONLC k)" },
+    static const struct { uint16_t fn, p2, p3, p4, code; const char* what;
+    } rows[] = {
+        {0, 0, 0, 0, 0174, "function 0: 174B (MONLB f)"},
+        {013, 1, 0, 0, 0174, "function 13B: 174B (MONLC m)"},
+        {0177777, 0, 0, 0, 0174, "function 177777B: 174B (MONLB a)"},
+        {010, 1, 0, 0, 0300, "function 10B LAMU 1: 300B not defined (MONLC b)"},
+        {010, 2, 0, 0, 0300, "function 10B LAMU 2: 300B (MONLC c)"},
+        {010, 0, 0, 0, 0271, "function 10B LAMU 0: 271B (MONLC a)"},
+        {3, 1, 0, 0, 0300, "function 3 LAMU 1: 300B (MONLC i)"},
+        {2, 1, 0, 0, 0300, "function 2 LAMU 1: 300B (MONLC o)"},
+        {4, 0, 0, 0, 0271, "function 4 LAMU 0: 271B (MONLB c)"},
+        {4, 0400, 0, 0, 0271, "function 4 LAMU 400B: 271B (MONLC g)"},
+        {4, 1, 0, 0, 0276, "function 4 LAMU 1: 276B not connected (MONLB d)"},
+        {4, 1, 1, 1, 0274, "function 4 LAMU 1, 1, 1: 274B (MONLC p)"},
+        /* nd-lang probe M2LA on lane 2, SYSTEM, 2026-12-23: the form OR-MAIN-EN-C00 uses in round 52 */
+        {4, 0133, 0, 036153, 0271,
+         "function 4 LAMU 133B, 0, 36153B: 271B (M2LA a, OR-MAIN-EN-C00)"},
+        {4, 0133, 0, 0, 0271, "function 4 LAMU 133B: 271B (M2LA b)"},
+        {4, 0133, 1, 036153, 0274, "function 4 LAMU 133B, 1, 36153B: 274B (M2LA c)"},
+        {4, 3, 0, 0, 0276, "function 4 LAMU 3: 276B not connected (M2LA d)"},
+        {011, 0, 0, 0, 0277, "function 11B: 277B (MONLC k)"},
     };
     for (size_t i = 0; i < sizeof rows / sizeof rows[0]; i++) {
         char w[160];
@@ -13139,8 +13146,8 @@ static void test_nd100_315B(void) {
     }
     check(lamu_call(&ctx, &c, 4, 0177777, 0, 0) == MON_SUCCESS && c.skip == 1 && c.a == 0 && c.d == 022,
           "ND-100 315B function 4 LAMU 177777B: skip, A 0 (MONLC h)");
-    check(lamu_call(&ctx, &c, 4, 3, 0, 0) == MON_ERROR && ctx.halt_requested,
-          "ND-100 315B function 4 LAMU 3: not measured, stops by name (M116)");
+    check(lamu_call(&ctx, &c, 4, 4, 0, 0) == MON_ERROR && ctx.halt_requested,
+          "ND-100 315B function 4 LAMU 4: not measured, stops by name (M116)");
     check(lamu_call(&ctx, &c, 1, 1, 0, 0) == MON_ERROR && ctx.halt_requested,
           "ND-100 315B function 1 (create): not built, stops by name (M116)");
 

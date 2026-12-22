@@ -1782,6 +1782,11 @@ Open, each stops by name: function 1 (create), and so any LAMU that exists or is
 to 76B and above 400B; any other para3/para4; a LAMU number not measured for its function. The ND-500 form.
 The value TELNET-SERV-B05 and XBU0001R pass as para2 to function 4 was not found.
 
+Measured 2026-12-23 (nd-lang probe M2LA, SYSTEM on terminal 1), after round 52 stopped OR-MAIN-EN-C00 at function 4
+with 133B 0 36153B: function 4 on LAMU 133B with para3 0 and para4 36153B or 0 271B, with para3 1 and para4 36153B
+274B; function 4 on LAMU 3 276B. Built (ndmonlib, test_mon_handlers, 4 checks failed first). LAMU 4 to 76B and 134B
+to 377B still stop by name.
+
 Measured 2026-12-13 (nd-lang probe MOZV, docs/measurements/round19-lane2-2026-12-13.md section 8): function 12B
 with Para2 0, Para3 6, Para4 272B, as TELNET-SERV-B05 calls it, succeeds (skip, A 0) and writes 177774B into Para2
 and 500B into Para4; with Para4 0 it gave 301B, with Para3 1 302B. Not built: ndmonlib has no LAMUs, and what a

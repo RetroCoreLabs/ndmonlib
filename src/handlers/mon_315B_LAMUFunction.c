@@ -49,6 +49,10 @@ MonResult mon_315B_LAMUFunction(MonContext* ctx) {
  *                                       Para2 1, 2               276B LAMU NOT CONNECTED
  *                                       Para2 177777             skip, A 0
  *   Func 4, Para2 1, Para3 1, Para4 1                            274B ILLEGAL RT-PROGRAM
+ * Probe M2LA (SYSTEM, 2026-12-23; the form OR-MAIN-EN-C00 uses in round 52):
+ *   Func 4, Para2 133B, Para3 0, Para4 36153B or 0               271B
+ *   Func 4, Para2 133B, Para3 1, Para4 36153B                    274B
+ *   Func 4, Para2 3, Para3 Para4 0                               276B
  *   Func 11 and 12 with Para2 0                                  277B
  * No LAMU can be defined here: function 1 (create) stops by name, so no LAMU exists and none is
  * connected, as on the measured pack. Every other case (Para2 3 to 76 and above 400, function 1, other
@@ -89,20 +93,38 @@ MonResult mon_work_315B_LAMUFunction(MonContext* ctx, MonArgs_315B* a) {
     if (fn == 0u || fn >= 013u) {
         code = LAMU_ILLEGAL_PARAMETER;                /* MONLB a, b, f, h; MONLC m */
         known = true;
-    } else if (fn == 4u && p3 == 0u && p4 == 0u) {
+    }
+    else if (fn == 4u && id == 0133u && p3 == 0u && (p4 == 0u || p4 == 036153u))
+    {
+        code = LAMU_ILLEGAL_RANGE; /* M2LA a, b */
+        known = true;
+    }
+    else if (fn == 4u && id == 0133u && p3 == 1u && p4 == 036153u)
+    {
+        code = LAMU_ILLEGAL_RT; /* M2LA c */
+        known = true;
+    }
+    else if (fn == 4u && p3 == 0u && p4 == 0u)
+    {
         if (id == 0177777u) {
             known = true;                              /* MONLC h: skip, A 0 */
         } else if (id == 0u || id == 077u || id == 0377u || id == 0400u) {
             code = LAMU_ILLEGAL_RANGE;                 /* MONLB c, MONLC e, f, g */
             known = true;
-        } else if (id == 1u || id == 2u) {
-            code = LAMU_NOT_CONNECTED;                 /* MONLB d, MONLC d, n */
+        }
+        else if (id == 1u || id == 2u || id == 3u)
+        {
+            code = LAMU_NOT_CONNECTED; /* MONLB d, MONLC d, n; M2LA d */
             known = true;
         }
-    } else if (fn == 4u && id == 1u && p3 == 1u && p4 == 1u) {
+    }
+    else if (fn == 4u && id == 1u && p3 == 1u && p4 == 1u)
+    {
         code = LAMU_ILLEGAL_RT;                        /* MONLC p */
         known = true;
-    } else if ((fn == 2u || fn == 3u || fn == 7u || fn == 010u) && p3 == 0u && p4 == 0u) {
+    }
+    else if ((fn == 2u || fn == 3u || fn == 7u || fn == 010u) && p3 == 0u && p4 == 0u)
+    {
         if (id == 1u || id == 2u) {
             code = LAMU_NOT_DEFINED;                   /* MONLC b, c, i, j, o */
             known = !(fn == 2u && id == 2u) && !((fn == 3u || fn == 7u) && id == 2u);
@@ -110,7 +132,9 @@ MonResult mon_work_315B_LAMUFunction(MonContext* ctx, MonArgs_315B* a) {
             code = LAMU_ILLEGAL_RANGE;                 /* MONLB e, g; MONLC a */
             known = true;
         }
-    } else if ((fn == 011u || fn == 012u) && id == 0u && p3 == 0u && p4 == 0u) {
+    }
+    else if ((fn == 011u || fn == 012u) && id == 0u && p3 == 0u && p4 == 0u)
+    {
         code = LAMU_NO_AREA;                           /* MONLC k, l */
         known = true;
     }
