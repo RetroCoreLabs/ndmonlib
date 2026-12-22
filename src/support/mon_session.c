@@ -409,6 +409,13 @@ MonRtDescription* mon_session_rt(MonSession* s) {
     return NULL;
 }
 
+void mon_program_page_table_switched(bool alternative)
+{
+    mon_program()->alternative_page_table = alternative;
+    mon_log(MON_LOG_INFO, "page table: the program runs on its %s page table",
+            alternative ? "alternative" : "normal");
+}
+
 void mon_program_load(MonCpuKind cpu, const char* name, uint32_t start_address) {
     MonProgram* p = mon_program();
     MonDomainInfo domain = p->domain;  /* the domain is set by mon_config_set_domain, kept */

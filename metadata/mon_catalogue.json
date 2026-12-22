@@ -8770,7 +8770,7 @@
    },
    "state": "in progress",
    "handler_file": "src/handlers/mon_120B_WriteToFile.c",
-   "stop_sites": 4,
+   "stop_sites": 5,
    "forms": {
     "nd100": {
      "has_form": true,
@@ -8824,7 +8824,8 @@
     }
    ],
    "tests": [
-    "test_nd100_120B_at_pointer_sets_end"
+    "test_nd100_120B_at_pointer_sets_end",
+    "test_page_table_switch_120B"
    ],
    "variants": null,
    "changes": [
@@ -8856,7 +8857,7 @@
    ],
    "variant_summary": null,
    "validated_problems": [],
-   "complexity": 13
+   "complexity": 14
   },
   {
    "octal": "121B",

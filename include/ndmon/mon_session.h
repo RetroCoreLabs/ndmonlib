@@ -176,6 +176,10 @@ typedef struct MonProgram {
     MonCallRegisters call;            /* registers at the call now being handled */
     int64_t          started;         /* when it was loaded: Unix seconds */
     uint64_t         cpu_instructions; /* instructions its CPU executed for it (mon_cpu_executed) */
+    bool
+        alternative_page_table; /* ND-100: the program runs on its alternative page table (MON 33B),
+                                          as the host says through mon_program_page_table_switched; false after
+                                          34B and at every load */
     char             command_line[256]; /* the command buffer as it was then (12B and the lines
                                          * typed later overwrite the buffer itself) */
     uint32_t         input_taken;     /* goes up when a call gave the program terminal input or
@@ -922,6 +926,13 @@ MonRtDescription* mon_session_rt(MonSession* s);
 /* The loader: a program is loaded into the session being served and starts now. name may be
  * NULL. Clears the call registers; the ND-500 domain is given by mon_config_set_domain. */
 void mon_program_load(MonCpuKind cpu, const char* name, uint32_t start_address);
+
+/* The page-table switch (Ronny's answer to question 38, 2026-12-22). The host that keeps an ND-100 program's page
+ * tables (nd100x) calls this for the program of the session being served when the program switches: true after MON
+ * 33B (to the alternative page table), false after MON 34B (back to the normal one). ndmonlib does not switch
+ * anything; calls that SINTRAN refuses after 33B stop by name until each is measured (BUGS M183). Call it on the
+ * thread that runs ndmonlib's calls (sintranx: the kernel thread). */
+void mon_program_page_table_switched(bool alternative);
 
 /* CPU time. A run library reports the instructions its CPU executed for the program of the session
  * being served (mon_session()), as they run: at each monitor call and at the end of the program.

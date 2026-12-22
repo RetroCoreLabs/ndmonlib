@@ -30,6 +30,7 @@
 #include "mon_errors.h"
 #include "mon_file_table.h"
 #include "mon_calling_gen.h"
+#include "mon_session.h" /* mon_program: the page-table switch */
 #include <stdio.h>
 #include <stdbool.h>
 #include <stdlib.h>
@@ -48,6 +49,15 @@
  * measured and stopped by name: a wait flag, a block below -1, a file not open for random write
  * with access 7 or 11 (access 0, 1, 3, 4 and 5 give 125B, probes MB6A and MB6B). */
 MonResult mon_work_120B_WriteToFile(MonContext* ctx, MonArgs_120B* a) {
+    /* After MON 33B lane 2 refused 120B with 174B ILLEGAL PARAMETER at P+1 (nd-lang probe M2SGY; the control M2SGZ
+     * without 33B wrote the words; BUGS M183). Why is not carved, so it stops by name. */
+    if (ctx->caller_nd100 && mon_program()->alternative_page_table)
+    {
+        mon_request_halt(ctx, "WriteToFile (120B) from an ND-100 program on its alternative page "
+                              "table (after MON 33B): "
+                              "SINTRAN III refused one such call with 174B, and why is not known");
+        return MON_ERROR;
+    }
     OpenFileEntry* entry = mon_file_for_transfer(ctx, a->FileNo);
     if (!entry) return MON_ERROR;
     MON_FILE_ACCESS_UNMEASURED_BUT_10(ctx, entry, "WriteToFile (120B)");

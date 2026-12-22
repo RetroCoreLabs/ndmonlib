@@ -71,6 +71,12 @@ carved. ndmonlib does not see MON 33B (its 33B and 34B handlers are stubs; nd100
 carries out such a 120B: open. An area whose address is in a list is read like the 10B area; for 120B that read
 is not reached on lane 2, and for 117B and the others it is not measured.
 
+**2026-12-22, the switch signal (Ronny's answer to question 38):** ndmonlib now has the place the host tells:
+mon_program_page_table_switched(bool alternative), true after MON 33B and false after 34B, kept in
+MonProgram.alternative_page_table and cleared at every program load. 120B from an ND-100 program on the alternative
+page table now stops by name instead of writing (test test_page_table_switch_120B, which did not build before). The
+core lane wires nd100x to the call; until then nothing sets it.
+
 **Input buffers at a register address after MON 33B (measured 2026-12-22, nd-lang probes M2IB and M2IC on lane 2).**
 M2IB: TAB 0 in the program's own pages and 177777B behind page table 2; after 3B and 4B with strategy 7 (the user
 table) no typed character echoed and each one broke on its own, so both tables were read behind page table 2 (the own

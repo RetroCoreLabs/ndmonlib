@@ -937,6 +937,32 @@ static void test_outnumber_35B_as_sintran(void) {
  * (nd-lang probe G321N on lane 2, DEFINE-ENTRY UE 37000000321B P): functions 9, 10, 100, 1000
  * and -1 gave the normal return (no error exit) with 174B as the routine's value (W1), the three
  * arguments not written. */
+/* The page-table switch (Ronny's answer to question 38, 2026-12-22): the host tells ndmonlib when a program switches
+ * to its alternative page table with MON 33B and back with 34B (mon_program_page_table_switched). 120B from an
+ * ND-100 program after 33B: lane 2 gave 174B for one list (nd-lang probe M2SGY, BUGS M183), why not carved, so it
+ * stops by name; a new program starts on its normal page table. */
+static void test_page_table_switch_120B(void)
+{
+    MonContext ctx;
+    MonArgs_120B a;
+    printf("== the page-table switch and 120B (M183) ==\n");
+    init_ctx(&ctx);
+    ctx.caller_nd100 = true;
+    memset(&a, 0, sizeof a);
+    mon_program_load(MON_CPU_ND100, "PT", 0);
+    check(!mon_program()->alternative_page_table, "a program starts on its normal page table");
+    mon_program_page_table_switched(true);
+    check(mon_program()->alternative_page_table,
+          "after 33B the host says: the alternative page table");
+    check(mon_work_120B_WriteToFile(&ctx, &a) == MON_ERROR && ctx.halt_requested,
+          "120B from an ND-100 program after 33B: stops by name (lane 2 gave 174B, M2SGY)");
+    mon_program_page_table_switched(false);
+    check(!mon_program()->alternative_page_table, "after 34B: the normal page table again");
+    mon_program_page_table_switched(true);
+    mon_program_load(MON_CPU_ND100, "PT", 0);
+    check(!mon_program()->alternative_page_table, "a new program: the normal page table");
+}
+
 static void test_321B_nd500_function_outside(void) {
     static const uint32_t fns[] = {9u, 10u, 100u, 1000u, 0xFFFFFFFFu};
     printf("== 321B from the ND-500, a function outside 1 to 8 (probe G321N) ==\n");
@@ -12828,6 +12854,7 @@ int main(void) {
     test_outnumber_35B_nd100();
     test_334B_nd100_above_377B();
     test_321B_nd500_function_outside();
+    test_page_table_switch_120B();
     test_321B_fn7_break_and_chain();
     test_321B_nd500_functions_3_to_8();
     test_206B_nd500();
