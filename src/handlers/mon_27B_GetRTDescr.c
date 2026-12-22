@@ -150,7 +150,9 @@ MonResult mon_work_27B_GetRTDescr(MonContext* ctx, MonArgs_27B* a) {
             have = (rt->kept & need) == need;
         }
         if (have) {
-            c->write_word(c->cpu, (uint16_t)(a->RTDescriptor.addr + u), rt27_word(rt, u));
+            /* through the alternative page table: after MON 33B SINTRAN writes the description behind page
+             * table 2 (nd-lang probe M2RD on lane 2; BUGS.md M183) */
+            mon_nd100_put_word(c, (uint16_t)(a->RTDescriptor.addr + u), rt27_word(rt, u));
         }
     }
     a->NoOfConnDev = rt->connected_devices;

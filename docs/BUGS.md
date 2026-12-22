@@ -98,8 +98,10 @@ read_list_word too (test test_calling, test_out_alt).
   stands, as before. When it is not seen, SINTRAN would have written it behind page table 2: the own word is put back,
   and mon_nd100_dispatch_call stops the call by name ("an output word at ... goes behind page table 2"). Test
   test_calling, test_out_no_writer (25B both ways). Not caught: a word the two tables happen to hold alike, and the
-  writes that do not go through mon_nd100_put_word (below).
-- mon_27B_GetRTDescr.c writes the RT description through write_word: not measured after MON 33B.
+  writes that do not go through mon_nd100_put_word (none left in the ND-100 handlers that 27B used).
+- 27B (measured 2026-12-22, nd-lang probe M2RD on lane 2): after MON 33B the RT description went behind page table 2
+  only (words 0 and 25B 0 there, word 27B kept 2222B there, the own pages kept 1111B). Built: mon_27B_GetRTDescr.c
+  writes through mon_nd100_put_word (test test_mon_handlers, M2RD).
 - 117B and 120B are refused after MON 33B on lane 2 and carried out by ndmonlib, which does not see MON 33B
   (Question 38 on nd-lang's plan page).
 

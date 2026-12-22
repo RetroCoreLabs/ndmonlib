@@ -1904,9 +1904,29 @@ static void test_ensure_scratch(void) {
  * (address of RTProgram, the buffer); back at P+1, A the connected devices. The core keeps RSEGM
  * (0) of the terminal's background RT description; U20 gets it, U21 the constant 0, and every
  * word from state the core does not keep is left as it was (BUGS.md M43). */
+/* Page table 2 for the 27B test after MON 33B: read_list_word and write_list_word go here when c27_hook is set. */
+static uint16_t c27_alt[01000];
+static int c27_hook;
+static uint16_t c27_alt_read(void *cpu, uint16_t a)
+{
+    (void)cpu;
+    return a < 01000u ? c27_alt[a] : 0;
+}
+static void c27_alt_write(void *cpu, uint16_t a, uint16_t v)
+{
+    (void)cpu;
+    if (a < 01000u)
+        c27_alt[a] = v;
+}
+
 static MonResult nd100_rtdsc(MonContext* ctx, MonNd100* c, uint16_t rt_address) {
     memset(c, 0, sizeof *c);
     c->read_word = m50_read; c->write_word = m50_write; c->skip = -1;
+    if (c27_hook)
+    {
+        c->read_list_word = c27_alt_read;
+        c->write_list_word = c27_alt_write;
+    }
     memset(m50_mem, 0, sizeof m50_mem);
     m50_mem[0300] = rt_address;      /* RTProgram */
     m50_mem[0100] = 0300;            /* the list: address of RTProgram, */
@@ -2207,6 +2227,21 @@ static void test_nd100_27B(void) {
     }
     check(nd100_rtdsc(&ctx, &c, 012345u) == MON_ERROR,
           "ND-100 27B an RT description the core does not keep: stops by name");
+    /* After MON 33B the description goes behind page table 2 (nd-lang probe M2RD on lane 2, 2026-12-22: words 0
+     * and 25B (U21) 0 there, 27B (U23) kept 2222B there, the own pages kept 1111B; ndmonlib BUGS M183). The list is
+     * there too; the own pages keep 052525B. */
+    memset(c27_alt, 0, sizeof c27_alt);
+    c27_alt[0100] = 0300;
+    c27_alt[0101] = 0400;
+    for (unsigned i = 0; i < 29u; i++)
+        c27_alt[0400 + i] = 02222u;
+    c27_hook = 1;
+    MonResult r27 = nd100_rtdsc(&ctx, &c, 0u);
+    c27_hook = 0;
+    check(r27 == MON_SUCCESS && c27_alt[0400 + 20] == 0 && c27_alt[0400 + 21] == 0 &&
+              c27_alt[0400 + 23] == 02222u && m50_mem[0400 + 21] == 052525u,
+          "ND-100 27B after MON 33B: the description goes behind page table 2, the own pages "
+          "untouched (M2RD)");
 }
 
 /* 323B from an ND-100 program (nd-lang probe MONSO on lane 2, 2026-12-02): SegmentNo 0 with
