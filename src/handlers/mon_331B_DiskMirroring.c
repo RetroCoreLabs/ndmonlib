@@ -55,6 +55,25 @@ MonResult mon_work_331B_DiskMirroring(MonContext* ctx, MonArgs_331B* a) {
     static const uint8_t zero[2] = { 0, 0 };
     mon_area_put(&a->Amount, zero, sizeof zero);
     const uint16_t fn = (uint16_t)a->SubFunction;
+    const unsigned count = (unsigned)((amount[0] << 8) | amount[1]);
+    if (fn == 017u && count == 2u)
+    {
+        /* D9FLE (RP-P2-MSYSU.NPL: CALL DFLEA; GO OUT1; GO FIN): DFLEA reads D3 (the amount word read above) words of
+         * the parameter array and calls 9FLEA, the interface to ERS (the Error Reporting System); FIN gives A 0 and
+         * the skip return. Lane 2 (nd100x debugger, ER-S3WD-MANA-D01's call: A 66B, T 117000B, amount word 2;
+         * ndmonlib docs/BUGS.md M113): stops at D9FLE 132720B, FIN 132723B, OUT2 132724B and OUT1 132726B with A 0,
+         * the program went on, and the ERS watchdog then printed WARNING 1170B:1B "SEC number has been reported for
+         * which no SSI is defined, SEC 117000B". The words go to ERS, and this SINTRAN has no ERS: they are not
+         * passed on (BUGS.md M113). D9FLE refuses a count above SYUWL (UKPAR); SYUWL is not known, so only the
+         * measured count, 2, is built. */
+        mon_log(
+            MON_LOG_INFO,
+            "MON 331B: function 17B (9FLEA), 2 words: amount word zeroed, A 0, the skip return; "
+            "no ERS here, the words are not passed on");
+        a->Status = 0u; /* FIN: "0" */
+        mon_set_success(ctx);
+        return MON_SUCCESS;
+    }
     if (fn != 0u && fn <= 017u)
     {
         char why[160];

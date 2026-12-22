@@ -86,11 +86,12 @@ calling:
       - {name: SubFunction, loc: list, index: 0, kind: int16, source: {doc: measured, note: 'NPL MSYSU: IF D0<<=17 THEN GOSW (function); MONHA rows a, b, d'}}
       - {name: ParamArray, loc: list, index: 1, kind: int16, source: {doc: measured, note: 'NPL MSYSU: D1, the user parameter array (DFLEA: D1=:X=:U)'}}
       - {name: Amount, loc: list, kind: area, index: 2, source: {doc: measured, note: 'NPL MSYSU: X:=D2; CALL R1USR; X:=D2; "0"; CALL W1USR; MONHA: the word zeroed'}}
-    result: []
+    result:
+      - {name: Status, reg: A, source: {doc: measured, note: 'lane 2 debugger, ER-S3WD-MANA-D01 function 17B: A 0 at OUT2 and OUT1 (FIN: "0")'}}
     return:
-      form: code_or_zero
+      form: skip_on_ok
       error_reg: A
-      source: {doc: measured, note: 'MONHA rows a to e: P+1, A 106160B, D T X as loaded'}
+      source: {doc: measured, note: 'MONHA rows a to e: P+1, A 106160B, D T X as loaded; function 17B (ER-S3WD-MANA-D01, lane 2 debugger): OUT2 132724B MIN ZPREG, the skip return'}
   nd500:
     available: false
     note: 'Not generated from this block: the manual marks the call ND-100 only (compatibility nd500 false); no ND-500 form was measured.'
@@ -105,3 +106,8 @@ changes:
     old: 'every function: A 106160B at P+1, read as NAUT (the rights test)'
     new: 'function 0 or above 17B: A 106160B at P+1, UKFNC (ILFNC); functions 1 to 17B stop by name (not measured)'
     why: 'nd100x debugger stops in MSYSU on lane 2 (L 132567B): MONHA and ER-S3WD-MANA-D01 both passed the rights test (BACKGROUND 1, PASSTYPE 2); MONHA reached ILFNC, A 106160B; ER-S3WD-MANA-D01 (function 17B) went on; BUGS.md M113'
+  - date: '2026-12-22'
+    field: calling.nd100
+    old: 'return form code_or_zero: P+1 always, A 0 on success'
+    new: 'return form skip_on_ok, result Status in A: the skip return with A 0 on success (function 17B), P+1 with the code in A on an error'
+    why: 'lane 2 nd100x debugger stops in MSYSU for ER-S3WD-MANA-D01 (function 17B, amount 2): D9FLE 132720B, FIN 132723B, OUT2 132724B (MIN ZPREG), OUT1 132726B with A 0; BUGS.md M113'

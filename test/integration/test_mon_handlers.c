@@ -2946,7 +2946,23 @@ static void test_nd100_batch4(void) {
         char user_was[sizeof console->user];
         memcpy(user_was, console->user, sizeof user_was);
         snprintf(console->user, sizeof console->user, "SYSTEM");
-        const uint16_t functions[4] = {0, 020, 1, 017};
+        /* Function 17B (D9FLE, the 9FLEA interface to ERS) with an amount word of 2, as ER-S3WD-MANA-D01 gives it:
+         * lane 2 debugger stops at D9FLE (132720B), FIN (132723B), OUT2 and OUT1: A 0 and the skip return. */
+        memset(m50_mem, 0, sizeof m50_mem);
+        m50_mem[0300] = 0350;
+        m50_mem[0301] = 0320;
+        m50_mem[0302] = 0310;
+        m50_mem[0350] = 017;
+        m50_mem[0310] = 2;
+        m50_mem[0320] = 0117000;
+        check(nd100_regs(&ctx, &c, 0331, 0300, 0) == MON_SUCCESS && !ctx.halt_requested &&
+                  c.skip == 1 && c.a == 0 && m50_mem[0310] == 0,
+              "ND-100 331B function 17B, 2 words: amount word 0, the skip return, A 0 (lane 2 "
+              "debugger, ER-S3WD)");
+        m50_mem[0310] = 3;
+        check(nd100_regs(&ctx, &c, 0331, 0300, 0) == MON_ERROR && ctx.halt_requested,
+              "ND-100 331B function 17B, 3 words: not measured, stops by name");
+        const uint16_t functions[4] = {0, 020, 1, 016};
         for (int i = 0; i < 4; i++)
         {
             memset(m50_mem, 0, sizeof m50_mem);
@@ -2966,7 +2982,7 @@ static void test_nd100_batch4(void) {
                 check(r == MON_ERROR && ctx.halt_requested,
                       i == 2 ? "ND-100 331B function 1 (a DIMIR function): not measured, stops by "
                                "name (M113)"
-                             : "ND-100 331B function 17B (ER-S3WD-MANA-D01): not measured, stops "
+                             : "ND-100 331B function 16B (a DIMIR function): not measured, stops "
                                "by name (M113)");
         }
         snprintf(console->user, sizeof console->user, "RONNY");

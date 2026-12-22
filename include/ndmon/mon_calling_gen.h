@@ -6436,6 +6436,7 @@ typedef struct MonArgs_331B {
     uint32_t SubFunction;
     uint32_t ParamArray;
     MonArea  Amount;
+    uint32_t Status;
 } MonArgs_331B;
 MonResult mon_work_331B_DiskMirroring(MonContext *ctx, MonArgs_331B *a);
 
@@ -6450,12 +6451,12 @@ static inline int mon_fetch_nd100_331B(MonNd100 *c, MonArgs_331B *a)
 }
 static inline void mon_return_nd100_331B(MonContext *ctx, MonNd100 *c, const MonArgs_331B *a, MonResult r)
 {
-    (void)a;
-    c->skip = 0;                           /* P+1, success or not */
     if (r == MON_SUCCESS) {
-        c->a = 0u;                  /* success: 0 in A */
+        c->skip = 1;                       /* success: P+2 */
+        c->a = (uint16_t)a->Status;  /* Status */
     } else {
-        c->a = (uint16_t)ctx->error_code;   /* the code in A */
+        c->skip = 0;                       /* error: P+1, the code in A */
+        c->a = (uint16_t)ctx->error_code;
     }
 }
 static inline MonResult mon_nd100_331B(MonContext *ctx, MonNd100 *c)
@@ -6463,6 +6464,7 @@ static inline MonResult mon_nd100_331B(MonContext *ctx, MonNd100 *c)
     MonArgs_331B a;
     a.SubFunction = 0;
     a.ParamArray = 0;
+    a.Status = 0;
     const int e = mon_fetch_nd100_331B(c, &a);
     if (e != 0) {
         mon_set_error(ctx, e);
