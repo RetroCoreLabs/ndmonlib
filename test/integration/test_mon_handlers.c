@@ -9662,6 +9662,40 @@ static MonResult nd100_list3(MonContext* ctx, MonNd100* c, uint32_t mon, uint16_
     return mon_nd100_dispatch(ctx, c);
 }
 
+/* M17, No Wait on output, measured on lane 2 (nd-lang probes M2NW, M2NV, M2NX, user SYSTEM on terminal 1,
+ * 2026-12-22): 307B (and 36B) on the own terminal with IOFlag 1 and flag 1 gave P+1, A 0; 2000 bytes by 2B then
+ * all came out, none took the error return; the call with flag 0 gave A 0. With IOFlag 2 the same, and a 1B with
+ * nothing typed after it still waited: IOFlag 1 and 2 do not put input in No Wait. So nothing is kept for output,
+ * and input No Wait is set only by IOFlag 0. */
+static void test_nd100_m17_36B_307B_output(void)
+{
+    MonContext ctx;
+    MonNd100 c;
+    static const uint32_t nowait[] = {036, 0307};
+    printf(
+        "== M17: 36B and 307B with IOFlag 1 and 2 from an ND-100 program (M2NW, M2NV, M2NX) ==\n");
+    memset(m50_mem, 0, sizeof m50_mem);
+    for (size_t n = 0; n < 2; n++)
+    {
+        for (uint16_t io = 1; io <= 2; io++)
+        {
+            mon_set_input_no_wait(1u, false);
+            (void)nd100_list3(&ctx, &c, nowait[n], 1, io, 1);
+            check(!ctx.halt_requested && c.skip == 0 && c.a == 0 && !mon_is_input_no_wait(1u),
+                  "M2NW/M2NV/M2NX: ND-100 36B/307B IOFlag 1 or 2, flag 1: P+1, A 0, input not in "
+                  "No Wait");
+            (void)nd100_list3(&ctx, &c, nowait[n], 1, io, 0);
+            check(!ctx.halt_requested && c.skip == 0 && c.a == 0,
+                  "M2NW: ND-100 36B/307B IOFlag 1 or 2, flag 0: P+1, A 0");
+        }
+    }
+    (void)nd100_list3(&ctx, &c, 0307, 1, 0, 1);
+    check(!ctx.halt_requested && c.a == 0 && mon_is_input_no_wait(1u),
+          "ND-100 307B IOFlag 0, flag 1: input in No Wait");
+    (void)nd100_list3(&ctx, &c, 0307, 1, 0, 0);
+    check(!mon_is_input_no_wait(1u), "ND-100 307B IOFlag 0, flag 0: input No Wait off");
+}
+
 static void test_nd100_m17_m18_m21(void) {
     MonContext ctx; MonNd100 c;
     static const uint32_t nowait[] = { 036, 0307 };
@@ -12509,6 +12543,7 @@ int main(void) {
     test_nd100_232B();
     test_nd100_m15();
     test_nd100_m17_m18_m21();
+    test_nd100_m17_36B_307B_output();
     test_user_param_logout();
     test_nd100_256B();
     test_nd100_243B_213B();

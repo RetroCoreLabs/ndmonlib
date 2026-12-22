@@ -13,8 +13,8 @@ Status is taken from the authoritative registration table in `src/core/mon_regis
 
 | Status | Count | Share |
 |--------|-------|-------|
-| Validated | 36 | 14.8% |
-| In progress | 105 | 43.0% |
+| Validated | 37 | 15.2% |
+| In progress | 104 | 42.6% |
 | Stub | 103 | 42.2% |
 | **Total** | **244** | 100% |
 
@@ -43,7 +43,7 @@ Calls with an ND-100 calling form (`src/core/mon_calling_gen.c`) and no registry
 | `331B` | DiskMirroring | `src/handlers/mon_331B_DiskMirroring.c` |
 | `342B` | UELAMUFunction | `src/handlers/mon_342B_UELAMUFunction.c` |
 
-## Validated - 36
+## Validated - 37
 
 | MON | Name | Status | Code lines | Handler | Notes |
 |-----|------|--------|------------|---------|-------|
@@ -72,6 +72,7 @@ Calls with an ND-100 calling form (`src/core/mon_calling_gen.c`) and no registry
 | `260B` | UserControl (USCNT) | Validated | 18 | `mon_260B_UserControl` |  |
 | `262B` | GetSystemInfo (CPUST) | Validated | 50 | `mon_262B_GetSystemInfo` |  |
 | `277B` | DisableLocal (DLOFU) | Validated | 19 | `mon_277B_DisableLocal` |  |
+| `307B` | TerminalNoWait (TNOWAI) | Validated | 38 | `mon_307B_TerminalNoWait` |  |
 | `310B` | In8AndFlag (TBIN8) | Validated | 117 | `mon_310B_In8AndFlag` |  |
 | `312B` | CheckMonCall (MOINF) | Validated | 21 | `mon_312B_CheckMonCall` |  |
 | `313B` | InBufferState (IBRISZ) | Validated | 75 | `mon_313B_InBufferState` |  |
@@ -84,7 +85,7 @@ Calls with an ND-100 calling form (`src/core/mon_calling_gen.c`) and no registry
 | `503B` | InputString (DVINST) | Validated | 320 | `mon_503B_InputString` |  |
 | `504B` | OutputString (DVOUTS) | Validated | 159 | `mon_504B_OutputString` |  |
 
-## In progress - 105
+## In progress - 104
 
 | MON | Name | Status | Code lines | Handler | Notes |
 |-----|------|--------|------------|---------|-------|
@@ -174,7 +175,6 @@ Calls with an ND-100 calling form (`src/core/mon_calling_gen.c`) and no registry
 | `302B` | OnEscLocalFunction (ELON) | In progress | 19 | `mon_302B_OnEscLocalFunction` |  |
 | `303B` | OffEscLocalFunction (ELOFF) | In progress | 19 | `mon_303B_OffEscLocalFunction` |  |
 | `306B` | GetTerminalMode (GTMOD) | In progress | 46 | `mon_306B_GetTerminalMode` |  |
-| `307B` | TerminalNoWait (TNOWAI) | In progress | 38 | `mon_307B_TerminalNoWait` |  |
 | `315B` | LAMUFunction (MLAMU) | In progress | 82 | `mon_315B_LAMUFunction` |  |
 | `321B` | UEAdministrator (UEADM) | In progress | 319 | `mon_321B_UEAdministrator` |  |
 | `323B` | SegmentOverlay (SPLRE) | In progress | 313 | `mon_323B_SegmentOverlay` |  |

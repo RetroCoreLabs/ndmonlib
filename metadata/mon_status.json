@@ -4,8 +4,8 @@
   "source_of_truth": "src/core/mon_registry.c registration status",
   "total": 244,
   "counts": {
-    "VALIDATED": 36,
-    "IN_PROGRESS": 105,
+    "VALIDATED": 37,
+    "IN_PROGRESS": 104,
     "NOT_IMPLEMENTED": 103
   },
   "mismatch_count": 0,
@@ -3013,8 +3013,8 @@
       "decimal": 199,
       "short_name": "TNOWAI",
       "long_name": "TerminalNoWait",
-      "status": "IN_PROGRESS",
-      "registry_status": "IN_PROGRESS",
+      "status": "VALIDATED",
+      "registry_status": "VALIDATED",
       "param_count": null,
       "handler": "mon_307B_TerminalNoWait",
       "source_file": "src/handlers/mon_307B_TerminalNoWait.c",
@@ -3023,7 +3023,7 @@
       "is_stub_body": false,
       "has_evidence": false,
       "notes": [],
-      "description": "Switches No Wait on and off. No Wait is useful for input from, and output to, character devices, e.g"
+      "description": "Switches No Wait on and off. No Wait is useful for input from, and output to, character"
     },
     {
       "octal": "310B",

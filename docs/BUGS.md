@@ -4328,7 +4328,7 @@ first step (the calls, then a probe per call in tests/moncall, then the fix). Th
 confirmed M15 for CLOSE: a second CLOSE of a closed number and CLOSE of 77 (never opened) give
 no error (H03, H09).
 
-## M17 - 36B, 307B: devices other than the own terminal, and output (fixed 2026-11-30, ND-100 part built; other cases open)
+## M17 - 36B, 307B: devices other than the own terminal, and output (fixed 2026-11-30, closed 2026-12-22)
 
 Measured under SINTRAN III VSX/500 L on nd100x with its ND-5000, twice on two boots (nd-lang
 tests/moncall M36 and M307, the two calls answered alike; `docs/measurements/moncall-t2-2026-11-30.md`):
@@ -4341,9 +4341,14 @@ tests/moncall M36 and M307, the two calls answered alike; `docs/measurements/mon
 | -1 | 174B | 177777B | stopped by name | 174B |
 
 Tests: `test_m17_36B_307B_as_sintran`; the ND-100 answers (A 0, 177777B in A) are built and checked by
-`test_nd100_m17_m18_m21` (2026-12-11, passing when written). Still open: what No Wait on output, or IOFlag 2, changes was not measured
-(ndmonlib keeps nothing for them: host output never waits, an inference); another terminal
-number was not measured.
+`test_nd100_m17_m18_m21` (2026-12-11, passing when written). Another terminal: measured since (44B gives 1003B, at 47B the own number normal and 1 or 2 1003B; probes GTNX,
+GTNA, MONTW). No Wait on output and IOFlag 2, measured 2026-12-22 on lane 2 (nd-lang probes M2NW, M2NV, M2NX, user
+SYSTEM on terminal 1): 307B and 36B with IOFlag 1, flag 1, gave P+1 and A 0; 2000 bytes by 2B after it all came out,
+none took the error return; flag 0 gave A 0 again. With IOFlag 2 the same, and a 1B with nothing typed after it
+still waited (ESCAPE after 200 s), so IOFlag 1 and 2 do not put input in No Wait. ndmonlib keeps nothing for
+them, as measured (test test_nd100_m17_36B_307B_output). A full output buffer (a slow line) was not reached on lane
+2, whose terminal takes the bytes as fast as they come; host output here never waits either, so that case does not
+arise.
 
 ## M18 - 66B, 1B, 62B, 76B: numbers that are no file or terminal, and the scratch file (fixed 2026-11-30, ND-100 part built; other cases open)
 

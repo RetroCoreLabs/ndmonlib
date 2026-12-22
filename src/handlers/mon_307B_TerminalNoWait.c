@@ -63,8 +63,9 @@ MonResult mon_work_307B_TerminalNoWait(MonContext* ctx, MonArgs_307B* a) {
         mon_set_error(ctx, MON_ERR_ND500_MON_CALL_ERROR);    /* 1003B */
         return MON_ERROR;
     }
-    /* IOFlag 1 (output) and 2 returned normally. What No Wait on output changes was not
-     * measured; output on the host never waits, so nothing is kept for it (inference). */
+    /* IOFlag 1 (output) and 2 returned normally, and keep nothing: on lane 2 (nd-lang probes M2NW, M2NV, M2NX,
+     * 2026-12-22) 2000 bytes by 2B after No Wait on output all came out with no error return, and with IOFlag 2 a
+     * 1B with nothing typed still waited, so neither puts input in No Wait. */
     if (io_flag != 0) {
         mon_set_success(ctx);
         return MON_SUCCESS;

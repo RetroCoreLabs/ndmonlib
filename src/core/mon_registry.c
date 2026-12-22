@@ -1791,15 +1791,19 @@ void mon_register_all_handlers(void) {
         2             /* Param count */
     );
     mon_register_ex(
-        199,           /* MON number (decimal) */
-        "307B",         /* Octal string */
-        "TNOWAI",    /* Short name */
-        "TerminalNoWait",          /* Long name */
-        "Switches No Wait on and off. No Wait is useful for input from, and output to, character devices, e.g",  /* Description */
-        "[I] DeviceNumber (INTEGER2): Logical device number of a character device. See appendix B.\\n[I] IOFlag (INTEGER2): Input or output flag. Use 0 for input and 1 for output.\\n[I] NoWaitFlag (INTEGER2): No Wait flag. Use 0 to switch No Wait off, and any other number to switch it on.",  /* Parameter details */
-        mon_307B_TerminalNoWait,  /* Handler */
-        MON_STATUS_IN_PROGRESS,    /* Status */
-        3             /* Param count */
+        199,              /* MON number (decimal) */
+        "307B",           /* Octal string */
+        "TNOWAI",         /* Short name */
+        "TerminalNoWait", /* Long name */
+        "Switches No Wait on and off. No Wait is useful for input from, and output to, character "
+        "devices, e.g", /* Description */
+        "[I] DeviceNumber (INTEGER2): Logical device number of a character device. See appendix "
+        "B.\\n[I] IOFlag (INTEGER2): Input or output flag. Use 0 for input and 1 for output.\\n[I] "
+        "NoWaitFlag (INTEGER2): No Wait flag. Use 0 to switch No Wait off, and any other number to "
+        "switch it on.",         /* Parameter details */
+        mon_307B_TerminalNoWait, /* Handler */
+        MON_STATUS_VALIDATED, /* Status: input and output No Wait of the own terminal, by 1 and by its number, measured on lane 2 (MC27, MONTW, M2NW, M2NX) */
+        3                     /* Param count */
     );
     mon_register_ex(
         24,           /* MON number (decimal) */

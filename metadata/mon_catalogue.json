@@ -6,14 +6,14 @@
   "registered": 244,
   "not_started": 25,
   "state": {
-   "validated": 36,
-   "in progress": 105,
+   "validated": 37,
+   "in progress": 104,
    "stub": 103,
    "not started": 25
   },
   "with_variants": 4,
   "validated_mismatches": 0,
-  "open_bugs": 80,
+  "open_bugs": 78,
   "cpu": {
    "nd100": {
     "calls_with_form": 126,
@@ -3519,13 +3519,14 @@
    "bugs": [
     {
      "id": "M17",
-     "title": "36B, 307B: devices other than the own terminal, and output (fixed 2026-11-30, ND-100 part built; other cases open)",
-     "state": "open"
+     "title": "36B, 307B: devices other than the own terminal, and output (fixed 2026-11-30, closed 2026-12-22)",
+     "state": "fixed"
     }
    ],
    "tests": [
     "test_36B_307B",
     "test_m17_36B_307B_as_sintran",
+    "test_nd100_m17_36B_307B_output",
     "test_nowait_307B_36B_as_sintran"
    ],
    "variants": null,
@@ -19379,10 +19380,10 @@
    "yaml": "metadata/calls/307B_TerminalNoWait.yaml",
    "registry": {
     "registered": true,
-    "status": "IN_PROGRESS",
+    "status": "VALIDATED",
     "handler": "mon_307B_TerminalNoWait"
    },
-   "state": "in progress",
+   "state": "validated",
    "handler_file": "src/handlers/mon_307B_TerminalNoWait.c",
    "stop_sites": 0,
    "forms": {
@@ -19393,6 +19394,10 @@
       {
        "what": "The list form in A as the YAML has it: device 1 returned A 0 for every IOFlag and flag; devices 0, 777B, 100B and 177777B returned A 177777B; never a skip (cases 01 to 11).",
        "evidence": "nd-lang tests/moncall/golden/nd100/M307.out, SINTRAN III VSX/500 L on nd100x, twice on two boots (docs/measurements/moncall-t2-2026-11-30.md)"
+      },
+      {
+       "what": "Device 1, IOFlag 1 and 2, flag 1, then 0: P+1, A 0 each time. After IOFlag 1 flag 1, 2000 bytes by 2B all came out, none took the error return; after IOFlag 2 flag 1, a 1B with nothing typed still waited (input not in No Wait). 36B the same.",
+       "evidence": "nd-lang tools/image/nd100-probes/M2NW.MAC, M2NX.MAC, M2NV.MAC, SINTRAN III VSX/500 L on nd100x (lane 2), user SYSTEM on terminal 1, 2026-12-22 (ndmonlib BUGS M17)"
       }
      ],
      "note": null
@@ -19430,13 +19435,14 @@
    "bugs": [
     {
      "id": "M17",
-     "title": "36B, 307B: devices other than the own terminal, and output (fixed 2026-11-30, ND-100 part built; other cases open)",
-     "state": "open"
+     "title": "36B, 307B: devices other than the own terminal, and output (fixed 2026-11-30, closed 2026-12-22)",
+     "state": "fixed"
     }
    ],
    "tests": [
     "test_36B_307B",
     "test_m17_36B_307B_as_sintran",
+    "test_nd100_m17_36B_307B_output",
     "test_nowait_307B_36B_as_sintran"
    ],
    "variants": null,
@@ -19465,11 +19471,16 @@
      "date": "2026-12-01",
      "what": null,
      "by": null
+    },
+    {
+     "date": "2026-12-22",
+     "what": null,
+     "by": null
     }
    ],
    "variant_summary": null,
    "validated_problems": [],
-   "complexity": 6
+   "complexity": 7
   },
   {
    "octal": "310B",
