@@ -47,7 +47,10 @@ MonResult mon_work_313B_InBufferState(MonContext* ctx, MonArgs_313B* a) {
         mon_set_error(ctx, MON_ERR_ILLEGAL_DEVICE_TYPE); /* 240B, measured */
         return MON_ERROR;
     }
-    if (a->DeviceNumber != 1u) {
+    /* The own terminal by its logical device number answers as T 1: nd-lang probe M2OT (lane 2, SYSTEM on the
+     * telnet terminal 39, 2026-12-22): T 47B there, nothing typed, the skip with A 0 and X 0, as T 1. */
+    if (mon_file_terminal_device(a->DeviceNumber) != 1u)
+    {
         mon_request_halt(ctx, "InBufferState (313B) from an ND-100 program of a device other than 0 and 1 was not measured");
         return MON_ERROR;
     }

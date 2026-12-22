@@ -1787,15 +1787,18 @@ void mon_register_all_handlers(void) {
         1             /* Param count */
     );
     mon_register_ex(
-        200,           /* MON number (decimal) */
-        "310B",         /* Octal string */
-        "TBIN8",    /* Short name */
-        "In8AndFlag",          /* Long name */
-        "Reads 8 bytes from a device, e.g., a terminal. The monitor call applies to the defined echo and brea",  /* Description */
-        "[I] DeviceNumber (INTEGER): Logical device number. See appendix B.\\n[O] NoOfBytes (INTEGER): Number of bytes read. Negative (bit 15 set) if break character was read.\\n[O] Buffer (STRING): Buffer to receive the 8 bytes read.",  /* Parameter details */
-        mon_310B_In8AndFlag,  /* Handler */
-        MON_STATUS_IN_PROGRESS,    /* Status */
-        3             /* Param count */
+        200,          /* MON number (decimal) */
+        "310B",       /* Octal string */
+        "TBIN8",      /* Short name */
+        "In8AndFlag", /* Long name */
+        "Reads 8 bytes from a device, e.g., a terminal. The monitor call applies to the defined "
+        "echo and brea", /* Description */
+        "[I] DeviceNumber (INTEGER): Logical device number. See appendix B.\\n[O] NoOfBytes "
+        "(INTEGER): Number of bytes read. Negative (bit 15 set) if break character was read.\\n[O] "
+        "Buffer (STRING): Buffer to receive the 8 bytes read.", /* Parameter details */
+        mon_310B_In8AndFlag,                                    /* Handler */
+        MON_STATUS_VALIDATED, /* Status: own terminal by T 1 and by its number measured on lane 2 (MONQX, MONQZ, M2OT) */
+        3 /* Param count */
     );
     mon_register_ex(
         201,           /* MON number (decimal) */
@@ -1820,15 +1823,18 @@ void mon_register_all_handlers(void) {
         2             /* Param count */
     );
     mon_register_ex(
-        203,           /* MON number (decimal) */
-        "313B",         /* Octal string */
-        "IBRISZ",    /* Short name */
-        "InBufferState",          /* Long name */
-        "Gets information about an input buffer. The current number of bytes in it, and the number of bytes u",  /* Description */
-        "[I] DeviceNumber (INTEGER): Logical device number. See appendix B.\\n[O] NoInBuffer (INTEGER): Number of bytes currently in the buffer.\\n[O] NoUntilBreak (INTEGER): Number of bytes until break character (0 if no break in buffer).",  /* Parameter details */
-        mon_313B_InBufferState,  /* Handler */
-        MON_STATUS_IN_PROGRESS,    /* Status: implemented from carve (linker input-poll) */
-        3             /* Param count */
+        203,             /* MON number (decimal) */
+        "313B",          /* Octal string */
+        "IBRISZ",        /* Short name */
+        "InBufferState", /* Long name */
+        "Gets information about an input buffer. The current number of bytes in it, and the number "
+        "of bytes u", /* Description */
+        "[I] DeviceNumber (INTEGER): Logical device number. See appendix B.\\n[O] NoInBuffer "
+        "(INTEGER): Number of bytes currently in the buffer.\\n[O] NoUntilBreak (INTEGER): Number "
+        "of bytes until break character (0 if no break in buffer).", /* Parameter details */
+        mon_313B_InBufferState,                                      /* Handler */
+        MON_STATUS_VALIDATED, /* Status: own terminal by T 1 and by its number measured on lane 2 (IBSTA, MC23, M2OT) */
+        3                     /* Param count */
     );
     mon_register_ex(
         204,           /* MON number (decimal) */
@@ -2356,16 +2362,19 @@ void mon_register_all_handlers(void) {
         MON_STATUS_IN_PROGRESS,    /* Status */
         1             /* Param count */
     );
-    mon_register_ex(
-        274,           /* MON number (decimal) */
-        "422B",         /* Octal string */
-        "GSWSP",    /* Short name */
-        "GetScratchSegment",          /* Long name */
-        "Connects an empty data segment to the user's domain and reserves space for it on the swap file. The ",  /* Description */
-        "[I] SizeInBytes (INTEGER): Segment size in bytes.\\n[I] LogSegmentNo (INTEGER): Logical segment number to use. Use 0 for system to select first available free segment.\\n[O] RetLogSegmentNo (INTEGER): Returns the logical segment number actually selected.",  /* Parameter details */
-        mon_422B_GetScratchSegment,  /* Handler */
-        MON_STATUS_IN_PROGRESS,    /* Status */
-        3             /* Param count */
+    mon_register_ex(274,                 /* MON number (decimal) */
+                    "422B",              /* Octal string */
+                    "GSWSP",             /* Short name */
+                    "GetScratchSegment", /* Long name */
+                    "Connects an empty data segment to the user's domain and reserves space for it "
+                    "on the swap file. The ", /* Description */
+                    "[I] SizeInBytes (INTEGER): Segment size in bytes.\\n[I] LogSegmentNo "
+                    "(INTEGER): Logical segment number to use. Use 0 for system to select first "
+                    "available free segment.\\n[O] RetLogSegmentNo (INTEGER): Returns the logical "
+                    "segment number actually selected.", /* Parameter details */
+                    mon_422B_GetScratchSegment,          /* Handler */
+                    MON_STATUS_VALIDATED, /* Status: segment 0 picked (G42A, G42C) and above 37B 174B (M2G42) on lane 2 */
+                    3 /* Param count */
     );
     mon_register_ex(
         275,           /* MON number (decimal) */

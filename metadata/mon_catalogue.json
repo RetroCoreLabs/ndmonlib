@@ -6,8 +6,8 @@
   "registered": 244,
   "not_started": 25,
   "state": {
-   "validated": 20,
-   "in progress": 121,
+   "validated": 23,
+   "in progress": 118,
    "stub": 103,
    "not started": 25
   },
@@ -19478,10 +19478,10 @@
    "yaml": "metadata/calls/310B_In8AndFlag.yaml",
    "registry": {
     "registered": true,
-    "status": "IN_PROGRESS",
+    "status": "VALIDATED",
     "handler": "mon_310B_In8AndFlag"
    },
-   "state": "in progress",
+   "state": "validated",
    "handler_file": "src/handlers/mon_310B_In8AndFlag.c",
    "stop_sites": 6,
    "forms": {
@@ -19528,7 +19528,8 @@
    "bugs": [],
    "tests": [
     "test_in8andflag_310B_nd100",
-    "test_in8andflag_310B_waits_for_line"
+    "test_in8andflag_310B_waits_for_line",
+    "test_own_terminal_number_310B_313B"
    ],
    "variants": null,
    "changes": [
@@ -19742,10 +19743,10 @@
    "yaml": "metadata/calls/313B_InBufferState.yaml",
    "registry": {
     "registered": true,
-    "status": "IN_PROGRESS",
+    "status": "VALIDATED",
     "handler": "mon_313B_InBufferState"
    },
-   "state": "in progress",
+   "state": "validated",
    "handler_file": "src/handlers/mon_313B_InBufferState.c",
    "stop_sites": 5,
    "forms": {
@@ -19793,7 +19794,8 @@
     }
    ],
    "tests": [
-    "test_inbufferstate_313B_slots"
+    "test_inbufferstate_313B_slots",
+    "test_own_terminal_number_310B_313B"
    ],
    "variants": null,
    "changes": [
@@ -24443,12 +24445,12 @@
    "yaml": "metadata/calls/422B_GETSCRATCHSEGMENT.yaml",
    "registry": {
     "registered": true,
-    "status": "IN_PROGRESS",
+    "status": "VALIDATED",
     "handler": "mon_422B_GetScratchSegment"
    },
-   "state": "in progress",
+   "state": "validated",
    "handler_file": "src/handlers/mon_422B_GetScratchSegment.c",
-   "stop_sites": 0,
+   "stop_sites": 1,
    "forms": {
     "nd100": {
      "has_form": false,
@@ -24500,7 +24502,7 @@
    ],
    "variant_summary": null,
    "validated_problems": [],
-   "complexity": 3
+   "complexity": 4
   },
   {
    "octal": "423B",

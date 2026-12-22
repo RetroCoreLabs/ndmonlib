@@ -13,8 +13,8 @@ Status is taken from the authoritative registration table in `src/core/mon_regis
 
 | Status | Count | Share |
 |--------|-------|-------|
-| Validated | 20 | 8.2% |
-| In progress | 121 | 49.6% |
+| Validated | 23 | 9.4% |
+| In progress | 118 | 48.4% |
 | Stub | 103 | 42.2% |
 | **Total** | **244** | 100% |
 
@@ -43,7 +43,7 @@ Calls with an ND-100 calling form (`src/core/mon_calling_gen.c`) and no registry
 | `331B` | DiskMirroring | `src/handlers/mon_331B_DiskMirroring.c` |
 | `342B` | UELAMUFunction | `src/handlers/mon_342B_UELAMUFunction.c` |
 
-## Validated - 20
+## Validated - 23
 
 | MON | Name | Status | Code lines | Handler | Notes |
 |-----|------|--------|------------|---------|-------|
@@ -63,12 +63,15 @@ Calls with an ND-100 calling form (`src/core/mon_calling_gen.c`) and no registry
 | `245B` | GetNameEntry (GNAEN) | Validated | 63 | `mon_245B_GetNameEntry` |  |
 | `256B` | FullFileName (DEABF) | Validated | 281 | `mon_256B_FullFileName` |  |
 | `262B` | GetSystemInfo (CPUST) | Validated | 50 | `mon_262B_GetSystemInfo` |  |
+| `310B` | In8AndFlag (TBIN8) | Validated | 117 | `mon_310B_In8AndFlag` |  |
 | `312B` | CheckMonCall (MOINF) | Validated | 21 | `mon_312B_CheckMonCall` |  |
+| `313B` | InBufferState (IBRISZ) | Validated | 74 | `mon_313B_InBufferState` |  |
 | `317B` | ExecuteCommand (UECOM) | Validated | 106 | `mon_317B_ExecuteCommand` |  |
 | `320B` | UELogin (UELOG) | Validated | 13 | `mon_320B_UELogin` |  |
+| `422B` | GetScratchSegment (GSWSP) | Validated | 41 | `mon_422B_GetScratchSegment` |  |
 | `503B` | InputString (DVINST) | Validated | 320 | `mon_503B_InputString` |  |
 
-## In progress - 121
+## In progress - 118
 
 | MON | Name | Status | Code lines | Handler | Notes |
 |-----|------|--------|------------|---------|-------|
@@ -168,8 +171,6 @@ Calls with an ND-100 calling form (`src/core/mon_calling_gen.c`) and no registry
 | `303B` | OffEscLocalFunction (ELOFF) | In progress | 19 | `mon_303B_OffEscLocalFunction` |  |
 | `306B` | GetTerminalMode (GTMOD) | In progress | 46 | `mon_306B_GetTerminalMode` |  |
 | `307B` | TerminalNoWait (TNOWAI) | In progress | 38 | `mon_307B_TerminalNoWait` |  |
-| `310B` | In8AndFlag (TBIN8) | In progress | 117 | `mon_310B_In8AndFlag` |  |
-| `313B` | InBufferState (IBRISZ) | In progress | 74 | `mon_313B_InBufferState` |  |
 | `315B` | LAMUFunction (MLAMU) | In progress | 82 | `mon_315B_LAMUFunction` |  |
 | `321B` | UEAdministrator (UEADM) | In progress | 319 | `mon_321B_UEAdministrator` |  |
 | `322B` | GetSegmentNo (GSGNO) | In progress | 27 | `mon_322B_GetSegmentNo` |  |
@@ -188,7 +189,6 @@ Calls with an ND-100 calling form (`src/core/mon_calling_gen.c`) and no registry
 | `413B` | FileNotAsSegment (FSCDNT) | In progress | 68 | `mon_413B_FileNotAsSegment` |  |
 | `416B` | SaveND500Segment (WSEGN) | In progress | 30 | `mon_416B_SaveND500Segment` |  |
 | `421B` | GetActiveSegment (GASGM) | In progress | 135 | `mon_421B_GetActiveSegment` |  |
-| `422B` | GetScratchSegment (GSWSP) | In progress | 42 | `mon_422B_GetScratchSegment` |  |
 | `504B` | OutputString (DVOUTS) | In progress | 159 | `mon_504B_OutputString` |  |
 | `511B` | DeviceInputOutput (DVIO) | In progress | 67 | `mon_511B_DVIO` |  |
 | `512B` | XMSGCallA (A5XMSG) | In progress | 6 | `mon_512B_XMSGCallA` |  |

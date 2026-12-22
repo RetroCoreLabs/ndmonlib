@@ -27,8 +27,8 @@ MonResult mon_422B_GetScratchSegment(MonContext* ctx) {
 
     /* Check if callback is available */
     if (!ctx->allocate_segment) {
-        mon_log(MON_LOG_ERROR, MON_ID_422B ": allocate_segment callback not available");
-        mon_set_error(ctx, -1);
+        /* No made-up error number: a host without a segment allocator stops by name */
+        mon_request_halt(ctx, "GetScratchSegment (422B): this host gives no allocate_segment");
         return MON_ERROR;
     }
 

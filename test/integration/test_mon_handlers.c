@@ -10325,6 +10325,54 @@ static void test_in8andflag_310B_nd100(void) {
     mon_file_table_set_console(before);
 }
 
+/* nd-lang probe M2OT (lane 2, SYSTEM on the telnet terminal 39, logical device 47B, 2026-12-22): a program that
+ * names its own terminal by its device number, as IR-MAIN-SW-G03 (310B) and LED-NEW (313B) do in sintranx with
+ * 44B. 313B T 47B with nothing typed: the skip with A 0 and X 0, as T 1. 310B T 47B, A 1 D 2 X 3, then A typed:
+ * the skip with A 040400B and T 100001B, as T 1 (MONQX). */
+static void test_own_terminal_number_310B_313B(void)
+{
+    static ConsoleIO script_console = {
+        script_read, script_write, script_available, NULL, NULL, NULL, NULL, NULL};
+    ConsoleIO *before = mon_file_table_get_console();
+    const uint32_t term_before = mon_session()->terminal_no;
+    MonContext ctx;
+    MonNd100 c;
+    printf("== 310B and 313B with T the own terminal by number (M2OT) ==\n");
+    mon_terminal_state_reset();
+    mon_session()->terminal_no = 047;
+    mon_clear_console_queue();
+    memset(&c, 0, sizeof c);
+    c.read_word = m50_read;
+    c.write_word = m50_write;
+    c.skip = -1;
+    c.a = 012345;
+    c.t = 047;
+    memset(&ctx, 0, sizeof ctx);
+    ctx.mon_number = 0313;
+    check(mon_nd100_dispatch(&ctx, &c) == MON_SUCCESS && c.skip == 1 && !ctx.halt_requested &&
+              c.a == 0 && c.x == 0,
+          "M2OT: ND-100 313B T 47B on terminal 47B, nothing typed: skip, A 0, X 0");
+    script_text = "A";
+    script_pos = 0;
+    mon_file_table_set_console(&script_console);
+    memset(&c, 0, sizeof c);
+    c.read_word = m50_read;
+    c.write_word = m50_write;
+    c.skip = -1;
+    c.a = 1;
+    c.d = 2;
+    c.t = 047;
+    c.x = 3;
+    memset(&ctx, 0, sizeof ctx);
+    ctx.mon_number = 0310;
+    check(mon_nd100_dispatch(&ctx, &c) == MON_SUCCESS && c.skip == 1 && !ctx.halt_requested &&
+              c.a == 0040400u && c.d == 2 && c.x == 3 && c.t == 0100001u,
+          "M2OT: ND-100 310B T 47B on terminal 47B, A typed: skip, A 040400B, D X kept, T 100001B");
+    mon_session()->terminal_no = term_before;
+    mon_terminal_state_reset();
+    mon_file_table_set_console(before);
+}
+
 /* BUGS.md M35, measured on lane 2 (nd-lang probes G001B, G001C, G503K, after 4B break
  * strategy 1): a 1B that started with nothing typed does not return on E, F or G and returns
  * E when RETURN is typed; a 1B that starts with a byte already typed returns it at once; with
@@ -12230,6 +12278,7 @@ int main(void) {
     test_clearinbuffer_13B_empties();
     test_clearinbuffer_13B_keeps_a_script();
     test_in8andflag_310B_nd100();
+    test_own_terminal_number_310B_313B();
     test_in8andflag_310B_waits_for_line();
     test_inbyte_1B_waits_for_break_M35();
     test_inupto8bytes_21B_as_sintran();
