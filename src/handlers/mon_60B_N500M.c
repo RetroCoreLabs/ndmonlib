@@ -150,6 +150,19 @@ MonResult mon_work_60B_N500M(MonContext* ctx, MonArgs_60B* a) {
         a->ValueA = 0u; a->ValueD = 0u; a->Skip = 1u;
         break;
     }
+    /* ND-500-MON-J's calls for ND TEST-REAL, ND BM-FILERE-B02 and ND NC-A06 on lane 2 (lane B 2026-12-22, the
+     * debugger at its MON 60 146256B and both returns, guest trace in WSL ~/laneB-keep/nd60dbg3): A as below, D T X
+     * back as loaded every time, no parameter area written. The SINTRAN side only hands these to the ND-500 monitor
+     * (5P-P2-MON60.NPL: 55B ISPLACE clears 55REP in the message, 130B ISFSYDOM copies the name, 142B 5NOPAR). */
+    case 0130u:   /* PLADOM, start standard domain: P+1 with A 002113B for all three names */
+        /* sintranx defines no standard domain (127B DEFDOM stops by name), so no name is one. What 002113B
+         * means, and the answer for a name that IS a standard domain, are NOT VALIDATED. */
+        a->ValueA = 02113u; a->ValueD = a->Area1.c ? a->Area1.c->d : 0u; a->Skip = 0u;
+        break;
+    case 0142u:   /* DEFINF: the skip return, A 0 (TEST-REAL, BM-FILERE-B02, NC-A06 after its RUNN too) */
+    case 055u:    /* SPLAC, start place: the skip return, A 0 (BM-FILERE-B02, NC-A06) */
+        a->ValueA = 0u; a->ValueD = a->Area1.c ? a->Area1.c->d : 0u; a->Skip = 1u;
+        break;
     default:
         snprintf(why, sizeof why, "N500M (60B) function %oB from an ND-100 program: not measured",
                  (unsigned)a->FuncCode);

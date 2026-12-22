@@ -2639,6 +2639,22 @@ static void test_nd100_60B(void) {
               out_len == 0,
           "60B 0B register 5 after 15B and 16B: P+1, A D 002007B (MRVB run 1)");
     check(nd100_n500m(&ctx, &c, 1, 0) == MON_ERROR && ctx.halt_requested, "60B function 1: not measured, stops by name");
+    /* ND-500-MON-J's calls for ND TEST-REAL, ND BM-FILERE-B02 and ND NC-A06 on lane 2 (lane B 2026-12-22, debugger at
+     * its MON 60 146256B, WSL ~/laneB-keep/nd60dbg3): 130B PLADOM gave P+1 with A 002113B, 142B DEFINF and 55B SPLAC
+     * the skip return with A 0; D T X came back as loaded every time, and no parameter area was written. */
+    {
+        const uint16_t name[2] = {047103, 0}, zero[2] = {0, 0};
+        check(nd100_n500m_list(&ctx, &c, 0130, name, zero, 5, 020051) == MON_SUCCESS && c.skip == 0 &&
+                  c.a == 02113 && c.d == 5 && c.t == 020051 && c.x == 4 && area_untouched(99) &&
+                  m50_mem[0320] == 047103 && m50_mem[0330] == 0,
+              "60B 130B: P+1, A 002113B, D T X as loaded, nothing written");
+        check(nd100_n500m_list(&ctx, &c, 0142, zero, name, 010, 0101) == MON_SUCCESS && c.skip == 1 &&
+                  c.a == 0 && c.d == 010 && c.t == 0101 && area_untouched(99) && m50_mem[0330] == 047103,
+              "60B 142B: P+2, A 0, D T X as loaded, nothing written");
+        check(nd100_n500m_list(&ctx, &c, 055, zero, zero, 037, 6) == MON_SUCCESS && c.skip == 1 && c.a == 0 &&
+                  c.d == 037 && c.t == 6 && area_untouched(99),
+              "60B 55B: P+2, A 0, D T X as loaded, nothing written");
+    }
     /* 23B, 170B and 25B: answered from the ND-500 machine setting (Ronny 2026-12-18, "high level, version only";
      * BUGS M167, M168; nd-lang probes MRVH-MRVK). */
     check(n500_setting_checks(), "60B 23B, 170B, 25B from the ND-500 machine setting");
