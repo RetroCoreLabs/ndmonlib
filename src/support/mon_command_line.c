@@ -691,7 +691,16 @@ static int termination_handling(const Fields* f, const char* text, bool enable, 
     if (done != MON_COMMAND_ASK) return done;
     const int k = termination_kind(field(f, 0));
     const unsigned bits = termination_bits(field(f, 2));
-    if (f->n > 4 || (f->n == 4 && field(f, 3)[0] != '\0'))
+    bool extra_empty = true;   /* parameters after the third, all empty */
+    for (int i = 3; i < f->n; i++)
+        if (field(f, i)[0] != '\0') extra_empty = false;
+    /* With nothing defined, ,B,,,, (five, the last two empty) printed NO TERMINATION DEFINED! as B,,, does (lane 2,
+     * lane B 2026-12-22, probe METH, through 70B and typed at @). With a termination defined it is not measured. */
+    const bool nothing_defined_own = mon_system()->term_count == 0u && f->n > 0 && termination_kind(field(f, 0)) == 1 &&
+                                     t[0] == '\0' && bits != 0u;
+    if (f->n > 4 && !(extra_empty && nothing_defined_own))
+        return no(why, why_max, "TERMINATION-HANDLING with more than three parameters: not measured");
+    if (f->n == 4 && field(f, 3)[0] != '\0')
         return no(why, why_max, "TERMINATION-HANDLING with more than three parameters: not measured");
     if (f->n > 2 && bits == 0u)
         return no(why, why_max, "TERMINATION-HANDLING with a third parameter other than U or F: not measured");
@@ -4534,6 +4543,62 @@ static int run_list_open_files(const Fields* f, const char* text, char* why, siz
     return MON_COMMAND_DONE;
 }
 
+/* LIST-RTOPEN-FILES <output file> (LIRTO, 006-S3FS 124002B): the files RT programs hold open. Every open is
+ * flagged RT or not when it is made (mon_file_table.c file_open, Ronny's answer to question 31, 2026-12-22); the
+ * RT ones are listed. Measured on lane 2 as SYSTEM (nd-lang docs/measurements/ue-installer-commands-lane2-2026-12-21.md
+ * sections 1, 2 and 4.5), typed and through 70B from an ND-100 program: with one file open by an RT program (PROMAN's
+ * PMA-ERS-BUFFER) CR LF, "FILE NUMBER 000100 : (PACK-ONE:SYSTEM)PMA-ERS-BUFFER:DATA;1", CR LF, CR LF; with none
+ * CR LF CR LF; to a file the same bytes. More than one RT file, or one file open by two RT programs, was not
+ * measured and stops by name, as does an RT open that holds no record (an ND-500 extend open). */
+static int run_list_rtopen_files(const Fields* f, const char* text, char* why, size_t why_max) {
+    char line[160], name[128];
+    const char* out = field(f, 0);
+    const MonOpenFile* one = NULL;
+    (void)text;
+    if (f->n > 1 && field(f, 1)[0]) return no(why, why_max, "LIST-RTOPEN-FILES with a second parameter (not measured)");
+    if (!out[0]) return no(why, why_max, "LIST-RTOPEN-FILES with no output file (what SINTRAN asks was not measured)");
+    if (mon_system()->rt_opens_unlisted)
+        return no(why, why_max, "LIST-RTOPEN-FILES while an RT program holds an ND-500 extend open, which has no record");
+    for (const MonOpenFile* s = mon_system()->open_list; s; s = s->next) {
+        if (!s->rt_opens) continue;
+        if (one || s->rt_opens > 1u)
+            return no(why, why_max, "LIST-RTOPEN-FILES with more than one open by RT programs (not measured)");
+        one = s;
+    }
+    const bool to_file = out[0] && !output_is_terminal(out);
+    MonCommandLines lines = {0};
+    MonCommandLines* to = to_file ? &lines : NULL;
+    mon_command_put_line(to, "\r\n");
+    if (one) {
+        OpenFileEntry e;
+        memset(&e, 0, sizeof e);
+        _Static_assert(sizeof e.host_path == sizeof one->rt_path, "the RT path is an entry path");
+        memcpy(e.host_path, one->rt_path, sizeof e.host_path);
+        open_file_name(&e, name, sizeof name);
+        snprintf(line, sizeof line, "FILE NUMBER %06o : %s\r\n", (unsigned)one->rt_number, name);
+        mon_command_put_line(to, line);
+    }
+    mon_command_put_line(to, "\r\n");
+    int r = MON_COMMAND_DONE;
+    if (to_file) {
+        const int w = output_write(out, &lines, why, why_max);
+        if (w < 0) r = MON_COMMAND_NOT_SUPPORTED;
+        else if (w > 0) (void)refuse((uint32_t)w);
+        free(lines.buf);
+    }
+    return r;
+}
+
+/* Through 70B from an ND-100 program (the UE installer's RTCLOSE_DB: LIST-RTOPEN-FILES <file>; nd-lang probe MUE1
+ * cases 16 and 17 on lane 2: the same bytes on the terminal or in the file, back at P+1). */
+static int list_rtopen_files_from_program(const char* params, char* why, size_t why_max) {
+    Fields f;
+    memset(&f, 0, sizeof f);
+    if (cut(params ? params : "", &f) != 0 || f.n != 1 || field(&f, 0)[0] == '\0')
+        return no(why, why_max, "LIST-RTOPEN-FILES through 70B with other than one output file: not measured");
+    return run_list_rtopen_files(&f, NULL, why, why_max);
+}
+
 /* An octal number of up to six digits, an optional minus first. */
 static bool octal(const char* s, long* value) {
     char* end;
@@ -5415,6 +5480,8 @@ static const Row rows[] = {
      JOB_NOT_MEASURED, false},
     {"DELETE-BATCH-QUEUE-ENTRY", PROMPT, NULL, run_delete_batch_queue_entry, {NULL}, false, false, NULL,
      JOB_NOT_MEASURED, false},
+    {"LIST-RTOPEN-FILES", PROMPT | MON_DOOR_70B_ND100, list_rtopen_files_from_program, run_list_rtopen_files,
+     {NULL}, false, false, NULL, JOB_NOT_MEASURED, false},
     {"LIST-OPEN-FILES", PROMPT, NULL, run_list_open_files, {"OUTPUT FILE: "}, false, false, NULL, JOB_NOT_MEASURED, false},
     {"CONNECT-FILE", PROMPT | MON_DOOR_70B_ND100, connect_file_from_program, run_connect_file,
      {"FILE NAME: ", "FILE NUMBER (OCT): ", "ACCESS MODE (R,W,RW,RX,WX,WA,RC,WC): "}, false, false, NULL,

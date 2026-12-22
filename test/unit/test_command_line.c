@@ -2825,6 +2825,50 @@ static void escape_function(void)
     check(mon_get_escape_enabled(1u), "ESCAPE on at the end");
 }
 
+/* LIST-RTOPEN-FILES (Ronny's answer to question 31, 2026-12-22: each open is flagged RT or not when made, and the
+ * command lists the RT ones). Lane 2 as SYSTEM (nd-lang docs/measurements/ue-installer-commands-lane2-2026-12-21.md
+ * sections 1, 2 and 4.5): none open, CR LF CR LF; one open by an RT program, CR LF, its FILE NUMBER line, CR LF CR LF;
+ * to a file the same bytes. The terminal's own opens are not on it. */
+static void rt_open_files(void)
+{
+    char want[200];
+    check(mon_session_set_user(NULL, "SYSTEM") == MON_PASSWORD_OK, "SYSTEM");
+    file("SYSTEM/RTO1.DATA");
+    file("SYSTEM/RTO2.DATA");
+    file("SYSTEM/RTOL.DATA");   /* the output file is there first, as MUE1R:DATA was */
+    told("LIST-RTOPEN-FILES TERMINAL", NULL, NULL, NL NL);
+    told("CONNECT-FILE RTO2:DATA,104,R", NULL, NULL, "");   /* the terminal's open: not an RT one */
+    told("LIST-RTOPEN-FILES TERMINAL", NULL, NULL, NL NL);
+    MonSession rt;
+    MonRtProgram prog;
+    memset(&prog, 0, sizeof prog);
+    mon_session_init(&rt);
+    strcpy(rt.user, "SYSTEM");
+    rt.console = &s_io;
+    rt.rt_program = &prog;
+    int no;
+    {
+        MonSession *before = mon_session_serve(&rt);
+        no = mon_file_open("RTO1", "DATA", ACCESS_SEQ_READ);
+        (void)mon_session_serve(before);
+    }
+    check(no >= 0100, "an RT program opens RTO1:DATA");
+    (void)snprintf(want, sizeof want, NL "FILE NUMBER %06o : (PACK-ONE:SYSTEM)RTO1:DATA;1" NL NL, (unsigned)no);
+    told("LIST-RTOPEN-FILES TERMINAL", NULL, NULL, want);
+    told("LIST-RTOPEN-FILES RTOL:DATA", NULL, NULL, "");
+    holds("SYSTEM/RTOL.DATA", want);
+    {
+        MonSession *before = mon_session_serve(&rt);
+        (void)mon_file_open("RTO2", "DATA", ACCESS_SEQ_READ);
+        (void)mon_session_serve(before);
+    }
+    stops("LIST-RTOPEN-FILES TERMINAL", NULL);   /* two RT files: not measured */
+    stops("LIST-RTOPEN-FILES", NULL);            /* no output file: what SINTRAN asks was not measured */
+    mon_session_end(&rt);                        /* its files are closed */
+    told("LIST-RTOPEN-FILES TERMINAL", NULL, NULL, NL NL);
+    told("CLOSE-FILE 104", NULL, NULL, "");
+}
+
 /* LIST-BATCH-PROCESS, ABORT-BATCH, LIST-OPEN-FILES, CONNECT-FILE, CLOSE-FILE, DELETE-REENTRANT and HOLD,
  * typed by SYSTEM on terminal 1 of lane 2 (nd-lang docs/measurements/commands-hold-files-batch-2026-12-09.md) */
 static void hold_files_batch(void)
@@ -4067,6 +4111,9 @@ static void termination(void)
     check(sys->term_count == 0, "nothing defined by B, or XYZ");
     told("LIST-TERMINATION-HANDLING B", "", NULL, "OUTPUT FILE: " NL NL NL "NO TERMINATION DEFINED!" NL NL);
     told("ENABLE-TERMINATION-HANDLING,B,,,", NULL, NULL, NL NL "NO TERMINATION DEFINED!" NL NL);
+    /* Five parameters, the fifth empty, with nothing defined: the same text (lane 2, lane B 2026-12-22, probe METH
+     * through 70B and typed at @; MON lane high's stop in 210733C00-IN) */
+    told("ENABLE-TERMINATION-HANDLING,B,,,,", NULL, NULL, NL NL "NO TERMINATION DEFINED!" NL NL);
     told("DEFINE-TERMINATION-HANDLING,B,LIST-FILES HELLO", NULL, NULL, NL);
     told("LIST-TERMINATION-HANDLING B", "", NULL, "OUTPUT FILE: " NL NL NL "LIST-FILES HELLO" NL);
     told("NEXT-TERMINATION-COMMAND LIST-FILES TEST", NULL, NULL, NL);
@@ -4197,6 +4244,7 @@ int main(void)
     notis_load_lines();
     escape_function();
     hold_files_batch();
+    rt_open_files();
     operator_available();
     schedule();
     clear_device();
