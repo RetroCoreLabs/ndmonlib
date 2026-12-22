@@ -3582,7 +3582,7 @@ GUEST is on no pack, so 44B of GUEST stops until its keys are given.
 313a3ba, at the @ prompt and through ND-100 70B (rows in mon_command_line.c). SKATTEJAKT's text
 `  SABLE-ESCAPE-FUNCTION,'` (word 022035 of its memory, byte 19002 of the :PROG) was measured too (nd-lang probes
 MONSK, MONSL, MONSN): a text that begins with a space runs nothing, back at P+1 (mon_work_70B_CallCommand).
-Through 70B from an ND-500 program neither command was measured.
+Through 70B from an ND-500 program neither is open in ndmonlib (both rows are ND-100 only).
 
 **CPU time** (built 2026-12-03; nd-lang probes GTPC, MONPF, MONPD, MONUS, `docs/measurements/terminal-numbers-2026-12-02.md` section 11):
 the run libraries report the instructions their CPU executed (`mon_cpu_executed`) and the machine's instructions a second
