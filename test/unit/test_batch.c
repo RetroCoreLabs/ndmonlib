@@ -425,6 +425,28 @@ static void held(void)
               strcmp(s_out, NL " LOG.NO  USER            MODE    CPU-MIN OUT OF  LAST COMMAND" NL
                                "    670 SYSTEM           HOLD         0     0  HOLD 120,2" NL) == 0,
           "MTS3T: a batch job in @HOLD 120,2: its row shows HOLD and the HOLD line");
+    /* CPU-MIN of a minute or more: TERMS divides every row's CPU time by 9TIM2 with RDIV (NDInsight
+     * command-processor/TERMINAL-STATUS-ROW.md, 115121B-115136B); 9TIM2 (004122B) read on lane 2 2026-12-22 through
+     * the monitor's data page table: 3000 (MON lane low, run qtim2). 2 minutes 30 s of CPU print 2. */
+    {
+        const uint64_t rate = mon_system()->cpu_per_second[MON_CPU_ND100];
+        const uint64_t ran = s_batch.cpu_instructions[MON_CPU_ND100];
+        mon_system()->cpu_per_second[MON_CPU_ND100] = 1000u;
+        s_batch.cpu_instructions[MON_CPU_ND100] = 150000u;   /* 150 s */
+        s_n = 0;
+        s_out[0] = '\0';
+        mon_file_table_set_console(&s_io);
+        const int t2 = ts ? ts(" 670,,,", why, sizeof why) : -1;
+        mon_file_table_set_console(console);
+        if (t2 != MON_COMMAND_DONE)
+            printf("got %d [%s] %s\n", t2, s_out, why);
+        check(t2 == MON_COMMAND_DONE &&
+                  strcmp(s_out, NL " LOG.NO  USER            MODE    CPU-MIN OUT OF  LAST COMMAND" NL
+                                   "    670 SYSTEM           HOLD         2     0  HOLD 120,2" NL) == 0,
+              "a batch job in @HOLD with 2 min 30 s of CPU: CPU-MIN 2 (9TIM2 3000)");
+        mon_system()->cpu_per_second[MON_CPU_ND100] = rate;
+        s_batch.cpu_instructions[MON_CPU_ND100] = ran;
+    }
     (void)mon_session_serve(&s_batch);
     mon_file_table_set_console(mon_mode_console());
     while (mon_mode_next(line, sizeof line, why, sizeof why) == MON_MODE_RUN)

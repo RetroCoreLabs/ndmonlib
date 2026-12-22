@@ -819,6 +819,10 @@ round 29); not set (a typed BATCH): OUT OF 0 and the row ends (TSB5 to TSB8). Bo
 typed BATCH (TSB2). NOT READ: which SINTRAN code sets INLOG and TIMON for the boot's batch process.
 - an interval (periodic output until ESCAPE).
 
+2026-12-22 (MON lane low): 9TIM2 (004122B) read on lane 2 through the monitor's data page table: 3000, so a batch
+row's CPU-MIN of a minute or more is built (units / 3000, as every row; test test_batch held). A held job with log-on
+minutes still stops: its OUT OF was measured only as 0.
+
 APPEND-SPOOLING-FILE LINE-PRINTER through 70B (probe MPED, same page section 4): the queue listing after it was
 measured; not built, there is no spooling queue here.
 

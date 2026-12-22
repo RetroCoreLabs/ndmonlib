@@ -4930,13 +4930,14 @@ static int terminal_status_row(const MonSession *s, bool own, char *row, size_t 
                           "this machine's CPU");
             bu += u;
         }
-        if (bu >= 3000u || (mon_batch_out_of(batch, &bmin) == 1 && bmin != 0u))
+        /* CPU-MIN: TERMS divides every row's CPU time by 9TIM2 (see below); 9TIM2 read on lane 2: 3000. OUT OF of a
+         * held job was measured only as 0 (MTS3T), so a job with log-on minutes still stops. */
+        if (mon_batch_out_of(batch, &bmin) == 1 && bmin != 0u)
             return no(why, why_max,
                       "TERMINAL-STATUS through 70B with a batch job in @HOLD of a minute or more "
-                      "of CPU or log-on "
-                      "time: not measured");
+                      "of log-on time: not measured");
         (void)snprintf(row, row_max, "%7u %-16.16s HOLD   %7u%6u  %.20s\r\n",
-                       (unsigned)s->terminal_no, s->user, 0u, 0u, s->last_command);
+                       (unsigned)s->terminal_no, s->user, (unsigned)(bu / 3000u), 0u, s->last_command);
         return 0;
     }
     /* The MODE text (TERMS, L07 S3CP 115100B-115117B): the RT description's word 13B (WLINK) not 0 gives " USER" when
@@ -4987,19 +4988,14 @@ static int terminal_status_row(const MonSession *s, bool own, char *row, size_t 
          * TSB8, "    672 SYSTEM           COMMAND      0     0"); not 0 prints OUT OF = (now - TIMON) / 9TIM2
          * (120743B-120751B, 115156B-115161B), two blanks (020040B at 115260B) and the last command, empty for an
          * idle process (lane 2 TSB4 and round 29, "    670 SYSTEM           COMMAND      0     1  "). CPU-MIN
-         * from a minute on stops as for a terminal: lane 2 measured only 0. */
+         * divided by 9TIM2 as for a terminal (115121B-115136B), 9TIM2 read on lane 2: 3000. */
         uint32_t minutes = 0;
-        if (units >= 50u * 60u)
-            return no(why, why_max,
-                      "TERMINAL-STATUS through 70B with a batch process of a minute or more of CPU "
-                      "time: not "
-                      "measured");
         if (mon_batch_out_of(batch, &minutes) == 0)
             (void)snprintf(row, row_max, "%7u %-16.16s COMMAND%7u%6u\r\n", (unsigned)s->terminal_no,
-                           s->user, 0u, 0u);
+                           s->user, (unsigned)(units / 3000u), 0u);
         else
             (void)snprintf(row, row_max, "%7u %-16.16s COMMAND%7u%6u  \r\n",
-                           (unsigned)s->terminal_no, s->user, 0u, (unsigned)minutes);
+                           (unsigned)s->terminal_no, s->user, (unsigned)(units / 3000u), (unsigned)minutes);
         return 0;
     }
     if (own)
@@ -5008,7 +5004,8 @@ static int terminal_status_row(const MonSession *s, bool own, char *row, size_t 
         return no(why, why_max,
                   "TERMINAL-STATUS through 70B: another terminal's log-on time is not known");
     /* CPU-MIN and OUT OF: whole minutes, rounded down. TERMS divides with RDIV by 9TIM2 (115126B-115135B,
-     * 115156B-115161B; NDInsight command-processor/TERMINAL-STATUS-ROW.md). 9TIM2's value was not read: lane 2
+     * 115156B-115161B; NDInsight command-processor/TERMINAL-STATUS-ROW.md). 9TIM2 (004122B) read on lane 2
+     * 2026-12-22 through the monitor's data page table: 3000 (MON lane low, run qtim2). Lane 2 also
      * counted one a minute (MTS1 d: 2 min 2 s of CPU printed 2, 3 min 21 s logged on printed 3). 3000 basic time
      * units of 20 ms are a minute. */
     (void)snprintf(row, row_max, "%7u %-16.16s %s%7u%6u  %.20s\r\n", (unsigned)s->terminal_no,
