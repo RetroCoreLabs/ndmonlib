@@ -284,3 +284,8 @@ changes:
     old: 'function 7 with T another terminal a second time stopped by name'
     new: 'the same answer, 0 3 0, the second time (probe MPAD); built'
     why: 'COS-FILE-TRA-E02 and 210733C00-IN call it again; nd-lang docs/measurements/round22-lane2-2026-12-13.md section 3'
+  - date: '2026-12-22'
+    field: emulation
+    old: 'a MON 0B end cleared the error code only; an end not measured, or a chain with an error set, left function 7 stopping by name for the rest of the session'
+    new: 'a MON 0B end clears the error code and its address (RERPR), and makes them known again; only the user-break bits stay unknown after an end not measured'
+    why: 'lane 2, nd-lang probes MONVA, M2E0, MONVB typed one after another: after ERROR 24 AT 5 and a program that only ended with 0B, function 7 read 0 0 and after 64B 46B it read 46B 3 0. INSTALL-FH-C01 and PLANC-100-A-I01 stopped at function 7 in the application lane (logs-66, logs-67) after such sequences'

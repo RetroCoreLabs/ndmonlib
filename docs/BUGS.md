@@ -5052,6 +5052,17 @@ gives -1 in A for an invalid one, but cannot be told apart from the RT programs 
 
 ## M42 - 321B functions 1 and 2 from an ND-500 program did nothing (fixed 2026-12-02, parts open)
 
+**2026-12-22, function 7 long after a fault or a chain** (application lane, sintranx d078182: INSTALL-FH-C01 and
+PLANC-100-A-I01 stopped at function 7 on terminal 36, logs-66 and logs-67). In both sessions the programs before
+the stop all ended with MON 0B, except ERROR 24 (INSTALL-FH-C01, logs-67) and programs that started another one
+(CC-100-A, NC-A06, CAT-CAT5-B06). ndmonlib's 0B end cleared only the error code, not its address (RERPR), and never
+made an unknown state known again. So after the chain the state stayed unknown for the rest of the session.
+Measured on lane 2 as SYSTEM (nd-lang probes MONVA, M2E0, MONVB typed one after another): after ERROR 24 AT 5 and a
+program that only ended with 0B, function 7 read 0 0, and after 64B 46B it read 46B 3 0, not 46B 3 5. Built: the 0B
+end writes 0 to both words and makes them known (test test_mon_handlers, 4 checks failed before). Still open: what 0B
+does with the user-break bits of UEFLG is not measured, so after a chain with a break set, or after an end not
+measured, function 7 still stops by name after a 0B end.
+
 **2026-12-22, function 7 after a program that started another one** (INSTALL-FH-C01 stopped on sintranx after
 INSTALL-DS-D's 317B started DS-XCOM-A06; nd-lang probes M2CE, M2CS and MOZS, lane2-commands/M2C.cmds, lane 2 as
 SYSTEM). Measured:

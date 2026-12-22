@@ -115,11 +115,16 @@ void mon_last_error_set(uint32_t code) {
     MonLastError* e = &mon_session()->last_error;
     e->code = (uint16_t)code;
     e->unknown = false;
+    e->break_unknown = false;
 }
 
 void mon_last_error_program_start(void) {
     MonLastError* e = &mon_session()->last_error;
-    if (e->program_running) e->unknown = true;   /* the one before ended in a way not measured */
+    if (e->program_running)
+    { /* the one before ended in a way not measured */
+        e->unknown = true;
+        e->break_unknown = true;
+    }
     e->program_running = true;
     e->end_tail_written = false;
     mon_session()->error_report[0] = '\0'; /* a report the host did not take is not carried on */
@@ -147,9 +152,15 @@ size_t mon_error_report_take(char *out, size_t max)
     return n;
 }
 
+/* A program ended with MON 0B: the error and its address are cleared. Lane 2 (nd-lang probes MONVA, M2E0, MONVB typed one
+ * after another, 2026-12-22): after ERROR 24 AT 5 and a program that only ended with 0B, function 7 read 0 0, and after
+ * 64B 46B it read 46B 3 0, not 46B 3 5. What 0B does with the user-break bits of UEFLG was not measured, so they are
+ * left as they were. */
 void mon_last_error_program_exit(void) {
     MonLastError* e = &mon_session()->last_error;
     e->code = 0;
+    e->rerpr = 0;
+    e->unknown = false; /* both words are 0 now, whatever they were; break_unknown stays */
     e->program_running = false;
 }
 
@@ -166,6 +177,7 @@ void mon_last_error_error24(uint16_t at) {
     e->code = 031064u;   /* the text "24": nd-lang probes MONVB and MONVD after MONVA and MONVC */
     e->rerpr = at;
     e->unknown = false;
+    e->break_unknown = false;
     e->program_running = false;
 }
 
@@ -180,6 +192,7 @@ void mon_last_error_runtime_error(uint16_t number_text, uint16_t at) {
     e->code = number_text;
     e->rerpr = at;
     e->unknown = false;
+    e->break_unknown = false;
     e->program_running = false;
 }
 
@@ -195,6 +208,8 @@ void mon_last_error_program_chained(void)
     MonLastError *e = &mon_session()->last_error;
     if (e->code != 0u || e->user_break || e->rerpr != 0u)
         e->unknown = true;
+    if (e->user_break)
+        e->break_unknown = true;
     e->program_running = false;
 }
 
@@ -211,6 +226,7 @@ void mon_last_error_user_break(void) {
     e->code = 0u;
     e->rerpr = 0u;
     e->unknown = false;
+    e->break_unknown = false;
     e->user_break = true;
     e->program_running = false;
     /* ESCAPE: S5ESC 005223B sets status bit 3 of the terminal's program when it is time-sliced, so
@@ -226,7 +242,8 @@ void mon_last_error_user_break(void) {
 uint32_t mon_last_error_take(uint16_t words[3]) {
     MonLastError* e = &mon_session()->last_error;
     uint32_t count = 2u;
-    if (e->unknown) return 0u;
+    if (e->unknown || e->break_unknown)
+        return 0u;
     words[0] = e->code;
     words[1] = 0u;
     words[2] = e->rerpr;

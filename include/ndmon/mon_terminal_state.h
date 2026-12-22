@@ -427,7 +427,10 @@ typedef struct MonLastError {
     uint16_t code;             /* RERNU, 0: none */
     bool     user_break;       /* UEFLG bit 10B */
     bool     program_running;  /* a program was loaded and has not ended in a measured way */
-    bool     unknown;
+    bool
+        unknown; /* RERNU and RERPR not known (an end not measured); a 0B end clears both, so this */
+    bool
+        break_unknown; /* the user-break bits not known: 0B was not measured on them, so only a measured end clears this */
     uint16_t rerpr;            /* RERPR, word 2 of function 7: the address ERROR 24 printed, else 0 */
     bool     end_tail_written; /* ndmonlib ended the program with SINTRAN III's whole end text, the
                                 * command loop's CR LF before the @ included (ILLEGAL MONITOR CALL:

@@ -5027,6 +5027,105 @@ static void test_nd100_50B(void) {
                     check(ok, r == 0 ? "ND-100 321B function 7 after ERROR 24 AT 5: 031064B 2 5 (MONVB, MONVD)"
                                      : "ND-100 321B function 7 read again after ERROR 24: 0 0");
                 }
+                /* ERROR 24, then a program that ends with MON 0B, then one that reads function 7: 0 0, and after 64B 46B
+                 * 46B 3 0, so the 0B end cleared the error and its address (RERPR) too (nd-lang probes MONVA, M2E0,
+                 * MONVB typed one after another on lane 2, 2026-12-22). A program that ends by starting another one
+                 * after that is no end with an error set (application lane: INSTALL-FH-C01's ERROR 24, MON 0B ends,
+                 * CC-100-A's chain, then PLANC-100-A-I01's function 7 stopped by name). */
+                mon_terminal_state_init();
+                mon_program_load(MON_CPU_ND100, "F7", 0);
+                mon_last_error_error24(5);
+                mon_program_load(MON_CPU_ND100, "F7", 0);
+                {
+                    MonContext e;
+                    memset(&e, 0, sizeof e);
+                    MonNd100 z;
+                    memset(&z, 0, sizeof z);
+                    z.skip = -1;
+                    e.mon_number = 0;
+                    mon_nd100_dispatch(&e, &z);
+                }
+                mon_program_load(MON_CPU_ND100, "F7", 0);
+                mon_last_error_program_chained();
+                mon_program_load(MON_CPU_ND100, "F7", 0);
+                for (int r = 0; r < 2; r++)
+                {
+                    if (r == 1)
+                        mon_last_error_set(046);
+                    for (uint16_t k = 0; k < 010u; k++)
+                        m50_mem[03400 + k] = 07777;
+                    memset(&c, 0, sizeof c);
+                    c.read_word = m50_read;
+                    c.write_word = m50_write;
+                    c.skip = -1;
+                    c.a = 7;
+                    c.d = 027;
+                    c.x = 03400;
+                    memset(&ctx, 0, sizeof ctx);
+                    ctx.mon_number = 0321;
+                    const int called = mon_nd100_dispatch(&ctx, &c) == MON_SUCCESS && c.skip == 1;
+                    const int ok =
+                        called &&
+                        (r == 0
+                             ? m50_mem[03400] == 0 && m50_mem[03401] == 0 && m50_mem[03402] == 07777
+                             : m50_mem[03400] == 046 && m50_mem[03401] == 3 && m50_mem[03402] == 0);
+                    if (!called)
+                        printf("     function 7 did not answer (halt %d)\n", ctx.halt_requested);
+                    check(ok, r == 0 ? "ND-100 321B function 7 after ERROR 24, a 0B end and a "
+                                       "chain: 0 0 (MONVA, M2E0, MONVB)"
+                                     : "ND-100 321B function 7 then after 64B 46B: 46B 3 0, the "
+                                       "address cleared by the 0B end");
+                }
+                /* A chain with an error set makes RERNU and RERPR unknown (M2CS, MOZS measured only with nothing set); a
+                 * later 0B end writes 0 to both (MONVA, M2E0, MONVB), so function 7 after it reads 0 0 (application lane
+                 * logs-66: NC-A06 and CAT-CAT5-B06 chained, then 0B ends, then INSTALL-FH-C01 stopped by name). After a
+                 * chain with a user break set, the break bits stay unknown: 0B was not measured on them, it stops. */
+                for (int b = 0; b < 2; b++)
+                {
+                    mon_terminal_state_init();
+                    mon_program_load(MON_CPU_ND100, "F7", 0);
+                    if (b == 0)
+                    {
+                        mon_last_error_set(056); /* set while the program runs, then it chains */
+                    }
+                    else
+                    {
+                        mon_last_error_user_break(); /* the first program ends by a break */
+                        mon_program_load(MON_CPU_ND100, "F7", 0); /* the next one chains */
+                    }
+                    mon_last_error_program_chained();
+                    mon_program_load(MON_CPU_ND100, "F7", 0);
+                    {
+                        MonContext e;
+                        memset(&e, 0, sizeof e);
+                        MonNd100 z;
+                        memset(&z, 0, sizeof z);
+                        z.skip = -1;
+                        e.mon_number = 0;
+                        mon_nd100_dispatch(&e, &z);
+                    }
+                    mon_program_load(MON_CPU_ND100, "F7", 0);
+                    for (uint16_t k = 0; k < 010u; k++)
+                        m50_mem[03400 + k] = 07777;
+                    memset(&c, 0, sizeof c);
+                    c.read_word = m50_read;
+                    c.write_word = m50_write;
+                    c.skip = -1;
+                    c.a = 7;
+                    c.d = 027;
+                    c.x = 03400;
+                    memset(&ctx, 0, sizeof ctx);
+                    ctx.mon_number = 0321;
+                    const MonResult r7 = mon_nd100_dispatch(&ctx, &c);
+                    const int ok = b == 0
+                                       ? r7 == MON_SUCCESS && c.skip == 1 && m50_mem[03400] == 0 &&
+                                             m50_mem[03401] == 0 && m50_mem[03402] == 07777
+                                       : r7 == MON_ERROR && ctx.halt_requested;
+                    check(ok, b == 0 ? "ND-100 321B function 7 after a chain with an error set, "
+                                       "then a 0B end: 0 0"
+                                     : "ND-100 321B function 7 after a chain with a user break "
+                                       "set, then a 0B end: stops by name");
+                }
                 /* A user break ends a program in the measured way whatever came before it: the next
                  * program reads 0 5 (MONTA table, "the program before stopped with ESCAPE"); ESCAPE
                  * after ERROR 24 left RERNU 0 too (MONVB after MONVA and ESCAPE, lane 2). Before,

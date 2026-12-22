@@ -332,7 +332,8 @@ static MonResult ue_other_device(MonContext* ctx, MonArgs_321B* a, uint32_t fn, 
     }
     MonSession* other = NULL;
     if (!mon_terminal_other_session(t, &other) && other != NULL && other->logged_in && fn == 7u &&
-        !other->last_error.unknown && !other->last_error.user_break)
+        !other->last_error.unknown && !other->last_error.break_unknown &&
+        !other->last_error.user_break)
     {
         /* A user logged in on terminal T: that terminal's last error, taken. nd-lang probe M2PE on lane 2
          * (lane2-commands/M2PE.cmds, 2026-12-22), SYSTEM on terminal 47B: idle, 0 3 0 (as with nobody there);
