@@ -30,8 +30,10 @@
  *   program holds (a 124B had reserved it for the passive RT program REGSA) gives A 177777B and
  *   the part stays reserved (as probe MONLO saw for another terminal's part).
  * - nd-lang probe DEV1B (rt-loading-lane2-2026-12-05.md section 4): the release of a part the
- *   caller does not hold came back at P+1; what A held was not seen, so A is given back as loaded
- *   (BUGS M78). The carve's no-op is BRELE 010610B (see mon_release_device).
+ *   caller does not hold came back at P+1; what A held was not seen there. Run RTY5 (lane 2,
+ *   2026-12-22, twice, tools/image/lane2-commands/RTY5.cmds, lines J and L): the release of a
+ *   free part (nobody held it) gave A 0 at P+1. The carve's no-op is BRELE 010610B (see
+ *   mon_release_device).
  * A bad device number or IOFlag was not measured from an ND-100 program: stopped by name. */
 MonResult mon_work_123B_ReleaseResource(MonContext* ctx, MonArgs_123B* a) {
     const int result = mon_release_device(a->DeviceNumber, (uint8_t)a->IOFlag);
@@ -41,7 +43,7 @@ MonResult mon_work_123B_ReleaseResource(MonContext* ctx, MonArgs_123B* a) {
         return MON_SUCCESS;
     }
     if (result == -2) {
-        a->Status = a->ListAddress;           /* DEV1B: A not seen, given back as loaded */
+        a->Status = 0u;                       /* RTY5 J, L: a free part, A 0 */
         mon_set_success(ctx);
         return MON_SUCCESS;
     }

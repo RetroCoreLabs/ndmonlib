@@ -19,6 +19,7 @@
  *     program's 123B of that part after it gave A 0, so the part was its own;
  *   - RTProgram = the RT description address of a passive RT program (REGSA): A 0, P+1; the calling
  *     program's 123B after it gave A 177777B, so the part was REGSA's.
+ * That was in ring 2. From an RT program in ring 0 (run RTY5) both gave A 177777B and reserved nothing.
  * An RT program word that was no RT description address stopped the program with the console error
  * "Illegal RT-program address"; the text around it was not kept, so that case stops by name here.
  * Every other case stops by name (ndmonlib docs/BUGS.md M78).
@@ -57,6 +58,19 @@ MonResult mon_work_124B_ForceReserve(MonContext* ctx, MonArgs_124B* a) {
     }
     if (device_no != 0601u || io_flag != 0u) {
         mon_request_halt(ctx, "ForceReserve (124B): a device or part other than 601B input was not measured");
+        return MON_ERROR;
+    }
+    /* The ring of the calling RT program (its RT description's RING, as the last start used it). nd-lang run RTY5
+     * (lane 2, 2026-12-22, twice; tools/image/lane2-commands/RTY5.cmds): MONYK with RING 0 gave A 177777B at P+1 for
+     * both (601B, 0, 0) and (601B, 0, REGSA), and the 123B after each A 0, so nothing was reserved; in ring 2 (RTY3)
+     * the same calls reserved the part. Ring 1 was not measured. */
+    if (self->actual.ring == 0u) {
+        a->Status = 0177777u;
+        mon_set_success(ctx);
+        return MON_SUCCESS;
+    }
+    if (self->actual.ring == 1u) {
+        mon_request_halt(ctx, "ForceReserve (124B) from an RT program in ring 1: not measured");
         return MON_ERROR;
     }
     if (mon_is_device_reserved(device_no, (uint8_t)io_flag)) {

@@ -3953,6 +3953,7 @@ static void test_105B_124B(void)
     check(mon_rt_declare("REGSA", &regsa, why, sizeof why) == 0 && mon_rt_declare("MONYK", &self, why, sizeof why) == 0,
           "MONYK, REGSA declared");
     self->running = 1;
+    self->initial.ring = self->actual.ring = 2;   /* RTY3: MONYK in ring 2 (CHANGE-RT-DESCRIPTION RING blank) */
     ses->rt_program = self;
     memset(nd100_mem, 0, sizeof nd100_mem);
     memset(&mon_system()->reservations[0601], 0, sizeof mon_system()->reservations[0601]);
@@ -3985,6 +3986,31 @@ static void test_105B_124B(void)
     nd100_init(&c); c.a = 0300;
     check(run_nd100(&ctx, &c, 0124) != MON_SUCCESS && ctx.halt_requested,
           "124B of a part reserved already stops by name (not measured)");
+    memset(&mon_system()->reservations[0601], 0, sizeof mon_system()->reservations[0601]);
+
+    /* nd-lang run RTY5 (lane 2, 2026-12-22, twice): MONYK with RING 0 in its RT description. 124B (601B, 0, 0) and
+     * (601B, 0, REGSA) gave A 177777B at P+1, and the 123B after each A 0: nothing was reserved. */
+    self->initial.ring = self->actual.ring = 0;
+    nd100_list(0300, own, 3);
+    nd100_init(&c); c.a = 0300;
+    check(run_nd100(&ctx, &c, 0124) == MON_SUCCESS && !ctx.halt_requested && c.skip == 0 && c.a == 0177777
+              && !mon_is_device_reserved(0601, 0),
+          "RTY5 I: 124B (601B, 0, 0) from a ring 0 RT program gives A 177777B at P+1, nothing reserved");
+    nd100_list(0300, rel, 2);
+    nd100_init(&c); c.a = 0300;
+    check(run_nd100(&ctx, &c, 0123) == MON_SUCCESS && !ctx.halt_requested && c.skip == 0 && c.a == 0,
+          "RTY5 J: 123B of the free part gives A 0 at P+1");
+    nd100_list(0300, other, 3);
+    nd100_init(&c); c.a = 0300;
+    check(run_nd100(&ctx, &c, 0124) == MON_SUCCESS && !ctx.halt_requested && c.skip == 0 && c.a == 0177777
+              && !mon_is_device_reserved(0601, 0),
+          "RTY5 K: 124B (601B, 0, REGSA) from a ring 0 RT program gives A 177777B at P+1, nothing reserved");
+    self->initial.ring = self->actual.ring = 1;
+    nd100_list(0300, own, 3);
+    nd100_init(&c); c.a = 0300;
+    check(run_nd100(&ctx, &c, 0124) != MON_SUCCESS && ctx.halt_requested,
+          "124B from a ring 1 RT program stops by name (not measured)");
+    self->initial.ring = self->actual.ring = 2;
     memset(&mon_system()->reservations[0601], 0, sizeof mon_system()->reservations[0601]);
 
     const uint16_t bad[3] = {0601, 0, 012345};
