@@ -8,6 +8,36 @@ VSX/500 L on the nd100x emulator with its ND-5000 (both emulators, no real ND ha
 written up in nd-lang `docs/measurements/moncalls-lane2-2026-11-30.md` and
 `docs/measurements/moncalls-lane2-break-2026-11-30.md`.
 
+## M187 - 1B InByte, MONED line read: ESCAPE at GREP's first read prints no USER BREAK line; SINTRAN III prints `USER BREAK AT    2176B` (open, 2026-12-23)
+
+**Case.** GREP (SYSTEM, started by name), ESCAPE at its first silent read. Lane 2 prints CR LF,
+`USER BREAK AT    2176B`, CR LF, `@`. sintranx (ndmonlib `moned_escape` in `mon_1B_InByte.c`) ends the program
+and prints only CR LF `@`. FONTLOAD does the same (nd-lang docs/measurements/escape-user-break-lane2-2026-12-20.md
+section 5). For COS-CONN-TO-E02 at its `C-T: ` read, lane 2 prints no line, and ndmonlib matches it. So printing
+the line on every MONED ESCAPE would be wrong. The rule between the two cases is not known, and nothing is built.
+
+**Measured on lane 2** (2026-12-23, one boot with both programs, debugger stop at S3CP ESCER 042314B, page table 045606B):
+
+| Program | COBST 144324B | CMDFF 144326B | Printed |
+|---|---|---|---|
+| GREP | 2 | 144450B | `USER BREAK AT    2176B` |
+| COS-CONN-TO-E02 | 0 | 0 | only `@` |
+
+**Read in the L07 carve** (NDInsight re/segments-ref/003-S3CP; re/kernel-carving/TERMINAL-ESCAPE section 5):
+- ESCER tests CMDFF first. When it is not 0, ESCER clears it and does not copy the program's P into the escape block. So 002176B, the address after ESCOP's SRB, is printed. That explains GREP's address.
+- The only non-zero write to COBST in S3CP is 047363 (`STA I 35`, from the input datafield word 22, before the MON 70 at 047373). A breakpoint there did not fire for either program, so GREP's 2 is written somewhere else. Words that point at 144324B are also in S3FS, S3SFS, S3SMPIT, S3IMPIT and commoncode; not read.
+- The USER BREAK text is printed at S3CP 050131-050141. The way in is 050120-050123:
+  - `LDX ,B -146`: with B 144200B this is 144032B, the pointer to the terminal input datafield;
+  - `LDA ,X 42`, `BSKP ZRO 150 DA`: when that bit is 1, the jump goes to 067101 and no text is printed.
+  - That this bit is what tells GREP and COS-CONN-TO-E02 apart is NOT VALIDATED. The datafield at 142045B could not be read through the debugger.
+
+**Next.**
+1. Read input datafield word 42 at the ESCAPE in both programs, either by a physical address or at a stop on 050120.
+2. Carve who sets CMDFF. The NPL callers are UDMA (RP-P2-MONCALLS 111113-111115) and C3OUTX (112230-112232).
+3. Find what COS-CONN-TO-E02's read is on lane 2. Its 71B, 4B and 3B calls just before the read are measured; what kind of read it is, is not.
+
+Lane-2 files: WSL `~/laneB-keep/qcob` (this run), `~/laneB-keep/qesc2`, `~/laneB-keep/qesc`.
+
 ## M186 - 60B from ND-500-MON-J (`ND NC-A06`): what the place calls and RUNN give that is not used or not written (open, 2026-12-22)
 
 Measured on lane 2 (lane B, the debugger at the MON 60 146256B, WSL `~/laneB-keep/q42/laneB-q42-calls.txt`): after
