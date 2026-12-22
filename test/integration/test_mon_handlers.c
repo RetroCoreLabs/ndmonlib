@@ -392,6 +392,26 @@ static void test_inbt_on_write_open_reports_124B(void) {
     check(call_inbt(&ctx, fno) == MON_ERROR && ctx.error_code == MON_ERR_NOT_OPEN_SEQ_READ,
           "access 3: 124B, the byte is not read");
     check(mon_file_close((int)fno) == 0, "close");
+    /* probe MXCB, the same 1-byte file: access 5 (sequential append) and 9 (random read, write append)
+     * 124B; access 4 (sequential read or write) reads the byte, skip with A 101B */
+    {
+        static const uint32_t codes[3] = {ACCESS_SEQ_APPEND, ACCESS_RAND_EXTEND, ACCESS_SEQ_RDWR};
+        int k;
+        for (k = 0; k < 3; k++) {
+            if (call_open(&ctx, 0, codes[k], "M1W-N", "CONF") != MON_SUCCESS) {
+                check(0, "the open succeeds");
+                return;
+            }
+            fno = mock_read_word(NULL, 0x100);
+            if (k < 2)
+                check(call_inbt(&ctx, fno) == MON_ERROR && ctx.error_code == MON_ERR_NOT_OPEN_SEQ_READ,
+                      k == 0 ? "access 5: 124B" : "access 9: 124B");
+            else
+                check(call_inbt(&ctx, fno) == MON_SUCCESS && mock_read_word(NULL, 0x304) == 'A',
+                      "access 4: the byte A is read");
+            check(mon_file_close((int)fno) == 0, "close");
+        }
+    }
 }
 
 /* OutByte to a character device other than 0, 1 and 2: error 5 "Device not reserved"

@@ -429,10 +429,13 @@ MonResult mon_work_1B_InByte(MonContext* ctx, MonArgs_1B* a) {
         /* Access 0 (sequential write) as well: lane 2, as SYSTEM, nd-lang probe MXCQ, 50B of a new
          * quoted name with access 0, then 1B on it: P+1, A 124B (the call (UTILITY)XCL001FD makes).
          * Access 3 (random read) too: probe MXCA, a 1-byte file made with access 0, closed, opened
-         * again with access 3, then 1B: P+1, A 124B. Access 5 (sequential append) and the other codes
-         * were not measured; they still read here (not known). */
+         * again with access 3, then 1B: P+1, A 124B. Access 5 (sequential append) and 9 (random read,
+         * write append) too, and access 4 (sequential read or write) reads the byte: probe MXCB on the
+         * same kind of file. Access 6, 7 and 8 on that (indexed) file were refused at the open (112B,
+         * 114B, 102B), so 1B on them was not reached; on a contiguous file it is not measured. */
         if (entry->access_mode == ACCESS_RAND_RDWR || entry->access_mode == ACCESS_SEQ_WRITE ||
-            entry->access_mode == ACCESS_RAND_READ) {
+            entry->access_mode == ACCESS_RAND_READ || entry->access_mode == ACCESS_SEQ_APPEND ||
+            entry->access_mode == ACCESS_RAND_EXTEND) {
             mon_log(MON_LOG_WARN, MON_ID_1B ": File %o not open for sequential read", device_no);
             mon_set_error(ctx, MON_ERR_NOT_OPEN_SEQ_READ);  /* 124B Not open for sequential read */
             return MON_ERROR;
