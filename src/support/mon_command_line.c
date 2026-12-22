@@ -4512,9 +4512,10 @@ static void open_file_name(const OpenFileEntry* e, char* out, size_t size) {
     const char* dot = strrchr(base, '.');
     if (dot) {
         snprintf(name, sizeof name, "%.*s", (int)(dot - base), base);
-        snprintf(type, sizeof type, "%s", dot + 1);
+        snprintf(type, sizeof type, "%.15s", dot + 1);
     } else {
-        snprintf(name, sizeof name, "%s", base);
+        /* a SINTRAN name is at most 16 characters and a type 4, so the limits only bound what the host path holds */
+        snprintf(name, sizeof name, "%.63s", base);
     }
     snprintf(out, size, "(PACK-ONE:%s)%s:%s;1", user, name, type);
 }
