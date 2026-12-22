@@ -3249,6 +3249,11 @@
    },
    "bugs": [
     {
+     "id": "M183",
+     "title": "outputs of a 1-bank ND-100 program after MON 33B: SINTRAN writes them behind the alternative page table, ndmonlib into the program's own pages (open, 2026-12-22)",
+     "state": "open"
+    },
+    {
      "id": "M161",
      "title": "MON 33B AltPageTable from an RT program: the page table it names (built in nd100x 638ca77; open until sintranx carries it, 2026-12-17)",
      "state": "open"
@@ -3264,7 +3269,7 @@
    "changes": [],
    "variant_summary": null,
    "validated_problems": [],
-   "complexity": 3
+   "complexity": 4
   },
   {
    "octal": "34B",
@@ -5047,7 +5052,8 @@
     }
    ],
    "tests": [
-    "test_56B_57B"
+    "test_56B_57B",
+    "test_56B_alt"
    ],
    "variants": null,
    "changes": [
