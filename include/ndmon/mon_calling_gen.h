@@ -3707,6 +3707,40 @@ static inline MonResult mon_nd500_162B(MonContext *ctx)
     return r;
 }
 
+/* ---- MON 164B SaveSegment (metadata/calls/164B_SaveSegment.yaml) --------------------------------------------- */
+typedef struct MonArgs_164B {
+    uint32_t SegmentNumber;
+} MonArgs_164B;
+MonResult mon_work_164B_SaveSegment(MonContext *ctx, MonArgs_164B *a);
+
+static inline int mon_fetch_nd100_164B(MonNd100 *c, MonArgs_164B *a)
+{
+    const uint16_t list = c->a;   /* address of the parameter list */
+    (void)list;                            /* a list of outputs only is read by the return */
+    a->SegmentNumber = mon_nd100_list_word(c, mon_nd100_list_word(c, (uint16_t)(list + 0u)));
+    return 0;
+}
+static inline void mon_return_nd100_164B(MonContext *ctx, MonNd100 *c, const MonArgs_164B *a, MonResult r)
+{
+    (void)ctx; (void)a; (void)r;
+    c->skip = 0;                           /* P+1, the registers as they were */
+}
+static inline MonResult mon_nd100_164B(MonContext *ctx, MonNd100 *c)
+{
+    MonArgs_164B a;
+    a.SegmentNumber = 0;
+    const int e = mon_fetch_nd100_164B(c, &a);
+    if (e != 0) {
+        mon_set_error(ctx, e);
+        mon_return_nd100_164B(ctx, c, &a, MON_ERROR);
+        return MON_ERROR;
+    }
+    const MonResult r = mon_work_164B_SaveSegment(ctx, &a);
+    if (ctx->wait_requested) return r;   /* not committed: made again after the wait */
+    mon_return_nd100_164B(ctx, c, &a, r);
+    return r;
+}
+
 /* ---- MON 167B AttachSegment (metadata/calls/167B_AttachSegment.yaml) ------------------------------------------- */
 typedef struct MonArgs_167B {
     uint32_t SegmentNumber;

@@ -93,3 +93,25 @@ extraction:
   version: '1.0'
   validated: false
   ocr_corrected: false
+calling:
+  nd100:
+    measured:
+      - what: 'DMAC-1915E at )9TSS, a background program of SYSTEM: two calls, A 136723B (D 042323B, T 0, X 0, L 136703B) and A 136725B; the list words 136724B and 137260B each hold 7, so segment 7 both times. Each came back at P+1 with A as loaded (D as loaded after the first). Segment 7 on that system is S3DMAC, SINTRAN''s own segment for DMAC (RT-LOADER LIST-SEGMENT on the base pack).'
+        evidence: 'SINTRAN III VSX/500 L on nd100x (lane 2, a private copy of the pack), nd100x debugger, 2026-12-22 (nd-lang docs/measurements/moncall-164b-dmac-lane2-2026-12-22.md; ndmonlib BUGS M181)'
+    available: true
+    list_reg: A
+    params:
+      - {name: SegmentNumber, loc: list, index: 0, kind: int16, source: {doc: manual, example: mac, note: 'LDA (PAR; MON 164; PAR, SEGNO'}}
+    result: []
+    return:
+      form: no_skip
+      source: {doc: measured, note: 'DMAC-1915E )9TSS, segment 7: back at P+1, the registers as loaded'}
+  nd500:
+    available: false
+    note: 'Not generated from this block: no ND-500 form was measured; the ND-500 entry is the generated stub.'
+changes:
+  - date: '2026-12-22'
+    field: calling
+    old: '(none; the handler was a stub that returned error -1)'
+    new: 'calling.nd100: A the address of a list holding the address of the segment number; segment 7 (S3DMAC) comes back at P+1, the registers as loaded, nothing written; any other segment stops by name'
+    why: 'DMAC-1915E )9TSS stopped at 164B in sintranx (ndmonlib BUGS M181); measured on lane 2 with the nd100x debugger; Ronny''s question 32, answered through the coordinator: answer as lane 2 did'

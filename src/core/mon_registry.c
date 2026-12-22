@@ -912,7 +912,7 @@ void mon_register_all_handlers(void) {
         "Saves a segment in the ND-100. All pages in physical memory which have been changed, are written bac",  /* Description */
         "[I] SegmentNumber (INTEGER2): Segment number.",  /* Parameter details */
         mon_164B_SaveSegment,  /* Handler */
-        MON_STATUS_NOT_IMPLEMENTED,    /* Status */
+        MON_STATUS_IN_PROGRESS,    /* Status */
         1             /* Param count */
     );
     mon_register_ex(

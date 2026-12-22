@@ -5,8 +5,8 @@
   "total": 244,
   "counts": {
     "VALIDATED": 37,
-    "IN_PROGRESS": 104,
-    "NOT_IMPLEMENTED": 103
+    "IN_PROGRESS": 105,
+    "NOT_IMPLEMENTED": 102
   },
   "mismatch_count": 0,
   "handlers": [
@@ -789,7 +789,7 @@
       "param_count": null,
       "handler": "mon_60B_N500M",
       "source_file": "src/handlers/mon_60B_N500M.c",
-      "loc": 118,
+      "loc": 122,
       "has_stub_marker": false,
       "is_stub_body": false,
       "has_evidence": true,
@@ -1889,14 +1889,14 @@
       "decimal": 116,
       "short_name": "WSEG",
       "long_name": "SaveSegment",
-      "status": "NOT_IMPLEMENTED",
-      "registry_status": "NOT_IMPLEMENTED",
+      "status": "IN_PROGRESS",
+      "registry_status": "IN_PROGRESS",
       "param_count": null,
       "handler": "mon_164B_SaveSegment",
       "source_file": "src/handlers/mon_164B_SaveSegment.c",
-      "loc": 6,
-      "has_stub_marker": true,
-      "is_stub_body": true,
+      "loc": 18,
+      "has_stub_marker": false,
+      "is_stub_body": false,
       "has_evidence": false,
       "notes": [],
       "description": "Saves a segment in the ND-100. All pages in physical memory which have been changed, are written bac"

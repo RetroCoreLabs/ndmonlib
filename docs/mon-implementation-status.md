@@ -14,8 +14,8 @@ Status is taken from the authoritative registration table in `src/core/mon_regis
 | Status | Count | Share |
 |--------|-------|-------|
 | Validated | 37 | 15.2% |
-| In progress | 104 | 42.6% |
-| Stub | 103 | 42.2% |
+| In progress | 105 | 43.0% |
+| Stub | 102 | 41.8% |
 | **Total** | **244** | 100% |
 
 Status values:
@@ -85,7 +85,7 @@ Calls with an ND-100 calling form (`src/core/mon_calling_gen.c`) and no registry
 | `503B` | InputString (DVINST) | Validated | 320 | `mon_503B_InputString` |  |
 | `504B` | OutputString (DVOUTS) | Validated | 159 | `mon_504B_OutputString` |  |
 
-## In progress - 104
+## In progress - 105
 
 | MON | Name | Status | Code lines | Handler | Notes |
 |-----|------|--------|------------|---------|-------|
@@ -117,7 +117,7 @@ Calls with an ND-100 calling form (`src/core/mon_calling_gen.c`) and no registry
 | `54B` | DeleteFile (MDLFI) | In progress | 67 | `mon_54B_DeleteFile` |  |
 | `56B` | SetUserParam (PASET) | In progress | 13 | `mon_56B_SetUserParam` |  |
 | `57B` | GetUserParam (PAGET) | In progress | 13 | `mon_57B_GetUserParam` |  |
-| `60B` | N500M (N500M) | In progress | 118 | `mon_60B_N500M` |  |
+| `60B` | N500M (N500M) | In progress | 122 | `mon_60B_N500M` |  |
 | `62B` | GetBytesInFile (RMAX) | In progress | 27 | `mon_62B_GetBytesInFile` |  |
 | `64B` | WarningMessage (ERMSG) | In progress | 22 | `mon_64B_WarningMessage` |  |
 | `65B` | ErrorMessage (QERMS) | In progress | 355 | `mon_65B_ErrorMessage` |  |
@@ -148,6 +148,7 @@ Calls with an ND-100 calling form (`src/core/mon_calling_gen.c`) and no registry
 | `151B` | GetRTAddress (GRTDA) | In progress | 50 | `mon_151B_GetRTAddress` |  |
 | `152B` | GetRTName (GRTNA) | In progress | 59 | `mon_152B_GetRTName` |  |
 | `162B` | OutString (OUTST) | In progress | 104 | `mon_162B_OutString` |  |
+| `164B` | SaveSegment (WSEG) | In progress | 18 | `mon_164B_SaveSegment` |  |
 | `167B` | AttachSegment (REENT) | In progress | 27 | `mon_167B_AttachSegment` |  |
 | `200B` | XMSGFunction (XMSG) | In progress | 939 | `mon_200B_XMSGFunction` |  |
 | `201B` | HDLCfunction (MHDLC) | In progress | 34 | `mon_201B_HDLCfunction` | stale 'AUTO-GENERATED STUB' header comment (handler is implemented; comment can be removed) |
@@ -194,7 +195,7 @@ Calls with an ND-100 calling form (`src/core/mon_calling_gen.c`) and no registry
 | `512B` | XMSGCallA (A5XMSG) | In progress | 6 | `mon_512B_XMSGCallA` |  |
 | `513B` | XMSGCallB (B5XMSG) | In progress | 6 | `mon_513B_XMSGCallB` |  |
 
-## Stub - 103
+## Stub - 102
 
 | MON | Name | Status | Code lines | Handler | Notes |
 |-----|------|--------|------------|---------|-------|
@@ -236,7 +237,6 @@ Calls with an ND-100 calling form (`src/core/mon_calling_gen.c`) and no registry
 | `157B` | SegmentToPageTable (ENTSG) | Stub | 9 | `mon_157B_SegmentToPageTable` |  |
 | `160B` | FixContiguous (FIXC) | Stub | 7 | `mon_160B_FixContiguous` |  |
 | `161B` | InString (INSTR) | Stub | 8 | `mon_161B_InString` |  |
-| `164B` | SaveSegment (WSEG) | Stub | 6 | `mon_164B_SaveSegment` |  |
 | `165B` | GetInRegisters (DIW) | Stub | 8 | `mon_165B_GetInRegisters` |  |
 | `170B` | UserDef0 (US0) | Stub | 5 | `mon_170B_UserDef0` |  |
 | `171B` | UserDef1 (US1) | Stub | 5 | `mon_171B_UserDef1` |  |

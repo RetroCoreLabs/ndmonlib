@@ -12252,6 +12252,21 @@ static MonResult nd100_call4(MonContext* ctx, MonNd100* c, uint32_t mon, uint16_
     return mon_nd100_dispatch(ctx, c);
 }
 
+/* 164B SaveSegment from an ND-100 program: DMAC-1915E's )9TSS on lane 2 saved segment 7 (S3DMAC) and came
+ * back at P+1 with the registers as loaded (BUGS.md M181); sintranx has no S3DMAC, nothing is written. */
+static void test_nd100_164B(void) {
+    MonContext ctx; MonNd100 c;
+    printf("== 164B SaveSegment, ND-100 form (DMAC-1915E )9TSS on lane 2) ==\n");
+    memset(m50_mem, 0, sizeof m50_mem);
+    m50_mem[0300] = 0301; m50_mem[0301] = 7;
+    check(nd100_call4(&ctx, &c, 0164, 0300, 042323, 0, 0) == MON_SUCCESS && c.skip != 1 && !ctx.halt_requested &&
+              c.a == 0300 && c.d == 042323 && c.t == 0 && c.x == 0 && m50_mem[0300] == 0301 && m50_mem[0301] == 7,
+          "ND-100 164B segment 7: back at P+1, the registers as loaded, nothing written");
+    m50_mem[0301] = 5;
+    check(nd100_call4(&ctx, &c, 0164, 0300, 042323, 0, 0) == MON_ERROR && ctx.halt_requested,
+          "ND-100 164B segment 5: not measured, stops by name");
+}
+
 static void test_nd100_217B_67B_325B(void) {
     MonContext ctx; MonNd100 c;
     printf("== 217B, 67B, 325B, ND-100 forms (nd-lang MONLA) ==\n");
@@ -12909,6 +12924,7 @@ int main(void) {
     test_nd100_27B();
     test_nd100_323B();
     test_nd100_60B();
+    test_nd100_164B();
     test_nd100_205B();
     test_nd100_205B_slots();
     test_nd100_1B_device0();
