@@ -34,10 +34,7 @@
 #include <string.h>
 #include <strings.h> /* strcasecmp */
 
-/* The P word that ESCOP's SRB 10 (L07 resident common code 002175B) stores into the escape block ESCBL
- * 144330B: the address after the SRB. S3CP prints it in USER BREAK AT when ESCER does not copy the program's
- * P over it (NDInsight re/kernel-carving/TERMINAL-ESCAPE/README.md section 5). */
-#define MON_L07_ESCOP_SRB_P 02176u
+/* MON_L07_ESCOP_SRB_P (the 2176B of USER BREAK AT) is in mon_s3cp.h, shared with 1B InByte. */
 #include <unistd.h>
 #include <ctype.h> /* toupper */
 

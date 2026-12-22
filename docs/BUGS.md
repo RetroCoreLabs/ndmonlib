@@ -8,7 +8,9 @@ VSX/500 L on the nd100x emulator with its ND-5000 (both emulators, no real ND ha
 written up in nd-lang `docs/measurements/moncalls-lane2-2026-11-30.md` and
 `docs/measurements/moncalls-lane2-break-2026-11-30.md`.
 
-## M187 - 1B InByte, MONED line read: ESCAPE at GREP's first read prints no USER BREAK line; SINTRAN III prints `USER BREAK AT    2176B` (open, 2026-12-23)
+## M187 - 1B InByte, MONED line read: ESCAPE at GREP's first read prints no USER BREAK line; SINTRAN III prints `USER BREAK AT    2176B` (built 2026-12-23 for ESCAPE as the first key with no 300B handler; typed bytes before it stop by name, open)
+
+**Built (2026-12-23).** Shown for both programs. COS-CONN-TO-E02 calls 300B SetEscapeHandling at 131110B before its `C-T: ` read, and its ESCAPE goes to its own handler (sintranx level-5 log, WSL `~/laneB-keep/mlow-sx-COS-CONN-TO-E02`). GREP makes no 300B call (`~/laneB-keep/mlow-sx-GREP`). So ESCAPE as the first key of a MONED read with no 300B handler now prints CR LF, `USER BREAK AT    2176B`, CR LF and ends the program (`moned_escape`, test row in test_mon_handlers). The earlier test row "no USER BREAK" came from the COS-CONN-TO-E02 measurement and was really the handler case. Bytes typed before the ESCAPE with no handler were not measured: that case stops by name.
 
 **Case.** GREP (SYSTEM, started by name), ESCAPE at its first silent read. Lane 2 prints CR LF,
 `USER BREAK AT    2176B`, CR LF, `@`. sintranx (ndmonlib `moned_escape` in `mon_1B_InByte.c`) ends the program

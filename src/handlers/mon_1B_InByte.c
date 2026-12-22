@@ -25,6 +25,7 @@
 #include "mon_file_table.h"
 #include "mon_calling_gen.h"
 #include "../support/mon_s3cp.h"
+#include "ndmon/mon_error_text.h"
 #include <stdio.h>
 #include <stdlib.h>
 #include <string.h>
@@ -89,7 +90,24 @@ static int moned_escape(MonContext* ctx, MonSession* s) {
         ctx->escape_d = 026125u;
         return 3;
     }
-    mon_end_program(ctx, "InByte (1B) device 0: ESCAPE while MONED read the line, the program ends");
+    /* No 300B handler (BUGS.md M187): ESCAPE as the first key of GREP's first read on lane 2 gave CR LF,
+     * "USER BREAK AT    2176B", CR LF, then the @. GREP makes no 300B call (sintranx level-5 log, WSL
+     * laneB-keep/mlow-sx-GREP). The earlier "no USER BREAK" measurement (moned-long-line-escape-lane2) was
+     * COS-CONN-TO-E02, which calls 300B at 131110B before its C-T: read, so that @ came from its own handler.
+     * 2176B: S3CP prints word 0 of the escape block 144330B; ESCER 042314B leaves ESCOP's own 002176B there
+     * when CMDFF 144326B is not 0, and CMDFF was 144450B at GREP's ESCAPE (lane 2, laneB-keep/qcob), set by
+     * the S3FS / commoncode code that saves the registers when COBST 144324B is 2 (L07 carve, M187).
+     * The print path was taken: input datafield word 42 was 000040B at S3CP 050122B (bit 13 clear).
+     * Bytes typed before the ESCAPE with no handler were not measured: stop by name. */
+    if (s->line_edit.len != 0) {
+        mon_request_halt(ctx, "InByte (1B) device 0: ESCAPE after typed bytes while MONED read, no 300B handler "
+                              "(not measured)");
+        return -1;
+    }
+    char line[40];
+    snprintf(line, sizeof line, "USER BREAK AT%8oB", (unsigned)MON_L07_ESCOP_SRB_P);
+    mon_print_error_line(line);
+    mon_end_program(ctx, "InByte (1B) device 0: ESCAPE while MONED read the line, USER BREAK AT    2176B");
     return 2;
 }
 

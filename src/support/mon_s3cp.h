@@ -18,6 +18,11 @@
 
 /* The line buffer. EDIT and OWRIT stop a line at index 150B (104 characters, EDIT.md section 4); a host line longer
  * than the buffer here is refused by s3cp_line_set. */
+/* The P word that ESCOP's SRB 10 (L07 resident common code 002175B) stores into the escape block ESCBL
+ * 144330B: the address after the SRB. S3CP prints it in USER BREAK AT when ESCER does not copy the program's
+ * P over it (NDInsight re/kernel-carving/TERMINAL-ESCAPE/README.md section 5). */
+#define MON_L07_ESCOP_SRB_P 02176u
+
 #define S3CP_LINE_MAX 512u
 /* CLPAR keeps at most 81 characters of a parameter (index 0..120B, 045147B) */
 #define S3CP_PARAM_MAX 0121u

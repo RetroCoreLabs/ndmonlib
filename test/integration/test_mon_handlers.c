@@ -7964,8 +7964,11 @@ static void test_nd100_device0_line_reader(void) {
               strstr(ctx.halt_reason, "150B") != NULL,
           "ND-100 1B device 0: CTRL-C after the cut stops by name");
     check(!mon_session()->line_edit.cut_long, "ND-100 1B device 0: the cut is MONED's only, off after a stop");
-    /* ESCAPE while MONED reads (lane 2: AB then ESCAPE gave AB, then the @ with its CR LF, no USER
-     * BREAK AT): the program ends as at MON 0B, through the driver's ESCAPE step. */
+    /* ESCAPE while MONED reads, no 300B handler (BUGS.md M187): GREP's first read on lane 2 gave CR LF,
+     * "USER BREAK AT    2176B", CR LF and the @; GREP makes no 300B call (sintranx level-5 log). The
+     * earlier "no USER BREAK" measurement was COS-CONN-TO-E02, which calls 300B SetEscapeHandling at
+     * 131110B before its C-T: read, so its @ came from its own handler. Bytes typed before the ESCAPE with
+     * no handler were not measured: stop by name. */
     mon_session()->moned_on = false;
     out_len = 0; out_text[0] = 0;
     in503_text = "AB\033"; in503_pos = 0;
@@ -7974,14 +7977,16 @@ static void test_nd100_device0_line_reader(void) {
     while (er == MON_SUCCESS && !ctx.halt_requested && ctx.wait_requested && in503_text[in503_pos] != '\0') {
         er = nd100_inbt0(&ctx, &c);
     }
-    check(er == MON_SUCCESS && ctx.halt_requested && ctx.program_ended && !ctx.user_break &&
-              strcmp(out_text, "AB") == 0 && !mon_session()->moned_on,
-          "ND-100 1B device 0: AB then ESCAPE ends the program, AB echoed, no USER BREAK (lane 2)");
+    check(ctx.halt_requested && !ctx.program_ended && strstr(ctx.halt_reason, "not measured") != NULL &&
+              !mon_session()->moned_on,
+          "ND-100 1B device 0: AB then ESCAPE, no 300B handler, stops by name (not measured)");
+    memset(&ctx, 0, sizeof ctx);
     in503_text = "\033"; in503_pos = 0;
     out_len = 0; out_text[0] = 0;
     er = nd100_inbt0(&ctx, &c);
-    check(er == MON_SUCCESS && ctx.halt_requested && ctx.program_ended && !ctx.user_break && out_len == 0,
-          "ND-100 1B device 0: ESCAPE as the first key ends the program (lane 2)");
+    check(er == MON_SUCCESS && ctx.halt_requested && ctx.program_ended &&
+              strcmp(out_text, "\r\nUSER BREAK AT    2176B\r\n") == 0,
+          "ND-100 1B device 0: ESCAPE as the first key, no 300B handler: USER BREAK AT    2176B (lane 2, GREP)");
     /* ESCAPE while MONED reads, with a 300B handler on (nd-lang probe MPAC, lane 2,
      * docs/measurements/round22-lane2-2026-12-13.md section 6): the program went on at its handler with
      * A 4, T 4214B, X the handler, L 177777B and D 026125B - the return address into EDIT's loop that
