@@ -3069,6 +3069,11 @@ Built 2026-12-06 (ND-100 calling forms in the YAML, both copies; test_calling te
   whether an RT program reaches 105B by another path. ndmonlib's rule (background program: illegal; RT program:
   the measured cases) matches every run so far. Also seen in RTY5, not followed up: the 124B cases I and K gave A
   177777B where RTY3 gave 0.
+  Where an RT program's ring comes from when none is given, measured: nd-lang run RNG0
+  (tools/image/lane2-commands/RNG0.cmds, lane 2, 2026-12-22) RT-loaded REGSA on NEW-SEGMENT 143,,,, (the segment
+  ring left empty) and left the RING answer of CHANGE-RT-DESCRIPTION empty; LIST-RT-DESCRIPTION REGSA showed RING 0,
+  initial and actual. That is the manual's default (Real Time Guide ND-60.133.02A section 3.6.2: NEW-SEGMENT's ring,
+  default 0), so an RT program loaded with no ring answers is in ring 0 on SINTRAN III too.
 
 - 124B from an RT program, device 601B input part, free: RT program 0 reserves it for the caller,
   A 0, P+1; RT program = a passive RT program's description address reserves it for that program
