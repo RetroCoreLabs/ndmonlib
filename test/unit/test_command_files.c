@@ -1354,6 +1354,24 @@ static void test_capitals(void) {
                       "RTWT, word 13B not "
                       "kept): stops by name");
                 other.program.loaded = false;
+                /* nd-lang lane B (2026-12-22): terminal 39 ran PGTPD (no input read, MON 0) and, again, PECHB answered
+                 * with Q; back at @ each time, TERMINAL-STATUS showed "     39 SYSTEM           COMMAND      0     0  ",
+                 * the LAST COMMAND empty. A program that ends at MON 0 empties it. */
+                {
+                    (void)snprintf(other.last_command, sizeof other.last_command, "%s", "PGTPD");
+                    MonContext ectx;
+                    memset(&ectx, 0, sizeof ectx);
+                    MonSession *was = mon_session_serve(&other);
+                    mon_end_program(&ectx, "MON 0");
+                    (void)mon_session_serve(was);
+                    expect_text(
+                        ts, ",,,,", MON_COMMAND_DONE,
+                        "\r\n LOG.NO  USER            MODE    CPU-MIN OUT OF  LAST COMMAND\r\n"
+                        "      1 SYSTEM           COMMAND      0     0  TERM-STAT,,,,\r\n"
+                        "     39 SYSTEM           COMMAND      0     0  \r\n",
+                        "lane B: after a program started by name ends at MON 0, LAST COMMAND is "
+                        "empty");
+                }
                 /* d: 2 min 2 s of CPU and 3 min 21 s logged on printed CPU-MIN 2, OUT OF 3: whole minutes, rounded
                  * down (TERMS divides with RDIV, 115126B-115135B and 115156B-115161B) */
                 {

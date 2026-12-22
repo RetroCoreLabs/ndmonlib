@@ -1860,6 +1860,16 @@ static int terminal_open(const char* name) {
 }
 
 void mon_end_program(MonContext* ctx, const char* reason) {
+    /* TERMINAL-STATUS's LAST COMMAND: once a program started by name from @ has ended and the terminal is back at @,
+     * it is empty, whether or not the program read input (nd-lang lane B, 2026-12-22, PGTPD and PECHB on lane 2). A
+     * program started through 70B by another one ends here too and the other goes on; that was not measured, so the
+     * line is kept then (caller_count). */
+    MonSession *ended = mon_session();
+    if (ended != NULL && ended->caller_count == 0u)
+    {
+        ended->last_command[0] = '\0';
+        ended->last_command_answered = false;
+    }
     mon_file_table_close_all_but_scratch(ctx);
     mon_request_halt(ctx, reason);
     ctx->program_ended = 1;
