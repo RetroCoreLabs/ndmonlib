@@ -30,7 +30,7 @@ MonResult mon_work_241B_NewUser(MonContext* ctx, MonArgs_241B* a) {
     int r;
     /* User RT after a NewUser from SYSTEM to RT: NewUser to RONNY with the right word gave skip,
      * A 0 (nd-lang docs/measurements/moncall-241b-project-password-2026-12-09.md, probe MONNP,
-     * case G). A program logged in as RT, and this caller asking for SYSTEM, were not measured. */
+     * case G); to SYSTEM: skip, A 2 (M2NU). A program logged in as RT was not measured. */
     const bool rt_by_newuser = strcmp(s->user, "RT") == 0 && strcmp(s->old_user, "SYSTEM") == 0;
     if (strcmp(s->user, "SYSTEM") != 0 && !rt_by_newuser) {
         if (strcmp(s->user, "RT") == 0) {
@@ -52,27 +52,37 @@ MonResult mon_work_241B_NewUser(MonContext* ctx, MonArgs_241B* a) {
     if (len > 0u && a->UserName[len - 1u] == 047u) len--;
     memcpy(name, a->UserName, len);
     name[len] = '\0';
-    if (rt_by_newuser) {
-        size_t i = 0;
-        static const char system_name[] = "SYSTEM";
-        while (i < sizeof system_name && toupper((unsigned char)name[i]) == system_name[i]) i++;
-        if (i == sizeof system_name) {
-            mon_request_halt(ctx, "NewUser (241B) to SYSTEM by user RT after a NewUser to RT was not "
-                                  "measured on SINTRAN III");
-            return MON_ERROR;
-        }
-    }
+    /* RT after a NewUser from SYSTEM to RT asking for SYSTEM: skip, A 2, the user SYSTEM (nd-lang probe M2NU on
+     * lane 2, 2026-12-22, cases E then F), as from SYSTEM. */
     r = mon_password_read(name, &v, why, sizeof why);
     if (r == MON_PASSWORD_NO_USER && name[0] != '\0') {
         char full[MON_USER_NAME_MAX], match_why[120];
-        /* 047B was measured for a name no user has or begins with */
-        if (mon_user_match(name, len, full, sizeof full, match_why, sizeof match_why) != MON_ERR_NO_SUCH_USER_MAIN) {
-            mon_request_halt(ctx, "NewUser (241B) with a shortened user name or a directory name was not "
-                                  "measured on SINTRAN III");
+        /* nd-lang probe M2NU on lane 2 (2026-12-22), as SYSTEM: the start of one user's name is that user (RON'
+         * RONNY, SYS' SYSTEM), PACK-ONE: before it the same (PACK-ONE:RONNY'), the start of two users 045B (R',
+         * RONNY and RT); 047B was measured for a name no user has or begins with. "(PACK-ONE:RONNY)'" gave 021B:
+         * one case only, so a name in brackets stops by name. */
+        if (name[0] == '(')
+        {
+            mon_request_halt(
+                ctx, "NewUser (241B) with a name in brackets: one such case was measured (021B), "
+                     "not the rule");
             return MON_ERROR;
         }
-        mon_set_error(ctx, MON_ERR_NO_SUCH_USER_MAIN); /* 047B */
-        return MON_ERROR;
+        const int m =
+            mon_user_match_shortened(name, len, full, sizeof full, match_why, sizeof match_why);
+        if (m == MON_ERR_NO_SUCH_USER_MAIN || m == 045)
+        {
+            mon_set_error(ctx, (uint16_t)m); /* 047B or 045B */
+            return MON_ERROR;
+        }
+        if (m != 0)
+        {
+            snprintf(why, sizeof why, "NewUser (241B): %s", match_why);
+            mon_request_halt(ctx, why);
+            return MON_ERROR;
+        }
+        snprintf(name, sizeof name, "%s", full);
+        r = mon_password_read(name, &v, why, sizeof why);
     }
     if (r != MON_PASSWORD_OK || (v.has_hash && !v.has_word)) {
         mon_password_wipe(&v, sizeof v);

@@ -162,7 +162,7 @@ extraction:
   validated: false
   ocr_corrected: false
 emulation:
-  last_updated: '2026-12-09'
+  last_updated: '2026-12-22'
   verified:
     - claim: 'ND-100, called by SYSTEM: the right password word gives the skip return and A 0 for LANE3 (also in lower case) and LANE2, 1 for RT, 2 for SYSTEM; a wrong word 060B; no such user 047B. Called by LANE2, or by SYSTEM after a NewUser to LANE3: 025B. The new user stays after the end of the program (WHO-IS-ON showed it) until 242B.'
       evidence: 'nd-lang docs/measurements/sessions-2026-12-02.md section 4, probe MONUS (SINTRAN III VSX/500 L on nd100x, lane 2, ND-100 program)'
@@ -170,6 +170,8 @@ emulation:
       evidence: 'nd-lang docs/measurements/moncall-241b-project-password-2026-12-09.md, probe MONNP (SINTRAN III VSX/500 L on nd100x, lane 2, ND-100 program, no background accounting)'
     - claim: 'ND-100: after a NewUser from SYSTEM to RT, NewUser to RONNY with 0 gave skip, A 0 (the caller is then user RT).'
       evidence: 'nd-lang docs/measurements/moncall-241b-project-password-2026-12-09.md, probe MONNP (SINTRAN III VSX/500 L on nd100x, lane 2, ND-100 program, no background accounting)'
+    - claim: 'ND-100, called by SYSTEM: RON'' gives RONNY and SYS'' SYSTEM (skip, A 0 and 2), PACK-ONE:RONNY'' RONNY, R'' (the start of RONNY and RT) 045B, (PACK-ONE:RONNY)'' 021B. After a NewUser from SYSTEM to RT, NewUser to SYSTEM gave skip, A 2.'
+      evidence: 'nd-lang tools/image/nd100-probes/M2NU.MAC with lane2-commands/M2NU.cmds (SINTRAN III VSX/500 L on nd100x, lane 2, 2026-12-22)'
   discrepancies:
     - was: 'parameters.UserType: User SYSTEM returns 1. User RT returns 2.'
       is: '1 = RT, 2 = SYSTEM'

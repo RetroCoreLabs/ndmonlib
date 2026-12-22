@@ -659,8 +659,23 @@ static void user_calls(void)
     check(answered(1, 0) && strcmp(s.user, "SYSTEM") == 0, "242B with no 241B: skip, A 0");
     call(&s, 0241, "NOSUCH", 0, 0200);
     check(answered(0, 047), "241B, no such user: 047B");
+    /* nd-lang probe M2NU on lane 2 (2026-12-22), as SYSTEM: RON' gave RONNY and SYS' SYSTEM (skip, A 0 and 2),
+     * PACK-ONE:RONNY' RONNY, R' (the start of RONNY and RT) 045B, (PACK-ONE:RONNY)' 021B. */
     call(&s, 0241, "SYS", 0, 0200);
-    check(s_ctx.halt_requested && strcmp(s.user, "SYSTEM") == 0, "241B, a shortened name stops by name");
+    check(answered(1, 2) && strcmp(s.user, "SYSTEM") == 0,
+          "241B SYS, the start of SYSTEM: skip, 2 (M2NU B)");
+    call(&s, 0241, "LANE2X", 0, 0200);
+    check(answered(0, 047), "241B, a name longer than a user's: 047B");
+    call(&s, 0241, "PACK-ONE:LANE2", 0, 0200);
+    check(answered(1, 0) && strcmp(s.user, "LANE2") == 0,
+          "241B PACK-ONE:LANE2: skip, 0, LANE2 (M2NU C)");
+    call(&s, 0242, "", 5, 0);
+    call(&s, 0241, "LANE", 0, 0200);
+    check(answered(0, 045) && strcmp(s.user, "SYSTEM") == 0,
+          "241B, the start of two users: 045B (M2NU D)");
+    call(&s, 0241, "(PACK-ONE:LANE2)", 0, 0200);
+    check(s_ctx.halt_requested && strcmp(s.user, "SYSTEM") == 0,
+          "241B (PACK-ONE:LANE2): stopped by name (one such case measured, 021B)");
     call(&s, 0241, "LANE2", 1, 0200);
     check(answered(0, 060) && strcmp(s.user, "SYSTEM") == 0, "241B, wrong word: 060B");
     call(&s, 0241, "RT", 0, 0200);
@@ -704,7 +719,8 @@ static void user_calls(void)
     call(&s, 0242, "", 5, 0);
     call_241_project(&s, "RT", 0, "XYZ", 0200);
     call_241_project(&s, "system", 0, "XYZ", 0200);
-    check(s_ctx.halt_requested && strcmp(s.user, "RT") == 0, "241B to SYSTEM by RT after a NewUser to RT stops by name");
+    check(answered(1, 2) && strcmp(s.user, "SYSTEM") == 0,
+          "241B to SYSTEM by RT after a NewUser to RT: skip, 2 (M2NU E then F)");
     call(&s, 0242, "", 5, 0);
     check(answered(1, 0) && strcmp(s.user, "SYSTEM") == 0, "242B: SYSTEM again");
 

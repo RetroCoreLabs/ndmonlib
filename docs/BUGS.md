@@ -2031,7 +2031,12 @@ Open:
   password and the error code (the manual's error list has 321B Wrong project password). ndmonlib has no
   background accounting, so the case cannot happen here yet; when accounting is built, 241B must be measured
   with it first.
-- A caller that is RT by a NewUser asking for SYSTEM: stops by name. A program logged in as RT: stops by name.
+- A program logged in as RT: stops by name.
+
+2026-12-22, measured on lane 2 with nd-lang probe M2NU (as SYSTEM, password word 0, T XYZ'), and built
+(test_sessions; four rows failed before): RON' gave RONNY and SYS' SYSTEM (skip, A 0 and 2), PACK-ONE:RONNY' RONNY,
+R' (the start of RONNY and RT) 045B; RT after a NewUser to RT asking for SYSTEM: skip, A 2, the user SYSTEM.
+(PACK-ONE:RONNY)' gave 021B; one case only, so a name in brackets still stops by name.
 
 ## M105 - ND-100 forms of the fourth batch (2026-12-09): 142B, 134B, 140B, 237B, 274B, 244B built; 215B in M108 (open, 2026-12-09)
 
