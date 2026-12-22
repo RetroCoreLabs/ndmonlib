@@ -1775,6 +1775,16 @@ static void test_capitals(void) {
             check(!exists("LANE2", "QQZ1.TEMP") && !exists("LANE2", "QQZ2.DATA") && exists("LANE2", "QQW.TEMP"),
                   "MPBZ 06: both QQZ files deleted, any type; QQW kept");
             check(exists("SYSTEM", "QQV1.TEMP"), "SYSTEM's files untouched");
+            /* NAME:TYPE by a user other than SYSTEM (lane 2, MON lane low 2026-12-22, WSL ~/laneB-keep/qdel2, as
+             * USER-ENVIRONMENT, the UE installer's line DELETE-USERS-FILES NDP-COMPILER:PROG N): QQE1:TEMP N deleted
+             * QQE1:TEMP and printed nothing, QQE2:TEMP kept; NDP-COMPILER:PROG N with no such file printed nothing. */
+            file("LANE2", "QQT1.TEMP", "");
+            file("LANE2", "QQT1.DATA", "");
+            file("LANE2", "QQT2.TEMP", "");
+            expect_text(du, " QQT1:TEMP N", MON_COMMAND_DONE, "", "qdel2: QQT1:TEMP N: nothing printed");
+            check(!exists("LANE2", "QQT1.TEMP") && exists("LANE2", "QQT1.DATA") && exists("LANE2", "QQT2.TEMP"),
+                  "qdel2: only QQT1:TEMP deleted; the other type and the other name kept");
+            expect_text(du, " NDP-COMPILER:PROG N", MON_COMMAND_DONE, "", "qdel2: no file of that name: nothing printed");
             /* another user with Y on the line (probe MPCD as RONNY, section 5): every file asked, the first too */
             {
                 file("LANE2", "QQE1.TEMP", "");

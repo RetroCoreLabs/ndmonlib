@@ -1904,9 +1904,12 @@ static int delete_user_files_from_program(const char* params, char* why, size_t 
                                 "name: not measured");
     char* colon = strchr(name, ':');
     if (colon != NULL) {
-        if (!system || strchr(colon + 1, ':') != NULL || colon == name)
+        /* Another user's NAME:TYPE N (lane 2, MON lane low 2026-12-22, ~/laneB-keep/qdel2, as USER-ENVIRONMENT):
+         * only that name's files of that type deleted, nothing printed; a type with a manual check Y was not
+         * measured for such a user. */
+        if (strchr(colon + 1, ':') != NULL || colon == name || colon[1] == '\0')
             return no(why, why_max, "DELETE-USER-FILES through 70B with a type in the name: measured only as "
-                                    "SYSTEM with NAME:TYPE");
+                                    "NAME:TYPE");
         (void)snprintf(type, sizeof type, "%s", colon + 1);
         *colon = '\0';
     }
@@ -1930,6 +1933,9 @@ static int delete_user_files_from_program(const char* params, char* why, size_t 
         return no(why, why_max, "DELETE-USER-FILES through 70B by a user other than SYSTEM with no manual-check "
                                 "field: not measured");
     if (delete_user_files_answer(answer, strlen(answer)) == 1) {
+        if (type[0] != '\0')
+            return no(why, why_max, "DELETE-USER-FILES through 70B by a user other than SYSTEM with a type and a "
+                                    "manual check: not measured");
         /* MANUAL CHECK yes: every file asked (probe MPCD as RONNY) */
         char me[64];
         const char* cu = mon_config_get_current_user();
@@ -1964,6 +1970,8 @@ static int delete_user_files_from_program(const char* params, char* why, size_t 
         memcpy(have, dname, nlen);
         have[nlen] = '\0';
         if (mon_sintran_comps(name, have) == 0) continue;
+        /* NAME:TYPE: that type only, the whole type as written (only an exact type was measured) */
+        if (type[0] != '\0' && (dot == NULL || strcasecmp(dot + 1, type) != 0)) continue;
         (void)snprintf(spec, sizeof spec, "%s:%s", have, dot ? dot + 1 : "");
         const int d = mon_file_delete(spec, text, sizeof text);
         if (d != 0) {
