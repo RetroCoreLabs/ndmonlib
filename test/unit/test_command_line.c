@@ -2028,6 +2028,32 @@ static void segment_overlay(void)
      * section 6): its one-page segment over pages 0-77B left 140000B and 100000B reading what they read before. */
     check(overlay_call(1, 0132, 0, 071, 0100, 0) == MON_SUCCESS && pit_only(1, 0, 070, 0200),
           "323B: area page 70B, past DS1D's 70B pages, stays the program's page (MONST as a file)");
+    /* nd-lang probe M2SP on lane 2 (lane2-commands/M2SP.cmds, 2026-12-22): 111 written into page 72B, 323B (0, 0, 100B,
+     * 0, 0, 1) wrote the swap copy, 222 written there, then DS1D (pages 0-67B) over pages 60B-77B: page 72B, in the area
+     * past DS1D's last page, read 111, the swap copy, not 222; no page fault; after 323B 0 again it read 111. */
+    rt->w[MON_RT_RSEGM] = 0;
+    prog->swap_written = false;
+    memset(prog->overlay_area, 0, sizeof prog->overlay_area);
+    memset(s_pit, 0, sizeof s_pit);
+    check(overlay_call(1, 0, 0, 0100, 0, 0) == MON_SUCCESS && prog->swap_written,
+          "M2SP 1: 323B 0, the swap copy written");
+    memset(s_back, 0, sizeof s_back);
+    s_page_backs = 0;
+    check(overlay_call(1, 0132, 060, 020, 0100, 0) == MON_SUCCESS && rt->w[MON_RT_RSEGM] == 0132,
+          "M2SP 4: DS1D over pages 60B-77B: P+1, RSEGM 132B");
+    {
+        int ok = s_page_backs == 010;
+        for (unsigned k = 060; k < 0100; k++)
+            ok = ok && s_back[1][k] == (k >= 070 ? 1u : 0u);
+        check(ok && pit_only(1, 060, 070, 0200),
+              "M2SP 4: pages 70B-77B, in the area past DS1D's pages, get the swap copy back; "
+              "60B-67B are DS1D's");
+    }
+    check(overlay_call(1, 0, 060, 020, 0100, 0) == MON_SUCCESS && rt->w[MON_RT_RSEGM] == 0,
+          "M2SP 5: back to 0");
+    s_swap_writes = 0;
+    prog->swap_written = false;
+    memset(s_pit, 0, sizeof s_pit);
     rt->w[MON_RT_RSEGM] = 0;
     s_place_calls = 0;
     memset(s_pit, 0, sizeof s_pit);

@@ -5216,7 +5216,11 @@ The same segment over other areas with a page in both that the program has its o
 MONSQ case 4, as a subsystem and as a file, `docs/measurements/reentrant-subsystem-other-segment-2026-12-11.md`
 section 2): the page reads the segment's word, the copy gone; built 2026-12-11.
 These stop by name:
-- an area page the segment has no page for (what the page fault then gives is not measured);
+- an area page the segment has no page for: measured 2026-12-22 (nd-lang probe M2SP, lane2-commands/M2SP.cmds): 111
+  written into page 72B, 323B 0 (the swap copy), 222 written, DS1D (pages 0-67B) over pages 60B-77B: page 72B read
+  111, the swap copy, and the program went on; back to 0 it read 111 again. Built: over no segment with a swap copy
+  written, such a page gets the swap copy back (nd100_page_back); with none written it stays the program's page
+  (MONST as a file). No longer stopped; listed here for the record;
 - a host without ND-100 page tables (the ND-500 has no 323B);
 - the loader buffer before the first load after a start (mon_segments.h): a load whose page tail
   needs it stops;

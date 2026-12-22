@@ -157,9 +157,28 @@ static int overlay(MonContext* ctx, unsigned segno, const MonArgs_323B* a, bool 
     for (unsigned p = 0; p < 0200u; p++) {
         /* An area page past the segment's pages stays the program's own page: on lane 2 (nd-lang probe MONST run
          * as the file PMONST, docs/measurements/reentrant-subsystem-start-2026-12-09.md section 6) the one-page
-         * segment STG over pages 0-77B left 140000B and 100000B reading what they read before the call. */
-        if (!in_areas(p, a) || p < first || p >= first + s->pages)
+         * segment STG over pages 0-77B left 140000B and 100000B reading what they read before the call; no swap
+         * copy had been written. With a swap copy written it comes back from it: nd-lang probe M2SP (BUGS M45),
+         * 111 written into page 72B, 323B 0 (the swap copy), 222 written, DS1D (pages 0-67B) over pages 60B-77B:
+         * page 72B read 111, not 222, and the program did not stop. */
+        if (!in_areas(p, a))
             continue;
+        if (p < first || p >= first + s->pages)
+        {
+            /* over no segment only: over another one, undo() has given these pages back (MONSO9) */
+            const bool over_none = mon_session_rt(mon_session())->w[MON_RT_RSEGM] == 0u;
+            if (over_none && mon_program()->swap_written && !keep_own && ctx->nd100_page_back)
+            {
+                if (ctx->nd100_page_back(ctx->cpu, pit_of(p), entry_of(p), reason, sizeof reason) !=
+                    0)
+                {
+                    snprintf(why, why_max, "323B SegmentOverlay: page %o not given back: %s", p,
+                             reason);
+                    return -1;
+                }
+            }
+            continue;
+        }
         /* The same segment again over the same areas: a page the program has its own copy of (WREENT; WPM in its
          * entry, which a segment page never has) keeps it (probe MONST case 5, as subsystem and as file: 333
          * written after the first 323B still read 333 after the second). */
