@@ -496,6 +496,49 @@ static void test_shortened_user_opens(void) {
     unlink(path);
 }
 
+/* The shortened-user rule against lane B's lane-2 table (nd-lang docs/measurements/
+ * ue-installer-commands-lane2-2026-12-21.md section 5.43, COPY-FILE as SYSTEM, the user each name reached read
+ * back from the file's text). Users SYSTEM, SYS-TEST, AB-CD-EF: (SYS) and (S) AMBIGUOUS USER NAME (045B);
+ * (AB-CD), (A-C-E), (AB), (A-C) are AB-CD-EF. With a user named SYS as well: (SYS) is SYS, an exact name wins;
+ * (S) is still 045B. */
+static void write_users(const char* path, const char* json) {
+    FILE* f = fopen(path, "w");
+    if (!f) {
+        printf("FAIL: could not write %s\n", path);
+        test_failures++;
+        return;
+    }
+    fputs(json, f);
+    fclose(f);
+}
+
+static int match_short(const char* text, char* who, size_t size) {
+    char why[200];
+    return mon_user_match_shortened(text, strlen(text), who, size, why, sizeof why);
+}
+
+static void test_shortened_user_rule(void) {
+    char path[600], who[64];
+    snprintf(path, sizeof path, "%s/USERS.JSON", root);
+    write_users(path, "{\"users\": [{\"name\": \"SYSTEM\", \"directory_index\": 0, \"user_index\": 0},"
+                      " {\"name\": \"SYS-TEST\", \"directory_index\": 0, \"user_index\": 1},"
+                      " {\"name\": \"AB-CD-EF\", \"directory_index\": 0, \"user_index\": 2}]}");
+    check(match_short("SYS", who, sizeof who) == 045, "SYS with SYSTEM and SYS-TEST: 045B");
+    check(match_short("S", who, sizeof who) == 045, "S: 045B");
+    const char* abc[] = {"AB-CD", "A-C-E", "AB", "A-C"};
+    for (size_t i = 0; i < 4u; i++)
+        check(match_short(abc[i], who, sizeof who) == 0 && strcmp(who, "AB-CD-EF") == 0, abc[i]);
+    write_users(path, "{\"users\": [{\"name\": \"SYSTEM\", \"directory_index\": 0, \"user_index\": 0},"
+                      " {\"name\": \"SYS-TEST\", \"directory_index\": 0, \"user_index\": 1},"
+                      " {\"name\": \"AB-CD-EF\", \"directory_index\": 0, \"user_index\": 2},"
+                      " {\"name\": \"SYS\", \"directory_index\": 0, \"user_index\": 3}]}");
+    check(match_short("SYS", who, sizeof who) == 0 && strcmp(who, "SYS") == 0, "with a user SYS: SYS is SYS");
+    check(match_short("S", who, sizeof who) == 045, "with a user SYS: S still 045B");
+    for (size_t i = 0; i < 4u; i++)
+        check(match_short(abc[i], who, sizeof who) == 0 && strcmp(who, "AB-CD-EF") == 0, abc[i]);
+    unlink(path);
+}
+
 /* Bytes typed while a program computes (the driver has no echo control): nd-lang
  * docs/measurements/type-ahead-2026-12-09.md, lane 2 terminal 1 (BUGS.md P43). */
 static void test_type_ahead(void) {
@@ -599,6 +642,7 @@ int main(void) {
     test_type_ahead();
     test_unknown_user_is_047();
     test_shortened_user_opens();
+    test_shortened_user_rule();
     test_read_block_last_page();
 
     teardown();
