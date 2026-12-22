@@ -3596,9 +3596,11 @@ Still open, stopped by name: bit 15 of X (a remote user, T the remote system nam
 a 12-word buffer filled with 177777B): CREATE-USER took ABCDEFGHIJKLMNO (15 characters, user 9) and
 ABCDEFGHIJKLMNOP (16, user 10) and refused 17 characters with TOO LONG PARAMETER. 214B gave the skip with A D T X
 as loaded: for 15 characters the name and an apostrophe; for 16 the 16 bytes and no apostrophe, the word after
-them kept. Built for the ND-100 (test_mon_handlers, M2UL 02 to 04; the 16-character row failed before). A name of
-16 characters from the ND-500 is not measured and still stops by name; more than 16 in USERS.JSON is no SINTRAN
-user and stops by name.
+them kept. Built for the ND-100 (test_mon_handlers, M2UL 02 to 04; the 16-character row failed before). More
+than 16 in USERS.JSON is no SINTRAN user and stops by name. From the ND-500 (nd-lang probe M2U6, a direct
+three-argument call after the same CREATE-USERs, a 32-byte area filled with 043B): 15 characters, the name and an
+apostrophe; 16, the 16 bytes and no apostrophe; the words after the 16 bytes kept in both. Built (the ND-500 test
+row failed before).
 
 ## M61 - The command class (PROTECTED COMMAND) and capitals at the @ prompt (fixed 2026-12-04; open parts below)
 

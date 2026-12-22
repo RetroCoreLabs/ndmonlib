@@ -39,8 +39,8 @@
  *
  * The user list is USERS.JSON in the SINTRAN root (mon_config_get_user_name), the same
  * file 143B and 217B read. A name of 16 characters (no room for the apostrophe): from the
- * ND-100 the 16 bytes and no apostrophe (nd-lang probe M2UL); from the ND-500 not measured and
- * stopped by name. More than 16: SINTRAN III refuses such a user, stopped by name.
+ * ND-100 (nd-lang probe M2UL) and the ND-500 (M2U6) the 16 bytes and no apostrophe. More than
+ * 16: SINTRAN III refuses such a user, stopped by name.
  *
  * ND-100 form: the manual's MAC example (ND-860228.2 EN page 299), not measured on lane 2:
  * A the address of the 16 bytes, X the directory index in its left byte and the user index
@@ -123,17 +123,13 @@ MonResult mon_work_214B_GetUserName(MonContext* ctx, MonArgs_214B* a) {
     len = strlen(name);
     /* SINTRAN III keeps no name longer than 16 characters: CREATE-USER refused 17 with TOO LONG
      * PARAMETER (nd-lang probe M2UL on lane 2, 2026-12-22), so such a name in USERS.JSON is not a
-     * SINTRAN user. A name of exactly 16 was measured from the ND-100 only (M2UL 03: the 16 bytes, no
-     * apostrophe, the word after them kept); from the ND-500 it was not. */
+     * SINTRAN user. A name of exactly 16 was measured from the ND-100 (M2UL 03: the 16 bytes, no
+     * apostrophe, the word after them kept), and from the ND-500 (M2U6 case 2, a direct call: the same
+     * 16 bytes, the words after the area kept). */
     if (len > GUSNA_NAME_BYTES)
     {
         return gusna_stop(ctx, "a user name of more than 16 characters in USERS.JSON: SINTRAN III "
                                "refuses such a name (CREATE-USER: TOO LONG PARAMETER)");
-    }
-    if (len == GUSNA_NAME_BYTES && !ctx->caller_nd100)
-    {
-        return gusna_stop(ctx,
-                          "a user name of 16 characters from an ND-500 program is not measured");
     }
 
     /* The name in capitals as the user file holds it, the apostrophe, zero bytes to 16. The

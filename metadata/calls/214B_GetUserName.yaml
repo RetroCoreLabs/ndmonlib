@@ -204,7 +204,7 @@ calling:
       agrees: true
       checked: '2026-12-01'
       note: Three arguments as measured, every call of a program alike, names from USERS.JSON
-        (mon_config_get_user_name); any other argument count, a name of 16 characters from the ND-500 and a name of more than 16 stop by name.
+        (mon_config_get_user_name); any other argument count and a name of more than 16 stop by name; a name of 16 gives the 16 bytes and no apostrophe (M2UL, M2U6).
 # Every change to this file since 2026-11-30: the field, the old and the new text, and why.
 changes:
   - date: '2026-11-30'

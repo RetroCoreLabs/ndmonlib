@@ -2644,6 +2644,14 @@ static void test_nd100_60B(void) {
      * the skip return with A 0; D T X came back as loaded every time, and no parameter area was written. */
     {
         const uint16_t name[2] = {047103, 0}, zero[2] = {0, 0};
+        /* 15B with ND-500-MON-J's list (a first parameter, then an area): from the area's first byte on, the nine
+         * bytes "88. 8.17'" (lane B, the debugger at 146256B: 000112B held 000000 000003 " 6. 6'" before) */
+        m50_mem[0334] = 0x3620u;
+        check(nd100_n500m_list(&ctx, &c, 015, zero, zero, 012, 0112) == MON_SUCCESS &&
+                  c.skip == 1 && c.a == 0 && m50_mem[0330] == 0x3838u && m50_mem[0331] == 0x2e20u &&
+                  m50_mem[0332] == 0x382eu && m50_mem[0333] == 0x3137u &&
+                  (m50_mem[0334] >> 8) == 0x27u,
+              "60B 15B with a second parameter: \"88. 8.17'\" written there");
         check(nd100_n500m_list(&ctx, &c, 0130, name, zero, 5, 020051) == MON_SUCCESS && c.skip == 0 &&
                   c.a == 02113 && c.d == 5 && c.t == 020051 && c.x == 4 && area_untouched(99) &&
                   m50_mem[0320] == 047103 && m50_mem[0330] == 0,
@@ -9435,9 +9443,16 @@ static void test_gusna_214B(void) {
                     : "214B five arguments, direct, (0,0), remote flag 0: W1 1015B, nothing "
                       "written (M2U5)");
     }
+    /* nd-lang probe M2U6 on lane 2 (2026-12-22), a direct three-argument call after CREATE-USER of a 16-character
+     * name: the normal return, the 16 bytes ABCDEFGHIJKLMNOP and no apostrophe, the words after the area kept. */
     new_run_214B();
-    check(call_214B(&ctx, 0, 12, 3) == MON_ERROR && ctx.halt_requested && untouched_214B(),
-          "214B a 16-character name from the ND-500 (not measured): stopped by name");
+    {
+        /* call_214B clears the memory: the byte after the area stays 0 */
+        const int ok = call_214B(&ctx, 0, 12, 3) == MON_SUCCESS && !ctx.halt_requested &&
+                       memcmp(&mock_mem[0x300], "ABCDEFGHIJKLMNOP", 16) == 0 &&
+                       mock_mem[0x310] == 0;
+        check(ok, "214B a 16-character name from the ND-500: the 16 bytes, no apostrophe (M2U6 2)");
+    }
     new_run_214B();
     write_user_list("{ \"users\": [ ");
     check(call_214B(&ctx, 0, 0, 3) == MON_ERROR && ctx.halt_requested && untouched_214B(),
