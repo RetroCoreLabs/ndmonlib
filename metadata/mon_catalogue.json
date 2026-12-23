@@ -82,7 +82,7 @@
    {
     "octal": "122B",
     "name": "ReserveResource",
-    "score": 18
+    "score": 20
    },
    {
     "octal": "336B",
@@ -9006,7 +9006,7 @@
    },
    "state": "validated",
    "handler_file": "src/handlers/mon_122B_ReserveResource.c",
-   "stop_sites": 7,
+   "stop_sites": 8,
    "forms": {
     "nd100": {
      "has_form": true,
@@ -9015,6 +9015,10 @@
       {
        "what": "SERVER-ADM's call: its list holds the own terminal number, 0, 0, so SINTRAN reads the device from the word at that address and the part and wait flag from word 0 (113004B in that program). Part and wait flag 113004B on device 0 (SERVER-ADM on lane 2) and 135004B (its word 44B under sintranx): P+1 at once, A 177777B, and SERVER-ADM went on to Server system. Devices 44B and 1 with that part: A 0 (which part was reserved was not seen; stopped by name). Own terminal 1 and device 44B, input part, wait flag 1 and 0: A 0; 123B after each A 0.",
        "evidence": "nd-lang tools/image/nd100-probes/MRSV.MAC and MRSW.MAC, and SERVER-ADM under the debugger, SYSTEM on terminal 1, SINTRAN III VSX/500 L on nd100x (lane 2), 2026-12-22 (nd-lang docs/measurements/moncall-122b-own-terminal-lane2-2026-12-22.md)"
+      },
+      {
+       "what": "SERVER-ADM's SECOND call: after the first gave 177777B it stores 1 in the list's part address, so SINTRAN reads the part from word 1 (0, input) and the wait flag from word 0 (113004B). Input part, wait flag 113004B: device 135004B (word 44B under sintranx) and device 0 (word 1 on lane 2) P+1 at once with A 177777B; devices 44B and 1 A 0, and 123B of the same device and input part after each A 0, so the input part was the one reserved.",
+       "evidence": "nd-lang tools/image/nd100-probes/MRSX.MAC, SYSTEM on terminal 1, SINTRAN III VSX/500 L on nd100x (lane 2), tools/image/lane2-nd100.sh, 2026-12-23 (nd-lang docs/measurements/moncall-122b-own-terminal-lane2-2026-12-22.md section MRSX)"
       },
       {
        "what": "A the address of a list of three addresses, wait flag 1, output part: device 60B (connected, nobody logged in) A 0; device 1 (the console, a user logged in there) A 177777B. Back at P+1 both times.",
@@ -9076,6 +9080,11 @@
    ],
    "variants": null,
    "changes": [
+    {
+     "date": "2026-12-23",
+     "what": null,
+     "by": null
+    },
     {
      "date": "2026-12-22",
      "what": null,
@@ -9154,7 +9163,7 @@
    ],
    "variant_summary": null,
    "validated_problems": [],
-   "complexity": 18
+   "complexity": 20
   },
   {
    "octal": "123B",

@@ -12366,6 +12366,22 @@ static void terminal_numbers_nd100(MonSession* s39, MonSession* s48) {
     (void)mt_100(&ctx, &c, 0122, 0, 0100);
     check(ctx.halt_requested, "ND-100 122B of 44B, part 113004B: which part was reserved was not seen, stops by name");
     ctx.halt_requested = false;
+    /* MRSX (lane 2, SYSTEM on terminal 1, 2026-12-23; nd-lang docs/measurements/moncall-122b-own-terminal-lane2-2026-12-22.md
+     * section MRSX): SERVER-ADM's SECOND call. After the first gave 177777B it stores 1 in the list's part address, so
+     * the part is word 1 (0, input) and the wait flag word 0 (113004B). Device 135004B and device 0: P+1 with A 177777B;
+     * device 44B: P+1 with A 0, and 123B of 44B input after it A 0 (the input part was reserved). */
+    m50_mem[0120] = 0; m50_mem[0130] = 0113004u;
+    m50_mem[0110] = 0135004u;
+    (void)mt_100(&ctx, &c, 0122, 0, 0100);
+    check(!ctx.halt_requested && c.skip == 0 && c.a == 0177777u, "ND-100 122B of 135004B, input, wait flag 113004B: A 177777B (MRSX A)");
+    m50_mem[0110] = 0;
+    (void)mt_100(&ctx, &c, 0122, 0, 0100);
+    check(!ctx.halt_requested && c.skip == 0 && c.a == 0177777u, "ND-100 122B of 0, input, wait flag 113004B: A 177777B (MRSX C)");
+    m50_mem[0110] = 044;
+    (void)mt_100(&ctx, &c, 0122, 0, 0100);
+    check(!ctx.halt_requested && c.skip == 0 && c.a == 0, "ND-100 122B of 44B, input, wait flag 113004B: A 0 (MRSX E)");
+    check(mon_release_device(044, 0) == 0, "ND-100 122B of 44B, input, wait flag 113004B: the input part is held (MRSX F)");
+    ctx.halt_requested = false;
     m50_mem[0120] = 0; m50_mem[0130] = 0;
     (void)mon_session_serve(&mon_system()->console);
     /* MRSV A and C: the console's own device 1, input part, wait flag 1 and 0, at the console: A 0 both times. */
