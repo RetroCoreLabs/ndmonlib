@@ -229,6 +229,21 @@ MonResult mon_work_257B_OpenFileInfo(MonContext* ctx, MonArgs_257B* a) {
                  "files was not measured");
         return MON_ERROR;
     }
+    /* A short name that fits one open file but two files of the directory: P+1 with 057B AMBIGUOUS FILE
+     * NAME, the open file is not answered (nd-lang probe M2QAD on lane 2, SYSTEM, 2026-12-23, case 03:
+     * MQAD--C:ERR with MQAD-EN-C1:ERR open and MQAD-SW-C1:ERR closed). */
+    if (exact_fn < 0 && short_count == 1)
+    {
+        char dir_path[256], dir_resolved[256];
+        if (mon_translate_path(want_name, want_type[0] ? want_type : NULL, dir_path,
+                               sizeof dir_path) == 0 &&
+            !mon_hf_exists(dir_path) &&
+            mon_resolve_abbrev(dir_path, dir_resolved, sizeof dir_resolved) == -47)
+        {
+            mon_set_error(ctx, MON_ERR_AMBIGUOUS_FILE_NAME);
+            return MON_ERROR;
+        }
+    }
     const int hit = exact_fn >= 0 ? exact_fn : short_fn;
     if (hit >= 0)
     {
@@ -261,9 +276,10 @@ MonResult mon_work_257B_OpenFileInfo(MonContext* ctx, MonArgs_257B* a) {
         const int ra = mon_resolve_abbrev(host_path, resolved, sizeof resolved);
         if (ra == -47)
         {
-            mon_request_halt(
-                ctx, "OpenFileInfo (257B) from an ND-100 program with a name that shortens two "
-                     "files, none open, was not measured");
+            /* Two or more files of the directory, none open: P+1 with 057B AMBIGUOUS FILE NAME in A and D
+             * (nd-lang probe M2QAD on lane 2, SYSTEM, 2026-12-23, cases 01 and 04: MQAD--C:ERR with
+             * MQAD-EN-C1:ERR and MQAD-SW-C1:ERR) */
+            mon_set_error(ctx, MON_ERR_AMBIGUOUS_FILE_NAME);
             return MON_ERROR;
         }
         there = ra == 0;

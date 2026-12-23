@@ -23,7 +23,8 @@ with the file and the field named, so a form is never guessed:
                 back as io O does on success: the five-word block of 20B and 25B)
   nd100 params: loc reg, kind int16, signed: true (widened with its sign to 32 bits)
   nd100 params: loc reg_field, kind int16, byte: left or right (one byte of one register: 214B X)
-  nd100 return: form skip_on_ok (error_reg A; result: registers written on success only)
+  nd100 return: form skip_on_ok (error_reg A; result: registers written on success only;
+                error_also: [D] with error_also_source: the code in those registers too, 257B)
                 or form skip_on_nonzero (result: names one result, put in its register whatever
                 the answer; the call skips when it is not 0)
                 or form skip_kept (success: P+2, error: P+1, the registers as they were either
@@ -451,6 +452,14 @@ def gen_return_nd100(call):
         # results: written to their registers on success only (the skip return); on an error the
         # code goes to error_reg and no result is written
         sets = nd100_out_buffers(part, w) + nd100_result_sets(part, w)
+        # error_also: more registers that get the same code on an error, measured (257B: D)
+        also = []
+        for extra in ret.get("error_also") or []:
+            need(extra in REGS and extra != ret["error_reg"], w,
+                 "nd100 return error_also names a register other than error_reg")
+            need(bool(ret.get("error_also_source")), w,
+                 "nd100 return error_also needs error_also_source")
+            also.append(f"        c->{REGS[extra]} = (uint16_t)ctx->error_code;  /* the code in {extra} too, measured */")
         return ([] if sets else ["    (void)a;"]) + [
             "    if (r == MON_SUCCESS) {",
             "        c->skip = 1;                       /* success: P+2 */",
@@ -458,6 +467,7 @@ def gen_return_nd100(call):
             "    } else {",
             f"        c->skip = 0;                       /* error: P+1, the code in {ret['error_reg']} */",
             f"        c->{r} = (uint16_t)ctx->error_code;",
+            *also,
             "    }",
         ]
     if ret["form"] == "skip_by_work":

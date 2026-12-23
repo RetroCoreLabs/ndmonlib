@@ -17399,7 +17399,7 @@
    },
    "state": "validated",
    "handler_file": "src/handlers/mon_257B_OpenFileInfo.c",
-   "stop_sites": 6,
+   "stop_sites": 5,
    "forms": {
     "nd100": {
      "has_form": true,
@@ -17410,12 +17410,16 @@
        "evidence": "nd-lang tools/image/nd100-probes/MONQA.MAC, SINTRAN III VSX/500 L on nd100x (lane 2), one run, 2026-12-01 (nd-lang docs/measurements/nd100-compilers-shell-2026-11-30.md section 9)"
       },
       {
-       "what": "A shortened name answers as the full one: (SYSTEM)MQAB-ABCDEF:ERR, X MQAB-ABC or MQAB-ABCDEF, A ERR; not open: P+1, A 255B (also after 43B closed it); opened by 50B as MQAB-ABC with access 0: the skip, T 101B, A 1, for both names. NOTIS-DRAW-B asks for UE-ERMSG-EN-C:ERR, the file being UE-ERMSG-EN-C09:ERR. A name that shortens two files was not measured.",
+       "what": "A shortened name answers as the full one: (SYSTEM)MQAB-ABCDEF:ERR, X MQAB-ABC or MQAB-ABCDEF, A ERR; not open: P+1, A 255B (also after 43B closed it); opened by 50B as MQAB-ABC with access 0: the skip, T 101B, A 1, for both names. NOTIS-DRAW-B asks for UE-ERMSG-EN-C:ERR, the file being UE-ERMSG-EN-C09:ERR.",
        "evidence": "nd-lang tools/image/nd100-probes/M2QAB.MAC, SINTRAN III VSX/500 L on nd100x (lane 2), SYSTEM, one run, 2026-12-22"
       },
       {
        "what": "One file, \"MQC-A\":DATA (not contiguous), opened with 50B access k and asked by 257B, D loaded with 125252B before the call: the skip, T the file (101B), A and D the code: access 0 1, 1 0, 2 2, 3 0, 4 2, 5 1. Access 6 and 7 did not open (112B, 114B), so 257B on them was not measured.",
        "evidence": "nd-lang tools/image/nd100-probes/M2QAC.MAC, SINTRAN III VSX/500 L on nd100x (lane 2), SYSTEM, one run, 2026-12-22"
+      },
+      {
+       "what": "A short name that fits two files: SYSTEM's MQAD-EN-C1:ERR and MQAD-SW-C1:ERR, X MQAD--C, A ERR, D loaded with 125252B: P+1, A and D 57B (AMBIGUOUS FILE NAME), both closed, with MQAD-EN-C1 open, and after it was closed again; MQAD-EN-C (fits one, not open) P+1, A and D 255B; ZZQADNO (no such file) P+1, A and D 56B. T kept. XIN0001U-A00 asks for UE-ERMSG--C:ERR, SYSTEM having UE-ERMSG-EN-C09 and -SW-C09:ERR. Two open files one name fits were not measured.",
+       "evidence": "nd-lang tools/image/nd100-probes/M2QAD.MAC, SINTRAN III VSX/500 L on nd100x (lane 2), SYSTEM, two runs, 2026-12-23"
       }
      ],
      "note": null

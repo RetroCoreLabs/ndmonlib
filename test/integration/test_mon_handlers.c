@@ -6884,6 +6884,57 @@ static void test_nd100_50B(void) {
             if (fq)
                 unlink(hq);
         }
+        /* 257B with a short name that fits TWO files of the user (nd-lang probe M2QAD on lane 2, SYSTEM,
+         * 2026-12-23; XIN0001U-A00 asks for UE-ERMSG--C:ERR, SYSTEM having UE-ERMSG-EN-C09 and -SW-C09:ERR):
+         * MQAD--C with MQAD-EN-C1:ERR and MQAD-SW-C1:ERR P+1, A and D 057B AMBIGUOUS FILE NAME, both closed
+         * (case 01) and with MQAD-EN-C1 open (case 03); MQAD-EN-C, which fits one, 255B (case 02). */
+        {
+            char he[256], hs[256];
+            FILE *fe = mon_translate_path("MQAD-EN-C1", "ERR", he, sizeof he) == 0 ? fopen(he, "wb")
+                                                                                   : NULL;
+            FILE *fs = mon_translate_path("MQAD-SW-C1", "ERR", hs, sizeof hs) == 0 ? fopen(hs, "wb")
+                                                                                   : NULL;
+            check(fe != NULL && fs != NULL, "M2QAD: MQAD-EN-C1:ERR and MQAD-SW-C1:ERR made");
+            if (fe)
+                fclose(fe);
+            if (fs)
+                fclose(fs);
+            static const char *const dn[3] = {"MQAD--C'", "MQAD-EN-C'", "MQAD--C'"};
+            static const uint16_t dw[3] = {057, 0255, 057};
+            static const char *const dm[3] = {
+                "M2QAD 01: 257B MQAD--C:ERR, two files it fits, none open: 057B in A and D",
+                "M2QAD 02: 257B MQAD-EN-C:ERR, one file it fits, not open: 255B in A and D",
+                "M2QAD 03: 257B MQAD--C:ERR, two files it fits, one open: 057B in A and D"};
+            uint16_t fd0 = 0;
+            for (int q = 0; q < 3; q++)
+            {
+                if (q == 2)
+                    fd0 = (uint16_t)(nd100_open(&ctx, &c, "MQAD-EN-C1'", "ERR'", 0) == MON_SUCCESS
+                                         ? c.a
+                                         : 0);
+                m50_text(03200, dn[q]);
+                m50_text(03240, "ERR'");
+                memset(&c, 0, sizeof c);
+                c.read_word = m50_read;
+                c.write_word = m50_write;
+                c.skip = -1;
+                c.x = 03200;
+                c.a = 03240;
+                c.t = 1;
+                memset(&ctx, 0, sizeof ctx);
+                ctx.mon_number = 0257;
+                check(mon_nd100_dispatch(&ctx, &c) == MON_ERROR && c.skip == 0 && c.a == dw[q] &&
+                          c.d == dw[q] && !ctx.halt_requested,
+                      dm[q]);
+            }
+            check(fd0 >= 0100, "M2QAD: 50B MQAD-EN-C1:ERR access 0 opened the file");
+            if (fd0 >= 0100)
+                mon_file_close(fd0);
+            if (fe)
+                unlink(he);
+            if (fs)
+                unlink(hs);
+        }
         {
             char hp[256];
             if (mon_translate_path("M221N-A", "DATA", hp, sizeof hp) == 0) unlink(hp);
@@ -11556,8 +11607,8 @@ static void test_nd100_257B(void)
     const MonResult made = mon_nd100_dispatch(&ctx, &c);
     m50_text(03250, "ZZNOSUCHQ'");
     (void)m2_regs(&ctx, &c, 0257, 03240, 044, 0112, 03250);
-    check(!ctx.halt_requested && c.skip == 0 && c.a == 056 && c.t == 0112 && c.d == 044,
-          "MONQA: ND-100 257B no such file: 056B at P+1, D T kept");
+    check(!ctx.halt_requested && c.skip == 0 && c.a == 056 && c.t == 0112 && c.d == 056,
+          "MONQA: ND-100 257B no such file: 056B at P+1, T kept; D the code too (M2QAD 05)");
     (void)m2_regs(&ctx, &c, 0257, 03240, 044, 0112, 03200);
     check(made == MON_SUCCESS && !ctx.halt_requested && c.skip == 0 && c.a == 0255 && c.t == 0112,
           "MONQA: ND-100 257B a file that is there, not open: 255B at P+1");

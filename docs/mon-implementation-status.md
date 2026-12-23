@@ -58,7 +58,7 @@ Calls with an ND-100 calling form (`src/core/mon_calling_gen.c`) and no registry
 | `100B` | StartRTProgram (RT) | Validated | 7 | `mon_100B_StartRTProgram` |  |
 | `113B` | GetCurrentTime (CLOCK) | Validated | 31 | `mon_113B_GetCurrentTime` |  |
 | `114B` | GetTimeUsed (TUSED) | Validated | 24 | `mon_114B_GetTimeUsed` |  |
-| `122B` | ReserveResource (RESRV) | Validated | 159 | `mon_122B_ReserveResource` |  |
+| `122B` | ReserveResource (RESRV) | Validated | 176 | `mon_122B_ReserveResource` |  |
 | `143B` | ExecutionInfo (RSIO) | Validated | 50 | `mon_143B_ExecutionInfo` |  |
 | `206B` | TerminationHandling (EDTRM) | Validated | 49 | `mon_206B_TerminationHandling` |  |
 | `213B` | GetDirUserIndexes (MUIDI) | Validated | 66 | `mon_213B_GetDirUserIndexes` |  |
@@ -68,7 +68,7 @@ Calls with an ND-100 calling form (`src/core/mon_calling_gen.c`) and no registry
 | `245B` | GetNameEntry (GNAEN) | Validated | 63 | `mon_245B_GetNameEntry` |  |
 | `255B` | PIOCFunction (PIOCM) | Validated | 25 | `mon_255B_PIOCFunction` |  |
 | `256B` | FullFileName (DEABF) | Validated | 281 | `mon_256B_FullFileName` |  |
-| `257B` | OpenFileInfo (FOPEN) | Validated | 232 | `mon_257B_OpenFileInfo` |  |
+| `257B` | OpenFileInfo (FOPEN) | Validated | 242 | `mon_257B_OpenFileInfo` |  |
 | `260B` | UserControl (USCNT) | Validated | 18 | `mon_260B_UserControl` |  |
 | `262B` | GetSystemInfo (CPUST) | Validated | 50 | `mon_262B_GetSystemInfo` |  |
 | `277B` | DisableLocal (DLOFU) | Validated | 19 | `mon_277B_DisableLocal` |  |

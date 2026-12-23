@@ -5247,6 +5247,7 @@ static inline void mon_return_nd100_257B(MonContext *ctx, MonNd100 *c, const Mon
     } else {
         c->skip = 0;                       /* error: P+1, the code in A */
         c->a = (uint16_t)ctx->error_code;
+        c->d = (uint16_t)ctx->error_code;  /* the code in D too, measured */
     }
 }
 static inline MonResult mon_nd100_257B(MonContext *ctx, MonNd100 *c)
