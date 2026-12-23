@@ -182,6 +182,21 @@ int mon_command_create_file(const char* params, char* why, size_t why_max) {
     int made;
 
     while (*p == ' ') p++;
+    /* NAME, with one comma and nothing after it: NUMBER OF PAGES: is asked first, with the name in quotes too; the
+     * answer comes back after the marker (nd-lang probes MSLW and MSLV through 317B and command file mlu typed, lane
+     * 2, 2026-12-23, list-termination-70b-lane2-2026-12-20.md section 4): 3 made a file of 3 pages, an empty answer
+     * one of 0 pages, nothing printed; X NOT DECIMAL NUMBER; a file there FILE ALREADY EXISTS; quotes ILLEGAL
+     * CHARACTER IN PARAMETER after the answer. */
+    const bool asked = *p == MON_CREATE_FILE_ASKED;
+    if (asked) {
+        p++;
+    } else {
+        const char* comma = strchr(p, ',');
+        if (comma != NULL && comma != p && comma[1] == '\0') {
+            snprintf(why, why_max, "NUMBER OF PAGES: ");
+            return MON_COMMAND_ASK;
+        }
+    }
     if (*p == '"') {                     /* MC42: CREATE-FILE "M42A:DATA",0 */
         mon_print_error_text(MON_ERR_ILLEGAL_CHARACTER);
         return MON_COMMAND_DONE;
@@ -257,13 +272,19 @@ int mon_command_create_file(const char* params, char* why, size_t why_max) {
     pages[k] = '\0';
     /* An empty page count, then a comma and nothing more: "CREATE-FILE (ADA-COMMON)ADA-INST-DD-A00:PROG,," from
      * INSTALL-ADA-A00 through 317B. Lane 2 at @ (MON lane high 2026-12-23, WSL ~/laneH-keep/m2-cf): NAME,, printed
-     * nothing and made a contiguous file of 0 pages, the file ",0" makes. A text after the second comma, and an empty
-     * count at the end ("NAME," asked NUMBER OF PAGES:), are not built. */
+     * nothing and made a contiguous file of 0 pages, the file ",0" makes. A text after the second comma is not built;
+     * "NAME," (NUMBER OF PAGES: asked) is above. */
     if (k == 0 && p[0] == ',' && p[1] == '\0')
     {
         strcpy(pages, "0");
         k = 1;
         p++;
+    }
+    /* NUMBER OF PAGES: answered empty: 0 pages (MSLW 02, mlu) */
+    if (asked && k == 0 && *p == '\0')
+    {
+        strcpy(pages, "0");
+        k = 1;
     }
     if (*p) return not_measured(why, why_max, "CREATE-FILE with more than two parameters");
     if (k == 0) return not_measured(why, why_max, "CREATE-FILE with an empty page count");

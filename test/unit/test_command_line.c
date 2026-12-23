@@ -318,6 +318,17 @@ static void create_delete(void)
     asked("CREATE-FILE CQ2,", NULL, NULL, "NUMBER OF PAGES: ");
     asked("CREATE-FILE ,", NULL, NULL, "NUMBER OF PAGES: ");
     told("CREATE-FILE CQ3:DATA", "0,5", NULL, "NUMBER OF PAGES: 0,5" NL);
+    /* NAME, with one comma: NUMBER OF PAGES: asked, then the answer (nd-lang command file mlu, lane 2, SYSTEM, MON
+     * lane low 2026-12-23, WSL ~/laneB-keep/qmlu and qmlt; list-termination-70b-lane2-2026-12-20.md section 4): 3 made
+     * a file of 3 pages and an empty answer one of 0 pages, nothing printed; X NOT DECIMAL NUMBER; a file there FILE
+     * ALREADY EXISTS; the name in quotes asked too, then ILLEGAL CHARACTER IN PARAMETER and nothing made */
+    told("CREATE-FILE CQK:DATA,", "3", NULL, "NUMBER OF PAGES: 3" NL);
+    told("CREATE-FILE CQL:DATA,", "", NULL, "NUMBER OF PAGES: " NL);
+    check(there("LANE2/CQK.DATA") && there("LANE2/CQL.DATA"), "mlu: NAME, answered 3 and empty made the files");
+    told("CREATE-FILE CQM:DATA,", "X", NULL, "NUMBER OF PAGES: X" NL NL "NOT DECIMAL NUMBER" NL);
+    told("CREATE-FILE CQK:DATA,", "2", NULL, "NUMBER OF PAGES: 2" NL NL "FILE ALREADY EXISTS" NL);
+    told("CREATE-FILE \"CQN:DATA\",", "3", NULL, "NUMBER OF PAGES: 3" NL NL "ILLEGAL CHARACTER IN PARAMETER" NL);
+    check(!there("LANE2/CQM.DATA") && !there("LANE2/CQN.DATA"), "mlu: X and the name in quotes made nothing");
     told("CREATE-FILE C_F:DATA,0", NULL, NULL, NL "ILLEGAL CHARACTER IN PARAMETER" NL);
     told("CREATE-FILE \"CFQ\",0", NULL, NULL, NL "ILLEGAL CHARACTER IN PARAMETER" NL);
     told("CREATE-FILE C_F:DATA,X", NULL, NULL, NL "NOT DECIMAL NUMBER" NL);
@@ -4240,6 +4251,22 @@ static void termination(void)
     told("DEFINE-TERMINATION-HANDLING XYZ,LIST-FILES HELLO", NULL, NULL, NL);
     check(sys->term_count == 0, "nothing defined by B, or XYZ");
     told("LIST-TERMINATION-HANDLING B", "", NULL, "OUTPUT FILE: " NL NL NL "NO TERMINATION DEFINED!" NL NL);
+    /* OUTPUT FILE: answered with a file (nd-lang command files mlu and mlt, lane 2, SYSTEM, 2026-12-23): a file there
+     * and a new one in quotes got the 29 bytes of the list, and nothing more than an empty line was printed; a file
+     * not there: NO SUCH FILE NAME and an empty line */
+    file("SYSTEM/LTA1.DATA");
+    told("LIST-TERMINATION-HANDLING BACKGROUND", "LTA1:DATA", NULL, "OUTPUT FILE: LTA1:DATA" NL NL);
+    told("LIST-TERMINATION-HANDLING BACKGROUND", "\"LTA3:DATA\"", NULL, "OUTPUT FILE: \"LTA3:DATA\"" NL NL);
+    told("LIST-TERMINATION-HANDLING BACKGROUND", "LTA2:DATA", NULL,
+         "OUTPUT FILE: LTA2:DATA" NL NL "NO SUCH FILE NAME" NL NL);
+    {
+        struct stat st1, st3;
+        char h1[256], h3[256];
+        (void)snprintf(h1, sizeof h1, "%s/SYSTEM/LTA1.DATA", s_root);
+        (void)snprintf(h3, sizeof h3, "%s/SYSTEM/LTA3.DATA", s_root);
+        check(stat(h1, &st1) == 0 && st1.st_size == 29 && stat(h3, &st3) == 0 && st3.st_size == 29,
+              "mlu, mlt: LTA1:DATA and LTA3:DATA hold the 29 bytes");
+    }
     told("ENABLE-TERMINATION-HANDLING,B,,,", NULL, NULL, NL NL "NO TERMINATION DEFINED!" NL NL);
     /* Five parameters, the fifth empty, with nothing defined: the same text (lane 2, lane B 2026-12-22, probe METH
      * through 70B and typed at @; MON lane high's stop in 210733C00-IN) */

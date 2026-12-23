@@ -49,6 +49,14 @@ static void put(void* c, int ch) {
 }
 static ConsoleIO console = { NULL, put, NULL, NULL, NULL, NULL, NULL };
 
+/* The page count kept for a file (MON_XAT_PAGES_IN_FILE_KEY), or -1 */
+static long pages_of(const char* user, const char* host_name) {
+    char path[512], why[200];
+    long pages = -1;
+    snprintf(path, sizeof path, "%s/%s/%s", root, user, host_name);
+    return mon_xat_get_number(path, MON_XAT_PAGES_IN_FILE_KEY, &pages, why, sizeof why) >= 0 ? pages : -1;
+}
+
 static void file(const char* user, const char* host_name, const char* text) {
     char path[512];
     FILE* f;
@@ -122,7 +130,9 @@ static void setup(void) {
           " { \"name\": \"UTILITY\", \"directory_index\": 0, \"user_index\": 2 },\n"
           " { \"name\": \"RT\", \"directory_index\": 0, \"user_index\": 5, \"ndfs.pages_reserved\": 0 },\n"
           " { \"name\": \"RONNY\", \"directory_index\": 0, \"user_index\": 7 },\n"
-          " { \"name\": \"LANE2\", \"directory_index\": 0, \"user_index\": 9 },\n"
+          /* pages for CREATE-FILE NAME, answered 3 (MSLW 01) */
+          " { \"name\": \"LANE2\", \"directory_index\": 0, \"user_index\": 9, \"ndfs.pages_reserved\": 500,"
+          " \"ndfs.pages_used\": 0 },\n"
           " { \"name\": \"NUMB\", \"directory_index\": 0, \"user_index\": 11 }\n"
           "] }\n", f);
     fclose(f);
@@ -1182,14 +1192,76 @@ static void test_capitals(void) {
                 check(same, q ? "MSLU 02: TEMP-FILE-36D:TEMP holds the 29 bytes"
                               : "MSLU 04: MSLU1:DATA holds the 29 bytes");
             }
+            /* The asking forms through 317B (nd-lang probes MSLV and MSLW, lane 2, SYSTEM, 2026-12-23, WSL
+             * ~/laneB-keep/qmslv and qmslw): BACKGROUND alone asked OUTPUT FILE: ; answered with a file there: nothing
+             * printed and the 29 bytes in it; answered empty: the terminal text. command_ask gives the door the
+             * parameters with ",<answer>" after them (mon_command_ask_params_nd100). */
             {
-                char w[300];
-                check(lt(" BACKGROUND", w, sizeof w) == MON_COMMAND_NOT_SUPPORTED,
-                      "MSLU 07: BACKGROUND alone asked OUTPUT FILE: through 317B: not built, stops by name");
+                char w[300], given[200];
+                check(run(lt, " BACKGROUND", w, sizeof w) == MON_COMMAND_ASK && strcmp(w, "OUTPUT FILE: ") == 0,
+                      "MSLW 05: BACKGROUND alone asks OUTPUT FILE: ");
+                check(mon_command_empty_answer_is_parameter_nd100("LIST-TERMINATION-HANDLING"),
+                      "MSLV 04: an empty answer to OUTPUT FILE: is a parameter");
+                mon_command_ask_params_nd100("LIST-TERMINATION-HANDLING", "BACKGROUND", given, sizeof given);
+                char p2[240];
+                file("SYSTEM", "MSLW1.DATA", "OLD TEXT THAT IS LONGER THAN THE LIST IS, TO BE CUT");
+                (void)snprintf(p2, sizeof p2, "%s,MSLW1:DATA", given);
+                expect_text(lt, p2, MON_COMMAND_DONE, "", "MSLW 05: answered MSLW1:DATA: nothing printed");
+                (void)snprintf(p2, sizeof p2, "%s,", given);
+                expect_text(lt, p2, MON_COMMAND_DONE, none, "MSLV 04: answered empty: the terminal text");
+                char host[512];
+                unsigned char u[80];
+                (void)snprintf(host, sizeof host, "%s/SYSTEM/MSLW1.DATA", root);
+                FILE* fp = fopen(host, "rb");
+                const size_t got = fp ? fread(u, 1, sizeof u, fp) : 0;
+                if (fp) fclose(fp);
+                int same = got == sizeof none - 1u;
+                for (size_t i = 0; same && i < got; i++) same = (u[i] & 0177) == (unsigned char)none[i];
+                check(same, "MSLW 05: MSLW1:DATA holds the 29 bytes");
+                check(run(lt, " RT", w, sizeof w) == MON_COMMAND_NOT_SUPPORTED,
+                      "RT alone through 317B: not measured, stops by name");
             }
         }
         mon_config_set_current_user("LANE2");
         check(mon_session_set_user(NULL, "LANE2") == MON_PASSWORD_OK, "MSLT: LANE2 again");
+    }
+    /* CREATE-FILE NAME, with one comma through 317B (nd-lang probes MSLW and MSLV, lane 2, SYSTEM, 2026-12-23):
+     * NUMBER OF PAGES: asked; 3 made a file of 3 pages and an empty answer one of 0 pages, nothing printed; X NOT
+     * DECIMAL NUMBER; a file there FILE ALREADY EXISTS; the name in quotes asked too, then ILLEGAL CHARACTER IN
+     * PARAMETER and nothing made. Each back at P+1 with D T X as loaded. */
+    {
+        const MonCommandFn cf = mon_command_at_door("CREATE-FILE", MON_DOOR_70B_ND100);
+        check(cf != NULL, "CREATE-FILE has a 70B door");
+        if (cf) {
+            static const struct { const char* given; const char* answer; const char* printed; const char* what; } g[] = {
+                {"MSW1:DATA,", "3", "", "MSLW 01: NAME, answered 3: nothing printed"},
+                {"MSW2:DATA,", "", "", "MSLW 02: NAME, answered empty: nothing printed"},
+                {"MSW3:DATA,", "X", "\r\nNOT DECIMAL NUMBER\r\n", "MSLW 03: answered X: NOT DECIMAL NUMBER"},
+                {"MSW1:DATA,", "2", "\r\nFILE ALREADY EXISTS\r\n", "MSLW 04: a file there: FILE ALREADY EXISTS"},
+                {"\"MSW4:DATA\",", "3", "\r\nILLEGAL CHARACTER IN PARAMETER\r\n",
+                 "MSLV 01: the name in quotes: ILLEGAL CHARACTER IN PARAMETER after the answer"},
+            };
+            check(mon_command_empty_answer_is_parameter_nd100("CREATE-FILE"),
+                  "MSLW 02: an empty answer to NUMBER OF PAGES: is a parameter");
+            for (size_t k = 0; k < sizeof g / sizeof g[0]; k++) {
+                char w[300], given[200], p2[240];
+                const int asked = run(cf, g[k].given, w, sizeof w);
+                check(asked == MON_COMMAND_ASK && strcmp(w, "NUMBER OF PAGES: ") == 0 && out[0] == '\0',
+                      "MSLW: NAME, asks NUMBER OF PAGES: ");
+                mon_command_ask_params_nd100("CREATE-FILE", g[k].given, given, sizeof given);
+                (void)snprintf(p2, sizeof p2, "%s,%s", given, g[k].answer);
+                expect_text(cf, p2, MON_COMMAND_DONE, g[k].printed, g[k].what);
+            }
+            char host[512];
+            /* a file of 0 pages keeps no page count (mon_file_create_pages) */
+            (void)snprintf(host, sizeof host, "%s/LANE2/MSW2.DATA", root);
+            check(pages_of("LANE2", "MSW1.DATA") == 3 && access(host, F_OK) == 0 && pages_of("LANE2", "MSW2.DATA") == -1,
+                  "MSLW 01, 02: MSW1:DATA of 3 pages and MSW2:DATA of 0");
+            (void)snprintf(host, sizeof host, "%s/LANE2/MSW3.DATA", root);
+            check(access(host, F_OK) != 0, "MSLW 03: nothing made");
+            (void)snprintf(host, sizeof host, "%s/LANE2/MSW4.DATA", root);
+            check(access(host, F_OK) != 0, "MSLV 01: nothing made");
+        }
     }
     /* LIST-DIRECTORIES-ENTERED through 70B from an ND-100 program (nd-lang probes MPBR case 02 and MPBT case 09,
      * lane 2, SYSTEM): no directory 210337 entered; the output file not there: NO SUCH FILE NAME; there: nothing

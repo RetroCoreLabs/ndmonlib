@@ -879,8 +879,34 @@ static int run_list_termination(const Fields* f, const char* text, char* why, si
     if (strcmp(mon_session()->user, "SYSTEM") != 0)
         return no(why, why_max, "LIST-TERMINATION-HANDLING by another user than SYSTEM: not measured");
     if (k <= 0) return no(why, why_max, "LIST-TERMINATION-HANDLING other than RT or BACKGROUND: not measured");
-    if (f->n > 2 || field(f, 1)[0] != '\0')
-        return no(why, why_max, "LIST-TERMINATION-HANDLING at the prompt to an output file: not measured");
+    if (f->n > 2)
+        return no(why, why_max, "LIST-TERMINATION-HANDLING at the prompt with more than two parameters: not measured");
+    /* OUTPUT FILE: answered with a file, BACKGROUND, nothing defined (nd-lang command files mlu and mlt, lane 2,
+     * SYSTEM, 2026-12-23): a file there and a new one in quotes got the 29 bytes the 70B door writes, and an empty
+     * line was printed; a file not there: NO SUCH FILE NAME and an empty line. RT to a file and a file with a
+     * termination defined were not measured. */
+    if (field(f, 1)[0] != '\0') {
+        static char text[40];
+        static const char none[] = "\r\n\r\nNO TERMINATION DEFINED!\r\n";
+        char out[FIELD_MAX];
+        MonCommandLines lines;
+        upper(field(f, 1), out, sizeof out);
+        if (k != 1 || sys->term_count != 0u || strcmp(out, "TERMINAL") == 0)
+            return no(why, why_max, "LIST-TERMINATION-HANDLING at the prompt to a file after RT, with a termination "
+                                    "defined, or to TERMINAL: not measured");
+        memcpy(text, none, sizeof none);
+        memset(&lines, 0, sizeof lines);
+        lines.buf = text; /* output_write adds the parity bit in place */
+        lines.n = sizeof none - 1u;
+        lines.cap = sizeof text;
+        const int r = output_write(out, &lines, why, why_max);
+        if (r == 0) {
+            mon_command_put_text("\r\n");
+            return MON_COMMAND_DONE;
+        }
+        if (r > 0) return refuse_framed((uint32_t)r);
+        return MON_COMMAND_NOT_SUPPORTED;
+    }
     if (k == 2 || sys->term_count == 0u) {
         mon_command_put_text("\r\n\r\nNO TERMINATION DEFINED!\r\n\r\n");
         return MON_COMMAND_DONE;
@@ -984,10 +1010,17 @@ static int list_termination_from_program(const char* params, char* why, size_t w
         return no(why, why_max, "LIST-TERMINATION-HANDLING through 70B with a termination defined: not measured");
     /* a comma or a space after the name: SIBAS's 'LIST-TERMINATION-HANDLING BACKGROUND (SYSTEM)TEMP-FILE-36D:TEMP'
      * through 317B gave what the comma form gives (nd-lang probe MSLU, lane 2, 2026-12-23) */
-    if (*p != ',' && *p != ' ')
-        return no(why, why_max, "LIST-TERMINATION-HANDLING through 70B with no comma or space after the name: "
-                                "not measured");
+    /* the parameters given again after OUTPUT FILE: (command_ask) start with the first one itself */
     if (*p == ',') p++;
+    memset(&f, 0, sizeof f);
+    /* BACKGROUND (or B) alone asked OUTPUT FILE: through 317B (nd-lang probes MSLV and MSLW, lane 2, 2026-12-23) */
+    if (cut(p, &f) == 0 && f.n == 1) {
+        upper(field(&f, 0), kind, sizeof kind);
+        if (strcmp(kind, "B") != 0 && strcmp(kind, "BACKGROUND") != 0)
+            return no(why, why_max, "LIST-TERMINATION-HANDLING through 70B with RT alone: not measured");
+        snprintf(why, why_max, "OUTPUT FILE: ");
+        return MON_COMMAND_ASK;
+    }
     memset(&f, 0, sizeof f);
     if (cut(p, &f) != 0 || f.n != 2)
         return no(why, why_max, "LIST-TERMINATION-HANDLING through 70B with other than RT or BACKGROUND and an output "
@@ -997,8 +1030,9 @@ static int list_termination_from_program(const char* params, char* why, size_t w
     if (strcmp(kind, "B") != 0 && strcmp(kind, "BACKGROUND") != 0 && strcmp(kind, "RT") != 0)
         return no(why, why_max, "LIST-TERMINATION-HANDLING through 70B other than B, BACKGROUND or RT: not measured");
     if (out[0] == '\0' || strcmp(out, "TERMINAL") == 0) {
-        if (out[0] == '\0' && strcmp(kind, "B") != 0)
-            return no(why, why_max, "LIST-TERMINATION-HANDLING through 70B with no output file after RT or BACKGROUND: "
+        /* BACKGROUND with OUTPUT FILE: answered empty listed on the terminal (MSLV 04) */
+        if (out[0] == '\0' && strcmp(kind, "RT") == 0)
+            return no(why, why_max, "LIST-TERMINATION-HANDLING through 70B with no output file after RT: "
                                     "not measured");
         mon_command_put_text(none);
         return MON_COMMAND_DONE;
@@ -5745,15 +5779,24 @@ int mon_command_empty_answer_nd100(const char* command, char* why, size_t why_ma
 
 int mon_command_empty_answer_is_parameter_nd100(const char* command) {
     const Row* r = row_of(command);
+    /* CREATE-FILE's NUMBER OF PAGES: answered empty made a file of 0 pages, LIST-TERMINATION-HANDLING's OUTPUT FILE:
+     * answered empty listed on the terminal (nd-lang probes MSLW and MSLV, lane 2, 2026-12-23) */
     return r != NULL && (r->program_fn == delete_user_files_from_program ||
-                         r->program_fn == dirstat_from_program);
+                         r->program_fn == dirstat_from_program || r->program_fn == mon_command_create_file ||
+                         r->program_fn == list_termination_from_program);
 }
 
 void mon_command_ask_params_nd100(const char* command, const char* given, char* out, size_t out_max) {
     const Row* r = row_of(command);
     const char* g = given ? given : "";
     if (out == NULL || out_max == 0) return;
-    if (r != NULL && r->program_fn == delete_user_files_from_program && strchr(g, ',') == NULL)
+    if (r != NULL && r->program_fn == mon_command_create_file) {
+        /* the marker, then the name without its comma: the answer follows as ",<answer>" */
+        size_t n = strlen(g);
+        if (n > 0u && g[n - 1u] == ',') n--;
+        (void)snprintf(out, out_max, "%c%.*s", MON_CREATE_FILE_ASKED, (int)n, g);
+    }
+    else if (r != NULL && r->program_fn == delete_user_files_from_program && strchr(g, ',') == NULL)
         (void)snprintf(out, out_max, "%s,", g);
     else if (r != NULL && r->program_fn == dirstat_from_program && g[strspn(g, " ")] == '\0')
         (void)snprintf(out, out_max, "%c",

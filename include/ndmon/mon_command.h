@@ -89,6 +89,10 @@ int mon_command_run(const char* line, char* why, size_t why_max);
  * Every other form (a user in brackets, a missing or extra parameter, lower case, other
  * characters in the name) was not measured and gives MON_COMMAND_NOT_SUPPORTED.
  * None of these answers is an error return of 70B, and the program goes on. */
+/* The first byte of CREATE-FILE's parameters once NUMBER OF PAGES: has been asked through 70B or 317B
+ * (mon_command_ask_params_nd100): "NAME," asked, the answer follows ",". */
+#define MON_CREATE_FILE_ASKED '\002'
+
 int mon_command_create_file(const char* params, char* why, size_t why_max);
 
 /* DELETE-FILE <file name> from 70B: the file layer's delete routine (mon_file_delete, the one
