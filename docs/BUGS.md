@@ -304,8 +304,16 @@ VALIDATED here and is not needed for this fix.
   NUMBER, FILE ALREADY EXISTS, NOT DIRECTORY ACCESS) now go through it instead of their own print. Test
   test_ueflg_bit2_keeps_error_M192: nothing printed, function 7 gives 000076B 000003B, then 0 0 after a clean call.
 - **Open, each stops by name until measured:**
-  - the other refusals of the 70B command layer that print their own text (AMBIGUOUS COMMAND in mon_command.c,
-    say_named and the DELETE-FILE quoted lines): with bit 2 set they still print and keep no code. Not measured;
+  - built 2026-12-23, the refusals that print a name or a command (lane 2 as SYSTEM, nd-lang probe M2UF7 and
+    lane2-commands/M2UF7.cmds, the bytes in the session log): SINTRAN's error lister prints CR LF, the text, CR LF,
+    and nothing with bit 2; what the command prints around it stays. At @ with the bit: LI gave CR LF only,
+    COPY-FILE "M2UFQ:DATA",QQNOSUCH:DATA gave CR LF "QQNOSUCH:DATA", QQNOSUCH gave "QQNOSUCH" CR LF; through 317B:
+    nothing, CR LF "QQNOSUCH:DATA", "QQNOSUCH". AMBIGUOUS COMMAND (at @ and 70B), NO SUCH FILE NAME after a quoted
+    COPY-FILE name (say_named), and a program name that is not there (at @ and 70B) now go through
+    mon_print_error_text, so they also keep the code for function 7. Tests test_ueflg_bit2_refusals
+    (test_command_files) and the M70 checks in test_mon_handlers. Still open, not measured with the bit, printing
+    as before: say_named's other codes, AMBIGUOUS FILE NAME and NO SUCH USER NAME IN MAIN DIRECTORY after a
+    program name, NO SUCH PAGE, and the DELETE-FILE quoted lines;
   - built 2026-12-23: the end of a program leaves bit 2, and the next program started clears bits 6 and 2
     (S3CP RECOVER 070430B, mon_program_load). Lane 2, nd-lang probe M2UF4: after it ended with the bit set,
     CREATE-FILE on a file there and DELETE-FILE of a missing file typed at @ printed nothing; after the next

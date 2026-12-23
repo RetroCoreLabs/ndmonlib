@@ -1847,6 +1847,74 @@ static void test_prompt_ambiguous(void) {
     check(strcmp(out, "\r\nAMBIGUOUS COMMAND\r\n\r\n") == 0, "CR LF, the text, CR LF, CR LF");
 }
 
+/* The host's program starter for a name that is no program: 1, as the hosts answer NO SUCH FILE NAME. */
+static int none_start(const char *name, const char *args)
+{
+    (void)name;
+    (void)args;
+    return 1;
+}
+
+/* UEFLG bit 2 (321B function 3 with the word 000004B) and the refusals that print a name or a command (ndmonlib BUGS
+ * M192). Lane 2 as SYSTEM, nd-lang probe M2UF7 and lane2-commands/M2UF7.cmds, 2026-12-23, the bytes in the session
+ * log. SINTRAN's error lister (ERLIS, S3ERRP 060033B) prints CR LF, the text, CR LF, and nothing when the bit is set;
+ * what the command prints around it stays:
+ *   at @, bit clear: LI   CR LF AMBIGUOUS COMMAND CR LF CR LF;  COPY-FILE "M2UFQ:DATA",QQNOSUCH:DATA   CR LF
+ *         "QQNOSUCH:DATA" CR LF NO SUCH FILE NAME CR LF;  QQNOSUCH   "QQNOSUCH" CR LF NO SUCH FILE NAME CR LF CR LF
+ *   at @, bit set:   CR LF;  CR LF "QQNOSUCH:DATA";  "QQNOSUCH" CR LF
+ *   317B, bit clear: CR LF "QQNOSUCH:DATA" CR LF NO SUCH FILE NAME CR LF;  "QQNOSUCH" CR LF NO SUCH FILE NAME CR LF
+ *   317B, bit set:   CR LF "QQNOSUCH:DATA";  "QQNOSUCH"
+ * (317B LI is in test_mon_handlers, test_ueflg_bit2_keeps_error_M192.) */
+static void test_ueflg_bit2_refusals(void)
+{
+    char path[600], why[300];
+    MonContext ctx;
+    printf("== UEFLG bit 2: the refusals print what is around the error text only (M2UF7) ==\n");
+    mon_session()->ue_flags = 04u;
+    out_len = 0;
+    out[0] = '\0';
+    mon_file_table_set_console(&console);
+    mon_command_prompt_ambiguous();
+    mon_file_table_set_console(NULL);
+    check(strcmp(out, "\r\n") == 0, "@ LI, bit 2: CR LF only");
+    expect_text(mon_command_copy_file, "\"M2UFQ:DATA\",QQNOSUCH:DATA", MON_COMMAND_DONE,
+                "\r\n\"QQNOSUCH:DATA\"",
+                "@ COPY-FILE from a missing file, bit 2: CR LF and the name in quotes");
+    check(!exists("LANE2", "M2UFQ.DATA"), "no M2UFQ:DATA made");
+    check(program("QQNOSUCH", path, sizeof path, why, sizeof why) == MON_COMMAND_DONE &&
+              strcmp(out, "\"QQNOSUCH\"\r\n") == 0,
+          "@ QQNOSUCH, bit 2: the name in quotes, CR LF");
+    if (strcmp(out, "\"QQNOSUCH\"\r\n") != 0)
+        printf("     got '%s' (%s)\n", out, why);
+    mon_set_start_program(none_start);
+    static const char *const cmd317[2] = {"COPY-FILE \"M2UFQ:DATA\",QQNOSUCH:DATA", "QQNOSUCH"};
+    static const char *const want[2][2] = {
+        {"\r\n\"QQNOSUCH:DATA\"\r\nNO SUCH FILE NAME\r\n", "\"QQNOSUCH\"\r\nNO SUCH FILE NAME\r\n"},
+        {"\r\n\"QQNOSUCH:DATA\"", "\"QQNOSUCH\""}};
+    for (int bit = 0; bit < 2; bit++)
+    {
+        for (int k = 0; k < 2; k++)
+        {
+            char what[120];
+            mon_session()->ue_flags = bit ? 04u : 0u;
+            memset(&ctx, 0, sizeof ctx);
+            out_len = 0;
+            out[0] = '\0';
+            mon_file_table_set_console(&console);
+            const MonResult r = mon_command_line_nd100(&ctx, cmd317[k], 1, "ExecuteCommand (317B)");
+            mon_file_table_set_console(NULL);
+            snprintf(what, sizeof what, "317B %s, bit 2 %s (M2UF7)", cmd317[k],
+                     bit ? "set" : "clear");
+            if (strcmp(out, want[bit][k]) != 0)
+                printf("     got %d '%s' %s\n", (int)r, out,
+                       ctx.halt_reason ? ctx.halt_reason : "");
+            check(r == MON_SUCCESS && !ctx.halt_requested && strcmp(out, want[bit][k]) == 0, what);
+        }
+    }
+    mon_set_start_program(NULL);
+    mon_session()->ue_flags = 0u;
+}
+
 /* The FILE numbers LIST-FILES prints, measured on lane 2 (sintranx
  * src/docs/measurements-command-class-and-case.md section 4, user LANE2 with one start file
  * A:SYMB; here user NUMB): a new file gets the lowest free number of the user at its create (0
@@ -2766,6 +2834,7 @@ int main(void) {
     test_reentrant_enter();
     test_start_registers();
     test_prompt_ambiguous();
+    test_ueflg_bit2_refusals();
     test_capitals();
     test_directory_statistics();
     test_user_statistics();

@@ -772,7 +772,9 @@ MonResult mon_command_line_nd100(MonContext* ctx, const char* line, int allow_co
          * M70-H:DATA,0), ND-100 golden, SINTRAN III VSX/500 L on nd100x, two boots: an empty
          * line and AMBIGUOUS COMMAND, the same framing as FILE ALREADY EXISTS above; back at
          * P+1 with A D T X as loaded; nothing carried out. */
-        say("AMBIGUOUS COMMAND");
+        /* Through SINTRAN's error lister, which prints CR LF, the text, CR LF, and nothing when UEFLG bit 2 is set:
+         * 317B "LI'" with the bit printed nothing (nd-lang probe M2UF7, lane 2, BUGS M192). */
+        mon_print_error_text(0341u); /* AMBIGUOUS COMMAND */
         mon_set_success(ctx);
         return MON_SUCCESS;
     }
@@ -840,9 +842,12 @@ MonResult mon_command_line_nd100(MonContext* ctx, const char* line, int allow_co
         return MON_SUCCESS;
     }
     if (s == 1) {
+        /* the name in quotes, then the error lister (CR LF, the text, CR LF; nothing with UEFLG bit 2: 317B "QQNOSUCH'"
+         * with the bit printed "QQNOSUCH" only, nd-lang probe M2UF7, lane 2, BUGS M192) */
         mon_command_put_text("\"");
         mon_command_put_text(name);
-        mon_command_put_text("\"\r\nNO SUCH FILE NAME\r\n");
+        mon_command_put_text("\"");
+        mon_print_error_text((uint32_t)MON_ERR_NO_SUCH_FILE_NAME);
         mon_set_success(ctx);
         return MON_SUCCESS;
     }
@@ -1253,6 +1258,15 @@ static void say_named(const char* name, uint32_t code) {
     char text[MON_ERROR_TEXT_MAX];
     mon_command_put_text("\r\n\"");
     mon_command_put_text(name);
+    if (code == (uint32_t)MON_ERR_NO_SUCH_FILE_NAME)
+    {
+        /* The text through SINTRAN's error lister (CR LF, the text, CR LF; nothing with UEFLG bit 2): COPY-FILE
+         * "M2UFQ:DATA",QQNOSUCH:DATA with the bit printed CR LF "QQNOSUCH:DATA" only, at @ and through 317B
+         * (nd-lang probe M2UF7, lane 2, BUGS M192). The other codes were not measured with the bit and print as before. */
+        mon_command_put_text("\"");
+        mon_print_error_text(code);
+        return;
+    }
     mon_command_put_text("\"\r\n");
     mon_command_put_text(mon_error_text(code, text, sizeof text));
     mon_command_put_text("\r\n");
@@ -1796,6 +1810,15 @@ int mon_command_program(const char* line, char* path, size_t path_max, const cha
         char text[MON_ERROR_TEXT_MAX];
         mon_command_put_text("\"");
         mon_command_put_text(name);
+        if (r == MON_ERR_NO_SUCH_FILE_NAME)
+        {
+            /* the text through SINTRAN's error lister, then CR LF: QQNOSUCH at @ with UEFLG bit 2 printed "QQNOSUCH"
+             * CR LF only (nd-lang probe M2UF7, lane 2, BUGS M192) */
+            mon_command_put_text("\"");
+            mon_print_error_text((uint32_t)r);
+            mon_command_put_text("\r\n");
+            return MON_COMMAND_DONE;
+        }
         mon_command_put_text("\"\r\n");
         mon_command_put_text(mon_error_text((uint32_t)r, text, sizeof text));
         mon_command_put_text("\r\n\r\n");
@@ -1808,7 +1831,10 @@ int mon_command_program(const char* line, char* path, size_t path_max, const cha
 void mon_command_prompt_ambiguous(void) {
     /* L and LI at the prompt: CR LF, AMBIGUOUS COMMAND, CR LF, an empty line, then @ (r2, r3).
      * From an ND-100 program's 70B the empty line after was not there (say()). */
-    mon_command_put_text("\r\nAMBIGUOUS COMMAND\r\n\r\n");
+    /* The text through SINTRAN's error lister (CR LF, the text, CR LF; nothing with UEFLG bit 2), then CR LF: LI at @
+     * with the bit printed CR LF only (nd-lang probe M2UF7, lane 2, BUGS M192). */
+    mon_print_error_text(0341u); /* AMBIGUOUS COMMAND */
+    mon_command_put_text("\r\n");
 }
 
 int mon_command_class(const char* command) {

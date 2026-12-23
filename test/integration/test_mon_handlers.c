@@ -5074,6 +5074,28 @@ static void test_nd100_50B(void) {
                           strcmp(out_text, "\r\nAMBIGUOUS COMMAND\r\n") == 0,
                       "ND-100 70B a name that fits more than one command: AMBIGUOUS COMMAND, P+1, A D T X as loaded (M70 06, 08, 12)");
             }
+            /* With UEFLG bit 2 set nothing at all (nd-lang probe M2UF7, lane 2: 317B "LI'" with the bit, BUGS M192) */
+            m50_text(03200, "WH'");
+            memset(&c, 0, sizeof c);
+            c.read_word = m50_read;
+            c.write_word = m50_write;
+            c.skip = -1;
+            c.a = 03200;
+            c.d = 1;
+            c.t = 2;
+            c.x = 3;
+            memset(&ctx, 0, sizeof ctx);
+            ctx.mon_number = 070;
+            out_len = 0;
+            out_text[0] = '\0';
+            mon_session()->ue_flags = 04u;
+            mon_file_table_set_console(&capture_console);
+            const MonResult rb = mon_nd100_dispatch(&ctx, &c);
+            mon_file_table_set_console(NULL);
+            mon_session()->ue_flags = 0u;
+            check(rb == MON_SUCCESS && c.skip == 0 && !ctx.halt_requested && c.a == 03200 &&
+                      out_len == 0,
+                  "ND-100 70B WH with UEFLG bit 2: nothing printed, P+1 (M2UF7)");
         }
         /* MONQJ 04: TERMINAL-MODE,,N,N,, printed nothing, back at P+1, A D T X as loaded */
         m50_text(03200, "TERMINAL-MODE,,N,N,,'");
@@ -9236,6 +9258,12 @@ static void test_ueflg_bit2_keeps_error_M192(void) {
      * (nd-lang probe M2UF4, 2026-12-23): after a program set the bit with function 3 and ended with 0B, CREATE-FILE on a
      * file there and DELETE-FILE of a missing file typed at @ printed nothing; after the next program started by name,
      * CREATE-FILE printed FILE ALREADY EXISTS again. */
+    /* The other refusals through 317B with the bit set (nd-lang probe M2UF7, lane 2 as SYSTEM, 2026-12-23, the bytes
+     * in the session log): SINTRAN's error lister prints CR LF, the text, CR LF, and none of it with the bit; what the
+     * command prints around it stays. Bit clear: CR LF AMBIGUOUS COMMAND CR LF; CR LF "QQNOSUCH:DATA" CR LF NO SUCH
+     * FILE NAME CR LF; "QQNOSUCH" CR LF NO SUCH FILE NAME CR LF. Bit set: nothing; CR LF "QQNOSUCH:DATA";
+     * "QQNOSUCH". Checked in test_command_files (test_ueflg_bit2_refusals) and, for AMBIGUOUS COMMAND, with the
+     * ND-100 70B checks of M70 06, 08 and 12. */
     mon_session()->ue_flags = 0105u;
     mon_program_load(MON_CPU_ND100, "M2E0", 0);
     check(mon_session()->ue_flags == 01u, "a program start clears UEFLG bits 6 and 2 and keeps the others (M2UF4)");
