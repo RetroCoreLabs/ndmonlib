@@ -276,7 +276,13 @@ VALIDATED here and is not needed for this fix.
   - the ERLIS branch condition; the S3RTL `,B -73` stores (040360B, 045230B, 066055B), which are RERPR only if
     that segment's B is 144200B;
   - the 129 CONNECT-TO stops of function 7 in the application runs are not this: each came after a program
-    that ndmonlib had stopped by name, so there was no SINTRAN end to report.
+    that ndmonlib had stopped by name, so there was no SINTRAN end to report;
+  - INSTALL-DS-D as SYSTEM (sintranx round 54 against lane 2, nd-lang
+    docs/measurements/round54-vs-lane2-2026-12-23.md): lane 2 prints "Error Message:" with DIRECTORY NOT ENTERED;
+    round 54 prints NO SUCH PAGE, "Error When Starting the Installation Procedure." and an empty "Error Message:".
+    Its calls are 317B (TERMINAL-MODE, SET-LOCAL-MODE, CREATE-FILE, SET-FILE-ACCESS, DELETE-FILE, COPY-FILE, a run
+    of DS-XCOM) and 321B. That it is this error-word model is NOT VALIDATED; which call gives NO SUCH PAGE was not
+    traced.
 - **Not built.**
 
 ## M190 - ESCAPE after 60B 15B set the ESC restart address: SINTRAN restarts the program, not built (open, 2026-12-23)

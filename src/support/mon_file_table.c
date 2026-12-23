@@ -1441,14 +1441,16 @@ int mon_file_set_access(const char* spec, unsigned word, unsigned keep_mask, cha
      * on (ADA-COMMON)X-COM-SCRATCH--X:0123, where ADA-COMMON has no friends and a default of public R
      * (application lane, ndtool on the lane-2 packs) - that the file had the default word is not measured. */
     if (strcasecmp(owner, me_upper) != 0 && strcmp(me_upper, "SYSTEM") == 0)
-        return delete_stop(why, why_max, "SetFileAccess: SYSTEM on another user's file was not measured "
-                                         "for this door (refused at the @ prompt, taken through 237B)");
+        return delete_stop(why, why_max,
+                           "SetFileAccess: SYSTEM on another user's file was not measured "
+                           "for this door (refused at the @ prompt, taken through 237B)");
     if (strcasecmp(owner, me_upper) != 0)
     {
         unsigned tier;
         if (mon_rights_for_user(found, me_upper, &tier, rwhy, sizeof rwhy) != 0)
             return delete_stop(why, why_max, rwhy);
-        if (!(tier & MON_RIGHT_D)) return MON_ERR_NOT_DIRECTORY_ACCESS;
+        if (!(tier & MON_RIGHT_D))
+            return MON_ERR_NOT_DIRECTORY_ACCESS;
     }
     word = (old_word & keep_mask) | (word & ~keep_mask);
     if (mon_rights_set(found, word, rwhy, sizeof rwhy) != 0) return delete_stop(why, why_max, rwhy);

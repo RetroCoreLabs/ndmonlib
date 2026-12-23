@@ -237,7 +237,8 @@ static void test_system_other_user(void)
           "the owner sets its two files");
     mon_config_set_current_user("SYSTEM");
     check(set_access("(OTHER)SYSACC:DATA", "N", "R", "RWA") == 88888u,
-          "SYSTEM on another user's file: stops by name (the @ prompt and 237B measurements disagree)");
+          "SYSTEM on another user's file: stops by name (the @ prompt and 237B measurements "
+          "disagree)");
     check(word_of("OTHER/SYSACC.DATA") == MON_RIGHTS_WORD(0x00, 0x1F, 0x1F),
           "SYSTEM stopped: the word is unchanged");
     mon_config_set_current_user("SCRATCH");
@@ -265,14 +266,15 @@ int main(void)
     mkdir(cmd, 0700);
     snprintf(cmd, sizeof cmd, "%s/SCRATCH", g_root);
     mkdir(cmd, 0700);
-    put_text("USERS.JSON",
-             "{ \"users\": [\n"
-             "  { \"name\": \"SYSTEM\", \"directory_index\": 0, \"user_index\": 0 },\n"
-             "  { \"name\": \"TESTUSER\", \"directory_index\": 0, \"user_index\": 9 },\n"
-             "  { \"name\": \"OTHER\", \"directory_index\": 0, \"user_index\": 10,\n"
-             "    \"ndfs.default_file_access\": 1057, \"ndfs.friends\": \"TESTUSER=R, GUEST=RWA\" },\n"
-             "  { \"name\": \"SCRATCH\", \"directory_index\": 0, \"user_index\": 11 }\n"
-             "] }\n");
+    put_text(
+        "USERS.JSON",
+        "{ \"users\": [\n"
+        "  { \"name\": \"SYSTEM\", \"directory_index\": 0, \"user_index\": 0 },\n"
+        "  { \"name\": \"TESTUSER\", \"directory_index\": 0, \"user_index\": 9 },\n"
+        "  { \"name\": \"OTHER\", \"directory_index\": 0, \"user_index\": 10,\n"
+        "    \"ndfs.default_file_access\": 1057, \"ndfs.friends\": \"TESTUSER=R, GUEST=RWA\" },\n"
+        "  { \"name\": \"SCRATCH\", \"directory_index\": 0, \"user_index\": 11 }\n"
+        "] }\n");
     mon_config_set_sintran_root(g_root);
     mon_config_set_current_user("TESTUSER");
     mon_file_table_init();
