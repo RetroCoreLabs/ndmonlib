@@ -71,11 +71,13 @@ static int measured_device(uint32_t device_no, uint32_t io_flag) {
     return 0;
 }
 
-/* The numbers 0 to 777B an ND-100 program reserved with 122B, input part, wait flag 0, on lane 2 (decimal;
- * probes M122W, M122X, M122Y, 2026-12-23). Not the same as reserve_input: see the ND-100 work part. */
+/* The numbers 0 to 3377B an ND-100 program reserved with 122B, input part, wait flag 0, on lane 2 (decimal;
+ * probes M122W, M122X, M122Y, M122Z, 2026-12-23). Not the same as reserve_input: see the ND-100 work part. */
 static const uint16_t nd100_wait0_input[][2] = {
     {1, 3}, {7, 7}, {15, 15}, {36, 39}, {42, 63}, {128, 157}, {191, 241}, {256, 272}, {288, 291}, {296, 312},
-    {333, 334}, {336, 336}, {342, 342}, {344, 344}, {352, 355}, {448, 449},
+    {333, 334}, {336, 336}, {342, 342}, {344, 344}, {352, 355}, {448, 449}, {512, 518}, {544, 554}, {590, 590},
+    {614, 614}, {623, 623}, {640, 640}, {646, 646}, {649, 649}, {651, 651}, {659, 659}, {698, 699}, {709, 710},
+    {738, 738}, {764, 764}, {768, 777}, {864, 864}, {880, 880}, {984, 984}, {1104, 1104}, {1174, 1177}, {1664, 1664},
 };
 
 static bool nd100_wait0_input_reserved(uint32_t device_no) {
@@ -221,14 +223,18 @@ MonResult mon_work_122B_ReserveResource(MonContext* ctx, MonArgs_122B* a) {
         mon_set_success(ctx);
         return MON_SUCCESS;
     }
-    /* Wait flag 0, input part, from an ND-100 program, every number 0 to 777B (nd-lang probes M122W, M122X, M122Y,
-     * M310A, MONMG; lane 2, SYSTEM on terminal 1, 2026-12-23; nd-lang
+    /* Wait flag 0, input part, from an ND-100 program, every number 0 to 3377B (nd-lang probes M122W, M122X, M122Y,
+     * M122Z, M310A, MONMG; lane 2, SYSTEM on terminal 1, 2026-12-23; nd-lang
      * docs/measurements/moncall-122b-wait0-sweep-nd100-2026-12-23.md): the numbers in nd100_wait0_input were reserved
      * (A 0 at P+1, given back with 123B); every other number came back at once at P+1 with A 177777B, among them
      * numbers the ND-500 list (MC28, wait flag 1) has as reserved (373B-377B, 500B, 501B, 503B-507B, 517B, 521B, 527B,
      * 532B-537B, 544B-553B, 561B, 562B, 600B-602B); why the two lists differ is not known (BUGS M2). 276B (190, held
-     * by a system RT program, GTNU) did not come back in two runs: SINTRAN III waits there, so it is not answered. */
-    if (a->WaitFlag == 0u && io_flag == 0u && device_no <= 0777u && device_no != 0276u &&
+     * by a system RT program, GTNU) did not come back in two runs: SINTRAN III waits there, so it is not answered.
+     * 3400B and up is not answered: SINTRAN's lookup LOGPH (010376, L07 carve) takes groups up to 37B (3777B), but
+     * groups 34B-37B are generated empty, so 3400B-3777B read the words after the table and 3403B reserves an RT
+     * description whose release stops the machine (nd-lang moncalls-122b-rootcause-2026-11-30.md); above 3777B
+     * LOGPH gives no device and the worker goes to its error exit 037223, whose answer was not measured. */
+    if (a->WaitFlag == 0u && io_flag == 0u && device_no <= 03377u && device_no != 0276u &&
         mon_session()->rt_program == NULL) {
         if (!nd100_wait0_input_reserved(device_no)) {
             a->Status = 0177777u;

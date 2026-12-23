@@ -4650,10 +4650,15 @@ Still open:
   part nobody holds, mon_release_device -2; test MONMG L). Built: 310B takes the list's path (A 0). 400B to 777B (probe M122Y, one run, the same page): reserved 400B-420B, 440B-443B, 450B-470B, 515B, 516B,
   520B, 526B, 530B, 540B-543B, 700B, 701B; every other number A 177777B at once, among them 500B, 501B, 503B-507B, 517B,
   521B, 527B, 532B-537B, 544B-553B, 561B, 562B and 600B-602B, which the ND-500 list has as reserved. So with wait
-  flag 0 from an ND-100 program the ND-500 list is wrong in many places; why the two differ is not known. Built: 0 to
-  777B are answered from the measured set (nd100_wait0_input), and above 777B wait flag 0 is answered only for the
-  measured 1223B, 1363B, 1365B and 1371B (before, any number on the ND-500 list was reserved). Still stopped by
-  name: 276B, the other numbers above 777B, the output part with wait flag 0, and a reserved number that is busy.
+  flag 0 from an ND-100 program the ND-500 list is wrong in many places; why the two differ is not known. 1000B to
+  3377B (probe M122Z, one run, all 1280 numbers): reserved 1000B-1006B, 1040B-1052B, 1116B, 1146B, 1157B, 1200B,
+  1206B, 1211B, 1213B, 1223B, 1272B, 1273B, 1305B, 1306B, 1342B, 1374B, 1400B-1411B, 1540B, 1560B, 1730B, 2120B,
+  2226B-2231B, 3200B; every other number A 177777B at once. Built: 0 to 3377B are answered from the measured set
+  (nd100_wait0_input). 3400B and up stays stopped by name: SINTRAN's lookup LOGPH takes groups up to 37B (3777B),
+  but groups 34B-37B are generated empty, so 3400B-3777B read past the table (3403B reserves an RT description and
+  its release stops the machine, nd-lang moncalls-122b-rootcause-2026-11-30.md); above 3777B the worker's error
+  exit was not measured. Still stopped by name: 276B, 3400B and up, the output part with wait flag 0, and a
+  reserved number that is busy.
 - Numbers above 1789 (output part) and 1794 (input part): not known, the call stops by name.
   Which number stops SINTRAN III, and why, was not found. Probes MC37 to MC40 (nd-lang
   `docs/measurements/moncalls-m9-2026-11-30.md` section 4): 1790 and 1791 alone answer -1 and do

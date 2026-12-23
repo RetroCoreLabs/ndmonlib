@@ -13530,10 +13530,31 @@ static void terminal_numbers_nd100(MonSession* s39, MonSession* s48) {
             (void)mon_release_device(res3[i], 0);
             ctx.halt_requested = false;
         }
-        m50_mem[0110] = 01000;
-        (void)mt_100(&ctx, &c, 0122, 0, 0100);
-        check(ctx.halt_requested, "ND-100 122B of 1000B input, wait flag 0: not measured, stops by name");
-        ctx.halt_requested = false;
+        /* M122Z (lane 2, 2026-12-23): 1000B-3377B */
+        static const uint16_t none4[] = {01007, 01037, 01053, 01117, 01224, 01363, 01412, 01561, 02232, 03177, 03201, 03377};
+        for (size_t i = 0; i < sizeof none4 / sizeof none4[0]; i++) {
+            m50_mem[0110] = none4[i];
+            (void)mt_100(&ctx, &c, 0122, 0, 0100);
+            check(!ctx.halt_requested && c.skip == 0 && c.a == 0177777u,
+                  "ND-100 122B of a number 1000B-3377B lane 2 does not reserve, input, wait flag 0: A 177777B (M122Z)");
+            ctx.halt_requested = false;
+        }
+        static const uint16_t res4[] = {01000, 01006, 01040, 01052, 01116, 01223, 01400, 01411, 01730, 02120, 02226, 02231, 03200};
+        for (size_t i = 0; i < sizeof res4 / sizeof res4[0]; i++) {
+            m50_mem[0110] = res4[i];
+            (void)mt_100(&ctx, &c, 0122, 0, 0100);
+            check(!ctx.halt_requested && c.skip == 0 && c.a == 0,
+                  "ND-100 122B of a number 1000B-3377B lane 2 reserves, input, wait flag 0: A 0 (M122Z)");
+            (void)mon_release_device(res4[i], 0);
+            ctx.halt_requested = false;
+        }
+        static const uint16_t stop4[] = {03400, 03403, 03777, 04000};
+        for (size_t i = 0; i < sizeof stop4 / sizeof stop4[0]; i++) {
+            m50_mem[0110] = stop4[i];
+            (void)mt_100(&ctx, &c, 0122, 0, 0100);
+            check(ctx.halt_requested, "ND-100 122B of 3400B and up, input, wait flag 0: not measured, stops by name");
+            ctx.halt_requested = false;
+        }
         m50_mem[0110] = 4; m50_mem[0120] = 1;
         (void)mt_100(&ctx, &c, 0122, 0, 0100);
         check(ctx.halt_requested, "ND-100 122B of 4 output, wait flag 0: not measured, stops by name");
