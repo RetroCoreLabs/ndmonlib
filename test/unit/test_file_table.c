@@ -19,6 +19,7 @@
 #include "mon_file_table.h"
 #include "mon_errors.h"
 #include "mon_config.h"
+#include "mon.h"
 #include "mon_path.h"
 #include "mon_session.h"
 #include "mon_terminal_state.h"
@@ -651,6 +652,19 @@ static void test_read_block_last_page(void) {
     check(file_size_of("LASTPAGE.DATA") == 8483, "the host file is still 8483 bytes");
 }
 
+/* A program that ends with ERROR 24 has its files closed, the scratch file not, as at any other end: lane 2,
+ * DMAC-1915E as SYSTEM ended with "ERROR 24 AT 126311; ILLEGAL INSTRUCTION" after it opened APPM2:BRF for
+ * write, and BRF-LINKER's LOAD APPM2 then read the file (nd-lang application lane run dm1); sintranx kept it
+ * open and the LOAD got FILE ALREADY OPENED FOR WRITE BY YOU. */
+static void test_error24_closes_files(void) {
+    char text[120];
+    write_seed_file("E24OPEN.DATA", 10);
+    int fno = mon_file_open("E24OPEN", "DATA", ACCESS_SEQ_WRITE);
+    check(fno >= 64 && mon_file_table_get(fno) != NULL && mon_file_table_get(fno)->in_use, "the program's file is open before the error");
+    check(mon_nd100_error24(MON_ND100_ERROR24_ILLEGAL, 0126311u, text, sizeof text) == 0, "ERROR 24 line made");
+    check(!mon_file_table_get(fno)->in_use, "after ERROR 24 the program's file is closed");
+}
+
 int main(void) {
     printf("File table tests\n");
     setup();
@@ -671,6 +685,7 @@ int main(void) {
     test_shortened_user_opens();
     test_shortened_user_rule();
     test_read_block_last_page();
+    test_error24_closes_files();
 
     teardown();
 

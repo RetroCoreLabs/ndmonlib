@@ -82,6 +82,12 @@ int mon_nd100_error24(MonNd100Error24 kind, uint16_t at, char* text, size_t text
     if (what == NULL) return -1;
     snprintf(text, text_max, "\n  ERROR 24 AT%7o; %s\n", (unsigned)at, what);
     mon_last_error_error24(at);
+    /* The program has ended: its files are closed, the scratch file not, as at MON 0B and at a user break
+     * (lane 2: DMAC-1915E ended with ERROR 24 after it opened APPM2:BRF for write, and BRF-LINKER's LOAD
+     * APPM2 then read the file; nd-lang application lane run dm1). Whether SINTRAN III closes them at the
+     * error or on the way back to @ cannot be told from the terminal. There is no MonContext here, so a
+     * file connected as a segment is not written back (not measured for ERROR 24). */
+    mon_file_table_close_all_but_scratch(NULL);
     return 0;
 }
 
