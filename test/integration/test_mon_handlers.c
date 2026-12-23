@@ -12452,6 +12452,26 @@ static void test_inbyte_1B_waits_for_break_M35(void) {
         }
         check(got == 73 && last == '\r', "BAS72: the waiting 1B gives all 72 characters and the RETURN (lane 2)");
     }
+    /* The buffer nearly full (BUGS.md M35, nd-lang probe M35G, lane 2 2026-12-23): after 4B strategy 1 and an
+     * empty wait, ten letters at a time and no break character; the 1B returned A when the sixth ten were typed.
+     * The driver restarts the waiting program when fewer than 20B places are free (MP-P2-TERM-DRIV 055066B,
+     * CFREE < 20B): 72 places, so at the 57th byte waiting. 56 waiting: it waits on. */
+    mon_clear_console_queue();
+    mon_queue_console_input("");
+    mon_set_break_strategy(1u, 1, NULL, 0u);
+    check(call_inbt_empty(&ctx) == MON_SUCCESS && ctx.wait_requested == 1, "CFREE: nothing typed, 1B waits");
+    {
+        char line[80];
+        memset(line, 'A', 56);
+        line[56] = '\0';
+        mon_queue_console_input(line);
+        check(call_inbt_empty(&ctx) == MON_SUCCESS && ctx.wait_requested == 1,
+              "CFREE: 56 bytes waiting (16 places free), no break: the 1B waits on");
+        mon_queue_console_input("A");
+        check(call_inbt_empty(&ctx) == MON_SUCCESS && ctx.wait_requested == 0 && !ctx.error_flag &&
+                  mock_read_word(NULL, 0x314) == 'A',
+              "CFREE: the 57th byte leaves 15 places free: the 1B returns A (M35G)");
+    }
     mon_console_read_wait_clear();
     mon_terminal_state_reset();
     mon_clear_console_queue();

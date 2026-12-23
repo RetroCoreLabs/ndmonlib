@@ -3727,6 +3727,12 @@ int mon_console_line_waiting(size_t want) {
         kept++;
         if (tc.brk || (want > 0 && kept >= want)) return 1;
     }
+    /* The buffer nearly full wakes the reader too: after storing a byte that does not break, the
+     * driver restarts the waiting program when fewer than 20B places are free (MP-P2-TERM-DRIV
+     * 055066B: IF CFREE<20 AND BRECHOFL NBIT 5BREAK GO BFULL). With the 72 places of the own
+     * terminal that is at the 57th byte held. Measured on lane 2, nd-lang probe M35G (BUGS.md M35):
+     * ten letters at a time, no break character, the waiting 1B returned when the sixth ten came. */
+    if (kept > MON_TERM_INPUT_TERMINAL - 020u) return 1;
     mon_session()->console_wait_new = 1;
     return 0;
 }

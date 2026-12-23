@@ -5427,8 +5427,17 @@ The mark is cleared when 1B returns, when the console changes and at the end of 
 now also echoes through the driver step (BEL for a dropped character), as 21B, 310B and 503B
 do. Tests: test_mon_handlers "M35", nd100x test_ndmon_shell 310B. Still open: a console
 without peek_waiting (the nd500x MODE console, test consoles) reads at once as before; the
-CFREE wake-up (fewer than 20B places free) needs the size of SINTRAN's input buffer, and DFLAG
-bit 8 who sets it; neither is built. See also M36: the echo comes when a byte is read, not when
+DFLAG bit 8 wake-up is not built: bit 8 is 5XOFF ("send XOFF next"), set by XONCHECK
+(MP-P2-TERM-DRIV, 40.5) when fewer than 20B places are free on a terminal with XON/XOFF
+(DFLAG 5RDEVICE) and cleared by OXONCHECK when the XOFF has gone out; the driver wakes the
+reader on it (055066B ff.) so the buffer is emptied after an XOFF. Who calls XONCHECK, and
+whether the lane-2 terminal has XON/XOFF, is not measured. The CFREE wake-up was built
+2026-12-23: measured on lane 2 with nd-lang probes M35F and M35G (4B strategy 1, an empty
+wait, then letters ten at a time, no break character), the 1B returned A when the sixth ten
+were typed, and the rest stayed in the buffer for the command processor. With the 72 places
+of terminal 1 the driver's CFREE < 20B is the 57th byte held; mon_console_line_waiting now
+wakes there (test_mon_handlers "CFREE"). Seen in the same probes and not looked into: 66B on
+device 1 right after each of those 1B calls answered 0 with some 50 bytes still waiting. See also M36: the echo comes when a byte is read, not when
 it is typed.
 
 ## M36 - Typed characters are echoed when a call reads them, not when they are typed (fixed 2026-12-01, two parts open)
