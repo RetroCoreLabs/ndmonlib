@@ -163,7 +163,11 @@ MonResult mon_317B_ExecuteCommand(MonContext* ctx) {
 MonResult mon_work_317B_ExecuteCommand(MonContext* ctx, MonArgs_317B* a) {
     MonArgs_70B c;
     memset(&c, 0, sizeof c);
-    memcpy(c.Command, a->Command, sizeof c.Command);
+    /* 317B holds 80 bytes (its calling block); 70B from an ND-100 program now holds 103 (MSLY, MSLZ, MSL0). Whether
+     * 317B also takes 103 bytes of a text with no apostrophe is NOT VALIDATED, so only its own 80 are copied. */
+    _Static_assert(sizeof(((MonArgs_317B *)0)->Command) <= sizeof(((MonArgs_70B *)0)->Command),
+                   "317B text must fit the 70B work part");
+    memcpy(c.Command, a->Command, sizeof a->Command);
     c.Command_len = a->Command_len;
     return mon_work_70B_CallCommand(ctx, &c);
 }
