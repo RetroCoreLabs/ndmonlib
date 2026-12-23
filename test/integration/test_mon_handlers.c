@@ -9189,6 +9189,32 @@ static void test_callcommand_70B_set_file_access_nd500(void) {
         unlink(p);
     }
 }
+/* M192: 321B function 3 with the word 000004B sets UEFLG bit 2, and SINTRAN's error lister (ERLIS, S3ERRP 060033B)
+ * then skips the print (060071B). UE-INSTALL-C01 on lane 2 (lane B run queinst3): with the bit set, "CREATE-FILE
+ * UE-INSTALL-C:PROG 0" on a file that was there printed nothing inside the 317B, and function 7 then gave 000076B
+ * 000003B; after a clean call it gave 0 0. */
+static void test_ueflg_bit2_keeps_error_M192(void) {
+    MonContext ctx;
+    char path[1024];
+    uint16_t w[3] = {0, 0, 0};
+    printf("== M192: UEFLG bit 2, the command error is kept and not printed ==\n");
+    host_path_of(path, sizeof(path), "M192A.PROG"); unlink(path);
+    mon_set_call_command(run_cmd);
+    (void)call_70B(&ctx, "CREATE-FILE M192A:PROG,0'");
+    mon_session()->ue_flags = 04u;
+    check(call_70B(&ctx, "CREATE-FILE M192A:PROG,0'") == MON_SUCCESS && !ctx.error_flag && !ctx.halt_requested &&
+              out_len == 0,
+          "UEFLG bit 2: CREATE-FILE on a file there prints nothing (UE-INSTALL-C01)");
+    check(mon_last_error_take(w) == 3u && w[0] == 076u && w[1] == 3u,
+          "UEFLG bit 2: function 7 then gives 000076B 000003B (UE-INSTALL-C01)");
+    unlink(path);
+    check(call_70B(&ctx, "CREATE-FILE M192A:PROG,0'") == MON_SUCCESS && out_len == 0 &&
+              mon_last_error_take(w) == 2u && w[0] == 0u && w[1] == 0u,
+          "UEFLG bit 2: after a clean CREATE-FILE function 7 gives 0 0 (UE-INSTALL-C01)");
+    mon_session()->ue_flags = 0u;
+    mon_set_call_command(NULL);
+    unlink(path);
+}
 static void test_callcommand_70B_create_file_M10(void) {
     MonContext ctx;
     char path[1024];
@@ -13631,6 +13657,32 @@ static int gnaen_call(uint16_t t, const char* device, int unit, uint16_t words[1
     return (c.skip == 1 && c.a == 011 && c.d == 022 && c.t == t && c.x == 0200) ? 1 : -1;
 }
 
+/* 16B and 17B from an ND-100 program on its own terminal (T 1): the whole 16-bit type word is kept and given back,
+ * and D T X come back as loaded (nd-lang probe MR16, each register stored alone, lane 2 console 2026-12-23,
+ * WSL ~/laneB-keep/qmr16: 16B on a fresh boot A 0; after 17B 135B A 135B; after 17B 166135B A 166135B; after
+ * 17B 0 A 0; every time the skip, D 1111 T 1 X 3333). */
+static MonResult nd100_tt(MonContext* ctx, MonNd100* c, uint32_t mon, uint16_t a) {
+    memset(c, 0, sizeof *c);
+    c->read_word = m50_read; c->write_word = m50_write; c->skip = -1;
+    c->a = a; c->d = 01111; c->t = 1; c->x = 03333;
+    memset(ctx, 0, sizeof *ctx);
+    ctx->mon_number = mon;
+    return mon_nd100_dispatch(ctx, c);
+}
+
+static void test_nd100_16B_17B_regs(void) {
+    MonContext ctx; MonNd100 c;
+    printf("== 16B / 17B, ND-100 form, own terminal (probe MR16) ==\n");
+    static const uint16_t types[3] = {0135u, 0166135u, 0u};
+    int ok = 1;
+    for (unsigned i = 0; i < 3u; i++) {
+        ok &= nd100_tt(&ctx, &c, 017, types[i]) == MON_SUCCESS && c.skip == 1;
+        ok &= nd100_tt(&ctx, &c, 016, 0) == MON_SUCCESS && c.skip == 1 && c.a == types[i] && c.d == 01111 &&
+              c.t == 1 && c.x == 03333;
+    }
+    check(ok, "ND-100 17B then 16B: the whole type word back (135B, 166135B, 0), skip, D T X as loaded (MR16)");
+}
+
 static void test_nd100_245B(void) {
     /* 23B: nd-lang probe MB9E (lane 2, SYSTEM, test-system round 28): skip with 14 words of 0, as 22B.
      * 5, 6, 7 and 12B to 17B: nd-lang probe M2NE (lane 2, SYSTEM, 2026-12-22), the indexes INST-BASY-I05 asks
@@ -13764,6 +13816,7 @@ int main(void) {
     test_devicefunction_144B_write_G144W();
     test_uelogin_320B_M8();
     test_callcommand_70B_create_file_M10();
+    test_ueflg_bit2_keeps_error_M192();
     test_callcommand_70B_set_file_access_nd500();
     test_callcommand_70B_record();
     test_delete_file_70B_54B_as_sintran();
@@ -13850,6 +13903,7 @@ int main(void) {
     test_nd100_206B_background();
     test_nd100_206B_rt();
     test_nd100_245B();
+    test_nd100_16B_17B_regs();
 
     teardown();
 
