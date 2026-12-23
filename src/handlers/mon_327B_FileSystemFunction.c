@@ -10,7 +10,7 @@
  * Functions, each as measured under SINTRAN III (lane 2, nd-lang probes MC23 and MC31,
  * docs/measurements/moncalls-m8-2026-11-30.md):
  *   1 WRBIX - an open disk file: success (written through on the host).
- *   2 block size - the own terminal: 133B; a disk file: not known, stopped by name.
+ *   2 block size - the own terminal: 133B; an open disk file: 400B words into the third argument (G327W).
  *   3 full file name of an open file (into a buffer descriptor), as SINTRAN III.
  *   4 file/device info - five parameters gave 1015B; stopped by name.
  * Functions 5 to 13B are not measured and stop by name.
@@ -94,7 +94,8 @@ MonResult mon_327B_FileSystemFunction(MonContext* ctx) {
          * and from a PLANC-500 program (nd-lang probe G327 case 3). On an open disk file it
          * gave the normal return and did not write bs: set to -7 before, it was -7 after,
          * for file 65 from the ND-100 (MC31) and for G503D:DATA open with access 1 and with
-         * access 2 from the ND-500 (G327 cases 1 and 2). A number that is not open: see below. The N500-KJEMI and N5000-SUPER-TEST SUPER programs call
+         * access 2 from the ND-500 through MONITOR_CALL (G327 cases 1 and 2); called directly
+         * from the ND-500 it wrote 400B (G327W, below). A number that is not open: see below. The N500-KJEMI and N5000-SUPER-TEST SUPER programs call
          * function 2 on a disk file. */
         uint32_t u = ctx->arg_count > 1 ? mon_read_param_word(ctx, 1) : 0u;
         if (u == 1u) {
@@ -125,7 +126,27 @@ MonResult mon_327B_FileSystemFunction(MonContext* ctx) {
             mon_request_halt(ctx, why);
             return MON_ERROR;
         }
-        mon_log(MON_LOG_DEBUG, "MON 327B FSMTY fn 2: file %o open, normal return, nothing written", u);
+        /* The block size, in words, into the third argument: SINTRAN III's worker MFFSC puts word 14B of the
+         * file's object entry into B-frame word 2 (L07 carve of 006-S3FS, 111677B), and from the ND-500 that
+         * word comes back in the third argument: nd-lang probe G327W (lane 2, 2026-12-23), a direct call
+         * 0xf80000d7 with three arguments on G503D:DATA open with access 1 and with access 2, gave the normal
+         * return, W1 0 and 400B there. Through MONITOR_CALL (probe G327) the PLANC variable kept -7: the
+         * package does not hand SINTRAN the variable itself. Only 512-byte blocks were measured (as from
+         * the ND-100, MONWA row h). */
+        if (ctx->arg_count < 3) {
+            mon_request_halt(ctx, "FileSystemFunction (327B) function 2 with fewer than three arguments was not "
+                                  "measured on SINTRAN III");
+            return MON_ERROR;
+        }
+        if (e->block_size != 512u) {
+            char why2[128];
+            snprintf(why2, sizeof why2, "FileSystemFunction (327B) function 2 on a file whose block size is %u "
+                     "bytes: only 512 bytes was measured", (unsigned)e->block_size);
+            mon_request_halt(ctx, why2);
+            return MON_ERROR;
+        }
+        mon_write_param_word(ctx, 2, e->block_size / 2u);   /* 400B: G327W cases 1 and 2 */
+        mon_log(MON_LOG_DEBUG, "MON 327B FSMTY fn 2: file %o open, block size %u words", u, e->block_size / 2u);
         mon_set_success(ctx);
         return MON_SUCCESS;
     }

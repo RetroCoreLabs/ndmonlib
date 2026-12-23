@@ -166,6 +166,8 @@ emulation:
       evidence: "nd100-dis of the carved 006-S3FS (base 026000B) and SINTRAN-DATA common code (base 0); 044-S3IDPIT for the group table; the live words read over the nd100x debugger (phys 1BC00H) on 2026-12-01"
     - claim: "Function 2 on an open disk file (G503D:DATA, access 1 and access 2) from a PLANC-500 program: the normal return and BlockSize not written (it kept -7), as from an ND-100 program (probe MC31, file 65); on the terminal 133B. A number that is not open was not measured and stops by name."
       evidence: "nd-lang probe G327 under SINTRAN III VSX/500 L on nd100x with its ND-5000 (lane 2), nd-lang docs/measurements/moncall-220b-327b-401b-2026-12-01.md; ndmonlib test_g220_g327_as_sintran"
+    - claim: "Function 2 on an open disk file from the ND-500 called directly (call 0xf80000d7 with three arguments, not through MONITOR_CALL): the normal return, W1 0 and BlockSize 400B (the block size in words) written, for G503D:DATA open with access 1 and with access 2; on the terminal (1) the error return, W1 133B, BlockSize kept. Through MONITOR_CALL (G327) the variable kept -7, so the Monitor Call Package does not hand SINTRAN the variable itself."
+      evidence: "nd-lang probe tools/image/nd500-probes/G327W.s (G327W.PLNC made by our planc, the call changed by hand) under SINTRAN III VSX/500 L on nd100x with its ND-5000 (lane 2), 2026-12-23, user LANE2; nd-lang docs/measurements/moncall-220b-327b-401b-2026-12-01.md section G327W; ndmonlib test_g220_g327_as_sintran"
   last_updated: '2026-11-30'
   observed_calls:
     - caller: PLANC-500 probe MC23 (nd-lang), SINTRAN III VSX/500 L on nd100x with its emulated ND-5000 (lane

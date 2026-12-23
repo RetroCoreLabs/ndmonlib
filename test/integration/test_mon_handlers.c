@@ -9158,8 +9158,10 @@ static void test_second_terminal_number(void) {
 }
 
 /* 220B DirectOpen as SINTRAN III VSX/500 L answered nd-lang probe G220 (user LANE2): the same
- * as 50B. 327B function 2 on an open disk file (probe G327): the normal return, BlockSize not
- * written; on the terminal 133B. */
+ * as 50B. 327B function 2 on an open disk file, called directly (call 0xf80000d7 with the three
+ * arguments, as this context gives them; nd-lang probe G327W, lane 2, 2026-12-23): the normal return,
+ * W1 0, BlockSize 400B written; on the terminal 133B, BlockSize kept. Through MONITOR_CALL (probe
+ * G327) the PLANC variable kept -7: the package does not hand the variable itself to SINTRAN. */
 static MonResult call_327B_2(MonContext* ctx, uint32_t fno) {
     init_ctx(ctx);
     mock_write_word(NULL, 0x300, 2);
@@ -9188,12 +9190,13 @@ static void test_g220_g327_as_sintran(void) {
     f2 = mock_read_word(NULL, 0x100);
     check(f2 >= 0100 && f2 != f1, "the second open has another number (102B on lane 2)");
     check(call_327B_2(&ctx, f1) == MON_SUCCESS && !ctx.error_flag &&
-              mock_read_word(NULL, 0x308) == (uint32_t)-7,
-          "327B function 2 on an open disk file: normal, BlockSize not written (G327)");
+              mock_read_word(NULL, 0x308) == 0400u,
+          "327B function 2 on an open disk file, direct call: normal, BlockSize 400B (G327W cases 1 and 2)");
     mon_file_close((int)f2);
     mon_file_close((int)f1);
-    check(call_327B_2(&ctx, 1) == MON_ERROR && ctx.error_code == MON_ERR_NOT_MASS_STORAGE,
-          "327B function 2 on the terminal: 133B (G327 case 3)");
+    check(call_327B_2(&ctx, 1) == MON_ERROR && ctx.error_code == MON_ERR_NOT_MASS_STORAGE &&
+              mock_read_word(NULL, 0x308) == (uint32_t)-7,
+          "327B function 2 on the terminal: 133B, BlockSize kept (G327 and G327W case 3)");
     check(call_327B_2(&ctx, 0110) == MON_ERROR && ctx.error_code == MON_ERR_FILE_NOT_OPEN &&
               mock_read_word(NULL, 0x308) == (uint32_t)-7,
           "327B function 2 on 110B, not open: 132B, BlockSize not written (G32B)");
@@ -9437,9 +9440,12 @@ static void test_devicefunction_144B_fsmty_327B_100B_M8(void) {
     ctx.arg_addresses[1] = 0x304;
     ctx.arg_addresses[2] = 0x308;
     mock_write_word(NULL, 0x308, (uint32_t)-7);
+    /* The arguments as a direct call gives them: SINTRAN III wrote 400B there (nd-lang G327W, lane 2,
+     * 2026-12-23). MC31 (ND-100, the value in A) and G327 (MONITOR_CALL, which does not hand SINTRAN
+     * the variable itself) saw their own -7 kept; that is not this form. */
     check(mon_dispatch(&ctx) == MON_SUCCESS && !ctx.halt_requested &&
-              mock_read_word(NULL, 0x308) == (uint32_t)-7,
-          "327B function 2 on a disk file: normal return, nothing written (MC31, G327)");
+              mock_read_word(NULL, 0x308) == 0400u,
+          "327B function 2 on a disk file, direct call: normal return, 400B written (G327W)");
 
     init_ctx(&ctx);
     mock_write_word(NULL, 0x300, 4u);

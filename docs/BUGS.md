@@ -4840,7 +4840,7 @@ Still open:
 - 144B: why MC31 got 174B and not 126B on an access-0 file (it passed literal constants as
   DeviceParam1 and DeviceParam2) was not measured.
 - 327B function 2 on a disk file: SINTRAN III gave no error return, and the parameter passed
-  through #MON_P was not changed. Where the block size goes is not known.
+  through #MON_P was not changed. Where the block size goes: found 2026-12-23, see the next point.
 - 327B function 4: five parameters gave 1015B; the form SINTRAN III takes was not found.
 - Carve notes for the two 327B points above (L07 carve, 006-S3FS, read 2026-12-23; nd-lang
   `docs/measurements/moncall-503b-432b-327b-2026-12-01.md` names MCTAB[327B] = MFFSC 111563B). MFFSC
@@ -4856,8 +4856,14 @@ Still open:
   into word 3. Words 0 and 3 are X and D: probe M327F on lane 2 (2026-12-23, run by MON lane high) gave the new
   values in X and D (built in 24855bc). The 1015B for five parameters is
   not raised in MFFSC; it comes from the ND-500 side's parameter count, not read. Probe nd-lang
-  `tools/image/nd100-probes/M327F.MAC` (function 4 on an open file and on the terminal) has been run; see 24855bc. Still to write: an ND-500 probe that keeps W1
-  after a direct call of function 2 (G321J.s's way: our planc output, the call changed by hand).
+  `tools/image/nd100-probes/M327F.MAC` (function 4 on an open file and on the terminal) has been run; see 24855bc. Function 2 from the ND-500, called
+  directly (nd-lang probe G327W, lane 2, 2026-12-23: our planc output with the 327B MONITOR_CALL changed by hand into
+  `call 0xf80000d7,$3,fn,fileno,BlockSize`, W1 stored after it): on G503D:DATA open with access 1 and with access 2
+  the normal return, W1 0 and BlockSize 400B; on the terminal (1) the error return, W1 133B, BlockSize kept. So the
+  ND-500 side hands B-frame word 2 back in the third argument. Built: ndmonlib writes the block size in words (400B,
+  only 512-byte blocks measured) into the third argument. Through MONITOR_CALL (G327) the PLANC variable kept -7: the
+  package does not hand SINTRAN the variable itself; that nd500x running the real package keeps -7 with this change
+  was NOT VALIDATED (it needs nd500x built with this ndmonlib, then G327 under nd500x --monitor).
 - 327B function 4 from an ND-100 program, measured 2026-12-23 (M327F on lane 2, D 22B, X a buffer of 177777B): on
   a file opened with access 0 the skip, A as loaded, D 140000B, T 4, X 1, the buffer kept; on the terminal (A 1)
   D 114054B, X 3. So D is GTYPR's TYPRING word (114054B is what 45B gives for unit 1) and X its status (1 open for
