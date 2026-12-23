@@ -47,7 +47,7 @@ Calls with an ND-100 calling form (`src/core/mon_calling_gen.c`) and no registry
 
 | MON | Name | Status | Code lines | Handler | Notes |
 |-----|------|--------|------------|---------|-------|
-| `0B` | ExitFromProgram (LEAVE) | Validated | 57 | `mon_0B_ExitFromProgram` |  |
+| `0B` | ExitFromProgram (LEAVE) | Validated | 62 | `mon_0B_ExitFromProgram` |  |
 | `4B` | SetBreak (BRKM) | Validated | 38 | `mon_4B_SetBreak` |  |
 | `11B` | GetBasicTime (TIME) | Validated | 16 | `mon_11B_GetBasicTime` |  |
 | `12B` | SetCommandBuffer (SETCM) | Validated | 37 | `mon_12B_SetCommandBuffer` |  |
@@ -89,7 +89,7 @@ Calls with an ND-100 calling form (`src/core/mon_calling_gen.c`) and no registry
 
 | MON | Name | Status | Code lines | Handler | Notes |
 |-----|------|--------|------------|---------|-------|
-| `1B` | InByte (INBT) | In progress | 275 | `mon_1B_InByte` |  |
+| `1B` | InByte (INBT) | In progress | 280 | `mon_1B_InByte` |  |
 | `2B` | OutByte (OUTBT) | In progress | 127 | `mon_2B_OutByte` |  |
 | `3B` | SetEcho (ECHOM) | In progress | 43 | `mon_3B_SetEcho` |  |
 | `5B` | ReadScratchFile (RDISK) | In progress | 14 | `mon_5B_ReadScratchFile` |  |
@@ -117,7 +117,7 @@ Calls with an ND-100 calling form (`src/core/mon_calling_gen.c`) and no registry
 | `54B` | DeleteFile (MDLFI) | In progress | 67 | `mon_54B_DeleteFile` |  |
 | `56B` | SetUserParam (PASET) | In progress | 13 | `mon_56B_SetUserParam` |  |
 | `57B` | GetUserParam (PAGET) | In progress | 13 | `mon_57B_GetUserParam` |  |
-| `60B` | N500M (N500M) | In progress | 250 | `mon_60B_N500M` |  |
+| `60B` | N500M (N500M) | In progress | 251 | `mon_60B_N500M` |  |
 | `62B` | GetBytesInFile (RMAX) | In progress | 27 | `mon_62B_GetBytesInFile` |  |
 | `64B` | WarningMessage (ERMSG) | In progress | 22 | `mon_64B_WarningMessage` |  |
 | `65B` | ErrorMessage (QERMS) | In progress | 355 | `mon_65B_ErrorMessage` |  |

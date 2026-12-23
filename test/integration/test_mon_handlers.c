@@ -2872,6 +2872,30 @@ static MonResult n500_raw(MonContext* ctx, MonNd100* c, uint16_t func, uint16_t 
     return mon_nd100_dispatch(ctx, c);
 }
 
+/* The ESC restart address (SGBRKADR) that 60B function 15B sets: SINTRAN keeps the address of the first parameter
+ * (5P-P2-MON60.NPL line 1899, 5P1=:SGBRKADR), and an ESC then restarts the ND-100 program there (S3SM5 150240B-150344B,
+ * lane 2, MON lane high 2026-12-23: ND-500-MON-J, list entry 000011B, went on at 000011B after an ESC). The registers at
+ * the restart are not measured, so an ESC with the address set stops by name. */
+static void test_nd100_60B_break_address(void)
+{
+    MonContext ctx;
+    MonNd100 c;
+    const uint16_t zero[2] = {0, 0};
+    printf("== 60B 15B: the ESC restart address ==\n");
+    mon_nd500_forget();
+    check(mon_nd500_cpu(0)->break_addr == 0u, "a new system: no ESC restart address");
+    memset(&ctx, 0, sizeof ctx);
+    check(mon_nd500_escape_break_stop(&ctx) == 0 && !ctx.halt_requested,
+          "ESC with no restart address: not taken here");
+    check(nd100_n500m_list(&ctx, &c, 015, zero, zero, 0, 0) == MON_SUCCESS && c.skip == 1 &&
+              mon_nd500_cpu(0)->break_addr == 0320u,
+          "60B 15B: the address of its first parameter is kept as the ESC restart address");
+    memset(&ctx, 0, sizeof ctx);
+    check(mon_nd500_escape_break_stop(&ctx) == 1 && ctx.halt_requested,
+          "ESC with the restart address set: stops by name (registers not measured)");
+    mon_nd500_forget();
+}
+
 static void test_nd100_60B_domain_nca06(void) {
     MonContext ctx; MonNd100 c;
     printf("== 60B N500M, ND NC-A06: place, registers, RUNN through the domain host ==\n");
@@ -13647,6 +13671,7 @@ int main(void) {
     test_nd100_27B();
     test_nd100_323B();
     test_nd100_60B();
+    test_nd100_60B_break_address();
     test_nd100_60B_domain_nca06();
     test_nd100_164B();
     test_nd100_205B();

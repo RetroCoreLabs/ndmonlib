@@ -91,6 +91,10 @@ MonResult mon_work_60B_N500M(MonContext* ctx, MonArgs_60B* a) {
             cpu->started = true;
         }
         cpu->reserved = true;
+        /* SGBRKADR := the address of the first parameter (5P-P2-MON60.NPL line 1899). ND-500-MON-J's entry is
+         * 000011B, and on lane 2 an ESC restarted it at 000011B (S3SM5 150341B-150344B store SGBRKADR-1 as the
+         * saved P; MON lane high 2026-12-23, nd100x -B and -R on lane 2). */
+        cpu->break_addr = (uint16_t)a->Area1.addr;
         /* ND-500-MON-J's 15B has a second parameter (list 000011B, 000112B): lane 2 wrote the nine bytes "88. 8.17'"
          * there, from its first byte (lane B 2026-12-22, the debugger at 146256B, WSL ~/laneB-keep/nd60dbg3; before
          * it the area held 000000 000003 " 6. 6'"). The bytes after the apostrophe were not read; none is written.

@@ -225,6 +225,28 @@ points to are all read behind page table 2 (test test_page_table_switch_120B: 12
 the ND-100 maps only register- or indirect-based data addresses through the alternative page table is NOT
 VALIDATED here and is not needed for this fix.
 
+## M190 - ESCAPE after 60B 15B set the ESC restart address: SINTRAN restarts the program, not built (open, 2026-12-23)
+
+- **What happens on lane 2.** ND-500-MON-J (HELP, EXIT at "Command:", then ESCAPE at its "ND-5000:" read) does
+  not end: its MON 1B never returns, and the program goes on at 000011B, runs its start path again (34B at
+  177076B with L 000013B, 312B, 33B, then 12B instead of the first start's 143B) and prints "ND-5000: " itself.
+  Measured 2026-12-23 by MON lane high, on lane 2 with ND100X_GUEST_MON_TRACE=1, and with nd100x's own -B 0120143
+  and -R20000 (--log=cpu:info); the application lane's run (WSL ~/app-l2/nm1, lines 10684-10734) shows the same.
+  The ND-5000 makes no monitor call around the ESCAPE.
+- **The mechanism** (the instruction ring, read in order): the terminal driver's ESCAPE on level 12 (007050B),
+  then level 2, then level 1 in SINTRAN's ND-500 segment S3SM5 (carved 030-S3SM5, same bytes): 150240B loads SGBRK
+  (166001B, N500-SYMBOLS) = 000011B; it is not 0 and BCHFL (144075B) is 0, so word 20 of the record at B-11 is
+  read (000016B); not 147B, so 150341B-150344B store SGBRK-1 into the record's word 7 (the saved P). Level 2 at
+  032477B loads the level-1 registers from that record (X := B+7, LRB) and level 1 goes on at 000011B. The NPL
+  (5P-P2-MON60.NPL line 1899): `IF 5FUNCTION=N5RES THEN 5P1=:SGBRKADR FI`, N5RES = 15B; line 267: N5S3REL = 147,
+  "ESCAPE TYPED WHEN MONITOR STARTED FROM S3.OPCOM".
+- **Built.** 60B 15B keeps the address of its first parameter (MonNd500Cpu.break_addr, CPU 0); an ESCAPE in a
+  1B wait or a MONED read with that address set stops by name (mon_nd500_escape_break_stop).
+- **Open, each stops by name until measured:** the registers the program gets at the restart (the eight words
+  LRB loads; lane-B debugger request queued 2026-12-23); BCHFL not 0; the 147B case; when SGBRKADR is cleared
+  (16B, the program's end, or never); an ESCAPE with both this address and a 300B handler set. Not covered: an
+  ESCAPE in a 310B wait (mon_escape_handler_take there is unchanged).
+
 ## M189 - ERROR 24 with a file connected as a segment: no write-back, not measured (open, 2026-12-23)
 
 - **What happens.** A program that ends with ERROR 24 has its files closed, the scratch file not

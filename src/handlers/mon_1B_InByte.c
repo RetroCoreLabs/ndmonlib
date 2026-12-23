@@ -24,6 +24,7 @@
 #include "mon_errors.h"
 #include "mon_file_table.h"
 #include "mon_calling_gen.h"
+#include "mon_nd500_state.h"
 #include "../support/mon_s3cp.h"
 #include "ndmon/mon_error_text.h"
 #include <stdio.h>
@@ -76,6 +77,10 @@ static void moned_off(MonSession* s) {
  * RETURN there with AMBIGUOUS COMMAND (why not read), not built (BUGS.md M112). */
 static int moned_escape(MonContext* ctx, MonSession* s) {
     moned_off(s);
+    /* After 60B 15B set the ESC restart address, SINTRAN restarts the program there (ND-500-MON-J on lane 2,
+     * its read is this MONED read); not built, stops by name (BUGS.md M190). */
+    if (mon_nd500_escape_break_stop(ctx))
+        return -1;
     if (mon_escape_handler_take(ctx)) {
         /* With a 300B handler on (nd-lang probe MPAC on lane 2, docs/measurements/round22-lane2-2026-12-13.md
          * section 6): the program went on at its handler with A 4, T 4214B, X the handler, L 177777B as for
@@ -378,6 +383,8 @@ MonResult mon_work_1B_InByte(MonContext* ctx, MonArgs_1B* a) {
         if (got == MON_TIN_ESCAPE) {
             /* With a handler set by 300B the program goes on there (BUGS.md M84; nd-lang
              * user-escape-nd100-2026-12-07.md, probe EUSLA): the 1B is not committed. */
+            if (mon_nd500_escape_break_stop(ctx))
+                return MON_ERROR; /* the 60B 15B restart address: BUGS.md M190 */
             if (mon_escape_handler_take(ctx)) return MON_SUCCESS;
             mon_log(MON_LOG_DEBUG, MON_ID_1B ": ESCAPE (user break) on device %o", device_no);
             mon_last_error_user_break();
