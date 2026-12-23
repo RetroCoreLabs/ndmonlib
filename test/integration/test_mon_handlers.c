@@ -36,6 +36,7 @@
 #include "mon_host_files.h"
 #include "mon_host_services.h"
 #include "mon_nd500_domain.h"
+#include "mon_standard_domains.h"
 #include "mon_nd500_state.h"
 #include "ndmon/mon_command_line.h"
 #include "mon_timeq.h"
@@ -3197,6 +3198,38 @@ static void test_nd100_60B_define_standard_domain(void)
               m50_mem[0600] == 004000 && m50_mem[0601] == 037551 &&
               strcmp(mon_nd500_cpu(0)->domain, "(PACK-ONE:ADA-COMMON)ADA-COMPILER-A00") == 0,
           "60B 130B for the name 127B defined: the skip, its P, its file kept for the place");
+    /* A name over the record's words 0-6 (ND-500 lane 2026-12-23, ~/n500-lane/lla and llb, dumps ll-dump-a.bin and
+     * ll-dump-b.bin): DEFINE-STANDARD-DOMAIN LINK-LOAD-ADA,(ADA-COMMON)LINK-LOAD-ADA gave the record 046111 047113
+     * 026514 047501 042055 040504 040447 016523 000102 004000 053623 004006 011050: "LINK-LOAD-ADA'" with the
+     * apostrophe in the low byte of word 6, P 08005793 at words 9-10, THA 08061228 at words 11-12. */
+    {
+        static const uint16_t ll[] = {046111, 047113, 026514, 047501, 042055, 040504, 040447,
+                                      016523, 000102, 004000, 053623, 004006, 011050, 000000};
+        static const uint16_t llf[] = {024101, 042101, 026503, 047515, 046517, 047051, 046111,
+                                       047113, 026514, 047501, 042055, 040504, 040447};
+        memcpy(&m50_mem[0630], ll, sizeof ll);
+        memset(&m50_mem[01151], 0, 40);
+        memcpy(&m50_mem[01151], llf, sizeof llf);
+        memset(&c, 0, sizeof c);
+        c.read_word = m50_read;
+        c.write_word = m50_write;
+        c.skip = -1;
+        c.a = 03511;
+        c.d = 0;
+        c.t = 0177777;
+        c.x = 03526;
+        memset(&ctx, 0, sizeof ctx);
+        ctx.mon_number = 060;
+        check(mon_nd100_dispatch(&ctx, &c) == MON_SUCCESS && c.skip == 1 && c.a == 0 &&
+                  !ctx.halt_requested,
+              "60B 127B with LINK-LOAD-ADA (name over words 0-6): the skip, A 0");
+        MonStandardDomain sd;
+        char w[160];
+        check(mon_standard_domain_find("LINK-LOAD-ADA", &sd, w, sizeof w) == 1 &&
+                  sd.p == 0x08005793u && sd.tha == 0x08061228u &&
+                  strcmp(sd.file, "(ADA-COMMON)LINK-LOAD-ADA") == 0,
+              "60B 127B with LINK-LOAD-ADA: kept with its P, THA and file");
+    }
     remove(path);
     memset(&hs, 0, sizeof hs);
     mon_host_services_set(&hs);
