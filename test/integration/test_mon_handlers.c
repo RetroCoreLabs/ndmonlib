@@ -11459,6 +11459,25 @@ static void test_nd100_332B(void)
           "TLINA: ND-100 332B function 3: P+1, 201B");
     (void)m2_regs(&ctx, &c, 0332, 1, 0, 1, 0); /* leave continue on, as the probe did, then off */
     (void)m2_regs(&ctx, &c, 0332, 0, 0, 1, 0);
+    /* The own terminal by its logical device number answers as T 1: nd-lang probe M2TL (lane 2, SYSTEM on the telnet
+     * terminal 39, logical device 47B, 2026-12-23): functions 1, 2, 0, 2 with T 47B the skip with A 0 and T kept;
+     * SNA-3270-SW-C032 passes its own number (A 1, T 53B on terminal 43 in round 53). Another terminal (44B) gave
+     * P+1 with 5B there; only that one case is measured, so it still stops by name. */
+    {
+        const uint32_t term_before = mon_session()->terminal_no;
+        mon_session()->terminal_no = 047;
+        for (size_t k = 0; k < sizeof fn / sizeof fn[0]; k++)
+        {
+            (void)m2_regs(&ctx, &c, 0332, fn[k], 0, 047, 0130776);
+            check(!ctx.halt_requested && c.skip == 1 && c.a == 0 && c.t == 047 && c.x == 0130776,
+                  "M2TL: ND-100 332B functions 1, 2, 0 with T 47B on terminal 47B: skip, A 0, T X "
+                  "kept");
+        }
+        (void)m2_regs(&ctx, &c, 0332, 2, 0, 044, 0);
+        check(ctx.halt_requested,
+              "M2TL: ND-100 332B with T another terminal (44B): still stops by name");
+        mon_session()->terminal_no = term_before;
+    }
 }
 
 /* 277B DisableLocal: the skip with A 0, twice in a row too (probe LOCFA). */

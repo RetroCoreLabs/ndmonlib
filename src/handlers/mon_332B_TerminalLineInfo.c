@@ -11,7 +11,8 @@
  * The same four answers from a background program on a telnet terminal (terminal 39 of the nd100x terminal
  * server), T 1 (nd-lang docs/measurements/terminal-line-info-telnet-2026-12-11.md, probe TLINA, lane 2).
  * Functions 0 and 1 are kept (mon_set_continue_after_errors); what they change was not measured.
- * Not measured, stopped by name: a function code above 3 or negative, a device other than 1, a program
+ * The own terminal by its logical device number answers as T 1 (probe M2TL, terminal 47B).
+ * Not measured, stopped by name: a function code above 3 or negative, a device other than 1 and the own terminal, a program
  * with no terminal, an RT program, and the ND-500 form.
  */
 
@@ -30,8 +31,14 @@ MonResult mon_work_332B_TerminalLineInfo(MonContext* ctx, MonArgs_332B* a) {
         mon_request_halt(ctx, "TerminalLineInfo (332B) from a program with no terminal was not measured");
         return MON_ERROR;
     }
-    if (a->DeviceNo != 1u) {
-        mon_request_halt(ctx, "TerminalLineInfo (332B) of a device other than 1 was not measured");
+    /* The own terminal by its logical device number answers as T 1: nd-lang probe M2TL (lane 2, SYSTEM on the telnet
+     * terminal 39, 2026-12-23): functions 1, 2, 0, 2 with T 47B the skip with A 0, T kept (SNA-3270-SW-C032 passes
+     * its own number). Another terminal (44B) gave P+1 with 5B, one case only, so it stops by name. Device 0 was not
+     * measured. */
+    if (a->DeviceNo != 1u && a->DeviceNo != s->terminal_no)
+    {
+        mon_request_halt(ctx, "TerminalLineInfo (332B) of a device other than 1 and the own "
+                              "terminal was not measured");
         return MON_ERROR;
     }
     switch (a->FunctionCode) {
