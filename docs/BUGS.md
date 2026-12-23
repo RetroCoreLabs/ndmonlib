@@ -8,7 +8,7 @@ VSX/500 L on the nd100x emulator with its ND-5000 (both emulators, no real ND ha
 written up in nd-lang `docs/measurements/moncalls-lane2-2026-11-30.md` and
 `docs/measurements/moncalls-lane2-break-2026-11-30.md`.
 
-## M197 - 70B from an ND-100 program: a text with no apostrophe is its first 103 bytes; 317B and the 103 not explained (open, 2026-12-23)
+## M197 - 70B from an ND-100 program: a text with no apostrophe is its first 103 bytes (317B the same, built); the 103 not explained (open, 2026-12-23)
 
 SINTRAN III takes up to 103 bytes of a 70B text that has no apostrophe (nd-lang probes MSLY, MSLZ and MSL0 on lane 2,
 2026-12-23). COPY-FILE with a quoted new destination and a source not there printed the source it read, then NO SUCH
@@ -21,8 +21,10 @@ Built: the ND-100 fetch takes 103 bytes (70B_CallCommand.yaml), and with no apos
 Open:
 - Why 103 is not read in the code; only COPY-FILE was measured, so a command whose own buffer is shorter may cut
   sooner.
-- 317B with no apostrophe was not measured and still stops by name (COMSB and UECOM are one body, so the same 103 is
-  likely; NOT VALIDATED).
+- 317B: measured and built in 8db3160 (probe UE8 on lane 2 as SYSTEM, new-planc tools/image/nd100-probes/UE8.MAC,
+  2026-12-23). The same 103: 110 bytes with no apostrophe gave "KLM", an apostrophe at 104 read a source at 94-103
+  whole, a source at 120-129 was not reached (SOURCE FILE:), 81 and 84 bytes followed by 0 bytes gave ILLEGAL
+  CHARACTER IN PARAMETER. Closed for 317B.
 - The A register after the error answers (31B, 54B, 127B, 200B in MSLY) is not explained; ndmonlib gives A as loaded.
 
 ## M198 - TRON-48-NO: one ESCAPE at a 1B wait on device 0 was answered P+1 error 0 (open, not reproduced, 2026-12-23)
