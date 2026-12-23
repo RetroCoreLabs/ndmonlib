@@ -253,6 +253,12 @@ MON's address on both (CC-COM-100 154020B; probe MPEH). The printed address come
 (nd100x / sintranx), and ndmonlib has no way today to say "the break is after this call": a change there is the
 core lane's to plan. Not built.
 
+- Measured again 2026-12-23, probe MR1E (nd-lang tools/image/nd100-probes, WSL ~/laneB-keep/qmr1e): ESCAPE during a
+  MON 1 wait for input at 5B printed USER BREAK AT 5B, the MON's own address; TAH's MON 104 at the same address printed
+  6B. So the printed address depends on the call: 1B the MON, 104B the word after it. Where SINTRAN III sets the saved P
+  for each wait is not read yet (L07 MESCA at 026-S3IMPIT 033156 sets ESCOP 002170 as the start; the copy into input
+  datafield word 25 is not resolved).
+
 ## M193 - 60B: function 23's P+1 return measured and built; function 0's first-use A explained and built (closed, 2026-12-23)
 
 - **23B, closed.** Probe MR23 (nd-lang tools/image/nd100-probes, MRVH with D stored alone) as the only probe after a
