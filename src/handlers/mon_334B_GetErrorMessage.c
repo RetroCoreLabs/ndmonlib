@@ -79,6 +79,50 @@ static const char* nd100_high_bytes(uint32_t code) {
     return NULL;
 }
 
+/* From an ND-100 program SINTRAN copies whole words of its text, ((apostrophe index + 1) >> 1) + 1 of them (the copy
+ * at 107526B-107574B of the L07 carve of 025-S3IRPIT), so 0, 1 or 2 bytes follow the apostrophe: the bytes after the
+ * text in its text table (segment 014-S3ERRP), not left-overs of an earlier call. Measured for every number 1 to 377B
+ * and every number of metadata/sintran_334b_texts_high.txt (nd-lang probes MONH2, MONH3 on lane 2, 2026-12-23), 0 and
+ * 177777B (MONGA). The same text can have two tails (Unknown: ND for 1065B, PT for 2300B: SINTRAN keeps it in more
+ * than one place), so they are kept by number. Data: metadata/sintran_334b_tails.txt (ndmonlib BUGS.md M30). */
+static const struct
+{
+    uint32_t code;
+    uint8_t n;
+    uint8_t bytes[2];
+} nd100_tail[] = {
+#include "../support/mon_334b_tail.inc"
+};
+
+/* The tail of `code` after text and apostrophe at a->Buffer[0..*len-1], added; 0, or -1 when the number's tail was
+ * not measured or would not fit in the 64 bytes (why set). */
+static int nd100_add_tail(MonArgs_334B *a, uint32_t code, char *why, size_t whyn)
+{
+    size_t lo = 0, hi = sizeof nd100_tail / sizeof nd100_tail[0];
+    while (lo < hi)
+    {
+        const size_t mid = lo + (hi - lo) / 2;
+        if (nd100_tail[mid].code == code)
+        {
+            if (a->Buffer_len + nd100_tail[mid].n > sizeof a->Buffer)
+                break;
+            memcpy(a->Buffer + a->Buffer_len, nd100_tail[mid].bytes, nd100_tail[mid].n);
+            a->Buffer_len += nd100_tail[mid].n;
+            return 0;
+        }
+        if (nd100_tail[mid].code < code)
+            lo = mid + 1;
+        else
+            hi = mid;
+    }
+    snprintf(
+        why, whyn,
+        "GetErrorMessage (334B) from an ND-100 program for error number %oB: the bytes SINTRAN III "
+        "writes after the apostrophe were not measured",
+        (unsigned)code);
+    return -1;
+}
+
 MonResult mon_work_334B_GetErrorMessage(MonContext* ctx, MonArgs_334B* a) {
     char text[MON_ERROR_TEXT_MAX];
     const uint32_t code = a->ErrorNo;
@@ -99,6 +143,15 @@ MonResult mon_work_334B_GetErrorMessage(MonContext* ctx, MonArgs_334B* a) {
         const size_t n = strlen(bytes);   /* at most 64: the buffer SINTRAN writes */
         memcpy(a->Buffer, bytes, n);
         a->Buffer_len = (uint32_t)n;
+        if (memchr(bytes, '\'', n) != NULL)
+        { /* cut at 64 bytes with no apostrophe: nothing follows */
+            char why[192];
+            if (nd100_add_tail(a, code, why, sizeof why) != 0)
+            {
+                mon_request_halt(ctx, why);
+                return MON_ERROR;
+            }
+        }
         mon_set_success(ctx);
         return MON_SUCCESS;
     }
@@ -125,6 +178,15 @@ MonResult mon_work_334B_GetErrorMessage(MonContext* ctx, MonArgs_334B* a) {
     memcpy(a->Buffer, out, n);
     a->Buffer[n] = '\'';
     a->Buffer_len = (uint32_t)n + 1u;
+    if (ctx->caller_nd100)
+    {
+        char why[192];
+        if (nd100_add_tail(a, code, why, sizeof why) != 0)
+        {
+            mon_request_halt(ctx, why);
+            return MON_ERROR;
+        }
+    }
     mon_set_success(ctx);
     return MON_SUCCESS;
 }

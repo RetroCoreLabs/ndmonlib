@@ -21894,7 +21894,7 @@
    },
    "state": "in progress",
    "handler_file": "src/handlers/mon_334B_GetErrorMessage.c",
-   "stop_sites": 2,
+   "stop_sites": 4,
    "forms": {
     "nd100": {
      "has_form": true,
@@ -21950,7 +21950,8 @@
    ],
    "tests": [
     "test_334B_as_sintran",
-    "test_334B_nd100_above_377B"
+    "test_334B_nd100_above_377B",
+    "test_334B_nd100_tails"
    ],
    "variants": null,
    "changes": [
@@ -21977,7 +21978,7 @@
    ],
    "variant_summary": null,
    "validated_problems": [],
-   "complexity": 8
+   "complexity": 10
   },
   {
    "octal": "335B",

@@ -5375,6 +5375,16 @@ apostrophe would see other bytes than under SINTRAN III. To close it, the conten
 message buffer would have to be known: where it is, what writes it besides 334B, and what it holds
 after a boot. Not known.
 
+From an ND-100 program, built 2026-12-23 (test test_334B_nd100_tails, every number failed first): the bytes after
+the apostrophe are not left-overs. SINTRAN copies whole words of its text to the caller, ((apostrophe index + 1) >> 1)
++ 1 of them (the copy at 107526B-107574B, L07 025-S3IRPIT, read in order), so 0, 1 or 2 bytes follow the apostrophe,
+and they are the bytes after the text in its text table (segment 014-S3ERRP). Measured on lane 2 for every number 1
+to 377B (nd-lang probe MONH2) and every number of sintran_334b_texts_high.txt (MONH3), the buffer filled with 177777B:
+each tail is the same in every call, whatever came before (MONH1: 56B gave "AM" after 47B, 1, 1000B and 2000B alike).
+The same text can have two tails (Unknown: ND for 1065B, PT for 2300B), so they are kept by number
+(metadata/sintran_334b_tails.txt). A number with no measured tail stops by name. Still open: the ND-500 form above,
+which writes 64 bytes, so the buffer's bytes after the words copied.
+
 ## M31 - 400B ErrorReturn: the error code is not kept (open)
 
 SINTRAN III VSX/500 L ended the program at 400B and printed nothing (nd-lang probe G400 on lane 2,

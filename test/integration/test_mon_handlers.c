@@ -1961,8 +1961,89 @@ static void test_outnumber_35B_nd100(void) {
 
 /* 334B from an ND-100 program for the numbers above 377B in metadata/sintran_334b_texts_high.txt
  * (nd-lang probes MON3H and MON3I on lane 2): the skip return, A as loaded, and in the buffer the
- * bytes SINTRAN wrote, up to and with the apostrophe, or 64 bytes with none. The byte after them
- * keeps 177777B's half. 7600B (SINTRAN wrote bytes of its own memory) stops by name. */
+ * bytes SINTRAN wrote, up to and with the apostrophe, or 64 bytes with none. What follows the apostrophe is
+ * checked by test_334B_nd100_tails (probes MONH2, MONH3). 7600B (SINTRAN wrote bytes of its own memory) stops by
+ * name. */
+/* 334B from an ND-100 program: the bytes after the apostrophe (nd-lang probes MONH2 and MONH3 on lane 2, 2026-12-23,
+ * the buffer filled with 177777B; 0 and 177777B from MONGA; data metadata/sintran_334b_tails.txt). SINTRAN copies
+ * whole words, ((apostrophe index + 1) >> 1) + 1 of them (L07 025-S3IRPIT 107526B-107574B), so 0 to 2 bytes of its
+ * text table (014-S3ERRP) follow the apostrophe, and the word after them keeps its 177777B (ndmonlib BUGS M30). */
+static void test_334B_nd100_tails(void)
+{
+    FILE *f = fopen(NDMON_SOURCE_DIR "/metadata/sintran_334b_tails.txt", "r");
+    char line[200];
+    int seen = 0, same = 0;
+    printf("== 334B from the ND-100: the bytes after the apostrophe (probes MONH2, MONH3) ==\n");
+    check(f != NULL, "metadata/sintran_334b_tails.txt opens");
+    if (!f)
+        return;
+    while (fgets(line, sizeof line, f))
+    {
+        MonContext ctx;
+        MonNd100 c;
+        unsigned tail[2], nt = 0;
+        if (line[0] == '#')
+            continue;
+        char *tab = strchr(line, '\t');
+        if (!tab)
+            continue;
+        *tab = '\0';
+        const uint16_t no = (uint16_t)strtoul(line, NULL, 8);
+        char *p = tab + 1;
+        while (*p && *p != '\n' && *p != '\r' && *p != '-' && nt < 2u)
+        {
+            tail[nt++] = (unsigned)strtoul(p, &p, 8);
+            while (*p == ' ')
+                p++;
+        }
+        seen++;
+        for (unsigned w = 0; w < 0100; w++)
+            m50_mem[0700 + w] = 0177777u;
+        memset(&c, 0, sizeof c);
+        c.read_word = m50_read;
+        c.write_word = m50_write;
+        c.skip = -1;
+        c.a = no;
+        c.d = 022;
+        c.t = 033;
+        c.x = 0700;
+        memset(&ctx, 0, sizeof ctx);
+        ctx.mon_number = 0334;
+        MonResult rr = mon_nd100_dispatch(&ctx, &c);
+        int ok = rr == MON_SUCCESS && !ctx.halt_requested && c.skip == 1;
+        size_t ap = 0;
+        while (ok && ap < 64u)
+        {
+            const uint16_t w = m50_mem[0700 + ap / 2];
+            if (((ap & 1u) ? (w & 0377u) : (w >> 8)) == 047u)
+                break;
+            ap++;
+        }
+        if (ap >= 64u)
+            ok = 0;
+        for (unsigned i = 0; ok && i < nt; i++)
+        {
+            const size_t at = ap + 1u + i;
+            const uint16_t w = m50_mem[0700 + at / 2];
+            if (((at & 1u) ? (w & 0377u) : (w >> 8)) != tail[i])
+                ok = 0;
+        }
+        /* whole words: the text, the apostrophe and the tail end on a word, and the next word is not written */
+        if (ok && ((ap + 1u + nt) & 1u))
+            ok = 0;
+        if (ok && m50_mem[0700 + (ap + 1u + nt) / 2] != 0177777u)
+            ok = 0;
+        if (ok)
+            same++;
+        else
+            printf("  %sB: not as measured\n", line);
+    }
+    fclose(f);
+    check(seen > 1700, "the tail file holds the measured numbers");
+    check(same == seen,
+          "every number gives the bytes after the apostrophe SINTRAN III wrote, whole words");
+}
+
 static void test_334B_nd100_above_377B(void) {
     FILE* f = fopen(NDMON_SOURCE_DIR "/metadata/sintran_334b_texts_high.txt", "r");
     char line[200];
@@ -1994,8 +2075,6 @@ static void test_334B_nd100_above_377B(void) {
             unsigned b = (i & 1u) ? (w & 0377u) : (w >> 8);
             if (b != (unsigned char)text[i]) ok = 0;
         }
-        if (ok && (len & 1u)) ok = (m50_mem[0700 + len / 2] & 0377u) == 0377u;
-        if (ok && len < 64 && !(len & 1u)) ok = m50_mem[0700 + len / 2] == 0177777u;
         if (ok) same++;
         else printf("  %sB: not as measured\n", line);
     }
@@ -14764,6 +14843,7 @@ int main(void) {
     test_outnumber_35B_as_sintran();
     test_outnumber_35B_nd100();
     test_334B_nd100_above_377B();
+    test_334B_nd100_tails();
     test_321B_nd500_function_outside();
     test_page_table_switch_120B();
     test_321B_fn7_break_and_chain();
