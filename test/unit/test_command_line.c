@@ -2963,6 +2963,12 @@ static void hold_files_batch(void)
     /* UE-RUN-C03's line, the user's own file missing (lane 2, MON lane low 2026-12-22, ~/laneB-keep/qdel2, as
      * USER-ENVIRONMENT: CONNECT-FILE (USER-ENVIRONMENT)NEW-MENU-SW:NDPF  90D RX gave CR LF NO SUCH FILE NAME CR LF) */
     told("CONNECT-FILE (SYSTEM)QQNEW-MENU-SW:NDPF  90D RX", NULL, NULL, NL "NO SUCH FILE NAME" NL);
+    /* Another user's file, typed by SYSTEM (lane 2, MON lane low 2026-12-23, ~/laneB-keep/qcf70): a missing one
+     * NO SUCH FILE NAME, one SYSTEM may not read NOT READ ACCESS for RX, a user not there NO SUCH USER NAME */
+    told("CONNECT-FILE (LANE2)QQNOSUCH:NDPF 90D RX", NULL, NULL, NL "NO SUCH FILE NAME" NL);
+    told("CONNECT-FILE (LANE2)SFA3:DATA 105 RX", NULL, NULL, NL "NOT READ ACCESS" NL);
+    told("CONNECT-FILE (QQNOUSER)A:DATA 105 RX", NULL, NULL, NL "NO SUCH USER NAME IN MAIN DIRECTORY" NL);
+    stops("CONNECT-FILE (LANE2)SFA3:DATA 105 R", NULL);
     asked("LIST-OPEN-FILES", NULL, NULL, "OUTPUT FILE: ");
     told("LIST-OPEN-FILES TERMINAL", NULL, NULL, NL NL);
     asked("CONNECT-FILE", NULL, NULL, "FILE NAME: ");

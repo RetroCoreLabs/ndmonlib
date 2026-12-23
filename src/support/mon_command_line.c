@@ -4725,7 +4725,19 @@ static int run_connect_file(const Fields* f, const char* text, char* why, size_t
     if (!strchr(spec, ':') || spec[0] == '"') return no(why, why_max, "CONNECT-FILE with a name with no type or in quotes (not measured)");
     int r = mon_file_host_path(spec, "", path, sizeof path, text2, sizeof text2);
     if (r == MON_FILE_DELETE_STOP) return no(why, why_max, text2);
+    if (r == MON_ERR_NOT_DIRECTORY_ACCESS) {
+        /* Another user's file. Lane 2, SYSTEM (MON lane low 2026-12-23): a missing one gave NO SUCH FILE NAME, one
+         * SYSTEM had no read access to gave NOT READ ACCESS for RX (and NOT WRITE ACCESS for W). So the file is
+         * looked up, then its access word decides. Other modes, and opening such a file, were not measured. */
+        r = mon_file_host_path_read(spec, "", path, sizeof path, text2, sizeof text2);
+        if (r == MON_FILE_DELETE_STOP) return no(why, why_max, text2);
+        if (r == MON_ERR_NO_SUCH_FILE_NAME) return refuse(MON_ERR_NO_SUCH_FILE_NAME);
+        if (r == MON_ERR_NOT_DIRECTORY_ACCESS && code == ACCESS_RAND_READ) return refuse(MON_ERR_NOT_READ_ACCESS);
+        if (r == 0 || r == MON_ERR_NOT_DIRECTORY_ACCESS)
+            return no(why, why_max, "CONNECT-FILE of another user's file with this mode or access (not measured)");
+    }
     if (r == MON_ERR_NO_SUCH_FILE_NAME) return refuse(MON_ERR_NO_SUCH_FILE_NAME);
+    if (r == MON_ERR_NO_SUCH_USER_MAIN) return refuse(MON_ERR_NO_SUCH_USER_MAIN);   /* lane 2, (NOUSERX)A:DATA */
     if (r != 0) {
         /* the refusal's number in the text, so a stop says which one it is */
         char m[96];
