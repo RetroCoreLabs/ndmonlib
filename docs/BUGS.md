@@ -4777,6 +4777,22 @@ Still open:
 - 327B function 2 on a disk file: SINTRAN III gave no error return, and the parameter passed
   through #MON_P was not changed. Where the block size goes is not known.
 - 327B function 4: five parameters gave 1015B; the form SINTRAN III takes was not found.
+- Carve notes for the two 327B points above (L07 carve, 006-S3FS, read 2026-12-23; nd-lang
+  `docs/measurements/moncall-503b-432b-327b-2026-12-01.md` names MCTAB[327B] = MFFSC 111563B). MFFSC
+  takes the function from B-frame word 1 (T on the ND-100) and jumps through the table at 111600B:
+  functions 1, 2 and 3 to 111640B, 4 to 111630B, 6 to 111623B, 7 to 111617B, 8 to 111613B, 5 and 9 to
+  11 through pointer words (112007B, 112240B, 112020B, 112023B). Function 2 (111640B on): the
+  datafield from LOGPH, then 111677B `LDA ,X 14` and `STA ,B 2`: the block size is word 14B of the
+  file's object entry and goes only into B-frame word 2. Word 2 is A on the ND-100 (MONWA: 400B in A),
+  so the call writes no parameter of its own. Where the ND-500 side hands back that word (W1 or
+  nothing) is in the ND-500 interface (5MPM), which was not read: NOT VALIDATED. Function 4 (111630B):
+  `STA I 135`, then `JPL I 135` to 113312B (GTYPR, the 006-S3FS routine the NDInsight 327B folder
+  calls "not reachable"; it is reached from here), then A into B-frame word 2, X into word 0 and D
+  into word 3. Which registers words 0 and 3 are is NOT VALIDATED. The 1015B for five parameters is
+  not raised in MFFSC; it comes from the ND-500 side's parameter count, not read. Probe ready, not
+  run yet: nd-lang `tools/image/nd100-probes/M327F.MAC` (A, D, T, X and the buffer at X after
+  function 4 on an open file and on the terminal). Still to write: an ND-500 probe that keeps W1
+  after a direct call of function 2 (G321J.s's way: our planc output, the call changed by hand).
 
 ## M9 - 70B CallCommand: only CREATE-FILE (2026-11-30)
 
