@@ -71,6 +71,21 @@ static int measured_device(uint32_t device_no, uint32_t io_flag) {
     return 0;
 }
 
+/* The numbers 0 to 777B an ND-100 program reserved with 122B, input part, wait flag 0, on lane 2 (decimal;
+ * probes M122W, M122X, M122Y, 2026-12-23). Not the same as reserve_input: see the ND-100 work part. */
+static const uint16_t nd100_wait0_input[][2] = {
+    {1, 3}, {7, 7}, {15, 15}, {36, 39}, {42, 63}, {128, 157}, {191, 241}, {256, 272}, {288, 291}, {296, 312},
+    {333, 334}, {336, 336}, {342, 342}, {344, 344}, {352, 355}, {448, 449},
+};
+
+static bool nd100_wait0_input_reserved(uint32_t device_no) {
+    size_t i;
+    for (i = 0; i < sizeof nd100_wait0_input / sizeof nd100_wait0_input[0]; i++) {
+        if (device_no >= nd100_wait0_input[i][0] && device_no <= nd100_wait0_input[i][1]) return true;
+    }
+    return false;
+}
+
 /* 140B's sweep of 0 to 1535 (nd-lang probe GTNU, both parts) gave 177777B for the numbers 122B gave -1 for, and an
  * answer for these, held by a program: 190 (input), 670 and 671 (input) by some of the system's RT programs, 646 by the
  * console's background program while the probe ran. What they hold them for was not measured. 65535 (GTNU): none. */
@@ -206,20 +221,36 @@ MonResult mon_work_122B_ReserveResource(MonContext* ctx, MonArgs_122B* a) {
         mon_set_success(ctx);
         return MON_SUCCESS;
     }
-    /* 373B-376B input part, wait flag 0: on the ND-500 list (MC28, wait flag 1) but A 177777B at once at P+1 from an
-     * ND-100 program, as 377B (nd-lang probe M122X, lane 2, SYSTEM on terminal 1, 2026-12-23; nd-lang
-     * docs/measurements/moncall-122b-wait0-sweep-nd100-2026-12-23.md). Why they differ is not known (BUGS M2). */
-    if (a->WaitFlag == 0u && io_flag == 0u && device_no >= 0373u && device_no <= 0376u &&
+    /* Wait flag 0, input part, from an ND-100 program, every number 0 to 777B (nd-lang probes M122W, M122X, M122Y,
+     * M310A, MONMG; lane 2, SYSTEM on terminal 1, 2026-12-23; nd-lang
+     * docs/measurements/moncall-122b-wait0-sweep-nd100-2026-12-23.md): the numbers in nd100_wait0_input were reserved
+     * (A 0 at P+1, given back with 123B); every other number came back at once at P+1 with A 177777B, among them
+     * numbers the ND-500 list (MC28, wait flag 1) has as reserved (373B-377B, 500B, 501B, 503B-507B, 517B, 521B, 527B,
+     * 532B-537B, 544B-553B, 561B, 562B, 600B-602B); why the two lists differ is not known (BUGS M2). 276B (190, held
+     * by a system RT program, GTNU) did not come back in two runs: SINTRAN III waits there, so it is not answered. */
+    if (a->WaitFlag == 0u && io_flag == 0u && device_no <= 0777u && device_no != 0276u &&
         mon_session()->rt_program == NULL) {
-        a->Status = 0177777u;
+        if (!nd100_wait0_input_reserved(device_no)) {
+            a->Status = 0177777u;
+            mon_set_success(ctx);
+            return MON_SUCCESS;
+        }
+        if (mon_reserve_device(device_no, 0u, false) != 0) {
+            mon_request_halt(ctx, "ReserveResource (122B) from an ND-100 program, wait flag 0: waiting for a busy "
+                                  "device was not measured");
+            return MON_ERROR;
+        }
+        a->Status = 0u;
         mon_set_success(ctx);
         return MON_SUCCESS;
     }
     /* Wait flag 0 on a device that is free: measured from an ND-100 program (nd-lang probe MONIR, lane 2, SYSTEM
      * on terminal 1, 2026-12-14): device 1223B input part, the call NOTIS-IR-SW-G makes, came back at once at P+1
      * with A 0, as with wait flag 1. So it is reserved at once here too. A busy device with wait flag 0 (SINTRAN
-     * would hold the program until it is free) was not measured and stops by name. */
-    if (a->WaitFlag == 0u && io_flag <= 1u && measured_device(device_no, io_flag) == 1 &&
+     * would hold the program until it is free) was not measured and stops by name. Only 1223B is answered here: the
+     * sweeps M122W to M122Y showed that the ND-100 program's answers with wait flag 0 are not the ND-500 list's
+     * (0 to 777B are answered above), so the list is not used for other numbers (BUGS M2). */
+    if (a->WaitFlag == 0u && io_flag == 0u && device_no == 01223u && measured_device(device_no, io_flag) == 1 &&
         mon_session()->rt_program == NULL) {
         if (mon_reserve_device(device_no, (uint8_t)io_flag, false) != 0) {
             mon_request_halt(ctx, "ReserveResource (122B) from an ND-100 program, wait flag 0: waiting for a busy "
@@ -264,19 +295,6 @@ MonResult mon_work_122B_ReserveResource(MonContext* ctx, MonArgs_122B* a) {
             mon_set_success(ctx);
             return MON_SUCCESS;
         }
-    }
-    /* Wait flag 0, input part, a number SINTRAN III does not reserve: measured from an ND-100 program for every number
-     * 0 to 275B (nd-lang probe M122W, lane 2, SYSTEM on terminal 1, 2026-12-23, MON lane low, two runs, from 0 and from
-     * 236B; nd-lang docs/measurements/moncall-122b-wait0-sweep-nd100-2026-12-23.md): each came back at once at P+1 with
-     * A 177777B, as with wait flag 1. The numbers it reserved (A 0) are exactly the list's. 276B (190, held by a system
-     * RT program, GTNU) did not come back in either run, so it is not answered here.
-     * 277B to 377B (nd-lang probe M122X, lane 2, the same day and page): 277B-361B reserved (the list's), 362B-377B
-     * A 177777B at once (373B-376B are answered above). */
-    if (a->WaitFlag == 0u && io_flag == 0u && device_no <= 0377u && device_no != 0276u &&
-        measured_device(device_no, 0u) == 0 && mon_session()->rt_program == NULL) {
-        a->Status = 0177777u;
-        mon_set_success(ctx);
-        return MON_SUCCESS;
     }
     if (a->WaitFlag != 1u || io_flag > 1u || measured_device(device_no, io_flag) < 0) {
         mon_request_halt(ctx, "ReserveResource (122B) from an ND-100 program: this device, part or wait "

@@ -13511,6 +13511,29 @@ static void terminal_numbers_nd100(MonSession* s39, MonSession* s48) {
         check(!ctx.halt_requested && c.skip == 0 && c.a == 0, "ND-100 122B of 361B input, wait flag 0: A 0 (M122X)");
         (void)mon_release_device(0361, 0);
         ctx.halt_requested = false;
+        /* M122Y (lane 2, 2026-12-23): 400B-777B; the ND-500 list (MC28) has 500B, 501B, 503B-507B, 517B, 521B, 527B, 532B-537B,
+         * 544B-553B, 561B, 562B and 600B-602B as reserved, the ND-100 program got A 177777B for them */
+        static const uint16_t none3[] = {0421, 0444, 0500, 0503, 0517, 0521, 0527, 0532, 0544, 0553, 0561, 0600, 0602, 0777};
+        for (size_t i = 0; i < sizeof none3 / sizeof none3[0]; i++) {
+            m50_mem[0110] = none3[i];
+            (void)mt_100(&ctx, &c, 0122, 0, 0100);
+            check(!ctx.halt_requested && c.skip == 0 && c.a == 0177777u,
+                  "ND-100 122B of a number 400B-777B lane 2 does not reserve, input, wait flag 0: A 177777B (M122Y)");
+            ctx.halt_requested = false;
+        }
+        static const uint16_t res3[] = {0400, 0420, 0440, 0450, 0470, 0515, 0516, 0520, 0526, 0530, 0540, 0543, 0700, 0701};
+        for (size_t i = 0; i < sizeof res3 / sizeof res3[0]; i++) {
+            m50_mem[0110] = res3[i];
+            (void)mt_100(&ctx, &c, 0122, 0, 0100);
+            check(!ctx.halt_requested && c.skip == 0 && c.a == 0,
+                  "ND-100 122B of a number 400B-777B lane 2 reserves, input, wait flag 0: A 0 (M122Y)");
+            (void)mon_release_device(res3[i], 0);
+            ctx.halt_requested = false;
+        }
+        m50_mem[0110] = 01000;
+        (void)mt_100(&ctx, &c, 0122, 0, 0100);
+        check(ctx.halt_requested, "ND-100 122B of 1000B input, wait flag 0: not measured, stops by name");
+        ctx.halt_requested = false;
         m50_mem[0110] = 4; m50_mem[0120] = 1;
         (void)mt_100(&ctx, &c, 0122, 0, 0100);
         check(ctx.halt_requested, "ND-100 122B of 4 output, wait flag 0: not measured, stops by name");
