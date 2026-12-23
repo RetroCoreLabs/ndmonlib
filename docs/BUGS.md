@@ -299,7 +299,15 @@ VALIDATED here and is not needed for this fix.
     0 when RERNU is 0, else 2 or 3 from RERNU's high byte; word 2 RERPR; then clears RERNU, RERPR, FLQER and
     the four bits (066070B-066071B among them).
   - ESCER (042314B-042320B), the ESCAPE path: when COBST (144324B) is 0, it clears RERNU, RERPR and FLQER.
+- **Built (2026-12-23).** The error lister (mon_print_error_text) keeps the code and skips the print when
+  MonSession.ue_flags bit 2 is set. 70B/317B CREATE-FILE's refusals (ILLEGAL CHARACTER IN PARAMETER, NOT DECIMAL
+  NUMBER, FILE ALREADY EXISTS, NOT DIRECTORY ACCESS) now go through it instead of their own print. Test
+  test_ueflg_bit2_keeps_error_M192: nothing printed, function 7 gives 000076B 000003B, then 0 0 after a clean call.
 - **Open, each stops by name until measured:**
+  - the other refusals of the 70B command layer that print their own text (AMBIGUOUS COMMAND in mon_command.c,
+    say_named and the DELETE-FILE quoted lines): with bit 2 set they still print and keep no code. Not measured;
+  - where SINTRAN clears bit 2 when a program ends without function 4 (S3CP 070213B, 070430B not read): ndmonlib
+    keeps ue_flags until function 4, so later errors stay silent;
   - who fills datafield words 30-33 at a MON 0B end: the 0B worker LEAVE is zero-filled in this image
     (mon-analysis/0B-ExitFromProgram), so it cannot be read. A lane-B write watch on word 30 is queued;
   - the words function 7 gives after the CREATE-FILE error (lane B, queued);

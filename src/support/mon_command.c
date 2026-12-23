@@ -169,6 +169,8 @@ int mon_command_create_as(const char *owner, const char *name, const char *type,
     return 0;
 }
 
+/* Its refusals go through the error lister, as SINTRAN's command body calls ERLIS: the code is kept for 321B
+ * function 7, and nothing is printed when UEFLG bit 2 is set (UE-INSTALL-C01, BUGS.md M192). */
 int mon_command_create_file(const char* params, char* why, size_t why_max) {
     char caps[CAPS_MAX];
     params = names_in_capitals(params, caps, sizeof caps);
@@ -181,7 +183,7 @@ int mon_command_create_file(const char* params, char* why, size_t why_max) {
 
     while (*p == ' ') p++;
     if (*p == '"') {                     /* MC42: CREATE-FILE "M42A:DATA",0 */
-        say("ILLEGAL CHARACTER IN PARAMETER");
+        mon_print_error_text(MON_ERR_ILLEGAL_CHARACTER);
         return MON_COMMAND_DONE;
     }
     /* A (user) prefix, as the UE installer gives it: "CREATE-FILE (SYSTEM)UE-CH-LAMU-C00:PROG,0" (lane B, new-planc
@@ -257,7 +259,7 @@ int mon_command_create_file(const char* params, char* why, size_t why_max) {
     if (k == 0) return not_measured(why, why_max, "CREATE-FILE with an empty page count");
     for (k = 0; pages[k]; k++) {
         if (pages[k] < '0' || pages[k] > '9') {
-            say("NOT DECIMAL NUMBER");       /* MC44: CREATE-FILE M44A:DATA,X */
+            mon_print_error_text(MON_ERR_NOT_DECIMAL); /* MC44: CREATE-FILE M44A:DATA,X */
             return MON_COMMAND_DONE;
         }
     }
@@ -267,12 +269,12 @@ int mon_command_create_file(const char* params, char* why, size_t why_max) {
     made = mon_command_create_as(other_owner, name, type, (uint32_t)strtoul(pages, NULL, 10), mwhy,
                                  sizeof mwhy);
     if (made == MON_FILE_CREATE_EXISTS) { /* MC41 step 5 */
-        say("FILE ALREADY EXISTS");
+        mon_print_error_text(MON_ERR_FILE_ALREADY_EXISTS);
         return MON_COMMAND_DONE;
     }
     if (made == MON_ERR_NOT_DIRECTORY_ACCESS)
     {
-        say("NOT DIRECTORY ACCESS");
+        mon_print_error_text(MON_ERR_NOT_DIRECTORY_ACCESS);
         return MON_COMMAND_DONE;
     }
     if (made == MON_ERR_NO_CONTIGUOUS_SPACE || made == MON_ERR_NO_MORE_PAGES)

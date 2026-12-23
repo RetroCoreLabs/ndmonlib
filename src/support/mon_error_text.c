@@ -12,6 +12,7 @@
 
 #include "ndmon/mon_error_text.h"
 #include "ndmon/mon_terminal_state.h"
+#include "ndmon/mon_session.h"
 
 #include <stdio.h>
 
@@ -329,6 +330,11 @@ bool mon_error_text_own(uint32_t code) {
 void mon_print_error_text(uint32_t code) {
     char text[MON_ERROR_TEXT_MAX];
     mon_last_error_set(code);   /* RERNU, for 321B function 7 (MONTA to MONTC) */
+    /* ERLIS (S3ERRP 060033B) skips the print when UEFLG bit 2 is set (060071B), the bit 321B function 3 sets from
+     * the word 000004B: UE-INSTALL-C01 on lane 2 printed nothing for a 317B CREATE-FILE on a file that was there,
+     * and function 7 then gave the code (BUGS.md M192). */
+    if ((mon_session()->ue_flags & 04u) != 0u)
+        return;
     mon_print_error_line(mon_error_text(code, text, sizeof text));
 }
 
