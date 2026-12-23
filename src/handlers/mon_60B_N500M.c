@@ -152,9 +152,12 @@ static MonResult work_60B(MonContext *ctx, MonArgs_60B *a)
         if (!cpu->started) {
             put_text("\r\n\r\n> Loading Control Store\r\n> Loading Swapper");   /* MRVB run 5 */
             cpu->started = true;
-            a->ValueA = a->ValueD = 02324u;
+            /* D as loaded: MRVB alone in a fresh boot, D stored alone: A 002324B, D 2 -> 2 (MON lane high,
+             * lane 2 2026-12-23, BUGS M193) */
+            a->ValueA = 02324u; a->ValueD = a->Area1.c ? a->Area1.c->d : 0u;
         } else if (cpu->released && !cpu->reserved) {
-            a->ValueA = a->ValueD = 02007u;   /* after a 15B and a 16B (MRVB run 1) */
+            /* after a 15B and a 16B (MRVB run 1; MRVA then MRVB, D stored alone: A 002007B, D 2 -> 2, BUGS M193) */
+            a->ValueA = 02007u; a->ValueD = a->Area1.c ? a->Area1.c->d : 0u;
         } else {
             mon_request_halt(ctx, "N500M (60B) function 0B: only the first ND-500 use and after a 15B and a 16B "
                                   "were measured");

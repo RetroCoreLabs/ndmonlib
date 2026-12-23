@@ -2760,7 +2760,7 @@ static void test_nd100_60B(void) {
     MonContext ctx; MonNd100 c;
     printf("== 60B N500M, ND-100 form: the ND-500 started state (MRVA-MRVG) ==\n");
     mon_nd500_forget();
-    check(nd100_n500m(&ctx, &c, 0, 5) == MON_SUCCESS && c.skip == 0 && c.a == 02324 && c.d == 02324 &&
+    check(nd100_n500m(&ctx, &c, 0, 5) == MON_SUCCESS && c.skip == 0 && c.a == 02324 && c.d == 2 &&
               c.t == 3 && c.x == 4 &&
               strcmp(out_text, "\r\n\r\n> Loading Control Store\r\n> Loading Swapper") == 0,
           "60B 0B register 5 as the first ND-500 use: the two load lines, P+1, A D 002324B (MRVB run 5)");
@@ -2779,7 +2779,7 @@ static void test_nd100_60B(void) {
           "60B 16B: P+2, A D 0 (MRVA)");
     check(nd100_n500m(&ctx, &c, 016, 0) == MON_SUCCESS && c.skip == 1 && out_len == 0,
           "60B 16B with nothing reserved: P+2 (MRVC)");
-    check(nd100_n500m(&ctx, &c, 0, 5) == MON_SUCCESS && c.skip == 0 && c.a == 02007 && c.d == 02007 &&
+    check(nd100_n500m(&ctx, &c, 0, 5) == MON_SUCCESS && c.skip == 0 && c.a == 02007 && c.d == 2 &&
               out_len == 0,
           "60B 0B register 5 after 15B and 16B: P+1, A D 002007B (MRVB run 1)");
     check(nd100_n500m(&ctx, &c, 2, 0) == MON_ERROR && ctx.halt_requested, "60B function 2: not measured, stops by name");
