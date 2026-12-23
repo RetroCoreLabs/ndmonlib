@@ -5360,7 +5360,9 @@
    "tests": [
     "test_nd100_60B",
     "test_nd100_60B_break_address",
-    "test_nd100_60B_domain_nca06"
+    "test_nd100_60B_define_standard_domain",
+    "test_nd100_60B_domain_nca06",
+    "test_nd100_60B_standard_domain"
    ],
    "variants": null,
    "changes": [

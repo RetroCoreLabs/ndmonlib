@@ -2914,7 +2914,7 @@ static void test_nd100_60B(void) {
  * ~/laneB-keep/q42/laneB-q42-calls.txt): 130B, 160B twice, 56B, 10B, 1B, 12B RUNN, with a pretend host in place of
  * sintranx's domain placing (mon_nd500_domain.h). */
 static struct {
-    char     name[32];
+    char name[80];
     uint32_t start;
     uint32_t run_regs[MON_ND500_REGS];
     int      places, runs, polls;
@@ -2927,7 +2927,8 @@ static int d60_place(void* ctx, MonSession* s, const char* name, uint32_t start,
     d60.start = start;
     d60.places++;
     memset(regs, 0, MON_ND500_REGS * sizeof regs[0]);
-    regs[0] = 0x08000004u;    /* P and PS as lane 2's 10B gave them for NC-A06 */
+    regs[0] =
+        start; /* P where the domain starts (NC-A06: 08000004, its 56B start); PS as lane 2's 10B gave */
     regs[18] = 0x4C48000Au;
     return 0;
 }
@@ -3047,6 +3048,142 @@ static void test_nd100_60B_break_address(void)
     ctx.escape_b_host = 1;
     check(mon_nd500_escape_break_stop(&ctx) == 0 && !ctx.halt_requested && !ctx.escape_to_handler,
           "ESC after 60B 16B gave the ND-500 process back: not restarted (a user break)");
+    mon_nd500_forget();
+}
+
+/* ND ADA through ND-500-MON-J on lane 2 (ND-500 lane 2026-12-23, section 16 of nd-lang
+ * docs/measurements/nd500-registers-2026-12-23.md, WSL ~/n500-lane/ad7): ADA is a standard domain, so 130B takes the
+ * skip return with A 0, D T X as loaded, and writes the domain's start P (004000 037551 = 08003F69) into words 0-1
+ * of its second area, the rest of that area unchanged; no 55B, 6B or 56B follow, and the 10B places the domain from
+ * its file (PACK-ONE:ADA-COMMON)ADA-COMPILER-A00. SINTRAN keeps the standard domains in a segment on the pack (the
+ * entries in SEGFIL0 at 0x42612E: name, P, THA), so they last over a restart; ndmonlib keeps them in
+ * SINTRANX/STANDARD-DOMAINS.json. */
+static void test_nd100_60B_standard_domain(void)
+{
+    MonContext ctx;
+    MonNd100 c;
+    char dir[1100], path[1200];
+    FILE *f;
+    printf("== 60B 130B: a standard domain (ND ADA) ==\n");
+    mon_nd500_forget();
+    memset(&d60, 0, sizeof d60);
+    memset(m50_mem, 0, sizeof m50_mem);
+    MonHostServices hs;
+    memset(&hs, 0, sizeof hs);
+    hs.nd500_domain = &d60_host;
+    mon_host_services_set(&hs);
+    snprintf(dir, sizeof dir, "%s/SINTRANX", root);
+    mkdir(dir, 0700);
+    snprintf(path, sizeof path, "%s/STANDARD-DOMAINS.json", dir);
+    f = fopen(path, "wb");
+    check(f != NULL, "the standard-domain file can be written");
+    if (f == NULL)
+        return;
+    /* P 08003F69 and THA 0804224E, as 127B kept them for ADA on lane 2 */
+    fputs("{\"domains\": [{\"name\": \"ADA\", \"file\": \"(PACK-ONE:ADA-COMMON)ADA-COMPILER-A00\", "
+          "\"p\": 134233961, \"tha\": 134488654}]}\n",
+          f);
+    fclose(f);
+    /* "ADA'" (word 3 of lane 2's list held 2, the length less one, as COBOL-85-K01's held 13B) */
+    m50_mem[0400] = 040504;
+    m50_mem[0401] = 040447;
+    m50_mem[0602] = 0177751;
+    check(n500_raw(&ctx, &c, 0130, 0400, 0600, 0700, 2) == MON_SUCCESS && c.skip == 1 && c.a == 0 &&
+              c.d == 2,
+          "60B 130B for a standard domain: the skip, A 0, D as loaded");
+    check(m50_mem[0600] == 004000 && m50_mem[0601] == 037551 && m50_mem[0602] == 0177751,
+          "60B 130B for a standard domain: its P in words 0-1 of the second area, the rest "
+          "unchanged");
+    check(n500_raw(&ctx, &c, 010, 01000, 0, 0, 077) == MON_SUCCESS && c.skip == 1 &&
+              d60.places == 1 && strcmp(d60.name, "(PACK-ONE:ADA-COMMON)ADA-COMPILER-A00") == 0 &&
+              d60.start == 0x08003F69u && m50_mem[01000] == 004000 && m50_mem[01001] == 037551,
+          "60B 10B after it, with no 56B: the domain placed from its file at its P");
+    /* a name that is no standard domain: as before */
+    mon_nd500_forget();
+    m50_mem[0400] = 047103;
+    m50_mem[0401] = 026501;
+    m50_mem[0402] = 030066;
+    m50_mem[0403] = 023455;
+    check(n500_raw(&ctx, &c, 0130, 0400, 0600, 0700, 5) == MON_SUCCESS && c.skip == 0 &&
+              c.a == 02113,
+          "60B 130B for a name that is no standard domain: P+1, A 002113B");
+    remove(path);
+    memset(&hs, 0, sizeof hs);
+    mon_host_services_set(&hs);
+    mon_nd500_forget();
+}
+
+/* DEFINE-STANDARD-DOMAIN ADA2,(PACK-ONE:ADA-COMMON)ADA-COMPILER-A00 in ND-500-MON-J on lane 2 (ND-500 lane
+ * 2026-12-23, nd-lang docs/measurements/nd500-registers-2026-12-23.md section 16, nd-lang 9c43dffd7, WSL
+ * ~/n500-lane/defc8): 60B 127B with the list 003525 000630 000066 000065 001151. Word 1 is a record: the name ended by
+ * an apostrophe at word 0, P at words 9-10, THA at words 11-12. Word 4 is the domain file, ended by an apostrophe.
+ * The answer: the skip, A 0, D T X as loaded; the domain is then a standard domain, also after a restart (SEGFIL0).
+ * The same name again: P+1, A 002102B (the monitor prints "Name already used" itself). */
+static void test_nd100_60B_define_standard_domain(void)
+{
+    MonContext ctx;
+    MonNd100 c;
+    char path[1200];
+    static const uint16_t rec[] = {040504, 040462, 023560, 000663, 010626, 0120203, 000000,
+                                   016523, 000102, 004000, 037551, 004004, 021116,  000000};
+    static const uint16_t file[] = {024120, 040503, 045455, 047516, 042472, 040504, 040455,
+                                    041517, 046515, 047516, 024501, 042101, 026503, 047515,
+                                    050111, 046105, 051055, 040460, 030047};
+    printf("== 60B 127B: DEFINE-STANDARD-DOMAIN ==\n");
+    mon_nd500_forget();
+    memset(&d60, 0, sizeof d60);
+    memset(m50_mem, 0, sizeof m50_mem);
+    snprintf(path, sizeof path, "%s/SINTRANX", root);
+    mkdir(path, 0700);
+    snprintf(path, sizeof path, "%s/SINTRANX/STANDARD-DOMAINS.json", root);
+    remove(path);
+    m50_mem[03511] = 03525;
+    m50_mem[03512] = 0630;
+    m50_mem[03513] = 066;
+    m50_mem[03514] = 065;
+    m50_mem[03515] = 01151;
+    m50_mem[03525] = 0127;
+    m50_mem[065] = 010626;
+    m50_mem[066] = 0112127;
+    memcpy(&m50_mem[0630], rec, sizeof rec);
+    memcpy(&m50_mem[01151], file, sizeof file);
+    for (int k = 0; k < 2; k++)
+    {
+        memset(&c, 0, sizeof c);
+        c.read_word = m50_read;
+        c.write_word = m50_write;
+        c.skip = -1;
+        c.a = 03511;
+        c.d = 0;
+        c.t = 0177777;
+        c.x = 03526;
+        memset(&ctx, 0, sizeof ctx);
+        ctx.mon_number = 060;
+        const MonResult r = mon_nd100_dispatch(&ctx, &c);
+        if (k == 0)
+            check(r == MON_SUCCESS && c.skip == 1 && c.a == 0 && c.d == 0 && c.t == 0177777 &&
+                      c.x == 03526 && !ctx.halt_requested,
+                  "60B 127B: the skip, A 0, D T X as loaded");
+        else
+            check(r == MON_SUCCESS && c.skip == 0 && c.a == 02102 && c.d == 0 &&
+                      !ctx.halt_requested,
+                  "60B 127B with a name already defined: P+1, A 002102B");
+    }
+    /* the name defined is a standard domain now: 130B finds it, with the P of the record */
+    MonHostServices hs;
+    memset(&hs, 0, sizeof hs);
+    hs.nd500_domain = &d60_host;
+    mon_host_services_set(&hs);
+    m50_mem[0400] = 040504;
+    m50_mem[0401] = 040462;
+    m50_mem[0402] = 023400;
+    check(n500_raw(&ctx, &c, 0130, 0400, 0600, 0700, 3) == MON_SUCCESS && c.skip == 1 && c.a == 0 &&
+              m50_mem[0600] == 004000 && m50_mem[0601] == 037551 &&
+              strcmp(mon_nd500_cpu(0)->domain, "(PACK-ONE:ADA-COMMON)ADA-COMPILER-A00") == 0,
+          "60B 130B for the name 127B defined: the skip, its P, its file kept for the place");
+    remove(path);
+    memset(&hs, 0, sizeof hs);
+    mon_host_services_set(&hs);
     mon_nd500_forget();
 }
 
@@ -14179,6 +14316,8 @@ int main(void) {
     test_nd100_60B();
     test_nd100_60B_break_address();
     test_nd100_60B_domain_nca06();
+    test_nd100_60B_standard_domain();
+    test_nd100_60B_define_standard_domain();
     test_nd100_164B();
     test_nd100_205B();
     test_nd100_205B_slots();

@@ -1937,6 +1937,7 @@ typedef struct MonArgs_60B {
     MonArea  Area1;
     MonArea  Area2;
     MonArea  Area3;
+    MonArea  Area4;
     uint32_t ValueA;
     uint32_t ValueD;
     uint32_t Skip;
@@ -1952,6 +1953,7 @@ static inline int mon_fetch_nd100_60B(MonNd100 *c, MonArgs_60B *a)
     a->Area1.ctx = NULL; a->Area1.c = c; a->Area1.addr = mon_nd100_list_word(c, (uint16_t)(list + 1u));   /* Area1: the area at the address in list entry 1, the entry read as any list word (behind page table 2 after 33B: BUGS M183) */
     a->Area2.ctx = NULL; a->Area2.c = c; a->Area2.addr = mon_nd100_list_word(c, (uint16_t)(list + 2u));   /* Area2: the area at the address in list entry 2, the entry read as any list word (behind page table 2 after 33B: BUGS M183) */
     a->Area3.ctx = NULL; a->Area3.c = c; a->Area3.addr = mon_nd100_list_word(c, (uint16_t)(list + 3u));   /* Area3: the area at the address in list entry 3, the entry read as any list word (behind page table 2 after 33B: BUGS M183) */
+    a->Area4.ctx = NULL; a->Area4.c = c; a->Area4.addr = mon_nd100_list_word(c, (uint16_t)(list + 4u));   /* Area4: the area at the address in list entry 4, the entry read as any list word (behind page table 2 after 33B: BUGS M183) */
     return 0;
 }
 static inline void mon_return_nd100_60B(MonContext *ctx, MonNd100 *c, const MonArgs_60B *a, MonResult r)

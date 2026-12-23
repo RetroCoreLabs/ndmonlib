@@ -62,6 +62,7 @@ add_library(mon STATIC
     src/support/mon_nd500_state.c
     src/support/mon_device_records.c
     src/support/mon_rt.c
+    src/support/mon_standard_domains.c
     src/support/mon_rt_loader.c
     src/support/mon_rt_brf.c
     ${MON_HANDLER_SOURCES}

@@ -52,7 +52,7 @@ typedef struct MonNd500Cpu {
     bool have_regs60;
     uint16_t regs60_x, regs60_t, regs60_a, regs60_d, regs60_l, regs60_b;
     /* The domain an ND-100 program (ND-500-MON-J) is placing and running through 60B (mon_nd500_domain.h): */
-    char     domain[32];   /* the name 130B was given, without its apostrophe; "" none */
+    char     domain[80];   /* the name 130B was given, without its apostrophe, or the file of the standard domain it named; "" none */
     bool     have_start;   /* 56B gave the start address */
     uint32_t start;
     bool     placed;       /* the host placed it (at the first 10B) and regs holds its block */

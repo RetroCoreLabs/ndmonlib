@@ -39,6 +39,7 @@
 #include "mon_nd500_state.h"
 #include "mon_host_services.h"
 #include "mon_nd500_domain.h"
+#include "mon_standard_domains.h"
 #include "mon_wait.h"
 #include "mon_session.h"
 #include "mon_terminal_state.h"
@@ -108,7 +109,7 @@ MonResult mon_work_60B_N500M(MonContext* ctx, MonArgs_60B* a) {
 
 static MonResult work_60B(MonContext *ctx, MonArgs_60B *a)
 {
-    static char why[160];
+    static char why[320]; /* room for a standard domain file name (80) in the texts below */
     MonNd500Cpu* cpu = mon_nd500_cpu(0u);
     switch (a->FuncCode) {
     case 015u:   /* RESRV */
@@ -262,22 +263,108 @@ static MonResult work_60B(MonContext *ctx, MonArgs_60B *a)
      * debugger at its MON 60 146256B and both returns, guest trace in WSL ~/laneB-keep/nd60dbg3): A as below, D T X
      * back as loaded every time, no parameter area written. The SINTRAN side only hands these to the ND-500 monitor
      * (5P-P2-MON60.NPL: 55B ISPLACE clears 55REP in the message, 130B ISFSYDOM copies the name, 142B 5NOPAR). */
-    case 0130u:   /* PLADOM, start standard domain: P+1 with A 002113B for all three names */
-        /* sintranx defines no standard domain (127B DEFDOM stops by name), so no name is one. What 002113B
-         * means, and the answer for a name that IS a standard domain, are NOT VALIDATED. */
-        a->ValueA = 02113u; a->ValueD = a->Area1.c ? a->Area1.c->d : 0u; a->Skip = 0u;
+    case 0127u:
+    { /* DEFDOM, define a standard domain (DEFINE-STANDARD-DOMAIN in the ND-500 monitor) */
+        /* Lane 2 (ND-500 lane 2026-12-23, nd-lang docs/measurements/nd500-registers-2026-12-23.md section 16, nd-lang
+         * 9c43dffd7, WSL ~/n500-lane/defc8): DEFINE-STANDARD-DOMAIN ADA2,(PACK-ONE:ADA-COMMON)ADA-COMPILER-A00 gave
+         * the list 003525 (127B) 000630 000066 000065 001151. Word 1 is a record: the name ended by an apostrophe at
+         * word 0 (040504 040462 023560 for ADA2, 040504 040447 000560 for ADA), P at words 9-10 (004000 037551),
+         * THA at words 11-12 (004004 021116); words 3-8 were the same for both names. Word 4 is the domain file,
+         * ended by an apostrophe. Inside the call SINTRAN opened and closed the :PSEG and :DSEG; the answer was the
+         * skip, A 0, D T X as loaded. The same name again: P+1, A 002102B (the monitor printed "Name already
+         * used"). A domain that is not there makes no 127B (the monitor prints NO SUCH DOMAIN). SINTRAN keeps the
+         * entry in a segment on the pack (SEGFIL0), so it lasts over a restart: here SINTRANX/STANDARD-DOMAINS.json.
+         * Only names ending within the first three words were measured; the meaning of words 3-8 and of the
+         * entry words 1D53 0042 0005 is NOT VALIDATED, so they are not kept. */
+        uint8_t rec[26], text[96];
+        MonStandardDomain sd;
+        memset(&sd, 0, sizeof sd);
+        mon_area_get(&a->Area1, rec, sizeof rec);
+        size_t n = 0;
+        while (n < 6u && rec[n] != '\'')
+            n++;
+        if (n == 0u || n == 6u)
+        {
+            mon_request_halt(
+                ctx,
+                "N500M (60B) function 127B with a name not ended within its first three words: "
+                "not measured");
+            return MON_ERROR;
+        }
+        memcpy(sd.name, rec, n);
+        sd.p = ((uint32_t)rec[18] << 24) | ((uint32_t)rec[19] << 16) | ((uint32_t)rec[20] << 8) |
+               rec[21];
+        sd.tha = ((uint32_t)rec[22] << 24) | ((uint32_t)rec[23] << 16) | ((uint32_t)rec[24] << 8) |
+                 rec[25];
+        mon_area_get(&a->Area4, text, sizeof text);
+        size_t m = 0;
+        while (m < sizeof sd.file - 1u && text[m] != '\'' && text[m] != 0u)
+            m++;
+        if (m == 0u || text[m] != '\'')
+        {
+            mon_request_halt(
+                ctx, "N500M (60B) function 127B with a domain file text not ended by an apostrophe "
+                     "within 79 characters: not measured");
+            return MON_ERROR;
+        }
+        memcpy(sd.file, text, m);
+        const int added = mon_standard_domain_define(&sd, why, sizeof why);
+        if (added < 0)
+        {
+            mon_request_halt(ctx, why);
+            return MON_ERROR;
+        }
+        a->ValueA = added ? 0u : 02102u;
+        a->ValueD = a->Area1.c ? a->Area1.c->d : 0u;
+        a->Skip = added ? 1u : 0u;
+        break;
+    }
+    case 0130u:
+    { /* PLADOM, start standard domain */
         /* The name is kept for the place (10B): lane 2's NC-A06 gave "NC-A06'" (047103 026501 030066 023455), the
          * apostrophe ending it; the bytes after it are not part of the name. */
+        uint8_t name[32];
+        mon_area_get(&a->Area1, name, sizeof name);
+        size_t n = 0;
+        while (n + 1u < sizeof name && name[n] != '\'' && name[n] != 0u)
+            n++;
+        memcpy(cpu->domain, name, n);
+        cpu->domain[n] = '\0';
+        cpu->placed = false;
+        cpu->have_start = false;
+        cpu->running = false;
+        MonStandardDomain sd;
+        const int found = mon_standard_domain_find(cpu->domain, &sd, why, sizeof why);
+        if (found < 0)
         {
-            uint8_t name[sizeof cpu->domain];
-            mon_area_get(&a->Area1, name, sizeof name);
-            size_t n = 0;
-            while (n + 1u < sizeof name && name[n] != '\'' && name[n] != 0u) n++;
-            memcpy(cpu->domain, name, n);
-            cpu->domain[n] = '\0';
-            cpu->placed = false; cpu->have_start = false; cpu->running = false;
+            mon_request_halt(ctx, why);
+            return MON_ERROR;
         }
+        if (found == 0)
+        {
+            /* No standard domain of that name: P+1 with A 002113B (TEST-REAL, BM-FILERE-B02, NC-A06, COBOL-85-K01,
+             * FORTRAN-500-K02 on lane 2). What 002113B means is NOT VALIDATED. */
+            a->ValueA = 02113u;
+            a->ValueD = a->Area1.c ? a->Area1.c->d : 0u;
+            a->Skip = 0u;
+            break;
+        }
+        /* A standard domain (ND ADA on lane 2, ND-500 lane 2026-12-23, nd-lang
+         * docs/measurements/nd500-registers-2026-12-23.md section 16, WSL ~/n500-lane/ad7): the skip, A 0, D T X as
+         * loaded; its P (004000 037551) in words 0-1 of the second area, words 2-23 unchanged; no 55B, 6B or 56B
+         * follow, so the start is the one 127B kept, and the 10B places the domain from its file. The ND-100 made
+         * one 274B for (PACK-ONE:ADA-COMMON)ADA-COMPILER-A00:PSEG;1 and no file open: the domain is placed from its
+         * file by the host here. Whether THA must be set at the place is NOT VALIDATED (the 10B gave THA 0804224E,
+         * the value 127B kept). */
+        snprintf(cpu->domain, sizeof cpu->domain, "%s", sd.file);
+        cpu->start = sd.p;
+        cpu->have_start = true;
+        put_double(&a->Area2, 0u, sd.p);
+        a->ValueA = 0u;
+        a->ValueD = a->Area1.c ? a->Area1.c->d : 0u;
+        a->Skip = 1u;
         break;
+    }
     case 0142u:   /* DEFINF: the skip return, A 0 (TEST-REAL, BM-FILERE-B02, NC-A06 after its RUNN too) */
     case 055u:    /* SPLAC, start place: the skip return, A 0 (BM-FILERE-B02, NC-A06) */
         a->ValueA = 0u; a->ValueD = a->Area1.c ? a->Area1.c->d : 0u; a->Skip = 1u;
