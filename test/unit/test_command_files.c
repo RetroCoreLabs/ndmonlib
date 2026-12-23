@@ -1955,7 +1955,8 @@ static void test_reentrant_subsystems(void) {
           "{\"name\": \"FILE-RESTORE-A\", \"start\": 0, \"restart\": 1, \"segment\": 90},"
           "{\"name\": \"BATCH-PG\", \"start\": 0, \"restart\": 1, \"segment\": 92},"
           "{\"name\": \"NOTIS-DS\", \"start\": 0, \"restart\": 1, \"segment\": 94},"
-          "{\"name\": \"NOTIS-WP-NO-M\", \"start\": 0, \"restart\": 1, \"segment\": 95}]}\n", f);
+          "{\"name\": \"NOTIS-WP-NO-M\", \"start\": 0, \"restart\": 1, \"segment\": 95},"
+          "{\"name\": \"NOTIS-CALC-SW-D03\", \"start\": 0, \"restart\": 1, \"segment\": 96}]}\n", f);
     fclose(f);
     mon_segments_forget();
     /* MYPRO-x and ZZ are files only: the file path as before */
@@ -1973,6 +1974,24 @@ static void test_reentrant_subsystems(void) {
     check(program("NOTIS-DS", path, sizeof path, why, sizeof why) == MON_COMMAND_START_REENTRANT &&
               out_len == 0 && found_is("NOTIS-DS", 94) && strstr(why, "NOTIS-DS") != NULL,
           "NOTIS-DS as LANE2: the subsystem, why names it for a caller that cannot start one");
+    /* A whole subsystem name of 17 characters: lane 2, after a NOTIS log-in with NOTIS-CALC-SW-D03 listed by
+     * LIST-REENTRANT, gave "NOTIS-CALC-SW-D03", CR LF, TOO LONG PARAMETER (application lane, 2026-12-23,
+     * ~/app-l2/nclseg): the length is refused before the table look-up */
+    check(program("NOTIS-CALC-SW-D03", path, sizeof path, why, sizeof why) == MON_COMMAND_DONE &&
+              strcmp(out, "\"NOTIS-CALC-SW-D03\"\r\nTOO LONG PARAMETER\r\n\r\n") == 0,
+          "a subsystem name of 17 characters: TOO LONG PARAMETER");
+    /* A name of 16 characters still goes to the look-up: NO SUCH FILE NAME (lane 2, ~/laneB-keep/qlen) */
+    check(program("ABCDEFGHIJKLMNOP", path, sizeof path, why, sizeof why) == MON_COMMAND_DONE &&
+              strcmp(out, "\"ABCDEFGHIJKLMNOP\"\r\nNO SUCH FILE NAME\r\n\r\n") == 0,
+          "16 characters: NO SUCH FILE NAME");
+    /* A name part of 17 characters with a user part or a type: TOO LONG PARAMETER too (lane 2, SYSTEM,
+     * MON lane low 2026-12-23, ~/laneB-keep/qlen) */
+    check(program("(UTILITY)ABCDEFGHIJKLMNOPQ", path, sizeof path, why, sizeof why) == MON_COMMAND_DONE &&
+              strcmp(out, "\"(UTILITY)ABCDEFGHIJKLMNOPQ\"\r\nTOO LONG PARAMETER\r\n\r\n") == 0,
+          "(UTILITY) and 17 characters: TOO LONG PARAMETER");
+    check(program("ABCDEFGHIJKLMNOPQ:PROG", path, sizeof path, why, sizeof why) == MON_COMMAND_DONE &&
+              strcmp(out, "\"ABCDEFGHIJKLMNOPQ:PROG\"\r\nTOO LONG PARAMETER\r\n\r\n") == 0,
+          "17 characters and :PROG: TOO LONG PARAMETER");
     /* A name with a left bracket is a file name only */
     check(program("(LANE2)MYPROG", path, sizeof path, why, sizeof why) == MON_COMMAND_START_PROGRAM,
           "(LANE2)MYPROG: no table look-up");

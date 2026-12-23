@@ -1756,15 +1756,25 @@ int mon_command_program(const char* line, char* path, size_t path_max, const cha
     name = o.text;
     if (strlen(name) >= 80u) return not_measured(why, why_max, "a program name this long");
     if (args) *args = (line ? line : "") + sl.pos;
-    r = reentrant_lookup(name, why, why_max);
-    if (r != REENTRANT_NOT_FOUND) return r;
-    /* A bare name (letters, digits, -) longer than a file name's 16 characters: lane 2 at @ gave
-     * "NAME", CR LF, TOO LONG PARAMETER (044B), CR LF, an empty line for 17, 21 and 25
-     * characters (LIST-REMOTE-NAMES among them; sintranx core round 16, 2026-12-13). A long name
-     * with a user or a type part was not measured and goes on to the check below. */
-    r = (strlen(name) > SINTRAN_MAX_NAME && strspn(name, "ABCDEFGHIJKLMNOPQRSTUVWXYZabcdefghijklmnopqrstuvwxyz0123456789-") == strlen(name))
-            ? MON_ERR_TOO_LONG_PARAMETER
-            : mon_file_find_program(name, path, path_max, why, why_max);
+    /* A name part longer than a file name's 16 characters: lane 2 at @ gave "NAME", CR LF, TOO LONG PARAMETER
+     * (044B), CR LF, an empty line for 17, 21 and 25 characters (LIST-REMOTE-NAMES among them; sintranx core round
+     * 16, 2026-12-13), and the same for (UTILITY)ABCDEFGHIJKLMNOPQ and ABCDEFGHIJKLMNOPQ:PROG, while 16 characters
+     * gave NO SUCH FILE NAME (MON lane low, 2026-12-23, ~/laneB-keep/qlen). It comes before the reentrant table:
+     * NOTIS-CALC-SW-D03, a subsystem LIST-REENTRANT listed, gave TOO LONG PARAMETER too (application lane,
+     * 2026-12-23, ~/app-l2/nclseg). The name part is what stands after a (USER) part and before a :TYPE. */
+    {
+        const char* part = name;
+        if (part[0] == '(') {
+            const char* close = strchr(part, ')');
+            part = close ? close + 1 : part + strlen(part);
+        }
+        if (strcspn(part, ":") > SINTRAN_MAX_NAME) r = MON_ERR_TOO_LONG_PARAMETER;
+        else {
+            r = reentrant_lookup(name, why, why_max);
+            if (r != REENTRANT_NOT_FOUND) return r;
+            r = mon_file_find_program(name, path, path_max, why, why_max);
+        }
+    }
     if (r == 0) {
         /* The load of a :PROG or :BPUN counts as an open for read (open count 1 up, last-read date;
          * nd-lang docs/measurements/program-load-object-entry-2026-12-09.md). It is counted here,
