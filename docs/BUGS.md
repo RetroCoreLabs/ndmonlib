@@ -413,6 +413,14 @@ core lane's to plan. Not built.
   MONED read with the address set restarts the program there with those registers (MonContext.escape_to_handler,
   escape_set_d, escape_set_b), when the host sets MonContext.escape_b_host to say it applies B; otherwise it stops
   by name. S is left as the host has it. Test test_nd100_60B_break_address.
+- **An ESCAPE on another terminal, measured and built** (MON lane high 2026-12-23, lane 2 with
+  ND100X_GUEST_MON_TRACE=1, WSL ~/laneH-keep/m2-leak, the silent-rows lane's leak.cmds on a pack with
+  (SYSTEM)PLANC-100-C:PROG put in): ND-500-MON-J on terminal 1 made 60B 15B (emulator.err line 100709) and 170B and
+  stayed at "ND-5000:"; PLANC-100-C on terminal 39, HELP, then ESCAPE gave "USER BREAK AT 2176B" and @, no restart.
+  So 15B keeps its terminal (MonNd500Cpu.break_terminal) and an ESCAPE on any other terminal is an ordinary break
+  (test_nd100_60B_break_address). This was the sintranx round-56 rows PLANC-100-C and ID-SETLNG-1-B03 ("STACK
+  OVERFLOW AT ..."). NOT measured: another program on the SAME terminal after ND-500-MON-J; which SINTRAN word
+  ties the address to the terminal (S3SM5 reads word 20 of the record at B-11) is NOT VALIDATED.
 - **An ESCAPE while the program computes, measured and built** (MON lane low 2026-12-23, nd-lang probe MR15E, WSL
   ~/laneB-keep/qmr15e4): 15B with its first parameter at the code word RST, then a loop with no call and A D T X
   1234 2345 3456 4567; the ESCAPE in the loop restarted the program at RST with A 0 D 6 T 3 X 4, the 15B call's

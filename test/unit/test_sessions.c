@@ -1902,6 +1902,8 @@ static void escape_to_handler(void)
         MonNd500Cpu* cpu = mon_nd500_cpu(0);
         const MonNd500Cpu was = *cpu;
         cpu->break_addr = 030u;
+        cpu->break_terminal =
+            mon_session()->terminal_no; /* MR15E: the 15B and the ESCAPE on one terminal */
         cpu->have_regs60 = true;
         cpu->regs60_a = 0; cpu->regs60_d = 6; cpu->regs60_t = 3; cpu->regs60_x = 4; cpu->regs60_l = 2;
         cpu->regs60_b = 02602u;

@@ -24,6 +24,10 @@ int mon_nd500_escape_break_stop(MonContext *ctx)
     if (at == 0u)
         return 0;
     const MonNd500Cpu *cpu = &mon_system()->nd500_cpu[0];
+    /* Only the terminal whose program made the 15B: on lane 2 PLANC-100-C on another terminal got "USER BREAK AT
+     * 2176B" while ND-500-MON-J held the address (MON lane high 2026-12-23, BUGS.md M190). */
+    if (cpu->break_terminal != mon_session()->terminal_no)
+        return 0;
     if (!cpu->have_regs60 || !ctx->escape_b_host)
     {
         static char why[200];

@@ -3004,6 +3004,19 @@ static void test_nd100_60B_break_address(void)
               ctx.escape_d == 7u && ctx.escape_set_b && ctx.escape_b == 0515u,
           "ESC with the restart address set: the program goes on there with the registers of its "
           "last 60B");
+    {
+        /* An ESCAPE on another terminal is not restarted (lane 2 2026-12-23, MON lane high, WSL
+         * ~/laneH-keep/m2-leak: ND-500-MON-J on terminal 1 made 60B 15B (emulator.err line 100709) and 170B, stayed
+         * at "ND-5000:"; PLANC-100-C on terminal 39 then answered its ESCAPE with "USER BREAK AT 2176B"). */
+        const uint16_t own = mon_session()->terminal_no;
+        mon_session()->terminal_no = (uint16_t)(own + 1u);
+        memset(&ctx, 0, sizeof ctx);
+        ctx.escape_b_host = 1;
+        check(
+            mon_nd500_escape_break_stop(&ctx) == 0 && !ctx.halt_requested && !ctx.escape_to_handler,
+            "ESC on another terminal than the one that made 60B 15B: not restarted (a user break)");
+        mon_session()->terminal_no = own;
+    }
     mon_nd500_forget();
 }
 

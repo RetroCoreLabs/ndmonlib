@@ -35,6 +35,11 @@ typedef struct MonNd500Cpu {
      * (5P-P2-MON60.NPL line 1899: 5P1=:SGBRKADR); an ESC then restarts the ND-100 program at it (S3SM5
      * 150240B-150344B). 0: none. When SINTRAN clears it is not measured. */
     uint16_t break_addr;
+    /* The terminal (MonSession.terminal_no) whose program made that 60B 15B. An ESC on another terminal is not
+     * restarted: lane 2 2026-12-23 (MON lane high, BUGS.md M190), ND-500-MON-J on terminal 1 had made 15B and
+     * stayed at "ND-5000:", and PLANC-100-C on terminal 39 answered its ESC with "USER BREAK AT 2176B". Another
+     * program on the same terminal was not measured. */
+    uint16_t break_terminal;
     /* The record SINTRAN keeps the registers of the ND-100 program's last 60B call in (165777B+7 on lane 2): X T A D
      * L B as the program gave them, A as the call answered it (BUGS.md M190). S is not kept: the host keeps its own
      * (lane 2 had S 145 both at the 60B and in the record). */
