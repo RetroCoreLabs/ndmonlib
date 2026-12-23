@@ -636,6 +636,11 @@ int mon_file_host_path(const char* spec, const char* default_type, char* path, s
 int mon_file_host_path_read(const char* spec, const char* default_type, char* path, size_t path_max,
                             char* why, size_t why_max);
 
+/* mon_file_host_path_read with MON 50B's lookup: a name without a user that the own user does not
+ * have is taken from SYSTEM when SYSTEM has that whole name (GFILI, measured for LOAD-BINARY). */
+int mon_file_host_path_read_lookup(const char* spec, const char* default_type, char* path, size_t path_max,
+                                   char* why, size_t why_max);
+
 /* A new file of `pages` pages, the checks in SINTRAN III's order (CreateFile, 006-S3FS MCRFI
  * 115430B; nd-lang docs/measurements/moncall-221b-pages-2026-12-02.md):
  *   the file is there                      MON_FILE_CREATE_EXISTS (076B)

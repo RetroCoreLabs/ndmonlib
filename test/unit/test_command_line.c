@@ -3752,6 +3752,12 @@ static void binary_commands(void)
     binary("LOAD-BINARY", "LBA", "FILE NAME: LBA" NL, true, 0100u, true, 0100u);
     binary("LOAD-BINARY LBS", NULL, "", true, 0100u, true, 0300u);
     binary("LOAD-BINARY LBC", NULL, "CHECKSUM ERROR" NL, true, 0100u, false, 0u);
+    /* A name only SYSTEM has: LOAD-BINARY loads SYSTEM's file, as MON 50B's lookup finds it (lane 2: BPUN-FILES
+     * typed LOAD-BINARY PED-ENG-J with PED-ENG-J:BPUN only under SYSTEM; the program started, nd-lang app lane
+     * run bp53). PLACE-BINARY of such a name was not measured and stops by name. */
+    bpun("SYSTEM/LBY.BPUN", PRE("000200"), 0100u, 'Y', false);
+    binary("LOAD-BINARY LBY", NULL, "", true, 0100u, true, 0200u);
+    stops("PLACE-BINARY LBY", NULL);
     binary("PLACE-BINARY LBA", NULL, NL, true, 0100u, false, 0u);
     binary("PLACE-BINARY LBA,X", NULL, NL, true, 0100u, false, 0u);
     binary("PLACE-BINARY LBN", NULL, NL, true, 0100u, false, 0u);   /* PLACE reads no preamble */

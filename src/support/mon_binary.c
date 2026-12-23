@@ -100,7 +100,10 @@ int mon_binary_read(const char* spec, bool load, char* why, size_t why_max) {
     /* 071013B-071016B: MON 50B with access 1 (read), the default type :BPUN. Lane 2: LBA found
      * LANE2's LBA:BPUN, LBA:SYMB NO SUCH FILE NAME, an empty name AMBIGUOUS FILE NAME, SYSTEM read
      * (LANE2)LBA. */
-    const int r = mon_file_host_path_read(spec, "BPUN", path, sizeof path, why, why_max);
+    /* LOAD-BINARY: a name only SYSTEM has loads SYSTEM's file (lane 2, bp53); PLACE-BINARY of such a
+     * name was not measured, so it keeps the stop by name. */
+    const int r = load ? mon_file_host_path_read_lookup(spec, "BPUN", path, sizeof path, why, why_max)
+                       : mon_file_host_path_read(spec, "BPUN", path, sizeof path, why, why_max);
     if (r == MON_FILE_DELETE_STOP) return MON_COMMAND_NOT_SUPPORTED;
     if (r == MON_ERR_NO_SUCH_FILE_NAME || r == MON_ERR_AMBIGUOUS_FILE_NAME) return refuse_framed((uint32_t)r);
     if (r != 0) {

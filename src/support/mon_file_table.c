@@ -850,7 +850,7 @@ static int file_is_open(const char* host_path) {
  * named in spec, given before the lookup (070B for DELETE-FILE); 0 looks the file up there.
  * default_type: the type of a name given without one; NULL gives 056B then (DELETE-FILE). */
 static int find_existing(const char* spec, int other_user_error, const char* default_type,
-                         SintranFileName* fn,
+                         bool system_lookup, SintranFileName* fn,
                          char* me_upper, char* path_out, size_t path_max, char* why,
                          size_t why_max) {
     const char* me = mon_config_get_current_user();
@@ -920,9 +920,22 @@ static int find_existing(const char* spec, int other_user_error, const char* def
                 snprintf(sys_spec, sizeof sys_spec, "(SYSTEM)%s", fn->name);
                 if (mon_translate_path(sys_spec, fn->type, sys_path, sizeof sys_path) == 0 &&
                     (mon_hf_exists(sys_path) ||
-                     sintran_resolve_abbrev(sys_path, sys_found, sizeof sys_found) != -46))
+                     sintran_resolve_abbrev(sys_path, sys_found, sizeof sys_found) != -46)) {
+                    /* MON 50B's lookup (GFILI @057173B: the own user, then SYSTEM, mon_path.c): a
+                     * caller that opens with 50B takes SYSTEM's file. LOAD-BINARY on lane 2: BPUN-FILES
+                     * loaded and started (SYSTEM)PED-ENG-J (nd-lang app lane run bp53). SYSTEM's own
+                     * abbreviations were not measured: only the whole name is taken. */
+                    if (system_lookup && mon_hf_exists(sys_path)) {
+                        snprintf(fn->user, sizeof fn->user, "%s", "SYSTEM");
+                        snprintf(host_path, sizeof host_path, "%s", sys_path);
+                        if (strlen(host_path) + 1 > path_max)
+                            return delete_stop(why, why_max, "the host path does not fit");
+                        memcpy(path_out, host_path, strlen(host_path) + 1);
+                        return 0;
+                    }
                     return delete_stop(why, why_max, "the name is not in the own user but "
                                        "fits a file of SYSTEM (not measured)");
+                }
             }
             /* A user with no pages reserved: NO SPACE IN DEFAULT DIRECTORIES (073B), not 056B, for a file
              * that is not there; FLOPPY-USER and RT on lane 2 in COPY-FILE (both names), DELETE-FILE and
@@ -948,18 +961,31 @@ int mon_file_host_path(const char* spec, const char* default_type, char* path, s
                        char* why, size_t why_max) {
     SintranFileName fn;
     char me_upper[SINTRAN_MAX_USER + 1];
-    return find_existing(spec, MON_ERR_NOT_DIRECTORY_ACCESS, default_type, &fn, me_upper, path,
+    return find_existing(spec, MON_ERR_NOT_DIRECTORY_ACCESS, default_type, false, &fn, me_upper, path,
                          path_max, why, why_max);
 }
 
+static int host_path_read(const char* spec, const char* default_type, bool system_lookup, char* path,
+                          size_t path_max, char* why, size_t why_max);
+
 int mon_file_host_path_read(const char* spec, const char* default_type, char* path, size_t path_max,
                             char* why, size_t why_max) {
+    return host_path_read(spec, default_type, false, path, path_max, why, why_max);
+}
+
+int mon_file_host_path_read_lookup(const char* spec, const char* default_type, char* path, size_t path_max,
+                                   char* why, size_t why_max) {
+    return host_path_read(spec, default_type, true, path, path_max, why, why_max);
+}
+
+static int host_path_read(const char* spec, const char* default_type, bool system_lookup, char* path,
+                          size_t path_max, char* why, size_t why_max) {
     SintranFileName fn;
     char me_upper[SINTRAN_MAX_USER + 1];
     char owner[64];
     char rwhy[1200];
     unsigned word, tier;
-    const int r = find_existing(spec, 0, default_type, &fn, me_upper, path, path_max, why, why_max);
+    const int r = find_existing(spec, 0, default_type, system_lookup, &fn, me_upper, path, path_max, why, why_max);
     if (r) return r;
     if (!fn.user[0] || strcmp(fn.user, me_upper) == 0) return 0;
     /* Another user's file: its access word decides, as for SET-FILE-ACCESS above. */
@@ -1244,7 +1270,7 @@ int mon_file_delete(const char* spec, char* why, size_t why_max) {
     /* Another user's file: 070B, also for SYSTEM (case 22, measured as LANE2 and as SYSTEM;
      * friend access was not measured and is not modelled). That this comes before the
      * file is looked up is an inference: the measured file was there. */
-    int r = find_existing(spec, MON_ERR_NOT_DIRECTORY_ACCESS, NULL, &fn, me_upper, found,
+    int r = find_existing(spec, MON_ERR_NOT_DIRECTORY_ACCESS, NULL, false, &fn, me_upper, found,
                           sizeof found, why, why_max);
     if (r) return r;
     /* The own file without D access in the own tier: 070B, and the file stays (DELETE-FILE and
@@ -1322,7 +1348,7 @@ int mon_file_rename(const char* spec, const char* new_name, const char* new_type
      * way in changes it: run by SYSTEM and by LANE2, 232B and RENAME-FILE at the @ prompt alike gave NO SUCH FILE
      * NAME for (UTILITY)NOSUCH:DATA and (SYSTEM)NOSUCH:DATA, and NOT DIRECTORY ACCESS for (UTILITY)R7A:DATA there
      * (nd-lang probe MBC1, docs/measurements/monb12-2026-12-14.md section 1). */
-    r = find_existing(spec, 0, "DATA", &fn, me_upper, found, sizeof found, why, why_max);
+    r = find_existing(spec, 0, "DATA", false, &fn, me_upper, found, sizeof found, why, why_max);
     if (r) return r;
     if (fn.user[0] && strcmp(fn.user, me_upper) != 0) return MON_ERR_NOT_DIRECTORY_ACCESS;
     if (!host_name_type(found, was, sizeof was))
@@ -1379,7 +1405,7 @@ int mon_file_set_access(const char* spec, unsigned word, unsigned keep_mask, cha
     /* A file of another user is looked up and its access word decides (below). A name with no
      * type is NAME:SYMB (the manual, page 447: "The default file type is :SYMB"; not
      * measured). */
-    int r = find_existing(spec, 0, "SYMB", &fn, me_upper, found, sizeof found, why, why_max);
+    int r = find_existing(spec, 0, "SYMB", false, &fn, me_upper, found, sizeof found, why, why_max);
     if (r) return r; /* 056B: NOSUCHR:DATA (nd-lang probe G50R case 9) */
     if (mon_rights_of_file(found, &old_word, owner, sizeof owner, rwhy, sizeof rwhy) != 0)
         return delete_stop(why, why_max, rwhy);
@@ -1436,7 +1462,7 @@ static int temporary_check(const char* spec, char* found, size_t found_max, uint
     /* The name is looked up as DELETE-FILE does it (find_existing); a name with no type is NAME:SYMB
      * (lane 2, STF2: SET-TEMPORARY-FILE TS marked TS:SYMB; TD with only TD:DATA there gave 056B),
      * not :DATA as the manual says. (NOUSER)X:DATA gave 047B and T#D:DATA 021B. */
-    int r = find_existing(spec, 0, "SYMB", &fn, me_upper, found, found_max, why, why_max);
+    int r = find_existing(spec, 0, "SYMB", false, &fn, me_upper, found, found_max, why, why_max);
     if (r) return r;
     /* Another user's file (S3FS GFIAC, its answer with bit 4 gives 070B at 120356B) was not
      * measured. */
@@ -1730,7 +1756,7 @@ int mon_file_indexes_of_name(const char* spec, unsigned* dir_index, unsigned* us
      * i). Whether a NAME:SYMB would have been found (the manual's default type elsewhere) was not
      * measured: that case stops by name. */
     const int has_type = (strchr(spec, ':') != NULL);
-    int r = find_existing(spec, 0, "SYMB", &fn, me_upper, found, sizeof found, why, why_max);
+    int r = find_existing(spec, 0, "SYMB", false, &fn, me_upper, found, sizeof found, why, why_max);
     if (r == MON_ERR_NO_SUCH_FILE_NAME || r == MON_FILE_DELETE_STOP) return r;
     if (r) return r;
     if (!has_type)
@@ -5239,7 +5265,7 @@ static int copy_destination(const char* spec, int dest_new, const char* me_upper
         /* No quotes: the file must be there; no type is :SYMB (NEW1,ABCXYZ gave "NEW1" NO
          * SUCH FILE NAME with NEW1:DATA there; NEW,ONLY:DATA wrote NEW7:SYMB, the one :SYMB
          * of the NEW files; NEW1:DATA,ABCXYZ wrote over NEW1:DATA; r3). */
-        r = find_existing(spec, 0, "SYMB", &fn, me2, path, path_max, why, why_max);
+        r = find_existing(spec, 0, "SYMB", false, &fn, me2, path, path_max, why, why_max);
         if (r) return r;
         if (fn.dir[0])
             return delete_stop(why, why_max, "COPY-FILE to a file of another directory than the main one "
@@ -5289,7 +5315,7 @@ static int copy_source(const char* spec, const char* me_upper, char* path, size_
                        char* why, size_t why_max) {
     SintranFileName fn;
     char me2[SINTRAN_MAX_USER + 1];
-    int r = find_existing(spec, 0, "SYMB", &fn, me2, path, path_max, why, why_max);
+    int r = find_existing(spec, 0, "SYMB", false, &fn, me2, path, path_max, why, why_max);
     if (r) return r;
     if (fn.user[0] && strcmp(fn.user, me_upper) != 0) {
         unsigned tier;
