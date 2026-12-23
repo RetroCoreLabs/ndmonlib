@@ -4707,9 +4707,15 @@ parameters in monitor call" - its 334B text, measured on lane 2 (metadata/sintra
 MON3I, MONH3). So the direct five-argument call is refused as a wrong parameter count, the number left in W1 and no
 error return taken (M2U5 printed N). The handler already gives that; only its comment changed. The ND-500 entry of
 GUSNA crosses the uncarved MFELL/CALLPROC bridge (NDInsight mon-analysis 214B-GetUserName), so where SINTRAN counts
-the parameters is not read. Still open: whether some other count (four) is taken, a remote flag other than 0, the 21B
-through MON-CALL-LIB, and ADA's bytes after the apostrophe. Probe ready: nd-lang tools/image/nd500-probes/M2U7.PLNC
-(four arguments; five with remote flag 1); not run yet.
+the parameters is not read.
+
+2026-12-23, measured (nd-lang probe M2U7 on lane 2, direct calls, (0,0) as user LANE2, the name a 16-byte
+descriptor, the remote flag printed after the call): three arguments LANE2', routine value 0; four arguments with
+remote flag 0 and with 1 the same as three, the flag unchanged; five arguments with remote flag 1 and -1 W1 1015B,
+nothing written, the flag unchanged. Built (test test_gusna_214B, the 4 M2U7 checks failed first): four arguments
+answered as three with the flag kept; five with a 16-byte name descriptor W1 1015B whatever the flag. Still open:
+the 21B through MON-CALL-LIB (a 32-byte name, stops by name), a remote user (bit 15 of X from the ND-100, stops by
+name), and ADA's bytes after the apostrophe.
 
 ## M4 - 21B InUpTo8Bytes: the end of the buffer
 

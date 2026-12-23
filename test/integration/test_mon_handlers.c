@@ -11060,6 +11060,51 @@ static void test_gusna_214B(void) {
                     : "214B five arguments, direct, (0,0), remote flag 0: W1 1015B, nothing "
                       "written (M2U5)");
     }
+    /* nd-lang probe M2U7 on lane 2 (2026-12-23), direct calls, the name a descriptor [16][address]: four arguments
+     * with remote flag 0 or 1 gave what three give (LANE2', routine value 0); five with remote flag 1 or -1 gave
+     * W1 1015B and nothing written, as five with flag 0 (M2U5). */
+    for (uint32_t k = 0; k < 4u; k++)
+    {
+        const uint32_t nargs = k < 2u ? 4u : 5u;
+        const uint32_t flag = k == 0u ? 0u : (k == 3u ? 0xFFFFFFFFu : 1u);
+        new_run_214B();
+        init_ctx(&ctx);
+        memset(mock_mem, 0, sizeof(mock_mem));
+        memset(&mock_mem[0x300], 043, 16);
+        memset(&mock_mem[0x500], 043, 64);
+        mock_write_word(NULL, 0x400, 16u);
+        mock_write_word(NULL, 0x404, 0x300u);
+        mock_write_word(NULL, 0x408, 64u);
+        mock_write_word(NULL, 0x40C, 0x500u);
+        mock_write_word(NULL, 0x340, 0u);
+        mock_write_word(NULL, 0x344, 9u);
+        mock_write_word(NULL, 0x348, flag);
+        ctx.arg_count = nargs;
+        ctx.arg_addresses[0] = 0x400;
+        ctx.arg_addresses[1] = 0x340;
+        ctx.arg_addresses[2] = 0x344;
+        ctx.arg_addresses[3] = 0x348;
+        ctx.arg_addresses[4] = 0x408;
+        ctx.mon_number = 140u;
+        ctx.set_i1 = mock_set_i1;
+        last_i1 = 0u;
+        const MonResult rr = mon_dispatch(&ctx);
+        int ok;
+        if (nargs == 4u)
+            ok = rr == MON_SUCCESS && !ctx.halt_requested && !ctx.error_flag &&
+                 memcmp(&mock_mem[0x300], "LANE2'", 6) == 0 && mock_mem[0x500] == 043 &&
+                 mock_read_word(NULL, 0x348) == flag;
+        else
+            ok = rr == MON_SUCCESS && !ctx.halt_requested && last_i1 == 01015u &&
+                 mock_mem[0x300] == 043 && mock_mem[0x500] == 043;
+        check(ok,
+              k == 0u   ? "214B four arguments, direct, remote flag 0: LANE2' as three (M2U7 2)"
+              : k == 1u ? "214B four arguments, direct, remote flag 1: LANE2' as three (M2U7 3)"
+              : k == 2u
+                  ? "214B five arguments, direct, remote flag 1: W1 1015B, nothing written (M2U7 4)"
+                  : "214B five arguments, direct, remote flag -1: W1 1015B, nothing written (M2U7 "
+                    "5)");
+    }
     /* nd-lang probe M2U6 on lane 2 (2026-12-22), a direct three-argument call after CREATE-USER of a 16-character
      * name: the normal return, the 16 bytes ABCDEFGHIJKLMNOP and no apostrophe, the words after the area kept. */
     new_run_214B();

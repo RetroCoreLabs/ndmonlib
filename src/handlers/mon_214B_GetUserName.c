@@ -79,29 +79,36 @@ MonResult mon_work_214B_GetUserName(MonContext* ctx, MonArgs_214B* a) {
     size_t len, i;
     int r;
 
-    /* Five arguments as a direct call (DEFINE-ENTRY 37000000214B), the name a descriptor of 16 bytes, remote flag 0:
-     * the normal return with 1015B in W1 and nothing written, for (0,0) and (0,11B) (nd-lang probe M2U5 on lane 2,
-     * 2026-12-22). 1015B is SINTRAN's error number for "ND-500(0) error:  Wrong number of parameters in monitor call"
- * (its 334B text, measured: metadata/sintran_334b_texts_high.txt); the probe saw no error return because SINTRAN
- * left it in W1 without one. The 21B of the G probes came through MON-CALL-LIB with a 32-byte
-     * name, a form not told apart here, so every other five-argument call still stops. */
+    /* Five arguments as a direct call (DEFINE-ENTRY 37000000214B), the name a descriptor of 16 bytes: the normal
+     * return with 1015B in W1 and nothing written, for (0,0) and (0,11B) with remote flag 0 (nd-lang probe M2U5 on
+     * lane 2, 2026-12-22) and for (0,0) with remote flag 1 and -1 (M2U7, 2026-12-23). 1015B is SINTRAN's error
+     * number for "ND-500(0) error:  Wrong number of parameters in monitor call" (its 334B text, measured:
+     * metadata/sintran_334b_texts_high.txt); the probes saw no error return because SINTRAN left it in W1 without
+     * one. The 21B of the G probes came through MON-CALL-LIB with a 32-byte name, a form not told apart here, so a
+     * five-argument call whose name is not a 16-byte descriptor still stops. */
     if (!ctx->caller_nd100 && ctx->arg_count == 5u &&
-        ctx->read_word(ctx->cpu, ctx->arg_addresses[0]) == 16u &&
-        ctx->read_word(ctx->cpu, ctx->arg_addresses[3]) == 0u)
+        ctx->read_word(ctx->cpu, ctx->arg_addresses[0]) == 16u)
     {
         a->UserName_len = 0u; /* nothing written */
-        a->RemoteFlag = 0u;   /* written back as it was */
+        a->RemoteFlag =
+            ctx->read_word(ctx->cpu, ctx->arg_addresses[3]); /* written back as it was */
         a->RemoteSystem_len = 0u;
         if (ctx->set_i1)
             ctx->set_i1(ctx->cpu, 01015u);
         mon_set_success(ctx);
         return MON_SUCCESS;
     }
-    if (!ctx->caller_nd100 && ctx->arg_count != 3) {
+    /* Four arguments as a direct call: answered as three, the remote flag (0 or 1) neither used nor changed
+     * (nd-lang probe M2U7 cases 2 and 3 on lane 2, 2026-12-23: LANE2', routine value 0, the flag after the call as
+     * before; with five the flag was kept too, 1 and -1). It is written back as it was. */
+    if (!ctx->caller_nd100 && ctx->arg_count == 4u)
+        a->RemoteFlag = ctx->read_word(ctx->cpu, ctx->arg_addresses[3]);
+    if (!ctx->caller_nd100 && ctx->arg_count != 3 && ctx->arg_count != 4)
+    {
         char why[160];
         snprintf(why, sizeof why,
-                 "%u arguments: only the three-argument form is measured (five gave 21B "
-                 "on SINTRAN III, not understood)", (unsigned)ctx->arg_count);
+                 "%u arguments: only three, four and five (a 16-byte name descriptor) are measured",
+                 (unsigned)ctx->arg_count);
         return gusna_stop(ctx, why);
     }
     if (ctx->caller_nd100 && (a->DirectoryIndex & 0200u)) {
