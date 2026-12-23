@@ -264,7 +264,21 @@ static MonResult work_60B(MonContext *ctx, MonArgs_60B *a)
      * back as loaded every time, no parameter area written. The SINTRAN side only hands these to the ND-500 monitor
      * (5P-P2-MON60.NPL: 55B ISPLACE clears 55REP in the message, 130B ISFSYDOM copies the name, 142B 5NOPAR). */
     case 0127u:
-    { /* DEFDOM, define a standard domain (DEFINE-STANDARD-DOMAIN in the ND-500 monitor) */
+    case 0161u:
+    { /* DEFDOM, define a standard domain (DEFINE-STANDARD-DOMAIN in the ND-500 monitor); 161B the same for a domain
+       * that is one :DOM file ("new domain format"). SINTRAN's side is one body for both: INDFSYDOM and IDFSYDOM
+       * copy the record to the MON 60 buffer and hand the call to the ND-500 monitor (5P-P2-MON60.NPL 033512B);
+       * there they are FUNCS 161 5NDFS and 127 5DFSY (030-S3SM5 167744B and 167736B), two bodies, 170164B and
+       * 167752B, not read through. */
+        /* 161B, lane 2 (ND-500 lane 2026-12-23, nd-lang docs/measurements/nd500-registers-2026-12-23.md section 20,
+         * nd-lang 51a968a01, WSL ~/n500-lane/pdd0 and pdd8): DEFINE-STANDARD-DOMAIN PLANC2,(DOMAIN-USER)PLANC-500-G00
+         * gave the list 002601 (161B) 000525 011101 000000 000031 000722 and the record 050114 040516 041462 023404
+         * 000001 000003 000000 000000 000000 004000 003134 004015 110656: the name as in 127B, P and THA at the same
+         * words, words 7-8 0 0 (in every 127B record 016523 000102). Word 2 is the domain file, ended by an
+         * apostrophe (word 4 is 31B, the length less one). The answer: the skip, A 0. What words 4-5 (1, 3) are is
+         * NOT VALIDATED: they lie in the name field of words 0-6, where 127B's records hold bytes left over from
+         * earlier use, and they are not kept, as there. Words 7-8 other than 0 0 are not measured and stop. */
+        const bool dom = a->FuncCode == 0161u;
         /* Lane 2 (ND-500 lane 2026-12-23, nd-lang docs/measurements/nd500-registers-2026-12-23.md section 16, nd-lang
          * 9c43dffd7, WSL ~/n500-lane/defc8): DEFINE-STANDARD-DOMAIN ADA2,(PACK-ONE:ADA-COMMON)ADA-COMPILER-A00 gave
          * the list 003525 (127B) 000630 000066 000065 001151. Word 1 is a record: the name ended by an apostrophe at
@@ -295,19 +309,27 @@ static MonResult work_60B(MonContext *ctx, MonArgs_60B *a)
             return MON_ERROR;
         }
         memcpy(sd.name, rec, n);
+        if (dom && (rec[14] | rec[15] | rec[16] | rec[17]) != 0u)
+        {
+            mon_request_halt(ctx, "N500M (60B) function 161B with record words 7-8 not 0 0: not measured");
+            return MON_ERROR;
+        }
+        sd.dom = dom;
         sd.p = ((uint32_t)rec[18] << 24) | ((uint32_t)rec[19] << 16) | ((uint32_t)rec[20] << 8) |
                rec[21];
         sd.tha = ((uint32_t)rec[22] << 24) | ((uint32_t)rec[23] << 16) | ((uint32_t)rec[24] << 8) |
                  rec[25];
-        mon_area_get(&a->Area4, text, sizeof text);
+        mon_area_get(dom ? &a->Area2 : &a->Area4, text, sizeof text);
         size_t m = 0;
         while (m < sizeof sd.file - 1u && text[m] != '\'' && text[m] != 0u)
             m++;
         if (m == 0u || text[m] != '\'')
         {
             mon_request_halt(
-                ctx, "N500M (60B) function 127B with a domain file text not ended by an apostrophe "
-                     "within 79 characters: not measured");
+                ctx, dom ? "N500M (60B) function 161B with a domain file text not ended by an apostrophe "
+                           "within 79 characters: not measured"
+                         : "N500M (60B) function 127B with a domain file text not ended by an apostrophe "
+                           "within 79 characters: not measured");
             return MON_ERROR;
         }
         memcpy(sd.file, text, m);
@@ -365,6 +387,7 @@ static MonResult work_60B(MonContext *ctx, MonArgs_60B *a)
         snprintf(cpu->domain, sizeof cpu->domain, "%s", sd.file);
         cpu->standard = true;
         cpu->std_tha = sd.tha;
+        cpu->std_dom = sd.dom;
         cpu->start = sd.p;
         cpu->have_start = true;
         put_double(&a->Area2, 0u, sd.p);
@@ -411,11 +434,18 @@ static MonResult work_60B(MonContext *ctx, MonArgs_60B *a)
             char hw[160] = "";
             /* A standard domain: the host is given its 127B record (ND-500 lane 2026-12-23: `ND ADA` reads no DESC,
              * :LINK or :DOM, only the :PSEG is looked up; 127B opened the :PSEG and the :DSEG). */
-            char pseg[sizeof cpu->domain + 8], dseg[sizeof cpu->domain + 8];
+            /* One defined by 161B is one :DOM file (LIST-STANDARD-DOMAINS gave program and data segment both
+             * (PACK-ONE:DOMAIN-USER)PLANC-500-G00:DOM;1, section 20). */
+            char pseg[sizeof cpu->domain + 8], dseg[sizeof cpu->domain + 8], domf[sizeof cpu->domain + 8];
             snprintf(pseg, sizeof pseg, "%s:PSEG", cpu->domain);
             snprintf(dseg, sizeof dseg, "%s:DSEG", cpu->domain);
-            const MonNd500StandardDomain std = {cpu->std_name, pseg, dseg, cpu->start,
-                                                cpu->std_tha};
+            snprintf(domf, sizeof domf, "%s:DOM", cpu->domain);
+            const MonNd500StandardDomain std = {cpu->std_name,
+                                                cpu->std_dom ? NULL : pseg,
+                                                cpu->std_dom ? NULL : dseg,
+                                                cpu->start,
+                                                cpu->std_tha,
+                                                cpu->std_dom ? domf : NULL};
             if (h->place(h->ctx, mon_session(), cpu->domain, cpu->start,
                          cpu->standard ? &std : NULL, cpu->regs, hw, sizeof hw) != 0)
             {

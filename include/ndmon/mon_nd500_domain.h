@@ -60,6 +60,9 @@ typedef struct MonNd500StandardDomain {
     const char* dseg;  /* the data segment file, "(PACK-ONE:ADA-COMMON)ADA-COMPILER-A00:DSEG" */
     uint32_t    p;     /* the start address from the 127B record */
     uint32_t    tha;   /* the trap handler address from the 127B record */
+    const char* dom;   /* a standard domain that is one :DOM file (defined by 60B 161B): its file,
+                        * "(DOMAIN-USER)PLANC-500-G00:DOM"; pseg and dseg are then NULL. NULL for a :PSEG and :DSEG
+                        * pair (127B). */
 } MonNd500StandardDomain;
 
 typedef struct MonNd500DomainHost {

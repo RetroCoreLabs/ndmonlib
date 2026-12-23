@@ -57,6 +57,7 @@ typedef struct MonNd500Cpu {
     bool     standard;     /* 130B found the name in the standard-domain table: domain is its file */
     char     std_name[32]; /* the name 130B was given, for a standard domain */
     uint32_t std_tha;      /* the trap handler address of the standard domain (127B record words 11-12) */
+    bool     std_dom;      /* the standard domain is one :DOM file (defined by 161B) */
     uint32_t start;
     bool     placed;       /* the host placed it (at the first 10B) and regs holds its block */
     bool     running;      /* 12B started it and has not seen it stop */

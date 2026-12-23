@@ -2977,7 +2977,7 @@ static struct {
     uint32_t run_regs[MON_ND500_REGS];
     int      places, runs, polls;
     int      std_given;     /* place() was given a standard-domain record */
-    char     std_name[32], std_pseg[96], std_dseg[96];
+    char     std_name[32], std_pseg[96], std_dseg[96], std_dom[96];
     uint32_t std_p, std_tha;
 } d60;
 
@@ -2987,8 +2987,9 @@ static int d60_place(void* ctx, MonSession* s, const char* name, uint32_t start,
     d60.std_given = std != NULL;
     if (std != NULL) {
         snprintf(d60.std_name, sizeof d60.std_name, "%s", std->name);
-        snprintf(d60.std_pseg, sizeof d60.std_pseg, "%s", std->pseg);
-        snprintf(d60.std_dseg, sizeof d60.std_dseg, "%s", std->dseg);
+        snprintf(d60.std_pseg, sizeof d60.std_pseg, "%s", std->pseg ? std->pseg : "(none)");
+        snprintf(d60.std_dseg, sizeof d60.std_dseg, "%s", std->dseg ? std->dseg : "(none)");
+        snprintf(d60.std_dom, sizeof d60.std_dom, "%s", std->dom ? std->dom : "(none)");
         d60.std_p = std->p;
         d60.std_tha = std->tha;
     }
@@ -3172,6 +3173,7 @@ static void test_nd100_60B_standard_domain(void)
               strcmp(d60.std_dseg, "(PACK-ONE:ADA-COMMON)ADA-COMPILER-A00:DSEG") == 0 && d60.std_p == 0x08003F69u &&
               d60.std_tha == 0x0804224Eu,
           "60B 10B for a standard domain: place() is given its record (name, :PSEG, :DSEG, P, THA)");
+    check(strcmp(d60.std_dom, "(none)") == 0, "60B 10B for a standard domain of a :PSEG and :DSEG: no :DOM file");
     /* a name that is no standard domain: as before */
     mon_nd500_forget();
     m50_mem[0400] = 047103;
@@ -3184,6 +3186,90 @@ static void test_nd100_60B_standard_domain(void)
     remove(path);
     memset(&hs, 0, sizeof hs);
     mon_host_services_set(&hs);
+    mon_nd500_forget();
+}
+
+/* DEFINE-STANDARD-DOMAIN PLANC2,(DOMAIN-USER)PLANC-500-G00 in ND-500-MON-J on lane 2 (ND-500 lane 2026-12-23, nd-lang
+ * docs/measurements/nd500-registers-2026-12-23.md section 20, nd-lang 51a968a01, WSL ~/n500-lane/pdd0 and pdd8): a
+ * standard domain that is one :DOM file is defined by 60B 161B ("define standard domain (new format)"), list 002565:
+ * 002601 (161B) 000525 011101 000000 000031 000722. Word 1 is the record: "PLANC2'" at word 0, words 4-5 1 and 3,
+ * words 6-8 0, P 0800065C at words 9-10, THA 080D91AE at words 11-12, as in 127B's record. Word 2 is the domain file,
+ * ended by an apostrophe (in 127B it is word 4). The answer: the skip, A 0. LIST-STANDARD-DOMAINS then gave program
+ * and data segment both (PACK-ONE:DOMAIN-USER)PLANC-500-G00:DOM;1. */
+static void test_nd100_60B_define_standard_domain_dom(void)
+{
+    MonContext ctx;
+    MonNd100 c;
+    char path[1200];
+    static const uint16_t rec[] = {050114, 040516, 041462, 023404, 000001, 000003, 000000,
+                                   000000, 000000, 004000, 003134, 004015, 0110656, 000000};
+    static const uint16_t file[] = {024104, 047515, 040511, 047055, 052523, 042522, 024520,
+                                    046101, 047103, 026465, 030060, 026507, 030060, 023400};
+    printf("== 60B 161B: DEFINE-STANDARD-DOMAIN of a :DOM ==\n");
+    mon_nd500_forget();
+    memset(&d60, 0, sizeof d60);
+    memset(m50_mem, 0, sizeof m50_mem);
+    snprintf(path, sizeof path, "%s/SINTRANX", root);
+    mkdir(path, 0700);
+    snprintf(path, sizeof path, "%s/SINTRANX/STANDARD-DOMAINS.json", root);
+    remove(path);
+    m50_mem[02565] = 02601;
+    m50_mem[02566] = 0525;
+    m50_mem[02567] = 011101;
+    m50_mem[02570] = 0;
+    m50_mem[02571] = 031;
+    m50_mem[02572] = 0722;
+    m50_mem[02601] = 0161;
+    memcpy(&m50_mem[0525], rec, sizeof rec);
+    memcpy(&m50_mem[011101 & 07777], file, sizeof file);   /* the test memory masks to 12 bits */
+    memset(&c, 0, sizeof c);
+    c.read_word = m50_read;
+    c.write_word = m50_write;
+    c.skip = -1;
+    c.a = 02565;
+    c.d = 0;
+    c.t = 0177777;
+    c.x = 02602;
+    memset(&ctx, 0, sizeof ctx);
+    ctx.mon_number = 060;
+    MonResult r = mon_nd100_dispatch(&ctx, &c);
+    if (ctx.halt_requested)
+        printf("  stopped: %s\n", ctx.halt_reason);
+    check(r == MON_SUCCESS && c.skip == 1 && c.a == 0 && c.t == 0177777 && c.x == 02602 && !ctx.halt_requested,
+          "60B 161B: the skip, A 0, T X as loaded");
+    /* 130B PLANC2, then 10B: the domain is placed from its one :DOM file */
+    MonHostServices hs;
+    memset(&hs, 0, sizeof hs);
+    hs.nd500_domain = &d60_host;
+    mon_host_services_set(&hs);
+    m50_mem[0400] = 050114;
+    m50_mem[0401] = 040516;
+    m50_mem[0402] = 041462;
+    m50_mem[0403] = 023400;
+    check(n500_raw(&ctx, &c, 0130, 0400, 0600, 0700, 5) == MON_SUCCESS && c.skip == 1 && c.a == 0 &&
+              m50_mem[0600] == 004000 && m50_mem[0601] == 003134,
+          "60B 130B for the name 161B defined: the skip, its P");
+    check(n500_raw(&ctx, &c, 010, 01000, 0, 0, 077) == MON_SUCCESS && c.skip == 1 && d60.places == 1 &&
+              d60.std_given && strcmp(d60.std_name, "PLANC2") == 0 &&
+              strcmp(d60.std_dom, "(DOMAIN-USER)PLANC-500-G00:DOM") == 0 && strcmp(d60.std_pseg, "(none)") == 0 &&
+              strcmp(d60.std_dseg, "(none)") == 0 && d60.std_p == 0x0800065Cu && d60.std_tha == 0x080D91AEu,
+          "60B 10B for a standard domain of one :DOM: place() is given the :DOM file, no :PSEG or :DSEG, P, THA");
+    memset(&hs, 0, sizeof hs);
+    mon_host_services_set(&hs);
+    /* record words 7-8 other than the 0 0 measured: not measured, stops by name */
+    mon_nd500_forget();
+    remove(path);
+    m50_mem[0525 + 7] = 016523;
+    memset(&c, 0, sizeof c);
+    c.read_word = m50_read;
+    c.write_word = m50_write;
+    c.skip = -1;
+    c.a = 02565;
+    memset(&ctx, 0, sizeof ctx);
+    ctx.mon_number = 060;
+    r = mon_nd100_dispatch(&ctx, &c);
+    check(ctx.halt_requested, "60B 161B with record words 7-8 not 0 0: stops by name");
+    remove(path);
     mon_nd500_forget();
 }
 
@@ -14585,6 +14671,7 @@ int main(void) {
     test_nd100_60B_domain_nca06();
     test_nd100_60B_standard_domain();
     test_nd100_60B_define_standard_domain();
+    test_nd100_60B_define_standard_domain_dom();
     test_nd100_164B();
     test_nd100_205B();
     test_nd100_205B_slots();

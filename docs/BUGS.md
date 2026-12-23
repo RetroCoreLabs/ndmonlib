@@ -8,6 +8,26 @@ VSX/500 L on the nd100x emulator with its ND-5000 (both emulators, no real ND ha
 written up in nd-lang `docs/measurements/moncalls-lane2-2026-11-30.md` and
 `docs/measurements/moncalls-lane2-break-2026-11-30.md`.
 
+## M200 - 60B 161B, DEFINE-STANDARD-DOMAIN of a :DOM file: built as measured; record words 4-5 not decoded (open, 2026-12-23)
+
+Measured on lane 2 by the ND-500 lane (nd-lang `docs/measurements/nd500-registers-2026-12-23.md` section 20, nd-lang
+51a968a01): DEFINE-STANDARD-DOMAIN PLANC2,(DOMAIN-USER)PLANC-500-G00 in ND-500-MON-J made one 60B 161B, list 002601
+(161B) 000525 011101 000000 000031 000722. The record (word 1) has the name, P and THA where 127B's has them, words 4-5
+1 and 3, words 6-8 0; word 2 is the domain file ended by an apostrophe; the answer is the skip, A 0. SINTRAN's side
+is one body with 127B (5P-P2-MON60.NPL 033512B: copy the record to the MON 60 buffer, hand it to the ND-500 monitor,
+FUNCS 161 5NDFS at 030-S3SM5 167744B, body 170164B, not read through).
+
+Built (`test_nd100_60B_define_standard_domain_dom`, 3 checks failed first): 161B defines the entry as 127B does,
+marked as one :DOM file (STANDARD-DOMAINS.json `"dom": true`); 130B and 10B then give the host's place() a
+MonNd500StandardDomain with `dom` "<file>:DOM" and pseg and dseg NULL.
+
+Open:
+- record words 4-5 (1, 3): NOT VALIDATED. They lie in the name field of words 0-6, where 127B's records hold bytes
+  left over from earlier use; not kept. Decoding them needs 5NDFS's body (170164B) read through or a second :DOM
+  defined on lane 2.
+- record words 7-8 other than 0 0 (every 127B record had 016523 000102): not measured, stop by name.
+- a name of more than 13 characters, a file text over 79 characters: not measured, stop by name (as 127B).
+
 ## M197 - 70B from an ND-100 program: a text with no apostrophe is its first 103 bytes (317B the same, built); the 103 not explained (open, 2026-12-23)
 
 SINTRAN III takes up to 103 bytes of a 70B text that has no apostrophe (nd-lang probes MSLY, MSLZ and MSL0 on lane 2,

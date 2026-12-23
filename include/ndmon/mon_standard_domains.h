@@ -16,6 +16,7 @@
  * tha: the start address and the trap handler address (decimal, as JSON has it).
  */
 
+#include <stdbool.h>
 #include <stddef.h>
 #include <stdint.h>
 
@@ -26,6 +27,8 @@ typedef struct MonStandardDomain {
     char     file[80];
     uint32_t p;
     uint32_t tha;
+    bool     dom;   /* defined by 60B 161B: file is one :DOM file, not a :PSEG and :DSEG pair (127B). In the
+                     * file as "dom": true, left out for a pair. */
 } MonStandardDomain;
 
 /* Looks name up. 1: found, *out filled; 0: no such standard domain (also when the file is not there); -1: the file

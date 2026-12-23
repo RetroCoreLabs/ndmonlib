@@ -70,6 +70,13 @@ int mon_standard_domain_find(const char *name, MonStandardDomain *out, char *why
             rc = no(why, whyn, "an entry without a name, file, p and tha that fit");
             goto done;
         }
+        const cJSON *dm = cJSON_GetObjectItemCaseSensitive(e, "dom");
+        if (dm != NULL && !cJSON_IsBool(dm))
+        {
+            rc = no(why, whyn, "an entry whose \"dom\" is not true or false");
+            goto done;
+        }
+        d.dom = cJSON_IsTrue(dm);
         if (!same_name(n->valuestring, name))
             continue;
         snprintf(d.name, sizeof d.name, "%s", n->valuestring);
@@ -108,7 +115,8 @@ int mon_standard_domain_define(const MonStandardDomain *d, char *why, size_t why
         !cJSON_AddStringToObject(e, "name", d->name) ||
         !cJSON_AddStringToObject(e, "file", d->file) ||
         !cJSON_AddNumberToObject(e, "p", (double)d->p) ||
-        !cJSON_AddNumberToObject(e, "tha", (double)d->tha) || !cJSON_AddItemToArray(list, e))
+        !cJSON_AddNumberToObject(e, "tha", (double)d->tha) ||
+        (d->dom && !cJSON_AddTrueToObject(e, "dom")) || !cJSON_AddItemToArray(list, e))
     {
         cJSON_Delete(e);
         cJSON_Delete(root);

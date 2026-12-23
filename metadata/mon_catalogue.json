@@ -13,7 +13,7 @@
   },
   "with_variants": 4,
   "validated_mismatches": 0,
-  "open_bugs": 80,
+  "open_bugs": 81,
   "cpu": {
    "nd100": {
     "calls_with_form": 127,
@@ -77,7 +77,7 @@
    {
     "octal": "60B",
     "name": "N500M",
-    "score": 23
+    "score": 24
    },
    {
     "octal": "122B",
@@ -5328,6 +5328,11 @@
    },
    "bugs": [
     {
+     "id": "M200",
+     "title": "60B 161B, DEFINE-STANDARD-DOMAIN of a :DOM file: built as measured; record words 4-5 not decoded (open, 2026-12-23)",
+     "state": "open"
+    },
+    {
      "id": "M196",
      "title": "60B load the control store and start the swapper: built as done; the check on an empty name not built (open, 2026-12-23)",
      "state": "open"
@@ -5372,6 +5377,7 @@
     "test_nd100_60B",
     "test_nd100_60B_break_address",
     "test_nd100_60B_define_standard_domain",
+    "test_nd100_60B_define_standard_domain_dom",
     "test_nd100_60B_domain_nca06",
     "test_nd100_60B_standard_domain"
    ],
@@ -5425,7 +5431,7 @@
    ],
    "variant_summary": null,
    "validated_problems": [],
-   "complexity": 23
+   "complexity": 24
   },
   {
    "octal": "61B",
@@ -11894,13 +11900,19 @@
     "ndmonlib": [],
     "shell_mode_only": null
    },
-   "bugs": [],
+   "bugs": [
+    {
+     "id": "M200",
+     "title": "60B 161B, DEFINE-STANDARD-DOMAIN of a :DOM file: built as measured; record words 4-5 not decoded (open, 2026-12-23)",
+     "state": "open"
+    }
+   ],
    "tests": [],
    "variants": null,
    "changes": [],
    "variant_summary": null,
    "validated_problems": [],
-   "complexity": 5
+   "complexity": 6
   },
   {
    "octal": "162B",
