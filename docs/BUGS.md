@@ -308,20 +308,16 @@ VALIDATED here and is not needed for this fix.
   record: one MOVEW at 034765B (level 1, PCR 025606) copies 50B words from 166006B (D) to 051776B (T), count in
   L (lane B 2026-12-23, debugger before and after the one instruction, WSL ~/laneB-keep/qmonjmv). The record's
   words 7-16 are then P X T A D L S B = 000011 000337 000007 000000 000007 010626 000145 000515.
-- **Whose registers the record holds** (read 2026-12-23 in lane 2's trace, WSL ~/app-l2/nm1/emulator.err lines
-  6338-6339 and 10523-10524): X T A D L B equal what the program's last 60B call came back with - function 170B,
-  list at 322B, back at the skip with A 0, D 7, T 7, X 337, B 515, L 010626. The MON 1B it then waits in (X 73,
-  B 262) did not change them. Who writes these words, and when, is not carved (lane-B write watch on
-  166006B-166015B asked 2026-12-23). GUESS, NOT VALIDATED: the record is the program's RT description (ZPREG = 7
-  is its saved P). Not built: copying the six values would copy the answer for this one program, not the
-  mechanism.
-- **60B function 170B, D differs.** Lane 2 gives D back unchanged (7); ndmonlib gives D 0 (sintranx round 54,
-  ND-500-MON-J call 61). Open; not in M190's ESCAPE path but it is what the restart would load.
+- **Whose registers the record holds.** The call's input registers, from the memory watch below, not from nd100x's
+  GRET trace lines (MON lane low 2026-12-23: GRET shows the loaded D, not the returned one). ND-500-MON-J's last 60B
+  before the ESC is function 170B, list at 322B (GMON in ~/app-l2/nm1/emulator.err line 6338: A 322 D 7 T 7 X 337
+  B 515 L 010626). The record keeps D 7, although 170B gives D 0 back (8971843).
 - **Who fills the record, measured** (lane B 2026-12-23, write watch on 166006B-166015B over the whole run, WSL
   ~/laneB-keep/qmonjrec; all under PCR 025606, level 1): each 60B call first clears the words (034405B), then MOVEWs
   the caller's P X T A D L S B in (034465B; for the first call 146257 307 112 272 12 010626 145 465, its GMON
   registers); the return steps P to the skip (141571B MIN ,X 7) and stores the answered A (141631B STA ,X 12). The
-  second 60B (170B) did the same. Nothing else wrote the words until the ESC; then 150344B stored SGBRK-1 and
+  second 60B (170B) did the same. Only the skip return with A 0 was seen; that the stored A is the answered A in
+  general (a P+1 return, an A that is not 0) is NOT VALIDATED. Nothing else wrote the words until the ESC; then 150344B stored SGBRK-1 and
   141571B made it SGBRK. Word 004007B (RTREF in SYMBOL-1-LIST) read 023337B, not 165777B; that it is RTREF in this
   view is NOT VALIDATED, so whether the record is the RT description stays open.
 - **Built.** 60B 15B keeps the address of its first parameter (MonNd500Cpu.break_addr, CPU 0). Every 60B call from
