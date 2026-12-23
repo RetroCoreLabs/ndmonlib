@@ -252,8 +252,11 @@ VALIDATED here and is not needed for this fix.
   at P+1), 16B (0 and 5), 23B at P+2 (11B), 25B (0 and 5) and 170B (7). Building them is MON lane low's.
 - **Open:** 23B's P+1 return (A 002034B, seen only as the first probe after a boot on 2026-12-18) did not happen
   in this boot, so its D is not measured.
-- **Seen on the way, for MON lane low (A, not D):** 0B as the first ND-500 use gave P+1 with A 002007B (the older
-  record says 002324B); MRVK's 15B, run after MRVI's 16B, gave P+1 with A 002011B.
+- **0B, both branches, D stored alone** (two fresh lane-2 boots, MON lane high 2026-12-23): MRVB alone, the first
+  ND-500 use (the two load lines printed): P+1, A 002324B, D 2 as loaded; MRVA's 15B and 16B, then MRVB: P+1,
+  A 002007B, D 2 as loaded. Both A values as in the 2026-12-14 runs 5 and 1. Not explained: in the five-probe boot
+  (MRVB, MRVH, MRVI, MRVK, M2VKD), MRVB ran first, printed the load lines and gave A 002007B (NOT VALIDATED why).
+- **Seen on the way, for MON lane low (A, not D):** MRVK's 15B, run after MRVI's 16B, gave P+1 with A 002011B.
 
 ## M192 - SINTRAN's last error (RERNU, RERPR, UEFLG) is not kept; 317B prints errors a program asked to keep (open, 2026-12-23)
 
