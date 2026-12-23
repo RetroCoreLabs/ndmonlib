@@ -47,7 +47,8 @@ static MonResult set_access(MonContext* ctx, const char* name, char text[3][65])
     mon_log(MON_LOG_DEBUG, MON_ID_237B ": IN: FileName=%s public=%s friend=%s own=%s",
             name, text[0], text[1], text[2]);
     /* the work SET-FILE-ACCESS does too: one routine (mon_file_set_access_letters) */
-    int r = mon_file_set_access_letters(name, letters, why, sizeof why);
+    int r =
+        mon_file_set_access_letters(name, letters, MON_SET_ACCESS_MONITOR_CALL, why, sizeof why);
     if (r == MON_FILE_DELETE_STOP) {
         mon_request_halt(ctx, why);
         return MON_ERROR;

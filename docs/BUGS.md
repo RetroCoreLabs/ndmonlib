@@ -2227,8 +2227,12 @@ SFX1:DATA public NONE / friend RWACD / own RWACD, SFX2:DATA RWACD all three. LAN
 kept, read back READ / READ / READ - built. LANE3 on SFX1: NOT DIRECTORY ACCESS - built. SYSTEM (not a friend) on
 SFX1 N,R,RWA and RWACD,N,N: NOT DIRECTORY ACCESS, unchanged. But through 237B the Ada installer, as SYSTEM, took the
 skip on (ADA-COMMON)X-COM-SCRATCH--X:0123, ADA-COMMON having no friends and a default of public R (the file's own
-word not read). The two do not agree yet, so SYSTEM on another user's file stops by name; this takes back 26c14f1.
-Open: the scratch file's word before that 237B (a breakpoint read on lane 2), and 237B by SYSTEM on SFX1.
+word not read at first). Then the door was found to decide: the application lane read that file at a breakpoint
+before the 237B (public R, ADA-COMMON with no friends) and RWACD on all three after it; and MONGA row n (nd-lang
+moncall-334b-237b-nd100-2026-12-10.md) had already had SYSTEM's 237B take the skip on (RONNY)TEST:SYMB, public
+NONE, RONNY with no friends. Built: 237B by SYSTEM on another user's file sets it; the command by SYSTEM on a file
+whose tier for SYSTEM is NONE gives 070B. Still a stop by name: the command by SYSTEM where that tier is not NONE;
+the word after MONGA's 237B was not read back (only the Ada one was).
 Not measured, inference in the code: whether the letters or the file are looked at first; a sixth parameter and
 more (the @ prompt reads as many as it has questions, as S3FS CLPAR does); the 70B door at an ND-500 program.
 

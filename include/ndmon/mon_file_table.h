@@ -307,17 +307,25 @@ int mon_file_indexes_of_name(const char* spec, unsigned* dir_index, unsigned* us
  * 070B without D in the tier that applies (nd-lang probes G50R and G50S, lane 2). Returns 0; a
  * SINTRAN error number (021B, 047B, 056B, 057B, 070B, 074B); or MON_FILE_DELETE_STOP with why
  * set for what was not measured. */
+/* Which door the access is set through: the two differ for SYSTEM on another user's file (lane 2, 2026-12-23):
+ * through 237B SINTRAN took it, through the command it refused a file with public NONE. */
+typedef enum MonSetAccessDoor
+{
+    MON_SET_ACCESS_COMMAND = 0,     /* SET-FILE-ACCESS at the @ prompt or through 70B */
+    MON_SET_ACCESS_MONITOR_CALL = 1 /* MON 237B SetFileAccess */
+} MonSetAccessDoor;
+
 /* keep_mask: the bits of the old word that stay (a tier given as an empty text). */
-int mon_file_set_access(const char* spec, unsigned word, unsigned keep_mask, char* why,
-                        size_t why_max);
+int mon_file_set_access(const char *spec, unsigned word, unsigned keep_mask, MonSetAccessDoor door,
+                        char *why, size_t why_max);
 
 /* One SINTRAN operation, set the access of a file, as both its doors take it: MON 237B SetFileAccess
  * and the command SET-FILE-ACCESS (@ prompt and 70B from an ND-100 program). letters: the public,
  * friend and own texts (mon_rights_letters: an empty text leaves that tier as it was). The letters
  * are read first, then the file (mon_file_set_access). Returns 0; 021B for a letter not taken; the
  * codes of mon_file_set_access; or MON_FILE_DELETE_STOP with why set. */
-int mon_file_set_access_letters(const char* spec, const char* const letters[3], char* why,
-                                size_t why_max);
+int mon_file_set_access_letters(const char *spec, const char *const letters[3],
+                                MonSetAccessDoor door, char *why, size_t why_max);
 
 /* One SINTRAN operation, mark a file temporary, as its doors take it: MON 233B SetTemporaryFile and
  * the command SET-TEMPORARY-FILE. The file type word (ndfs.file_type_flags in the side file) gets

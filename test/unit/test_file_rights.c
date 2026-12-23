@@ -64,13 +64,17 @@ static unsigned word_of(const char *rel)
     return w;
 }
 
+/* The door the helpers below use: the command (@ prompt, 70B) unless a test says 237B */
+static MonSetAccessDoor g_door = MON_SET_ACCESS_COMMAND;
+
 static unsigned set_access(const char *spec, const char *pub, const char *fr, const char *own)
 {
     unsigned b[3];
     char why[1200];
     if (mon_rights_letters(pub, &b[0]) || mon_rights_letters(fr, &b[1]) || mon_rights_letters(own, &b[2]))
         return 99999u;
-    int r = mon_file_set_access(spec, MON_RIGHTS_WORD(b[0], b[1], b[2]), 0, why, sizeof why);
+    int r =
+        mon_file_set_access(spec, MON_RIGHTS_WORD(b[0], b[1], b[2]), 0, g_door, why, sizeof why);
     return r < 0 ? 88888u : (unsigned)r;
 }
 
@@ -163,9 +167,11 @@ static void test_empty_keeps(void)
     char why[1200];
     put_text("TESTUSER/G50TA.DATA", "X");
     set_access("G50TA:DATA", "N", "R", "RW");
-    check(mon_file_set_access("G50TA:DATA", MON_RIGHTS_WORD(MON_RIGHT_R, 7, 0), MON_RIGHTS_WORD(0, 0, 0x1F),
-                              why, sizeof why) == 0 &&
-              word_of("TESTUSER/G50TA.DATA") == MON_RIGHTS_WORD(MON_RIGHT_R, 7, MON_RIGHT_R | MON_RIGHT_W),
+    check(mon_file_set_access("G50TA:DATA", MON_RIGHTS_WORD(MON_RIGHT_R, 7, 0),
+                              MON_RIGHTS_WORD(0, 0, 0x1F), MON_SET_ACCESS_MONITOR_CALL, why,
+                              sizeof why) == 0 &&
+              word_of("TESTUSER/G50TA.DATA") ==
+                  MON_RIGHTS_WORD(MON_RIGHT_R, 7, MON_RIGHT_R | MON_RIGHT_W),
           "empty own: public R, friend RWA, own stays RW (G50U case 1)");
 }
 
@@ -236,11 +242,17 @@ static void test_system_other_user(void)
               set_access("SYSACD:DATA", "RWACD", "RWACD", "RWACD") == 0,
           "the owner sets its two files");
     mon_config_set_current_user("SYSTEM");
-    check(set_access("(OTHER)SYSACC:DATA", "N", "R", "RWA") == 88888u,
-          "SYSTEM on another user's file: stops by name (the @ prompt and 237B measurements "
-          "disagree)");
+    /* The command (@ prompt): SYSTEM, not OTHER's friend, on a file with public NONE: 070B (lane 2, SYSTEM on
+     * LANE2's SFX1, commands SFX1, 2026-12-23) */
+    check(set_access("(OTHER)SYSACC:DATA", "N", "R", "RWA") == MON_ERR_NOT_DIRECTORY_ACCESS,
+          "SET-FILE-ACCESS by SYSTEM on another user's file, public NONE: NOT DIRECTORY ACCESS "
+          "(lane 2, SFX1)");
     check(word_of("OTHER/SYSACC.DATA") == MON_RIGHTS_WORD(0x00, 0x1F, 0x1F),
-          "SYSTEM stopped: the word is unchanged");
+          "SYSTEM refused: the word is unchanged");
+    /* The command on a public tier that is not NONE was not measured for SYSTEM: it stops by name */
+    check(set_access("(OTHER)SYSACD:DATA", "R", "R", "R") == 88888u,
+          "SET-FILE-ACCESS by SYSTEM on another user's file, public not NONE: stops by name (not "
+          "measured)");
     mon_config_set_current_user("SCRATCH");
     check(set_access("(OTHER)SYSACC:DATA", "N", "R", "RWA") == MON_ERR_NOT_DIRECTORY_ACCESS,
           "another user, public NONE: NOT DIRECTORY ACCESS (lane 2, LANE3 on SFX1)");
@@ -250,6 +262,16 @@ static void test_system_other_user(void)
           "another user with D in its tier: the normal return (lane 2, LANE3 on SFX2)");
     check(word_of("OTHER/SYSACD.DATA") == MON_RIGHTS_WORD(0x01, 0x01, 0x01),
           "another user with D: the new word is kept (read back R / R / R on lane 2)");
+    /* 237B: SYSTEM sets another user's file whatever its tier (lane 2: MONGA row n on (RONNY)TEST:SYMB, public
+     * NONE, RONNY with no friends, took the skip; INSTALL-ADA-A00 on (ADA-COMMON)X-COM-SCRATCH--X:0123, public R,
+     * ADA-COMMON with no friends, took the skip and the file then held RWACD on all three, read with ndtool) */
+    mon_config_set_current_user("SYSTEM");
+    g_door = MON_SET_ACCESS_MONITOR_CALL;
+    check(set_access("(OTHER)SYSACC:DATA", "RWACD", "RWACD", "RWACD") == 0,
+          "237B by SYSTEM on another user's file, public NONE: the skip (lane 2, MONGA n)");
+    check(word_of("OTHER/SYSACC.DATA") == MON_RIGHTS_WORD(0x1F, 0x1F, 0x1F),
+          "237B by SYSTEM: the new word is kept (lane 2, the Ada scratch file read back)");
+    g_door = MON_SET_ACCESS_COMMAND;
     mon_config_set_current_user("TESTUSER");
 }
 

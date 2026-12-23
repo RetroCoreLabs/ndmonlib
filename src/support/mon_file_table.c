@@ -1411,8 +1411,9 @@ int mon_file_rename(const char* spec, const char* new_name, const char* new_type
     return 0;
 }
 
-int mon_file_set_access(const char* spec, unsigned word, unsigned keep_mask, char* why,
-                        size_t why_max) {
+int mon_file_set_access(const char *spec, unsigned word, unsigned keep_mask, MonSetAccessDoor door,
+                        char *why, size_t why_max)
+{
     SintranFileName fn;
     char me_upper[SINTRAN_MAX_USER + 1];
     char found[512];
@@ -1436,14 +1437,37 @@ int mon_file_set_access(const char* spec, unsigned word, unsigned keep_mask, cha
      * as SYSTEM, set (ADA-COMMON)X-COM-SCRATCH--X:0123 through 237B and took the skip (nd-lang application
      * lane, 2026-12-23); that file's access word was not read, so whether SYSTEM's tier there held D is not
      * known. LANE2 on (SYSTEM)MON-CALL-NAMES-A:DATA, public R: 070B (G50S case 20). */
-    /* SYSTEM on another user's file stops by name: the two measurements do not agree. At the @ prompt SYSTEM
-     * was refused on a file with public NONE (above); through 237B the Ada installer, as SYSTEM, took the skip
-     * on (ADA-COMMON)X-COM-SCRATCH--X:0123, where ADA-COMMON has no friends and a default of public R
-     * (application lane, ndtool on the lane-2 packs) - that the file had the default word is not measured. */
-    if (strcasecmp(owner, me_upper) != 0 && strcmp(me_upper, "SYSTEM") == 0)
-        return delete_stop(why, why_max,
-                           "SetFileAccess: SYSTEM on another user's file was not measured "
-                           "for this door (refused at the @ prompt, taken through 237B)");
+    /* SYSTEM on another user's file depends on the door (lane 2, 2026-12-23):
+     * - 237B: SINTRAN took it whatever SYSTEM's tier: MONGA row n on (RONNY)TEST:SYMB, public NONE, RONNY with no
+     *   friends, the skip (nd-lang docs/measurements/moncall-334b-237b-nd100-2026-12-10.md); INSTALL-ADA-A00 on
+     *   (ADA-COMMON)X-COM-SCRATCH--X:0123, public R, ADA-COMMON with no friends, the skip, and the file then held
+     *   RWACD on all three (application lane, the debugger at 052544B, ndtool on the pack). So it goes on as for
+     *   the owner.
+     * - the command: SYSTEM, not LANE2's friend, on LANE2's SFX1:DATA (public NONE): NOT DIRECTORY ACCESS, the
+     *   file unchanged (commands SFX1). A public tier that is not NONE was not measured for SYSTEM there and stops
+     *   by name. */
+    const bool other = strcasecmp(owner, me_upper) != 0;
+    if (other && strcmp(me_upper, "SYSTEM") == 0)
+    {
+        if (door == MON_SET_ACCESS_MONITOR_CALL)
+        {
+            word = (old_word & keep_mask) | (word & ~keep_mask);
+            if (mon_rights_set(found, word, rwhy, sizeof rwhy) != 0)
+                return delete_stop(why, why_max, rwhy);
+            mon_log(MON_LOG_DEBUG, "SetFileAccess by SYSTEM: '%s' -> %s word %06o", spec, found,
+                    word);
+            return 0;
+        }
+        unsigned tier;
+        if (mon_rights_for_user(found, me_upper, &tier, rwhy, sizeof rwhy) != 0)
+            return delete_stop(why, why_max, rwhy);
+        if (tier == 0)
+            return MON_ERR_NOT_DIRECTORY_ACCESS;
+        return delete_stop(
+            why, why_max,
+            "SET-FILE-ACCESS by SYSTEM on another user's file whose tier for SYSTEM is not "
+            "NONE was not measured");
+    }
     if (strcasecmp(owner, me_upper) != 0)
     {
         unsigned tier;

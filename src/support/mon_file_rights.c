@@ -228,8 +228,8 @@ int mon_rights_open_error(unsigned access_code, unsigned tier, int contiguous)
     }
 }
 
-int mon_file_set_access_letters(const char* spec, const char* const letters[3], char* why,
-                                size_t why_max)
+int mon_file_set_access_letters(const char *spec, const char *const letters[3],
+                                MonSetAccessDoor door, char *why, size_t why_max)
 {
     unsigned bits[3];
     unsigned keep = 0;
@@ -246,5 +246,6 @@ int mon_file_set_access_letters(const char* spec, const char* const letters[3], 
         }
         if (r != 0) return r; /* 021B ILLEGAL CHARACTER IN PARAMETER (G50R case 10, SFA1 X) */
     }
-    return mon_file_set_access(spec, MON_RIGHTS_WORD(bits[0], bits[1], bits[2]), keep, why, why_max);
+    return mon_file_set_access(spec, MON_RIGHTS_WORD(bits[0], bits[1], bits[2]), keep, door, why,
+                               why_max);
 }

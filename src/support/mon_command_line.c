@@ -1141,7 +1141,7 @@ static int set_file_access(const Fields* f, char* why, size_t why_max) {
     int r;
     if (name[0] == '\0') return no(why, why_max, "SET-FILE-ACCESS with an empty file name (not measured)");
     if (name[0] == '"') return no(why, why_max, "SET-FILE-ACCESS with a name in quotes (not measured)");
-    r = mon_file_set_access_letters(name, letters, why, why_max);
+    r = mon_file_set_access_letters(name, letters, MON_SET_ACCESS_COMMAND, why, why_max);
     if (r == 0) return MON_COMMAND_DONE;
     if (r == MON_FILE_DELETE_STOP) return MON_COMMAND_NOT_SUPPORTED;
     return print_measured(r, seen, "SET-FILE-ACCESS", why, why_max);
