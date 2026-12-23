@@ -2806,10 +2806,14 @@ static void test_nd100_60B(void) {
     MonContext ctx; MonNd100 c;
     printf("== 60B N500M, ND-100 form: the ND-500 started state (MRVA-MRVG) ==\n");
     mon_nd500_forget();
-    check(nd100_n500m(&ctx, &c, 0, 5) == MON_SUCCESS && c.skip == 0 && c.a == 02324 && c.d == 2 &&
+    /* A 002007B is EILREG, ILLEGAL REGISTER NUMBER (5P-P2-MON60.NPL line 47), at the first use too (MRVB's :PROG
+     * alone under the debugger, qdbg0b-a; MRVB then MR30, qmrvb-b). The 002324B of one lane-2 boot is "PLSWAPPER:
+     * Error in linking the pages for SWAPPER:DSEG out of SINTRAN III's memory map" (ND-05.017.01 error table), the
+     * swapper's placing failing in that boot: not the call's answer (BUGS M193). */
+    check(nd100_n500m(&ctx, &c, 0, 5) == MON_SUCCESS && c.skip == 0 && c.a == 02007 && c.d == 2 &&
               c.t == 3 && c.x == 4 &&
               strcmp(out_text, "\r\n\r\n> Loading Control Store\r\n> Loading Swapper") == 0,
-          "60B 0B register 5 as the first ND-500 use: the two load lines, P+1, A D 002324B (MRVB run 5)");
+          "60B 0B register 5 as the first ND-500 use: the two load lines, P+1, A 002007B EILREG (qdbg0b-a)");
     check(mon_nd500_cpu(0)->started, "60B: CPU 0 started");
     mon_nd500_forget();
     check(!mon_nd500_cpu(0)->started && mon_nd500_cpu(3) != NULL && mon_nd500_cpu(4) == NULL,

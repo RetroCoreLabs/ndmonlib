@@ -5319,8 +5319,8 @@
     },
     {
      "id": "M193",
-     "title": "60B: function 23's P+1 return measured and built; function 0's first-use A not explained (open, 2026-12-23)",
-     "state": "open"
+     "title": "60B: function 23's P+1 return measured and built; function 0's first-use A explained and built (closed, 2026-12-23)",
+     "state": "fixed"
     },
     {
      "id": "M190",

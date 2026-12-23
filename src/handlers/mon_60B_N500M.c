@@ -13,9 +13,11 @@
  *    reserved, a 15B after a program ended holding a reservation). The first 15B after the boot wrote
  *    CR LF before it came back; no later one did, also from other programs in the same boot (run 4).
  *  - 0B RRREG register 5: as the first ND-500 use after the boot, CR LF CR LF "> Loading Control Store"
- *    CR LF "> Loading Swapper" on the terminal, then P+1 with A and D 002324B (run 5); after a 15B and a
- *    16B in the same log-in, P+1 with A and D 002007B (run 1). The value words were not written. What
- *    002324B and 002007B are was not looked up.
+ *    CR LF "> Loading Swapper" on the terminal, then P+1 with A 002324B (run 5); after a 15B and a
+ *    16B in the same log-in, P+1 with A 002007B (run 1). The value words were not written. 002007B is
+ *    EILREG, ILLEGAL REGISTER NUMBER (5P-P2-MON60.NPL line 47); 002324B is the error "PLSWAPPER: Error in
+ *    linking the pages for SWAPPER:DSEG out of SINTRAN III's memory map" (ND-05.017.01 error table), and
+ *    other first uses gave 002007B (BUGS M193), so 002324B was the swapper's placing failing in that boot.
  * So SINTRAN starts its ND-500 at the first use after the boot, and what it prints and answers depends
  * on that. Only CPU 0 was measured (the lane-2 machine has one ND-500); every call here uses CPU 0.
  * The load lines went to terminal 1, which was both the caller's terminal and the console on lane 2:
@@ -124,7 +126,12 @@ static MonResult work_60B(MonContext *ctx, MonArgs_60B *a)
          * it the area held 000000 000003 " 6. 6'"), and a zero byte after the apostrophe; the word after that is not
          * touched. The same ten bytes come on the first 15B after the boot and on a second 15B after a 16B (probe
          * MR15V, area filled with 125252B, lane 2 2026-12-23, WSL ~/laneB-keep/qmr15v).
-         * Where SINTRAN takes the text from is NOT VALIDATED. A list with no second
+         * Where the text comes from (read 2026-12-23, MON lane low): FRES5 (5P-P2-MON60.NPL 035152B, function 15B)
+         * does T:=5P2; A:=11; CALL TOUSMOVE, copying 11B (nine) bytes from the ND-500 system monitor's message
+         * buffer to the second parameter. On the lane-2 pack ND5000.IMG the bytes "88. 8.17'" then a 0 byte then
+         * "L00'" lie at byte 821258 (2048-byte page 401) and again at page 1355, and the monitor's banner text
+         * "ND-500/5000 MONITOR  Version J04 88. 6.16 / 88. 8.17" is at page 7467: the date of the ND-500 monitor
+         * J04. Which file those pages belong to is not read. A list with no second
          * parameter (the probes MRVA-MRVD) gets nothing written. */
         if (a->Area2.addr != 0u) {
             static const uint8_t ver[10] = {'8', '8', '.', ' ', '8', '.', '1', '7', '\'', 0};
@@ -154,9 +161,12 @@ static MonResult work_60B(MonContext *ctx, MonArgs_60B *a)
         if (!cpu->started) {
             put_text("\r\n\r\n> Loading Control Store\r\n> Loading Swapper");   /* MRVB run 5 */
             cpu->started = true;
-            /* D as loaded: MRVB alone in a fresh boot, D stored alone: A 002324B, D 2 -> 2 (MON lane high,
-             * lane 2 2026-12-23, BUGS M193) */
-            a->ValueA = 02324u; a->ValueD = a->Area1.c ? a->Area1.c->d : 0u;
+            /* A 002007B EILREG, D as loaded: the A FRREG gives back is the ND-500 system monitor's error word
+             * (ZAREG; 5P-P2-MON60.NPL 035035B-035042B: an error goes to RET5 before FRREG copies a value). The
+             * first use gave it with MRVB's :PROG alone (qdbg0b-a) and with MRVB then MR30 (qmrvb-b), lane 2
+             * 2026-12-23. One boot gave 002324B, PLSWAPPER failing to link SWAPPER:DSEG's pages from SINTRAN's
+             * memory map (BUGS M193); the swapper here has no such memory map to fail on. */
+            a->ValueA = 02007u; a->ValueD = a->Area1.c ? a->Area1.c->d : 0u;
         } else if (cpu->released && !cpu->reserved) {
             /* after a 15B and a 16B (MRVB run 1; MRVA then MRVB, D stored alone: A 002007B, D 2 -> 2, BUGS M193) */
             a->ValueA = 02007u; a->ValueD = a->Area1.c ? a->Area1.c->d : 0u;

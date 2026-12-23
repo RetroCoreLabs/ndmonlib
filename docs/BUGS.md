@@ -242,7 +242,7 @@ points to are all read behind page table 2 (test test_page_table_switch_120B: 12
 the ND-100 maps only register- or indirect-based data addresses through the alternative page table is NOT
 VALIDATED here and is not needed for this fix.
 
-## M193 - 60B: function 23's P+1 return measured and built; function 0's first-use A not explained (open, 2026-12-23)
+## M193 - 60B: function 23's P+1 return measured and built; function 0's first-use A explained and built (closed, 2026-12-23)
 
 - **23B, closed.** Probe MR23 (nd-lang tools/image/nd100-probes, MRVH with D stored alone) as the only probe after a
   boot (lane 2, MON lane low, WSL ~/laneB-keep/qmr23): 15B skip; 23B at cell 0 and at 7777B both P+1, A 002034B,
@@ -272,6 +272,15 @@ VALIDATED here and is not needed for this fix.
   a 16B, a rule this measurement does not hold up (MRVA then MRVB also had two files on the pack). What 002324B
   and 002007B are (a disc or memory address that the pack's file layout moves?) is NOT VALIDATED: the next step is
   the 0B worker in the L07 carve. Until then the two values stay as measured, each named here.
+
+- **0B's first-use A, closed (2026-12-23, MON lane low).** Read, not measured again: 002007B is EILREG, ILLEGAL
+  REGISTER NUMBER (NDInsight SINTRAN/NPL-SOURCE/NPL/5P-P2-MON60.NPL line 47), and 002324B is "PLSWAPPER: Error in
+  linking the pages for SWAPPER:DSEG out of SINTRAN III's memory map" (ND-05.017.01 ND-5000 hardware maintenance
+  error table; the K release notes list 2324 the same way). FRREG (function 0, 035117B) copies the register value
+  only when the ND-500 system monitor's error word ZAREG is 0; otherwise 035035B-035042B go to RET5 with that word.
+  So register 5 is not a register the monitor reads (EILREG), and the one boot with 002324B was the swapper's
+  placing failing (it printed "> Loading Swapper" first). ndmonlib now gives 002007B at the first use too; test
+  test_mon_handlers failed before. Open: other register numbers still stop by name (not measured).
 
 ## M192 - SINTRAN's last error (RERNU, RERPR, UEFLG) is not kept; 317B prints errors a program asked to keep (open, 2026-12-23)
 
