@@ -333,6 +333,7 @@ static MonResult work_60B(MonContext *ctx, MonArgs_60B *a)
         cpu->placed = false;
         cpu->have_start = false;
         cpu->running = false;
+        cpu->standard = false;
         MonStandardDomain sd;
         const int found = mon_standard_domain_find(cpu->domain, &sd, why, sizeof why);
         if (found < 0)
@@ -356,7 +357,11 @@ static MonResult work_60B(MonContext *ctx, MonArgs_60B *a)
          * one 274B for (PACK-ONE:ADA-COMMON)ADA-COMPILER-A00:PSEG;1 and no file open: the domain is placed from its
          * file by the host here. Whether THA must be set at the place is NOT VALIDATED (the 10B gave THA 0804224E,
          * the value 127B kept). */
+        memcpy(cpu->std_name, cpu->domain, n); /* n < 31: the name as read above */
+        cpu->std_name[n] = 0;
         snprintf(cpu->domain, sizeof cpu->domain, "%s", sd.file);
+        cpu->standard = true;
+        cpu->std_tha = sd.tha;
         cpu->start = sd.p;
         cpu->have_start = true;
         put_double(&a->Area2, 0u, sd.p);
@@ -401,7 +406,16 @@ static MonResult work_60B(MonContext *ctx, MonArgs_60B *a)
                 return MON_ERROR;
             }
             char hw[160] = "";
-            if (h->place(h->ctx, mon_session(), cpu->domain, cpu->start, cpu->regs, hw, sizeof hw) != 0) {
+            /* A standard domain: the host is given its 127B record (ND-500 lane 2026-12-23: `ND ADA` reads no DESC,
+             * :LINK or :DOM, only the :PSEG is looked up; 127B opened the :PSEG and the :DSEG). */
+            char pseg[sizeof cpu->domain + 8], dseg[sizeof cpu->domain + 8];
+            snprintf(pseg, sizeof pseg, "%s:PSEG", cpu->domain);
+            snprintf(dseg, sizeof dseg, "%s:DSEG", cpu->domain);
+            const MonNd500StandardDomain std = {cpu->std_name, pseg, dseg, cpu->start,
+                                                cpu->std_tha};
+            if (h->place(h->ctx, mon_session(), cpu->domain, cpu->start,
+                         cpu->standard ? &std : NULL, cpu->regs, hw, sizeof hw) != 0)
+            {
                 snprintf(why, sizeof why, "N500M (60B) function 10B: the domain %s could not be placed: %.60s",
                          cpu->domain, hw);
                 mon_request_halt(ctx, why);

@@ -48,13 +48,28 @@ typedef enum MonNd500DomainEnd {
     MON_ND500_END_OTHER = 1    /* anything else (a trap, ESCAPE, an error): not measured */
 } MonNd500DomainEnd;
 
+/* A standard domain as DEFINE-STANDARD-DOMAIN (60B 127B) kept it, for place(): measured on lane 2 (ND-500 lane
+ * 2026-12-23, nd-lang docs/measurements/nd500-registers-2026-12-23.md section 16) `ND ADA` (130B) looks up only
+ * (PACK-ONE:ADA-COMMON)ADA-COMPILER-A00:PSEG;1 (274B) and reads no DESC, :LINK or :DOM; P and THA are the ones the
+ * 127B record gave (words 9-10 and 11-12), and the first 10B gave P 08003F69, THA 0804224E, PS 4C48000A, TEMM1
+ * FFFFFA00, TEMM2 1F, every other register 0. 127B opened the file's :PSEG and :DSEG. How the segments are mapped
+ * is NOT VALIDATED. */
+typedef struct MonNd500StandardDomain {
+    const char* name;  /* as 130B was given it, without the apostrophe ("ADA") */
+    const char* pseg;  /* the program segment file, "(PACK-ONE:ADA-COMMON)ADA-COMPILER-A00:PSEG" */
+    const char* dseg;  /* the data segment file, "(PACK-ONE:ADA-COMMON)ADA-COMPILER-A00:DSEG" */
+    uint32_t    p;     /* the start address from the 127B record */
+    uint32_t    tha;   /* the trap handler address from the 127B record */
+} MonNd500StandardDomain;
+
 typedef struct MonNd500DomainHost {
     void* ctx;
     /* Place the domain `name` (as the program gave it to 130B, without the apostrophe) for session s, and give its
      * registers as placed in regs (all 53). start is the start address the program gave 56B. 0: placed; -1: not,
-     * why says why. */
-    int (*place)(void* ctx, struct MonSession* s, const char* name, uint32_t start, uint32_t regs[MON_ND500_REGS],
-                 char* why, size_t whyn);
+     * why says why. std is NULL for a name placed from a DESCRIPTION-FILE entry or a :DOM file, and the standard
+     * domain's record when 130B found the name in the standard-domain table (then name is the domain file). */
+    int (*place)(void* ctx, struct MonSession* s, const char* name, uint32_t start,
+                 const MonNd500StandardDomain* std, uint32_t regs[MON_ND500_REGS], char* why, size_t whyn);
     /* Start the placed domain with regs (the block after the program's 1B writes) and return at once; it runs on a
      * thread of the host's own. 0: started; -1: not, why says why. */
     int (*run)(void* ctx, struct MonSession* s, const uint32_t regs[MON_ND500_REGS], char* why, size_t whyn);

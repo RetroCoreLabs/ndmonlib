@@ -2918,11 +2918,22 @@ static struct {
     uint32_t start;
     uint32_t run_regs[MON_ND500_REGS];
     int      places, runs, polls;
+    int      std_given;     /* place() was given a standard-domain record */
+    char     std_name[32], std_pseg[96], std_dseg[96];
+    uint32_t std_p, std_tha;
 } d60;
 
-static int d60_place(void* ctx, MonSession* s, const char* name, uint32_t start, uint32_t regs[MON_ND500_REGS],
-                     char* why, size_t whyn) {
+static int d60_place(void* ctx, MonSession* s, const char* name, uint32_t start, const MonNd500StandardDomain* std,
+                     uint32_t regs[MON_ND500_REGS], char* why, size_t whyn) {
     (void)ctx; (void)s; (void)why; (void)whyn;
+    d60.std_given = std != NULL;
+    if (std != NULL) {
+        snprintf(d60.std_name, sizeof d60.std_name, "%s", std->name);
+        snprintf(d60.std_pseg, sizeof d60.std_pseg, "%s", std->pseg);
+        snprintf(d60.std_dseg, sizeof d60.std_dseg, "%s", std->dseg);
+        d60.std_p = std->p;
+        d60.std_tha = std->tha;
+    }
     snprintf(d60.name, sizeof d60.name, "%s", name);
     d60.start = start;
     d60.places++;
@@ -3098,6 +3109,11 @@ static void test_nd100_60B_standard_domain(void)
               d60.places == 1 && strcmp(d60.name, "(PACK-ONE:ADA-COMMON)ADA-COMPILER-A00") == 0 &&
               d60.start == 0x08003F69u && m50_mem[01000] == 004000 && m50_mem[01001] == 037551,
           "60B 10B after it, with no 56B: the domain placed from its file at its P");
+    check(d60.std_given && strcmp(d60.std_name, "ADA") == 0 &&
+              strcmp(d60.std_pseg, "(PACK-ONE:ADA-COMMON)ADA-COMPILER-A00:PSEG") == 0 &&
+              strcmp(d60.std_dseg, "(PACK-ONE:ADA-COMMON)ADA-COMPILER-A00:DSEG") == 0 && d60.std_p == 0x08003F69u &&
+              d60.std_tha == 0x0804224Eu,
+          "60B 10B for a standard domain: place() is given its record (name, :PSEG, :DSEG, P, THA)");
     /* a name that is no standard domain: as before */
     mon_nd500_forget();
     m50_mem[0400] = 047103;
@@ -3228,7 +3244,7 @@ static void test_nd100_60B_domain_nca06(void) {
     /* 10B: the block at 052100-style buffer (here 01000): 53 registers, high word first */
     for (unsigned i = 0; i < 0160u; i++) m50_mem[01000 + i] = 0125252;
     check(n500_raw(&ctx, &c, 010, 01000, 0, 077, 077) == MON_SUCCESS && c.skip == 1 && c.a == 0 &&
-              d60.places == 1 && strcmp(d60.name, "NC-A06") == 0 && d60.start == 0x08000004u &&
+              d60.places == 1 && !d60.std_given && strcmp(d60.name, "NC-A06") == 0 && d60.start == 0x08000004u &&
               m50_mem[01000] == 004000 && m50_mem[01001] == 000004 && m50_mem[01044] == 046110 &&
               m50_mem[01045] == 000012 && m50_mem[01002] == 0 && m50_mem[01151] == 0 &&
               m50_mem[01152] == 0125252,

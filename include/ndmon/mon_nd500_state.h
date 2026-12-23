@@ -54,6 +54,9 @@ typedef struct MonNd500Cpu {
     /* The domain an ND-100 program (ND-500-MON-J) is placing and running through 60B (mon_nd500_domain.h): */
     char     domain[80];   /* the name 130B was given, without its apostrophe, or the file of the standard domain it named; "" none */
     bool     have_start;   /* 56B gave the start address */
+    bool     standard;     /* 130B found the name in the standard-domain table: domain is its file */
+    char     std_name[32]; /* the name 130B was given, for a standard domain */
+    uint32_t std_tha;      /* the trap handler address of the standard domain (127B record words 11-12) */
     uint32_t start;
     bool     placed;       /* the host placed it (at the first 10B) and regs holds its block */
     bool     running;      /* 12B started it and has not seen it stop */
