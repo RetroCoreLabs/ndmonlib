@@ -124,8 +124,8 @@ emulation:
 calling:
   nd100:
     measured:
-      - what: 'A the address of a list (address of RTProgram, the buffer); RTProgram 0 and 023337B (the address 30B gave) give the same 26 words; back at P+1 with A the count of connected devices, D 000116B whatever it held, T and X as loaded'
-        evidence: 'nd-lang tools/image/nd100-probes/MONRA.MAC and MONRB.MAC, SINTRAN III VSX/500 L on nd100x (lane 2), 2026-12-01 (nd-lang docs/measurements/sintran-state-2026-12-01.md)'
+      - what: 'A the address of a list (address of RTProgram, the buffer); RTProgram 0 and 023337B (the address 30B gave) give the same 26 words; back at P+1 with A the count of connected devices, D T X as loaded'
+        evidence: 'nd-lang tools/image/nd100-probes/MR27.MAC, SINTRAN III VSX/500 L on nd100x (lane 2), 2026-12-23: each register stored alone after the call, D T X 1111 2222 3333 and 4444 5555 6666 back as loaded. MONRA and MONRB (2026-12-01) stored with STD, so their D 000116B was A; and in MONRB the store of the 30B address after the MON 30 was out of reach (MAC wrapped the displacement), so both its 27B calls used 0'
     available: true
     list_reg: A
     params:
@@ -155,3 +155,8 @@ changes:
     old: not_implemented (a stop by name)
     new: 'partial: the core keeps the terminal background RT description (MonSystem, mon_session.h) and 27B copies from it the words whose source it keeps, by the carved RDSC 037404B rules: word 20 RSEGM (0, no reentrant segment loaded), word 21 (the constant 0), A the devices connected with 106B (0, 106B not built). Every other word of the buffer is left as the caller had it (ndmonlib BUGS.md M43); D is left.'
     why: 'Owner decision 2026-12-02: 27B copies from the SINTRAN structure kept by the central SINTRAN core. PLANC-100-A-I01 and -B-I01 read only A and word 20 (nd-lang docs/measurements/nd100-compilers-shell-2026-11-30.md section 16).'
+  - date: '2026-12-23'
+    field: calling
+    old: 'D 000116B whatever it held (MONRA, MONRB)'
+    new: 'D T X as loaded (MR27)'
+    why: 'MONRA and MONRB stored D with STD, which writes A and D as a pair, so their D was A; MR27 stores D alone. MR27 also measured RTProgram 023337B for real (MONRB had passed 0 twice)'

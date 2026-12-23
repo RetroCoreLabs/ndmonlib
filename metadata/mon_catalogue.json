@@ -2876,8 +2876,8 @@
      "available": true,
      "measured": [
       {
-       "what": "A the address of a list (address of RTProgram, the buffer); RTProgram 0 and 023337B (the address 30B gave) give the same 26 words; back at P+1 with A the count of connected devices, D 000116B whatever it held, T and X as loaded",
-       "evidence": "nd-lang tools/image/nd100-probes/MONRA.MAC and MONRB.MAC, SINTRAN III VSX/500 L on nd100x (lane 2), 2026-12-01 (nd-lang docs/measurements/sintran-state-2026-12-01.md)"
+       "what": "A the address of a list (address of RTProgram, the buffer); RTProgram 0 and 023337B (the address 30B gave) give the same 26 words; back at P+1 with A the count of connected devices, D T X as loaded",
+       "evidence": "nd-lang tools/image/nd100-probes/MR27.MAC, SINTRAN III VSX/500 L on nd100x (lane 2), 2026-12-23: each register stored alone after the call, D T X 1111 2222 3333 and 4444 5555 6666 back as loaded. MONRA and MONRB (2026-12-01) stored with STD, so their D 000116B was A; and in MONRB the store of the 30B address after the MON 30 was out of reach (MAC wrapped the displacement), so both its 27B calls used 0"
       }
      ],
      "note": null
@@ -2932,6 +2932,11 @@
     },
     {
      "date": "2026-12-02",
+     "what": null,
+     "by": null
+    },
+    {
+     "date": "2026-12-23",
      "what": null,
      "by": null
     }

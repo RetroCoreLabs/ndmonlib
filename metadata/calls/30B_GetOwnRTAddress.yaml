@@ -102,7 +102,7 @@ emulation:
         nd-lang tools/image/nd100-probes/MR30.MAC, SINTRAN III VSX/500 L on nd100x (lane 2),
         2026-12-23: A 0, T 5 and D X 47 075777B, 7 075111B, 0 0; each register stored on its own
         straight after the call; A 023337B and D T X as loaded every time. The guest MON trace
-        gave the same. 27B with 023337B and 27B with 0 gave the same 26 words (MONRB, 2026-12-01).
+        gave the same. 27B with 023337B and 27B with 0 gave the same 26 words (MR27, 2026-12-23).
     - claim: 'From an ND-100 background program on a second terminal (lane 2 telnet terminal): A = 023365B, D T X as loaded.'
       evidence: >-
         nd-lang tools/image/nd100-probes/MR30.MAC run there on lane 2, 2026-12-23 (SET-AVAILABLE
@@ -126,10 +126,6 @@ emulation:
       manual's MAC example (MON 30 / STA RTPRO).
     - >-
       The addresses of BAK02 and up: not entered; the shells have one terminal.
-    - >-
-      Why MONRB printed D T X 0 (2026-12-01 and again 2026-12-23) when MR30 and the guest trace
-      show them as loaded for the same call: MONRB's assembly listing has no diagnostics; the
-      cause was not found.
 
   sources:
     - doc: 'NDInsight/tools/sintran-segment-carver/versions/L-VSX-500/re/mon-analysis/30B-GetOwnRTAddress/README.md'
@@ -174,4 +170,4 @@ changes:
     field: verified, calling
     old: 'D T X 0 after the call (MONRB)'
     new: 'D T X as loaded (MR30, terminal 1 and a second terminal)'
-    why: 'MR30 stores each register alone after the call and the guest trace agrees; MONRB shows 0 for the same call, cause not found'
+    why: 'MR30 stores each register alone after the call and the guest trace agrees. MONRB showed 0 because its STD, STT and STX after the MON 30 were 128 words from their targets and MAC wrapped the displacement with no diagnostic (PMONRB.PROG: 020200 010200 014200), so the stores missed and it printed the untouched zeros; MR27, MONRB with its data in reach, gives D T X as loaded'

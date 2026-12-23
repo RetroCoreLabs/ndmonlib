@@ -31,8 +31,9 @@
  * and leaves the rest; PLANC-100-A-I01 and -B-I01 read only A and U20 (section 16); NFS-PLACE tests U18's
  * sign (nd-lang p2-3-to-p2-7-lane2-2026-12-20.md, the fourth round).
  *
- * D: SINTRAN III gave D 000116B whatever it held (MONRA); where 116B comes from is not carved,
- * so D is left as it was (BUGS.md M43).
+ * D, T and X are left as loaded: probe MR27 stores each register alone after the call (lane 2,
+ * 2026-12-23): D 1111 and 4444 came back as loaded. MONRA's "D 000116B" was A: it stored with STD,
+ * which writes A and D as a pair, just after SAA 116.
  */
 
 #include "mon.h"

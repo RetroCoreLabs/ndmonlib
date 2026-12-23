@@ -2338,8 +2338,9 @@ static void test_nd100_27B(void) {
     for (int pass = 0; pass < 2; pass++) {
         const uint16_t addr = pass == 0 ? 0u : 023337u;  /* 0 the own program; BAK01 (30B) */
         MonResult r = nd100_rtdsc(&ctx, &c, addr);
-        check(r == MON_SUCCESS && c.skip == 0 && c.a == 0 && c.t == 02222 && c.x == 03333,
-              pass == 0 ? "ND-100 27B own program: P+1, A 0 connected devices, T X as loaded"
+        /* D T X as loaded (probe MR27, each register stored alone, lane 2 2026-12-23, WSL ~/laneB-keep/qmr27) */
+        check(r == MON_SUCCESS && c.skip == 0 && c.a == 0 && c.d == 01111 && c.t == 02222 && c.x == 03333,
+              pass == 0 ? "ND-100 27B own program: P+1, A 0 connected devices, D T X as loaded"
                         : "ND-100 27B BAK01 023337B: the same");
         check(m50_mem[0400 + 20] == 0 && m50_mem[0400 + 21] == 0,
               "ND-100 27B: word 20 RSEGM 0 (no reentrant segment), word 21 0");
