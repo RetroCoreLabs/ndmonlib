@@ -24,7 +24,7 @@
  *    and the words read into the data area in a later program of the boot; P+1 with A and D 002034B and the area
  *    untouched in the first program after the boot: 002034B is EUSRON, another user on the ND-500. Answered from
  *    the ND-500 machine setting (BUGS M167).
- *  - 170B (not in the manual), as ND-500-MON-J calls it after its 15B (MRVJ): P+2, A 0, D 0, the first parameter
+ *  - 170B (not in the manual), as ND-500-MON-J calls it after its 15B (MRVJ): P+2, A 0, D as loaded (MR70), the first parameter
  *    written 0 3 (CPU type), the second 000070B 11930 (version; MRVK). Answered for the setting 5800 / 11930 (M168).
  *  - 25B (micro start) with start address 0 (MRVK): P+2, A 0, D 0, nothing written.
  * Everything else stops by name: other functions, other registers, 16B or a 0B that is not the first
@@ -128,7 +128,9 @@ static MonResult work_60B(MonContext *ctx, MonArgs_60B *a)
             static const uint8_t ver[9] = {'8', '8', '.', ' ', '8', '.', '1', '7', '\''};
             mon_area_put(&a->Area2, ver, sizeof ver);
         }
-        a->ValueA = 0u; a->ValueD = 0u; a->Skip = 1u;
+        /* D back as loaded: MR70's 15B (ND-500-MON-J's list, D 6) stored D 6 after the call (lane 2 2026-12-23, WSL
+         * ~/laneB-keep/qmr70). The earlier probes stored with STD, so the D they showed was A. */
+        a->ValueA = 0u; a->ValueD = a->Area1.c ? a->Area1.c->d : 0u; a->Skip = 1u;
         break;
     case 016u:   /* RELES */
         if (!cpu->started) {
@@ -216,12 +218,11 @@ static MonResult work_60B(MonContext *ctx, MonArgs_60B *a)
         const uint8_t ver[4] = {0u, 070u, (uint8_t)(micro >> 8), (uint8_t)micro};
         mon_area_put(&a->Area1, type, 4u);
         mon_area_put(&a->Area2, ver, 4u);
-        /* D 0 back: MRVJ loads D 7 and stores D after its MON 60 (STD RD): 0 (lane 2 2026-12-23, WSL
-         * ~/laneB-keep/qmrvj). The guest trace (ND100X_GUEST_MON_TRACE) printed "GRET 60B skip ... D=000007" for that
-         * same call, so its GRET line is not the D the program gets back and must not be read as one. Where SINTRAN
-         * sets D to 0 (the ND-500 monitor's answer, RET5 or MXRET) is NOT VALIDATED. */
+        /* D back as loaded: probe MR70 loads D 7 and stores D alone after the MON 60 (COPY SD DA, STA): 7 (lane 2
+         * 2026-12-23, WSL ~/laneB-keep/qmr70). MRVJ's "D 0" was A: it stored with STD, which writes A and D as a pair.
+         * FGCPUTYPE only writes the two parameters and goes to RET5 (5P-P2-MON60.NPL). */
         a->ValueA = 0u;
-        a->ValueD = 0u;
+        a->ValueD = a->Area1.c ? a->Area1.c->d : 0u;
         a->Skip = 1u;
         break;
     }

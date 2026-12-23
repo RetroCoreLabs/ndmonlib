@@ -2735,10 +2735,10 @@ static int n500_setting_checks(void) {
     /* another cell, or another count: no word to give, stops by name */
     ok &= nd100_n500m_list(&ctx, &c, 023, cs1, nine, 011, 4) == MON_ERROR && ctx.halt_requested;
     ok &= nd100_n500m_list(&ctx, &c, 023, cs0, eight, 010, 4) == MON_ERROR && ctx.halt_requested;
-    /* 170B: CPU type 0 3 and version 000070B 11930 (MRVJ, MRVK); D 7 in, D 0 back, as MRVJ stored it after its MON 60
-     * (lane 2 2026-12-23, WSL ~/laneB-keep/qmrvj; the guest trace's GRET line said D 7 for that same call) */
+    /* 170B: CPU type 0 3 and version 000070B 11930 (MRVJ, MRVK); D 7 in, D 7 back (probe MR70, which stores D alone
+     * after the call, lane 2 2026-12-23, WSL ~/laneB-keep/qmr70; MRVJ's "D" column was A: it stored with STD) */
     ok &= nd100_n500m_list(&ctx, &c, 0170, cs1, cs1, 7, 7) == MON_SUCCESS && c.skip == 1 &&
-          c.a == 0 && c.d == 0 && m50_mem[0320] == 0 && m50_mem[0321] == 3 &&
+          c.a == 0 && c.d == 7 && m50_mem[0320] == 0 && m50_mem[0321] == 3 &&
           m50_mem[0330] == 070 && m50_mem[0331] == 11930u;
     /* 25B at address 0 (SYSTEM-CONFIG's): P+2, A D 0, the area not written (MRVK); another address stops */
     ok &= nd100_n500m_list(&ctx, &c, 025, cs0, cs0, 0, 2) == MON_SUCCESS && c.skip == 1 && c.a == 0 && c.d == 0 &&
@@ -2766,9 +2766,11 @@ static void test_nd100_60B(void) {
     mon_nd500_forget();
     check(!mon_nd500_cpu(0)->started && mon_nd500_cpu(3) != NULL && mon_nd500_cpu(4) == NULL,
           "a new system: no CPU started; CPUs 0-3 kept");
-    check(nd100_n500m(&ctx, &c, 015, 0) == MON_SUCCESS && c.skip == 1 && c.a == 0 && c.d == 0 && c.t == 3 &&
+    /* D 2 in, D 2 back: MRVA's "D 0" was A (it stored with STD); MR70's 15B stored D alone: as loaded (lane 2
+     * 2026-12-23, WSL ~/laneB-keep/qmr70) */
+    check(nd100_n500m(&ctx, &c, 015, 0) == MON_SUCCESS && c.skip == 1 && c.a == 0 && c.d == 2 && c.t == 3 &&
               c.x == 4 && strcmp(out_text, "\r\n") == 0,
-          "60B 15B as the first ND-500 use: CR LF, P+2, A D 0 (MRVA run 1)");
+          "60B 15B as the first ND-500 use: CR LF, P+2, A 0, D as loaded (MRVA run 1, MR70)");
     check(nd100_n500m(&ctx, &c, 015, 0) == MON_SUCCESS && c.skip == 1 && c.a == 0 && out_len == 0,
           "60B 15B again: nothing printed, P+2 (MRVC)");
     check(nd100_n500m(&ctx, &c, 016, 0) == MON_SUCCESS && c.skip == 1 && c.a == 0 && c.d == 0 && out_len == 0,
@@ -2788,7 +2790,7 @@ static void test_nd100_60B(void) {
          * bytes "88. 8.17'" (lane B, the debugger at 146256B: 000112B held 000000 000003 " 6. 6'" before) */
         m50_mem[0334] = 0x3620u;
         check(nd100_n500m_list(&ctx, &c, 015, zero, zero, 012, 0112) == MON_SUCCESS &&
-                  c.skip == 1 && c.a == 0 && m50_mem[0330] == 0x3838u && m50_mem[0331] == 0x2e20u &&
+                  c.skip == 1 && c.a == 0 && c.d == 012 && m50_mem[0330] == 0x3838u && m50_mem[0331] == 0x2e20u &&
                   m50_mem[0332] == 0x382eu && m50_mem[0333] == 0x3137u &&
                   (m50_mem[0334] >> 8) == 0x27u,
               "60B 15B with a second parameter: \"88. 8.17'\" written there");
