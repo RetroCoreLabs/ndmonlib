@@ -554,7 +554,27 @@ static int check_name(const char* spec, SintranFileName* out, bool take_dir, cha
     end = spec + mon_strlen_sintran(spec);
     if (p == end) return stop(why, why_max, "an empty file name (not measured)");
 
-    if (*p == '(') {
+    if (*p == '(' && end - p >= 3 && p[1] == ':' && p[2] == ')')
+    {
+        /* "(:)NAME": the logged-in user's own directory. L07 carve (NOTIS lane 2026-12-23, NDInsight
+         * re/file-system-s3fs/routines/056645-SEPOB): SEPPA splits "(X)Y", SEPST splits X at ':', and with both
+         * parts empty SEPOB 056753B-056763B takes CUSER (146274B) as the user and USDI (146275B) as the
+         * directory. Measured on lane 2 (lane B, logged in as LANE2, WSL ~/laneB-keep/qdcol-t and qdcol-p,
+         * probe DCOL): DELETE-FILE (:)DFA:DATA deleted LANE2's file and left SYSTEM's; with the file only in
+         * SYSTEM it gave NO SUCH FILE NAME, so SYSTEM is not searched. The user is filled in here, so the name
+         * counts as one with a user and no SYSTEM retry follows. Whether CUSER is the user after a 241B switch
+         * is NOT VALIDATED: only the log-in user was measured. */
+        const char *cur = mon_config_get_current_user();
+        if (cur == NULL || cur[0] == '\0')
+            return stop(why, why_max, "(:) with no logged-in user (not measured)");
+        if (strlen(cur) > SINTRAN_MAX_USER)
+            return stop(why, why_max, "(:) with a user name too long");
+        for (size_t i = 0; cur[i] != '\0'; i++)
+            out->user[i] = to_upper(cur[i]);
+        p += 3;
+    }
+    else if (*p == '(')
+    {
         p++;
         /* "(:USER)": the default directory, as "(USER)" (COPY-FILE ... (:SYSTEM)... and (:SY)HELLO:C
          * printed nothing on lane 2: nd-lang docs/measurements/round19-lane2-2026-12-13.md section 3,

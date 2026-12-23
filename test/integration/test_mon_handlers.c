@@ -10924,6 +10924,18 @@ static void test_delete_file_70B_54B_as_sintran(void) {
     make_file("M70-N.DATA", 0);
     expect_70B_delete("DELETE-FILE (TESTUSER)M70-N:DATA'", "", "70B DELETE-FILE (TESTUSER)M70-N:DATA: deleted");
     check(!file_there("M70-N.DATA"), "M70-N:DATA is gone");
+    /* "(:)NAME": the logged-in user's own directory, SYSTEM not searched (lane B 2026-12-23, logged in as LANE2,
+     * WSL ~/laneB-keep/qdcol-t typed and qdcol-p through 317B, probe DCOL; L07 carve SEPOB 056645B: an empty
+     * directory and user part take CUSER and USDI) */
+    make_file("M70-C.DATA", 0);
+    make_user_file("SYSTEM", "M70-C.DATA");
+    expect_70B_delete("DELETE-FILE (:)M70-C:DATA'", "", "70B DELETE-FILE (:)M70-C:DATA: the own file deleted");
+    check(!file_there("M70-C.DATA") && user_file_there("SYSTEM", "M70-C.DATA"),
+          "(:)M70-C:DATA: the own file is gone, SYSTEM's stays");
+    make_user_file("SYSTEM", "M70-S.DATA");
+    expect_70B_delete("DELETE-FILE (:)M70-S:DATA'", "\r\nNO SUCH FILE NAME\r\n",
+                      "70B DELETE-FILE (:)M70-S:DATA, only SYSTEM has it: NO SUCH FILE NAME");
+    check(user_file_there("SYSTEM", "M70-S.DATA"), "(:)M70-S:DATA: SYSTEM's file stays");
 
     /* cases 16 to 21: ambiguous, short command, no type, short type */
     make_file("M70-LA.DATA", 0);
