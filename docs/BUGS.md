@@ -309,9 +309,15 @@ VALIDATED here and is not needed for this fix.
   - built 2026-12-23: the end of a program leaves bit 2, and the next program started clears bits 6 and 2
     (S3CP RECOVER 070430B, mon_program_load). Lane 2, nd-lang probe M2UF4: after it ended with the bit set,
     CREATE-FILE on a file there and DELETE-FILE of a missing file typed at @ printed nothing; after the next
-    program was started by name, FILE ALREADY EXISTS was printed again. Still open: whether the other ways of
-    starting a program (from 317B, RECOVER-PROGRAM, a reentrant subsystem) clear it as well; mon_program_load
-    clears it for all of them;
+    program was started by name, FILE ALREADY EXISTS was printed again. Measured 2026-12-23 on lane 2 as SYSTEM
+    (nd-lang probes M2UF4, M2UF5, M2UF6, M2E0), the CREATE-FILE error typed at @ after each: a start from 317B by
+    name (M2UF5 sets the bit, then 317B "PM2E0'"), RECOVER PM2E0 (and RECO PM2E0) and the reentrant subsystem
+    BACKUP-SYSTEM-I (left with ESCAPE) each printed the error again; LIST-REENTRANT, a command that starts no
+    program, and a program stopped by ESCAPE (M2UF6, USER BREAK AT 10B) left the bit, the error was not
+    printed. ("RECOVER-PROGRAM" is no command name here: SINTRAN printed it in quotes.) This matches ndmonlib:
+    every program load of the nd100x run library (nd100_run.c) calls mon_program_load, which clears the bit,
+    and nothing else clears it. Whether a reentrant subsystem start in the hosts goes through that load is NOT
+    VALIDATED;
   - who fills datafield words 30-33 at a MON 0B end: the 0B worker LEAVE is zero-filled in this image
     (mon-analysis/0B-ExitFromProgram), so it cannot be read. A lane-B write watch on word 30 is queued;
   - the words function 7 gives after the CREATE-FILE error (lane B, queued);
