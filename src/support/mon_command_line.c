@@ -4716,6 +4716,23 @@ static bool access_writes(int code) {
            code == ACCESS_SEQ_APPEND || code == ACCESS_RAND_RDWR_CTG;
 }
 
+/* The rights CONNECT-FILE's mode needs on another user's file, and the text SINTRAN III gives when one of them is
+ * missing (lane 2, qcf71, 2026-12-23): R and RX read, NOT READ ACCESS; RC read and common, NOT READ AND COMMON ACCESS;
+ * W write, NOT WRITE ACCESS; WX and RW read and write, NOT READ AND WRITE ACCESS; WA write and append, NOT WRITE AND
+ * APPEND ACCESS; WC read, write and common, NOT READ, WRITE AND COMMON ACCESS. */
+static void connect_needs(int code, unsigned* need, uint32_t* text_code) {
+    switch (code) {
+    case ACCESS_SEQ_READ:
+    case ACCESS_RAND_READ: *need = MON_RIGHT_R; *text_code = MON_ERR_NOT_READ_ACCESS; break;
+    case ACCESS_RAND_READ_CTG: *need = MON_RIGHT_R | MON_RIGHT_C; *text_code = 0114; break;
+    case ACCESS_SEQ_WRITE: *need = MON_RIGHT_W; *text_code = MON_ERR_NOT_WRITE_ACCESS; break;
+    case ACCESS_RAND_RDWR:
+    case ACCESS_SEQ_RDWR: *need = MON_RIGHT_R | MON_RIGHT_W; *text_code = 0113; break;
+    case ACCESS_SEQ_APPEND: *need = MON_RIGHT_W | MON_RIGHT_A; *text_code = 0110; break;
+    default: *need = MON_RIGHT_R | MON_RIGHT_W | MON_RIGHT_C; *text_code = 0112; break;   /* WC */
+    }
+}
+
 /* CONNECT-FILE name,number,mode. Questions FILE NAME:, FILE NUMBER (OCT):, ACCESS MODE (R,W,RW,RX,WX,WA,RC,WC):.
  * Opened: nothing printed. Refusals, in the order lane 2 showed them (an empty line and the text):
  *   a mode not in the list (Q)                  ILLEGAL CHARACTER IN PARAMETER (D and DC: the same, 2026-12-02)
@@ -4739,26 +4756,28 @@ static int run_connect_file(const Fields* f, const char* text, char* why, size_t
     int r = mon_file_host_path(spec, "", path, sizeof path, text2, sizeof text2);
     if (r == MON_FILE_DELETE_STOP) return no(why, why_max, text2);
     if (r == MON_ERR_NOT_DIRECTORY_ACCESS) {
-        /* Another user's file. Lane 2, SYSTEM (MON lane low 2026-12-23): a missing one gave NO SUCH FILE NAME, one
-         * SYSTEM had no read access to gave NOT READ ACCESS for RX (and NOT WRITE ACCESS for W). So the file is
-         * looked up, then its access word decides. Other modes, and opening such a file, were not measured. */
+        /* Another user's file. Lane 2, SYSTEM (MON lane low and lane B, 2026-12-23, ~/laneB-keep/qcf70 and qcf71): a
+         * missing one gave NO SUCH FILE NAME; otherwise the file's access word for the logged-in user decides. Each
+         * mode needs a set of rights (connect_needs); when any of them is missing the refusal names the whole set
+         * (WX on a W,W file: NOT READ AND WRITE ACCESS, RC on an R,R file: NOT READ AND COMMON ACCESS). With all of them
+         * the file opened (R and RX on R,R; W on W,W) and LIST-OPEN-FILES named it under its owner. The files measured
+         * had the same public and friend tiers, so whether SYSTEM counts as a friend there was not seen. */
         r = mon_file_host_path_read(spec, "", path, sizeof path, text2, sizeof text2);
         if (r == MON_FILE_DELETE_STOP) return no(why, why_max, text2);
         if (r == MON_ERR_NO_SUCH_FILE_NAME) return refuse(MON_ERR_NO_SUCH_FILE_NAME);
-        if (r == MON_ERR_NOT_DIRECTORY_ACCESS && code == ACCESS_RAND_READ) return refuse(MON_ERR_NOT_READ_ACCESS);
-        if ((r == 0 || r == MON_ERR_NOT_DIRECTORY_ACCESS) && code == ACCESS_SEQ_WRITE) {
-            /* W: the write right of the file's access word for the logged-in user (lane 2: NOT WRITE ACCESS) */
+        if (r == 0 || r == MON_ERR_NOT_DIRECTORY_ACCESS) {
             const char* me = mon_config_get_current_user();
             char me_up[SINTRAN_MAX_USER + 1], rwhy[1200];
             size_t k;
-            unsigned tier = 0;
+            unsigned tier = 0, need = 0;
+            uint32_t text_code = 0;
             for (k = 0; me && me[k] && k < SINTRAN_MAX_USER; k++) me_up[k] = (char)toupper((unsigned char)me[k]);
             me_up[k] = '\0';
             if (mon_rights_for_user(path, me_up, &tier, rwhy, sizeof rwhy) != 0) return no(why, why_max, rwhy);
-            if (!(tier & MON_RIGHT_W)) return refuse(MON_ERR_NOT_WRITE_ACCESS);
+            connect_needs(code, &need, &text_code);
+            if ((tier & need) != need) return refuse(text_code);
+            r = 0;   /* all the rights the mode needs: on to the open, as for an own file */
         }
-        if (r == 0 || r == MON_ERR_NOT_DIRECTORY_ACCESS)
-            return no(why, why_max, "CONNECT-FILE of another user's file with this mode or access (not measured)");
     }
     if (r == MON_ERR_NO_SUCH_FILE_NAME) return refuse(MON_ERR_NO_SUCH_FILE_NAME);
     if (r == MON_ERR_NO_SUCH_USER_MAIN) return refuse(MON_ERR_NO_SUCH_USER_MAIN);   /* lane 2, (NOUSERX)A:DATA */

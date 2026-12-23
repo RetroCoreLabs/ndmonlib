@@ -2969,7 +2969,40 @@ static void hold_files_batch(void)
     told("CONNECT-FILE (LANE2)SFA3:DATA 105 RX", NULL, NULL, NL "NOT READ ACCESS" NL);
     told("CONNECT-FILE (LANE2)SFA3:DATA 105 W", NULL, NULL, NL "NOT WRITE ACCESS" NL);
     told("CONNECT-FILE (QQNOUSER)A:DATA 105 RX", NULL, NULL, NL "NO SUCH USER NAME IN MAIN DIRECTORY" NL);
-    stops("CONNECT-FILE (LANE2)SFA3:DATA 105 R", NULL);
+    told("CONNECT-FILE (LANE2)SFA3:DATA 105 R", NULL, NULL, NL "NOT READ ACCESS" NL);
+    /* qcf71 (lane 2, MON lane low and lane B 2026-12-23, ~/laneB-keep/qcf71): SYSTEM on another user's files whose
+     * public and friend tiers are the same, R,R (X), W,W (Y) and N,N (Z), own RWACD. Each mode needs a set of rights;
+     * when one of them is missing the refusal names the whole set (WX on W,W: NOT READ AND WRITE ACCESS). With all of
+     * them the file opens and LIST-OPEN-FILES names it under its owner. Here LANE2 stands for the owner RONNY. */
+    file("LANE2/CX.DATA");
+    file("LANE2/CY.DATA");
+    file("LANE2/CZ.DATA");
+    write_text("LANE2/CX.DATA.xat", "{\"rights\": 1087, \"rights.owner\": \"LANE2\"}");   /* R,R,RWACD */
+    write_text("LANE2/CY.DATA.xat", "{\"rights\": 2143, \"rights.owner\": \"LANE2\"}");   /* W,W,RWACD */
+    write_text("LANE2/CZ.DATA.xat", "{\"rights\": 31, \"rights.owner\": \"LANE2\"}");     /* N,N,RWACD */
+    {
+        static const char* const modes[8] = {"R", "RX", "RC", "W", "WX", "RW", "WA", "WC"};
+        static const char* const texts[8] = {"NOT READ ACCESS", "NOT READ ACCESS", "NOT READ AND COMMON ACCESS",
+                                             "NOT WRITE ACCESS", "NOT READ AND WRITE ACCESS", "NOT READ AND WRITE ACCESS",
+                                             "NOT WRITE AND APPEND ACCESS", "NOT READ, WRITE AND COMMON ACCESS"};
+        static const char* const files[3] = {"CX", "CY", "CZ"};
+        static const unsigned opens[3] = {0x03u, 0x08u, 0u};   /* bit i: modes[i] opens (X: R RX, Y: W, Z: none) */
+        for (int fi = 0; fi < 3; fi++) {
+            for (int mi = 0; mi < 8; mi++) {
+                char line[96], want[96];
+                (void)snprintf(line, sizeof line, "CONNECT-FILE (LANE2)%s:DATA 145 %s", files[fi], modes[mi]);
+                if (opens[fi] & (1u << mi)) {
+                    (void)snprintf(want, sizeof want, NL "FILE NUMBER 000145 : (PACK-ONE:LANE2)%s:DATA;1" NL NL, files[fi]);
+                    told(line, NULL, NULL, "");
+                    told("LIST-OPEN-FILES TERMINAL", NULL, NULL, want);
+                    told("CLOSE-FILE 145", NULL, NULL, "");
+                } else {
+                    (void)snprintf(want, sizeof want, NL "%s" NL, texts[mi]);
+                    told(line, NULL, NULL, want);
+                }
+            }
+        }
+    }
     asked("LIST-OPEN-FILES", NULL, NULL, "OUTPUT FILE: ");
     told("LIST-OPEN-FILES TERMINAL", NULL, NULL, NL NL);
     asked("CONNECT-FILE", NULL, NULL, "FILE NAME: ");
