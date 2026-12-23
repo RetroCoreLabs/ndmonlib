@@ -262,7 +262,13 @@ VALIDATED here and is not needed for this fix.
   also gave 002007B, stopped at the return (P 35B: A 002007B, D 2, T 3, X 4, B 201B, L 25B). So the pack's files
   alone do not explain it either; what decides it is NOT VALIDATED (time since the boot, or what ran before, are
   open guesses). The last instructions before the return restore the level-1 X, P and L with IRW (005007B-005014B);
-  where A's 002007B is written was not reached in the ring read so far. ndmonlib today gives 002324B at the first use and 002007B after a 15B and
+  where A's 002007B is written was not reached in the ring read so far. A second run under the debugger
+  (qdbg0b-d, 2026-12-23) read the ring from MON 60 to the return: the program's registers come back on level 2 by
+  `COPY SX DB; AAX 7; LRB` at 032477B-032501B, a load of a saved register block. That block is in the program's RT
+  description (B there; 023337B, BAK01, from `LDA ,B 1` at 010625B), so A is SINTRAN's saved A of the program,
+  written by the 60B worker. A watchpoint on that word (qdbg0b-e) did not stop, because the address space it
+  watched is NOT VALIDATED. The writer and the source of 002007B / 002324B are still open; left by name, the
+  time box of about 60 minutes is used up. ndmonlib today gives 002324B at the first use and 002007B after a 15B and
   a 16B, a rule this measurement does not hold up (MRVA then MRVB also had two files on the pack). What 002324B
   and 002007B are (a disc or memory address that the pack's file layout moves?) is NOT VALIDATED: the next step is
   the 0B worker in the L07 carve. Until then the two values stay as measured, each named here.
