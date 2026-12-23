@@ -676,6 +676,8 @@ calling:
         evidence: 'nd-lang probe MRVK.MAC on lane 2 (nd-lang docs/measurements/xmsg-200b-plan-2026-12-18.md section 16)'
       - what: 'Function 6B (place one segment, old domain format) as ND calls it for FORTRAN-500-K02 (DOMAIN-USER; list 001245 046047 000350 000322 000320 001152, P1 the name "(PACK-ONE:DOMAIN-USER)FORTRAN-500-K02''"): twice, between 55B and 56B, back at P+2 with A 0, D T X B L as loaded, the list and the first 16 words of each area unchanged. On the ND-5000 each followed a MON 377B of SINTRAN''s ND-500 swapper and no mailbox, page or segment change was logged. Built as 160B: the host places the domain from its name at the first 10B.'
         evidence: 'lane B 2026-12-23 on lane 2, the debugger at the MON 60 146256B and both returns (WSL ~/laneB-keep/q60b6, laneB-f6.txt) and the nd100x ND-5000 bridge log (~/laneB-keep/q60b6m/emulator.err lines 131043-131461)'
+      - what: 'Functions 37B (CSLOA, load the control store) and 54B (RUNSW, start the swapper) as ND FORTRAN-500-K02 calls them, its third and fourth 60B (37B: A the list, D 177777B, T 011077B, an empty name; 54B: D 0, T 051000B): both back at P+2 with A 0 and D T X as loaded. Between 37B and its return SINTRAN opened (SYSTEM)CONTROL-1-STORE:DATA (056B, not there), then (SYSTEM)CONTROL-STORE:DATA, read it whole and closed it. Built as done, with no file read and no swapper run: ndmonlib records the control store loaded and the swapper placed (Ronny 2026-12-23, plan page question 60: sintranx emulates the ND-500 at a high level). The 174B check on an empty name (words 40B and 43B of the ND-500 CPU datafield) was read in the code only and is not built (ndmonlib BUGS M196).'
+        evidence: 'ND-500 lane on lane 2, 2026-12-23: memory dumps at the MON (ND100X_GUEST_MON_DUMP, WSL ~/n500-lane/fc-dump-3.bin, fc-dump-4.bin), the trace ~/n500-lane/fc12/emulator.err and the file-call runs ~/n500-lane/fccsa-fccsc (nd-lang docs/measurements/nd500-registers-2026-12-23.md sections 13 and 14)'
     available: true
     list_reg: A
     params:
@@ -783,3 +785,8 @@ changes:
     old: 'D from probes MRVA-MRVK marked NOT VALIDATED'
     new: 'D measured as loaded for 0B, 15B, 16B, 23B at P+2, 25B and 170B; only 23B at P+1 open'
     why: 'MRVB, MRVI and MRVK rerun with D stored alone, and M2VKD (MRVK with D 5 for 25B and 16B), in one lane-2 boot after MRVH.'
+  - date: '2026-12-23'
+    field: calling
+    old: 37B and 54B stop by name
+    new: 'From an ND-100 program: 37B and 54B answer P+2 A 0, D T X as loaded, and record the control store loaded and the swapper placed; no file is read.'
+    why: 'ND FORTRAN-500-K02 stopped at 37B in sintranx. Ronny 2026-12-23 (plan page question 60): the ND-500 is emulated at a high level. Lane 2 by the ND-500 lane (nd-lang docs/measurements/nd500-registers-2026-12-23.md sections 13 and 14).'

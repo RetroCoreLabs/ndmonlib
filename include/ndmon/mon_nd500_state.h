@@ -31,6 +31,12 @@ typedef struct MonNd500Cpu {
     bool started;    /* SINTRAN has started this CPU since the system start (first use) */
     bool reserved;   /* a 60B function 15B (RESRV) holds it, no 16B (RELES) since */
     bool released;   /* a 16B came after a 15B since the start */
+    /* SINTRAN's two ND-500 start states, the ones its errors 2032B ("control store must be loaded") and 2066B
+     * ("swapper must be placed") test: set by 60B 37B (CSLOA) and 54B (RUNSW). sintranx emulates the ND-500 at a
+     * high level (Ronny 2026-12-23, plan page question 60): no microcode is read into a control store and no
+     * swapper process runs; the two calls only record that it is done. */
+    bool control_store_loaded;
+    bool swapper_placed;
     /* SGBRKADR: the ESC restart address. 60B function 15B keeps the address of its first parameter here
      * (5P-P2-MON60.NPL line 1899: 5P1=:SGBRKADR); an ESC then restarts the ND-100 program at it (S3SM5
      * 150240B-150344B). 0: none. When SINTRAN clears it is not measured. */

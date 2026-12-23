@@ -396,6 +396,22 @@ static MonResult work_60B(MonContext *ctx, MonArgs_60B *a)
         a->ValueA = 0u; a->ValueD = a->Area1.c ? a->Area1.c->d : 0u; a->Skip = 1u;
         break;
     }
+    /* 37B (CSLOA, load the control store) and 54B (RUNSW, start the swapper), as ND FORTRAN-500-K02 calls them as its
+     * third and fourth 60B (ND-500 lane on lane 2, 2026-12-23, nd-lang docs/measurements/nd500-registers-2026-12-23.md
+     * sections 13 and 14): both back at P+2 with A 0 and D T X as loaded, the list not written. On lane 2 37B opened
+     * (SYSTEM)CONTROL-1-STORE:DATA (056B, not there), then (SYSTEM)CONTROL-STORE:DATA, read it whole and closed it;
+     * 54B starts SINTRAN's ND-500 swapper process. Ronny 2026-12-23 (plan page question 60): sintranx emulates the
+     * ND-500 at a high level, so both act as done: the states set, no file read, no swapper run. The 174B check
+     * CSLOA makes on an empty name (words 40B and 43B of the ND-500 CPU datafield not 0) was read in the code only,
+     * not measured, so it is not built (BUGS.md M196). */
+    case 037u:
+        cpu->control_store_loaded = true;
+        a->ValueA = 0u; a->ValueD = a->Area1.c ? a->Area1.c->d : 0u; a->Skip = 1u;
+        break;
+    case 054u:
+        cpu->swapper_placed = true;
+        a->ValueA = 0u; a->ValueD = a->Area1.c ? a->Area1.c->d : 0u; a->Skip = 1u;
+        break;
     default:
         snprintf(why, sizeof why, "N500M (60B) function %oB from an ND-100 program: not measured",
                  (unsigned)a->FuncCode);

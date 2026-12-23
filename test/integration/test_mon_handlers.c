@@ -2803,6 +2803,25 @@ static int n500_setting_checks(void) {
 }
 
 static void test_nd100_60B(void) {
+    /* 37B (load the control store) and 54B (start the swapper), as ND FORTRAN-500-K02 calls them (ND-500 lane on lane
+     * 2, 2026-12-23, nd-lang docs/measurements/nd500-registers-2026-12-23.md sections 13 and 14): 37B with A the list,
+     * D 177777B, T 011077B; 54B with D 0, T 051000B. Both back at P+2 with A 0 and D T X as loaded, the list and its
+     * areas not written. Ronny 2026-12-23 (plan page question 60): sintranx emulates the ND-500 at a high level, so
+     * both act as done: the control store loaded and the swapper placed, no file read. */
+    {
+        MonContext c37; MonNd100 r37;
+        const uint16_t z[2] = {0, 0};
+        MonNd500Cpu* cpu0 = mon_nd500_cpu(0u);
+        cpu0->control_store_loaded = false;
+        cpu0->swapper_placed = false;
+        check(nd100_n500m_list(&c37, &r37, 037, z, z, 0177777, 011077) == MON_SUCCESS && r37.skip == 1 &&
+                  r37.a == 0 && r37.d == 0177777 && r37.t == 011077 && r37.x == 4 && area_untouched(99) &&
+                  m50_mem[0300] == 0310 && m50_mem[0310] == 037 && cpu0->control_store_loaded,
+              "ND-100 60B 37B: P+2, A 0, D T X as loaded, nothing written; the control store loaded");
+        check(nd100_n500m_list(&c37, &r37, 054, z, z, 0, 051000) == MON_SUCCESS && r37.skip == 1 && r37.a == 0 &&
+                  r37.d == 0 && r37.t == 051000 && r37.x == 4 && area_untouched(99) && cpu0->swapper_placed,
+              "ND-100 60B 54B: P+2, A 0, D T X as loaded, nothing written; the swapper placed");
+    }
     MonContext ctx; MonNd100 c;
     printf("== 60B N500M, ND-100 form: the ND-500 started state (MRVA-MRVG) ==\n");
     mon_nd500_forget();

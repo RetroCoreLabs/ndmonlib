@@ -8,6 +8,25 @@ VSX/500 L on the nd100x emulator with its ND-5000 (both emulators, no real ND ha
 written up in nd-lang `docs/measurements/moncalls-lane2-2026-11-30.md` and
 `docs/measurements/moncalls-lane2-break-2026-11-30.md`.
 
+## M196 - 60B load the control store and start the swapper: built as done; the check on an empty name not built (open, 2026-12-23)
+
+ND FORTRAN-500-K02 makes 60B function thirty-seven (CSLOA, load the control store) and function fifty-four (RUNSW, start
+the swapper) as its third and fourth 60B. Lane 2 (ND-500 lane, nd-lang `docs/measurements/nd500-registers-2026-12-23.md`
+sections 13 and 14): both back at P+2 with A 0 and D T X as loaded. Between the first and its return SINTRAN opened
+`(SYSTEM)CONTROL-1-STORE:DATA` (056B, not there), then `(SYSTEM)CONTROL-STORE:DATA`, read it whole and closed it.
+
+Built (Ronny 2026-12-23, plan page question 60: sintranx emulates the ND-500 at a high level): both give lane 2's
+return and set SINTRAN's two states in MonNd500Cpu (`control_store_loaded`, `swapper_placed`, the states errors 2032B
+and 2066B test). No file is read and no swapper runs.
+
+Open:
+- CSLOA on an empty name checks words 40B and 43B of the ND-500 CPU datafield and gives error 174B if either is not
+  0. That was read in the code only (ND-500 lane), never measured, so it is not built.
+- Nothing in ndmonlib reads the two states yet: the calls that would give 2032B or 2066B before them were not
+  measured.
+- What the two calls print on the terminal as the first ND-500 use after the boot was not measured (FORTRAN's run made
+  15B first).
+
 ## M191 - Memory words outside a program's load range keep what the program before left; the two sides may leave different values (open, not measured, 2026-12-23)
 
 - **What was seen.** ACCRT-F00:BPUN (LOAD-BINARY, block 110000B-117777B, start 110143B) tests the word at 223B
