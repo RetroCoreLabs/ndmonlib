@@ -4733,6 +4733,17 @@ static int run_connect_file(const Fields* f, const char* text, char* why, size_t
         if (r == MON_FILE_DELETE_STOP) return no(why, why_max, text2);
         if (r == MON_ERR_NO_SUCH_FILE_NAME) return refuse(MON_ERR_NO_SUCH_FILE_NAME);
         if (r == MON_ERR_NOT_DIRECTORY_ACCESS && code == ACCESS_RAND_READ) return refuse(MON_ERR_NOT_READ_ACCESS);
+        if ((r == 0 || r == MON_ERR_NOT_DIRECTORY_ACCESS) && code == ACCESS_SEQ_WRITE) {
+            /* W: the write right of the file's access word for the logged-in user (lane 2: NOT WRITE ACCESS) */
+            const char* me = mon_config_get_current_user();
+            char me_up[SINTRAN_MAX_USER + 1], rwhy[1200];
+            size_t k;
+            unsigned tier = 0;
+            for (k = 0; me && me[k] && k < SINTRAN_MAX_USER; k++) me_up[k] = (char)toupper((unsigned char)me[k]);
+            me_up[k] = '\0';
+            if (mon_rights_for_user(path, me_up, &tier, rwhy, sizeof rwhy) != 0) return no(why, why_max, rwhy);
+            if (!(tier & MON_RIGHT_W)) return refuse(MON_ERR_NOT_WRITE_ACCESS);
+        }
         if (r == 0 || r == MON_ERR_NOT_DIRECTORY_ACCESS)
             return no(why, why_max, "CONNECT-FILE of another user's file with this mode or access (not measured)");
     }
