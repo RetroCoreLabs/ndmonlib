@@ -445,8 +445,12 @@ core lane's to plan. Not built.
   "USER BREAK AT 2176B". The lane-2 debugger at ND-500-MON-J's MON (146256B) read the EXIT's 60B list 374B -> 410B,
   function word 000016 (16B RELES); its 170B list read back 336B -> 000170, as measured before. The address is
   SGBRK = DASEG+1, a word of the ND-500 process's data segment (5P-P2-MON60.NPL lines 157, 1899), so 16B now clears
-  it with the process (test_nd100_60B_break_address). NOT measured: an ESCAPE in another program on the same
-  terminal while ND-500-MON-J still holds the process (no 16B), which needs a program started from inside it.
+  it with the process (test_nd100_60B_break_address).
+- **Another program on the same terminal while ND-500-MON-J holds the process: does not arise** (MON lane high
+  2026-12-23, lane 2, WSL ~/laneH-keep/m2-hold): at its "ND-5000:" prompt, "@PLANC-100-C" answered "NOT SINTRAN
+  COMMAND OR SINTRAN COMMAND NOT LEGAL FROM THE MONITOR" and no program started; HELP, ESCAPE gave "ND-5000:" back,
+  then EXIT gave @. So while the monitor holds the process, no other ND-100 program runs on its terminal, and the
+  two cases above cover the terminal. Nothing to build.
 - **An ESCAPE while the program computes, measured and built** (MON lane low 2026-12-23, nd-lang probe MR15E, WSL
   ~/laneB-keep/qmr15e4): 15B with its first parameter at the code word RST, then a loop with no call and A D T X
   1234 2345 3456 4567; the ESCAPE in the loop restarted the program at RST with A 0 D 6 T 3 X 4, the 15B call's
