@@ -8,6 +8,22 @@ VSX/500 L on the nd100x emulator with its ND-5000 (both emulators, no real ND ha
 written up in nd-lang `docs/measurements/moncalls-lane2-2026-11-30.md` and
 `docs/measurements/moncalls-lane2-break-2026-11-30.md`.
 
+## M188 - mon_handlers failed once in a Release ctest; the failing check was not kept (open)
+
+**Case.** On 2026-12-23 a Release ctest (a fresh build of 592f1ae's tree with MON lane high's uncommitted edits to
+`mon_317B_ExecuteCommand.c`, `mon_70B_CallCommand.c` and `test_mon_handlers.c` in the same checkout) reported
+`44 - mon_handlers (Failed)` once. The run's output was cut to its summary lines, so **the failing check and its
+message were not kept**. That is the defect in the report, and it cannot be read now.
+
+**Since.** mon_handlers passed alone in a fresh Release build of the same tree straight after. With the tree clean
+(f3f83c9, MON lane high's edits committed), five full Release ctest runs in a fresh build all passed 57/57.
+
+**Explanation, NOT VALIDATED.** The build may have caught MON lane high's files in the middle of an edit, so the
+binary held a half-written test. Nothing was measured to show it.
+
+**Next.** If mon_handlers fails again, keep the whole `ctest --output-on-failure` text and read the failing check
+before anything else.
+
 ## M187 - 1B InByte, MONED line read: ESCAPE at GREP's first read prints no USER BREAK line; SINTRAN III prints `USER BREAK AT    2176B` (fixed 2026-12-23)
 
 **Built (2026-12-23).** Shown for both programs. COS-CONN-TO-E02 calls 300B SetEscapeHandling (its MON at 131107B; the log gives the return address 131110B) before its `C-T: ` read, and its ESCAPE goes to its own handler (sintranx level-5 log, WSL `~/laneB-keep/mlow-sx-COS-CONN-TO-E02`). GREP makes no 300B call (`~/laneB-keep/mlow-sx-GREP`). So ESCAPE as the first key of a MONED read with no 300B handler now prints CR LF, `USER BREAK AT    2176B`, CR LF and ends the program (`moned_escape`, test row in test_mon_handlers). The earlier test row "no USER BREAK" came from the COS-CONN-TO-E02 measurement and was really the handler case. Bytes typed before the ESCAPE with no handler, measured the same day (lane 2, GREP, AB then ESCAPE, WSL `~/laneB-keep/qgab`): `AB` stays echoed, then CR LF, `USER BREAK AT    2176B`, CR LF, `@`. Built as that.
