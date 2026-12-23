@@ -308,10 +308,10 @@ VALIDATED here and is not needed for this fix.
   record: one MOVEW at 034765B (level 1, PCR 025606) copies 50B words from 166006B (D) to 051776B (T), count in
   L (lane B 2026-12-23, debugger before and after the one instruction, WSL ~/laneB-keep/qmonjmv). The record's
   words 7-16 are then P X T A D L S B = 000011 000337 000007 000000 000007 010626 000145 000515.
-- **Whose registers the record holds.** The call's input registers, from the memory watch below, not from nd100x's
-  GRET trace lines (MON lane low 2026-12-23: GRET shows the loaded D, not the returned one). ND-500-MON-J's last 60B
-  before the ESC is function 170B, list at 322B (GMON in ~/app-l2/nm1/emulator.err line 6338: A 322 D 7 T 7 X 337
-  B 515 L 010626). The record keeps D 7, although 170B gives D 0 back (8971843).
+- **Whose registers the record holds.** The call's input registers, from the memory watch below. ND-500-MON-J's last
+  60B before the ESC is function 170B, list at 322B (GMON in ~/app-l2/nm1/emulator.err line 6338: A 322 D 7 T 7
+  X 337 B 515 L 010626); the record keeps D 7. What D 170B gives back is NOT VALIDATED: the trace's GRET line says
+  7, and a probe that stores D alone after the call (MON lane low, 2026-12-23) is not in yet.
 - **Who fills the record, measured** (lane B 2026-12-23, write watch on 166006B-166015B over the whole run, WSL
   ~/laneB-keep/qmonjrec; all under PCR 025606, level 1): each 60B call first clears the words (034405B), then MOVEWs
   the caller's P X T A D L S B in (034465B; for the first call 146257 307 112 272 12 010626 145 465, its GMON
