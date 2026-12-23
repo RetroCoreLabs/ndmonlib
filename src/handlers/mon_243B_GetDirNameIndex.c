@@ -68,6 +68,20 @@ MonResult mon_work_243B_GetDirNameIndex(MonContext* ctx, MonArgs_243B* a) {
     const int found = mon_directory_find(name, &d);
     if (found == 026)
     {
+        /* The names the host lists, so a run log shows why the name fitted none (application lane, UE-INSTALL-C01
+         * on sintranx, 2026-12-23: it aborted with "Floppy directory not found" straight after this call). */
+        const int listed = mon_hf_dir_count();
+        mon_log(MON_LOG_DEBUG,
+                "MON 243B GetDirNameIndex: OUT: P+1 026B, '%s' fits none of %d entered directories",
+                name, listed);
+        for (int i = 0; i < listed; i++)
+        {
+            MonDirectoryInfo e;
+            if (mon_hf_dir_entry(i, &e) == 0)
+                mon_log(MON_LOG_DEBUG,
+                        "MON 243B GetDirNameIndex:   entered %d: '%s' index %u %s unit %d", i,
+                        e.name, (unsigned)e.index, e.device, e.unit);
+        }
         mon_set_error(ctx, 026); /* DIRECTORY NOT ENTERED */
         return MON_ERROR;
     }
@@ -100,6 +114,10 @@ MonResult mon_work_243B_GetDirNameIndex(MonContext* ctx, MonArgs_243B* a) {
     }
     a->NameIndex = name_index;
     a->DirIndex = (uint32_t)d.index;
+    mon_log(MON_LOG_DEBUG,
+            "MON 243B GetDirNameIndex: OUT: skip, '%s' is '%s', A (name index) %o, T (directory "
+            "index) %oB",
+            name, d.name, (unsigned)name_index, (unsigned)d.index);
     mon_set_success(ctx);
     return MON_SUCCESS;
 }
