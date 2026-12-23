@@ -4531,7 +4531,17 @@ static int file_dates_new(const char* host_path, char* why, size_t why_max) {
  * missing count stays unknown. The true host time is kept beside, and a host time later than the
  * one kept is an edit on the host, which counts as a write - but not while a program has the file
  * open for writing: those are its own bytes, kept at its close. */
+/* file_dates_sync with the side-file lock held over all its reads and writes (mon_xat_lock): two processes that
+ * open the same file are both counted (nd-lang BUGS B39). */
+static int file_dates_sync_locked(const char* host_path, char* why, size_t why_max);
 static int file_dates_sync(const char* host_path, char* why, size_t why_max) {
+    if (mon_xat_lock(host_path, why, why_max) != 0) return -1;
+    const int rc = file_dates_sync_locked(host_path, why, why_max);
+    mon_xat_unlock();
+    return rc;
+}
+
+static int file_dates_sync_locked(const char* host_path, char* why, size_t why_max) {
     uint32_t created = 0, read = 0, written = 0, count = 0;
     int64_t mtime = 0, kept = 0;
     const int c = mon_xat_get_u32(host_path, MON_XAT_DATE_CREATED_KEY, &created, why, why_max);
@@ -4565,7 +4575,17 @@ static int file_dates_sync(const char* host_path, char* why, size_t why_max) {
  * OPENED FOR READ, W and WA OPENED FOR WRITE, RW, WX and WC both; each counted 1; the close changed
  * none; a refused open changed none. file_dates_sync has run before. The count is a 16-bit word; an open past 65535 was not
  * measured: -1, and nothing is changed. */
-static int file_dates_opened(const char* host_path, bool read, bool write, char* why,
+/* file_dates_opened with the side-file lock held over all its reads and writes (mon_xat_lock): two processes that
+ * open the same file are both counted (nd-lang BUGS B39). */
+static int file_dates_opened_locked(const char* host_path, bool read, bool write, char* why, size_t why_max);
+static int file_dates_opened(const char* host_path, bool read, bool write, char* why, size_t why_max) {
+    if (mon_xat_lock(host_path, why, why_max) != 0) return -1;
+    const int rc = file_dates_opened_locked(host_path, read, write, why, why_max);
+    mon_xat_unlock();
+    return rc;
+}
+
+static int file_dates_opened_locked(const char* host_path, bool read, bool write, char* why,
                              size_t why_max) {
     uint32_t v = 0;
     const uint32_t now = unix_to_nd_date(mon_clock_now());

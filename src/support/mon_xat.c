@@ -15,6 +15,7 @@
 #define strcasecmp _stricmp
 #else
 #include <fcntl.h>  /* open, O_EXCL */
+#include <sys/file.h> /* flock: the side-file lock */
 #include <unistd.h> /* close */
 #endif
 
@@ -320,19 +321,134 @@ int mon_xat_get_string(const char *host_path, const char *key, char *out, size_t
     return rc;
 }
 
+/* The side-file lock (mon_xat.h). One per process: the folder, how deep, and the handle. Not for threads: the
+ * threads model (include/ndmon/mon_session.h) runs every call on one SINTRAN thread. */
+static struct {
+    int depth;
+    char dir[1100];
+#ifdef _WIN32
+    HANDLE mutex;
+#else
+    int fd;
+#endif
+} s_lock;
+
+int mon_xat_lock(const char *host_path, char *why, size_t why_max)
+{
+    char dir[1100];
+    const char *slash;
+    size_t n;
+    if (mon_host_files() != mon_host_files_builtin()) return 0;
+    if (!host_path || !*host_path) {
+        snprintf(why, why_max, "a side-file lock with no file");
+        return -1;
+    }
+    slash = strrchr(host_path, '/');
+#ifdef _WIN32
+    {
+        const char *bs = strrchr(host_path, '\\');
+        if (bs && (!slash || bs > slash)) slash = bs;
+    }
+#endif
+    n = slash ? (size_t)(slash - host_path) : 1u;
+    if (n == 0) n = 1; /* a file in "/" */
+    if (n >= sizeof dir) {
+        snprintf(why, why_max, "the folder of %s is too long for the side-file lock", host_path);
+        return -1;
+    }
+    memcpy(dir, slash ? host_path : ".", n);
+    dir[n] = '\0';
+    if (s_lock.depth > 0) {
+        if (strcmp(dir, s_lock.dir) != 0) {
+            snprintf(why, why_max, "the side files of %s locked while those of %s are: not done", dir, s_lock.dir);
+            return -1;
+        }
+        s_lock.depth++;
+        return 0;
+    }
+#ifdef _WIN32
+    {
+        /* the mutex name: the folder in small letters, hashed (FNV-1a), as Windows folder names have no case */
+        uint32_t hash = 2166136261u;
+        char name[64];
+        for (const char *p = dir; *p; p++) {
+            char ch = *p == '\\' ? '/' : *p;
+            if (ch >= 'A' && ch <= 'Z') ch = (char)(ch - 'A' + 'a');
+            hash = (hash ^ (uint8_t)ch) * 16777619u;
+        }
+        snprintf(name, sizeof name, "Local\\SINTRAN-FOLDER-LOCK-%08x", (unsigned)hash);
+        s_lock.mutex = CreateMutexA(NULL, FALSE, name);
+        if (!s_lock.mutex) {
+            snprintf(why, why_max, "cannot make the side-file lock of %s", dir);
+            return -1;
+        }
+        const DWORD w = WaitForSingleObject(s_lock.mutex, INFINITE);
+        if (w != WAIT_OBJECT_0 && w != WAIT_ABANDONED) {
+            CloseHandle(s_lock.mutex);
+            snprintf(why, why_max, "cannot take the side-file lock of %s", dir);
+            return -1;
+        }
+    }
+#else
+    s_lock.fd = open(dir, O_RDONLY | O_DIRECTORY | O_CLOEXEC);
+    if (s_lock.fd < 0) {
+        snprintf(why, why_max, "cannot open the folder %s for the side-file lock", dir);
+        return -1;
+    }
+    if (flock(s_lock.fd, LOCK_EX) != 0) {
+        close(s_lock.fd);
+        snprintf(why, why_max, "cannot lock the folder %s for its side files", dir);
+        return -1;
+    }
+#endif
+    memcpy(s_lock.dir, dir, n + 1);
+    s_lock.depth = 1;
+    return 0;
+}
+
+void mon_xat_unlock(void)
+{
+    if (s_lock.depth <= 0) return; /* nothing locked: a host-services entry, or a refused lock */
+    if (--s_lock.depth > 0) return;
+#ifdef _WIN32
+    ReleaseMutex(s_lock.mutex);
+    CloseHandle(s_lock.mutex);
+#else
+    (void)flock(s_lock.fd, LOCK_UN);
+    close(s_lock.fd);
+#endif
+    s_lock.dir[0] = '\0';
+}
+
 /* The one writer of a side file: key set to item (taken over, freed here), or taken out when
  * item is NULL; every other key kept; written in one step; a side file left with no keys is
  * deleted; nothing is written when the key already holds the same value. */
+static int set_item_locked(const char *host_path, const char *key, cJSON *item, char *xat, char *tmp,
+                           size_t tmp_max, char *why, size_t why_max);
+
 static int set_item(const char *host_path, const char *key, cJSON *item, char *why,
                     size_t why_max)
 {
     char xat[1100], tmp[1110];
-    cJSON *root;
-    if (load_for(host_path, xat, sizeof xat, &root, why, why_max) != 0) {
+    if (mon_xat_lock(host_path, why, why_max) != 0) {
         cJSON_Delete(item);
         return -1;
     }
-    snprintf(tmp, sizeof tmp, "%s.tmp", xat);
+    const int rc = set_item_locked(host_path, key, item, xat, tmp, sizeof tmp, why, why_max);
+    mon_xat_unlock();
+    return rc;
+}
+
+/* set_item with the lock held: the side file read, changed and written by this process alone. */
+static int set_item_locked(const char *host_path, const char *key, cJSON *item, char *xat, char *tmp,
+                           size_t tmp_max, char *why, size_t why_max)
+{
+    cJSON *root;
+    if (load_for(host_path, xat, 1100, &root, why, why_max) != 0) {
+        cJSON_Delete(item);
+        return -1;
+    }
+    snprintf(tmp, tmp_max, "%s.tmp", xat);
     const cJSON *old = root ? cJSON_GetObjectItemCaseSensitive(root, key) : NULL;
     if (item ? (old != NULL && cJSON_Compare(old, item, 1)) : old == NULL) {
         cJSON_Delete(item); /* already so */

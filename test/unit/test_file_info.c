@@ -23,6 +23,7 @@
 #include <stdlib.h>
 #include <string.h>
 #include <sys/stat.h>
+#include <sys/wait.h>
 #include <time.h>
 #include <unistd.h>
 
@@ -526,6 +527,38 @@ static void test_refusals(void) {
     check(info("LANE2", "LOW:DATA") == 0 && known(&fi.bytes, 3), "a host name in small letters");
 }
 
+/* Two programs open the same file at once (nd-lang BUGS B39: two real-compiler runs sharing one SYSTEM folder,
+ * one stopped with "cannot write ...LINKER-B01.INIT.xat"). SINTRAN III lets several processes have one file open
+ * (manual ND-860228.2 EN, 412B FileAsSegment: "A file may be connected to several processes simultaneously"), and
+ * its object entry, here the side file, counts every open: 2 x OPENS opens give the count 2 x OPENS up, and no
+ * open is refused. Two host processes stand for the two programs. */
+#define OPENS 300
+static void test_two_programs(void) {
+    char path[512];
+    pid_t kid[2];
+    int bad = 0;
+    printf("== two programs open one file at once (B39) ==\n");
+    file("LANE2", "SHARED.DATA", 10);
+    host("LANE2", "SHARED.DATA", path, sizeof path);
+    check(touch("SHARED", 1), "first open");
+    const uint32_t before = key(path, MON_XAT_OPEN_COUNT_KEY);
+    fflush(stdout);
+    for (int k = 0; k < 2; k++) {
+        kid[k] = fork();
+        if (kid[k] == 0) {
+            int failed = 0;
+            for (int i = 0; i < OPENS; i++) failed += !touch("SHARED", 1);
+            _exit(failed > 255 ? 255 : failed); /* _exit: the parent's atexit would remove the root */
+        }
+    }
+    for (int k = 0; k < 2; k++) {
+        int st = 0;
+        if (kid[k] < 0 || waitpid(kid[k], &st, 0) != kid[k] || !WIFEXITED(st) || WEXITSTATUS(st) != 0) bad++;
+    }
+    check(bad == 0, "no open refused in either program");
+    check(key(path, MON_XAT_OPEN_COUNT_KEY) == before + 2u * OPENS, "the open count holds every open of both");
+}
+
 int main(void) {
     setenv("TZ", "UTC", 1);
     tzset();
@@ -539,6 +572,7 @@ int main(void) {
     test_hand_files();
     test_listing_stores();
     test_host_edit();
+    test_two_programs();
     teardown();
     printf("\n%s: %d failure(s)\n", failures ? "FAILED" : "passed", failures);
     return failures ? 1 : 0;

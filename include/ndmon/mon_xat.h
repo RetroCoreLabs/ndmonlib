@@ -128,6 +128,18 @@ int mon_xat_set_number(const char *host_path, const char *key, long value, char 
 int mon_xat_set_string(const char *host_path, const char *key, const char *value, char *why,
                        size_t why_max);
 
+/* One change of side files at a time over every process that shares the SINTRAN root (nd-lang BUGS B39). On
+ * SINTRAN III one system keeps the object entry, so two programs that open the same file are both counted; here
+ * each emulator is its own process and the side file is the object entry they share, so a read-change-write of
+ * it is held against the others: mon_xat_lock before the first read, mon_xat_unlock after the last write.
+ * The lock is on the folder that holds host_path (flock on POSIX, a named mutex on Windows), held by this process
+ * until the last unlock; a lock inside a lock of the same folder only counts up. A lock of another folder inside
+ * one is refused (-1, why says so): nothing needs it, and two processes taking two folders in opposite order
+ * would wait on each other. With a host-services directory entry set (sintranx) the host's paths need not be
+ * folders and every call already runs on one SINTRAN thread: nothing is locked, 0. 0 locked, -1 not (why). */
+int mon_xat_lock(const char *host_path, char *why, size_t why_max);
+void mon_xat_unlock(void);
+
 /* Deletes the side file of host_path (the file itself was deleted). 0 when it is gone or was
  * never there, -1 when it could not be deleted. */
 int mon_xat_remove(const char *host_path);
