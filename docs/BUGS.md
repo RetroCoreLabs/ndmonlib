@@ -304,10 +304,19 @@ VALIDATED here and is not needed for this fix.
   next level-1 stop at P 000011B, X 000337 T 000007 A 0 D 000007 L 010626 B 000515 (S not readable there). These
   equal words 051777B-052005B (X T A D L S B, S 000145) of the block at 051767B read at the break at 150354B, the
   block level 2 loads with LRB; word 051776B (P) then held 146260B. At that break X was 141430B and the S3SM5 store
-  went into the record at B-11 = 165777B (word 7 = 166006B), not into this block; how 000011B gets from there to
-  the P that level 1 starts with, and who wrote X 337 D 7 T 7 L 010626 B 515 into the block (they are not the
-  program's registers at its MON 1B: X 73 B 262), is not carved. Not built: copying the six values would copy the
-  answer for this one program, not the mechanism.
+  went into the record at B-11 = 165777B (word 7 = 166006B), not into this block. The block is filled from the
+  record: one MOVEW at 034765B (level 1, PCR 025606) copies 50B words from 166006B (D) to 051776B (T), count in
+  L (lane B 2026-12-23, debugger before and after the one instruction, WSL ~/laneB-keep/qmonjmv). The record's
+  words 7-16 are then P X T A D L S B = 000011 000337 000007 000000 000007 010626 000145 000515.
+- **Whose registers the record holds** (read 2026-12-23 in lane 2's trace, WSL ~/app-l2/nm1/emulator.err lines
+  6338-6339 and 10523-10524): X T A D L B equal what the program's last 60B call came back with - function 170B,
+  list at 322B, back at the skip with A 0, D 7, T 7, X 337, B 515, L 010626. The MON 1B it then waits in (X 73,
+  B 262) did not change them. Who writes these words, and when, is not carved (lane-B write watch on
+  166006B-166015B asked 2026-12-23). GUESS, NOT VALIDATED: the record is the program's RT description (ZPREG = 7
+  is its saved P). Not built: copying the six values would copy the answer for this one program, not the
+  mechanism.
+- **60B function 170B, D differs.** Lane 2 gives D back unchanged (7); ndmonlib gives D 0 (sintranx round 54,
+  ND-500-MON-J call 61). Open; not in M190's ESCAPE path but it is what the restart would load.
 - **Built.** 60B 15B keeps the address of its first parameter (MonNd500Cpu.break_addr, CPU 0); an ESCAPE in a
   1B wait or a MONED read with that address set stops by name (mon_nd500_escape_break_stop).
 - **Open, each stops by name until measured:** the registers the program gets at the restart (the eight words
