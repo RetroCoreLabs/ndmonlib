@@ -242,7 +242,7 @@ points to are all read behind page table 2 (test test_page_table_switch_120B: 12
 the ND-100 maps only register- or indirect-based data addresses through the alternative page table is NOT
 VALIDATED here and is not needed for this fix.
 
-## M193 - 60B: 23B's P+1 return measured and built; 0B's first-use A not explained (open for 0B, 2026-12-23)
+## M193 - 60B: function 23's P+1 return measured and built; function 0's first-use A not explained (open, 2026-12-23)
 
 - **23B, closed.** Probe MR23 (nd-lang tools/image/nd100-probes, MRVH with D stored alone) as the only probe after a
   boot (lane 2, MON lane low, WSL ~/laneB-keep/qmr23): 15B skip; 23B at cell 0 and at 7777B both P+1, A 002034B,

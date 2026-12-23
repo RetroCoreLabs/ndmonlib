@@ -13,7 +13,7 @@
   },
   "with_variants": 4,
   "validated_mismatches": 0,
-  "open_bugs": 80,
+  "open_bugs": 79,
   "cpu": {
    "nd100": {
     "calls_with_form": 127,
@@ -2044,7 +2044,8 @@
    "tests": [
     "test_16B_errors",
     "test_m15_43B_16B_71B_72B_as_sintran",
-    "test_nd100_143B_16B_kinds"
+    "test_nd100_143B_16B_kinds",
+    "test_nd100_16B_17B_regs"
    ],
    "variants": null,
    "changes": [
@@ -2147,7 +2148,9 @@
     "shell_mode_only": null
    },
    "bugs": [],
-   "tests": [],
+   "tests": [
+    "test_nd100_16B_17B_regs"
+   ],
    "variants": null,
    "changes": [
     {
@@ -2558,11 +2561,6 @@
    },
    "bugs": [
     {
-     "id": "M193",
-     "title": "60B: D after 23B's P+1 return is not measured (open, 2026-12-23)",
-     "state": "open"
-    },
-    {
      "id": "M167",
      "title": "60B N500M function 23B (read the ND-500 control store) from an ND-100 program (built as Ronny decided, 2026-12-18)",
      "state": "not stated"
@@ -2573,7 +2571,7 @@
    "changes": [],
    "variant_summary": null,
    "validated_problems": [],
-   "complexity": 5
+   "complexity": 4
   },
   {
    "octal": "24B",
@@ -5312,7 +5310,7 @@
     },
     {
      "id": "M193",
-     "title": "60B: D after 23B's P+1 return is not measured (open, 2026-12-23)",
+     "title": "60B: function 23's P+1 return measured and built; function 0's first-use A not explained (open, 2026-12-23)",
      "state": "open"
     },
     {
