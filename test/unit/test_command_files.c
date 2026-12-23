@@ -602,6 +602,21 @@ static void test_program_names(void) {
               "UE-RUN with one SYSTEM :PROG it fits: that program (MB63 run 2)");
         snprintf(p2, sizeof p2, "%s/SYSTEM/UE-RUN-C03.PROG", root);
         unlink(p2);
+        /* The full name of a :PROG of the own user and of SYSTEM: the own one (instruction lane on lane 2,
+         * 2026-12-23, user LANE2 with its own FILE-MAN-EN-C00:PROG and SYSTEM's: FILE-MAN-EN-C00 ran the
+         * own; nd-lang docs/measurements/nd100-instruction-diffs-2026-12-23.md section 8; the order of
+         * ND-60.128.5 p441). A shortened name that fits one of each was not measured and still stops. */
+        file("LANE2", "FMBOTH-C00.PROG", "x");
+        file("SYSTEM", "FMBOTH-C00.PROG", "x");
+        check(program("FMBOTH-C00", path, sizeof path, why, sizeof why) == MON_COMMAND_START_PROGRAM &&
+                  ends_with(path, "/LANE2/FMBOTH-C00.PROG"),
+              "the full name of an own :PROG and of SYSTEM's: the own one");
+        check(program("FMBOTH", path, sizeof path, why, sizeof why) == MON_COMMAND_NOT_SUPPORTED && out_len == 0,
+              "a shortened name of an own :PROG and of SYSTEM's: stops by name");
+        snprintf(p2, sizeof p2, "%s/LANE2/FMBOTH-C00.PROG", root);
+        unlink(p2);
+        snprintf(p2, sizeof p2, "%s/SYSTEM/FMBOTH-C00.PROG", root);
+        unlink(p2);
         /* Through 70B from an ND-100 program (UE-MENU-C00's "UE-RUN'"): nd-lang probe MPDC (lane 2, SYSTEM,
          * docs/measurements/lane-b-round11-2026-12-14.md section 3): with QQR-AA:PROG and QQR-BB:PROG, 70B "QQR"
          * printed "QQR" CR LF AMBIGUOUS FILE NAME CR LF, started nothing, P+1, and the program went on. Here LANE2

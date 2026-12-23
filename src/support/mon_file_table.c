@@ -5487,9 +5487,16 @@ void mon_file_set_program_dom(int on) {
     s_program_dom = on ? 1 : 0;
 }
 
-/* One user and type for the program finder: 1 found (path), 2 more than one fits, 0 none. */
+/* One user and type for the program finder: 1 found (path), 2 more than one fits, 0 none. With exact
+ * given, *exact says whether the full name was there (not a shortened fit). */
+static int program_fit_x(const char* dir, const char* user, const char* name, const char* type, char* path,
+                         size_t path_max, int* exact);
 static int program_fit(const char* dir, const char* user, const char* name, const char* type, char* path,
                        size_t path_max) {
+    return program_fit_x(dir, user, name, type, path, path_max, NULL);
+}
+static int program_fit_x(const char* dir, const char* user, const char* name, const char* type, char* path,
+                         size_t path_max, int* exact) {
     char sintran[96], host[512], resolved[512];
     int r;
     if (dir && dir[0])
@@ -5497,8 +5504,10 @@ static int program_fit(const char* dir, const char* user, const char* name, cons
     else
         snprintf(sintran, sizeof sintran, "(%s)%s", user, name);
     if (mon_translate_path(sintran, type, host, sizeof host) != 0) return 0;
+    if (exact) *exact = 0;
     if (mon_hf_exists(host)) {
         snprintf(path, path_max, "%s", host);
+        if (exact) *exact = 1;
         return 1;
     }
     r = sintran_resolve_abbrev(host, resolved, sizeof resolved);
@@ -5595,19 +5604,22 @@ int mon_file_find_program(const char* spec, char* path, size_t path_max, char* w
          * ZZ:BPUN; r3). MY, with MYPROG:PROG and MYPRO2:PROG, gave AMBIGUOUS FILE NAME (r3).
          * :DOM and other types are not looked at: HELLO and PHELLO (SYSTEM's :DOM, :C ...)
          * and ONLY (ONLY:DATA) gave NO SUCH FILE NAME (r2). */
-        int res[2] = {0, 0};
+        int res[2] = {0, 0}, exact[2] = {0, 0};
         char p[2][512];
         int hit = -1;
         for (u = 0; u < nusers; u++) {
-            res[u] = program_fit(NULL, users[u], fn.name, "PROG", p[u], sizeof p[u]);
+            res[u] = program_fit_x(NULL, users[u], fn.name, "PROG", p[u], sizeof p[u], &exact[u]);
             if (res[u] && hit < 0) hit = (int)u;
         }
         if (hit >= 0) {
             /* One :PROG of the own user and several of SYSTEM: the own one (nd-lang run MB65 on
              * lane 2, user USER-ENVIRONMENT: UE-RUN with the own UE-RUN-X:PROG and SYSTEM's
              * UE-RUN-C03:PROG and UE-RUN-NO-B02:PROG ran UE-RUN-X; monb6-2026-12-14.md section 5).
-             * Any other mix of fits in both stops by name. */
-            if (nusers == 2 && res[0] && res[1] && !(res[0] == 1 && res[1] == 2))
+             * The full name of a :PROG of each: the own one (instruction lane on lane 2, 2026-12-23, LANE2
+             * with its own FILE-MAN-EN-C00:PROG and SYSTEM's: FILE-MAN-EN-C00 ran the own; nd-lang
+             * docs/measurements/nd100-instruction-diffs-2026-12-23.md section 8; ND-60.128.5 p441: the own
+             * user first, then SYSTEM). Any other mix of fits in both stops by name. */
+            if (nusers == 2 && res[0] && res[1] && !(res[0] == 1 && res[1] == 2) && !(exact[0] && exact[1]))
                 return delete_stop(why, why_max, "the name fits a :PROG of the own user and of "
                                    "SYSTEM (which SINTRAN III takes was not measured)");
             if (res[hit] == 2) {
