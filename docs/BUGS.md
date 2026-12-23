@@ -299,6 +299,11 @@ VALIDATED here and is not needed for this fix.
     Its calls are 317B (TERMINAL-MODE, SET-LOCAL-MODE, CREATE-FILE, SET-FILE-ACCESS, DELETE-FILE, COPY-FILE, a run
     of DS-XCOM) and 321B. That it is this error-word model is NOT VALIDATED; which call gives NO SUCH PAGE was not
     traced.
+- **UE-RUN-C03** (USER-ENVIRONMENT, terminal type 93; MON lane low, lane 2 trace WSL ~/laneB-keep/querun2/emulator.err
+  near line 10495): 317B (P 047073B) "CONNECT-FILE (USER-ENVIRONMENT)NEW-MENU-SW:NDPF  90D R" on a missing file. Lane 2
+  prints nothing and returns P+1 with the registers unchanged; inside it SINTRAN gives a 261B at P 060070B (ERLIS, the
+  word before the UEFLG bit-2 test at 060071B), A 000014B D 016377B T 1 X 142045B, back at P+1 with A 000240B. The same
+  command typed at @ prints NO SUCH FILE NAME (~/laneB-keep/qcfue). sintranx prints NO SUCH FILE NAME from the 317B.
 - **Not built.**
 
 ## M190 - ESCAPE after 60B 15B set the ESC restart address: SINTRAN restarts the program, not built (open, 2026-12-23)
