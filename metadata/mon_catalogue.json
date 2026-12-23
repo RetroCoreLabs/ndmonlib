@@ -16182,7 +16182,8 @@
     }
    ],
    "tests": [
-    "test_241B_nd500"
+    "test_241B_nd500",
+    "test_fullfilename_256B_after_241B"
    ],
    "variants": null,
    "changes": [
@@ -17366,6 +17367,7 @@
    ],
    "tests": [
     "test_fullfilename_256B_abbreviation",
+    "test_fullfilename_256B_after_241B",
     "test_nd100_256B"
    ],
    "variants": null,
