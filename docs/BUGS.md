@@ -2494,7 +2494,10 @@ Open (kept as before the port, each named):
     says the call was made - the two do not fit unless ESCON's other path, 004343B-004346B (IRW 20 into the
     level-1 B X A P registers, SAA 4, MST PID, ION, then JPL I 120 with no return), is where the ESCAPE is
     taken, which is not read; (3) where word 42 of the [B-146] record gets 40B (and 42B in the ENTER case) is
-    not carved: no writer was found in the carve notes. Not built: copying the six values would copy S3CP's
+    not carved: no writer was found in the carve notes. Measured 2026-12-23 (MON lane high, lane 2 with
+    ND100X_GUEST_MON_TRACE=1: SET-TERMINAL-TYPE ,93, ND-500-MON-J, HELP, EXIT, ESC at its ND-5000: prompt):
+    ETCI's X at its MON 1 at 027153B was 000042 at every read before the ESC and 000040 at every read after
+    it, so the ESC clears bit 1 of that word; which instruction clears it is not carved. Not built: copying the six values would copy S3CP's
     answer (nd-lang question 48).
   - The parameter list at 144047B that 014164B gives MON 167 is S3CP data set at run time (0 in the carved
     image): not read.
