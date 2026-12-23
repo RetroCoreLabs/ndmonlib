@@ -789,7 +789,7 @@
       "param_count": null,
       "handler": "mon_60B_N500M",
       "source_file": "src/handlers/mon_60B_N500M.c",
-      "loc": 271,
+      "loc": 272,
       "has_stub_marker": false,
       "is_stub_body": false,
       "has_evidence": true,

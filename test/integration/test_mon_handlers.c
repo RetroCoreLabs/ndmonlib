@@ -2951,6 +2951,16 @@ static void test_nd100_60B_domain_nca06(void) {
     check(n500_raw(&ctx, &c, 0160, 0500, 0510, 0, 036) == MON_SUCCESS && c.skip == 1 && c.a == 0 && c.d == 036 &&
               m50_mem[0500] == 0101 && m50_mem[0502] == 040000,
           "60B 160B: P+2, A 0, nothing written");
+    /* 6B, the same job in the old format (ND FORTRAN-500-K02 on lane 2, lane B 2026-12-23, WSL ~/laneB-keep/q60b6):
+     * twice, between 55B and 56B: the skip, A 0, D T X B L as loaded, the list and the first words of every area
+     * unchanged. P1 is the domain name "(PACK-ONE:DOMAIN-USER)FORTRAN-500-K02'". */
+    m50_mem[0700] = 024120;
+    m50_mem[0701] = 040503;
+    m50_mem[0720] = 0;
+    check(n500_raw(&ctx, &c, 06, 0700, 0720, 0, 011) == MON_SUCCESS && c.skip == 1 && c.a == 0 &&
+              c.d == 011 && c.t == 052100 && c.x == 4 && m50_mem[0700] == 024120 &&
+              m50_mem[0701] == 040503 && m50_mem[0720] == 0,
+          "60B 6B: P+2, A 0, D as loaded, nothing written");
     /* 56B: its area holds the start address 004000 000004 */
     m50_mem[0600] = 004000; m50_mem[0601] = 000004;
     check(n500_raw(&ctx, &c, 056, 0600, 0, 077, 077) == MON_SUCCESS && c.skip == 1 && c.a == 0 &&

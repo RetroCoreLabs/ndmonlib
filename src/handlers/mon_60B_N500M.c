@@ -249,6 +249,15 @@ static MonResult work_60B(MonContext *ctx, MonArgs_60B *a)
         break;
     /* ND NC-A06 on lane 2 (lane B 2026-12-22, the debugger at the MON 60 146256B, WSL
      * ~/laneB-keep/q42/laneB-q42-calls.txt): every one of these came back at P+2 with A 0 and D T X as loaded. */
+    /* 6B, place one segment in the old domain format (5P-P2-MON60.NPL line 1350, ISEGLOAD: the name, P1, and the
+     * shared-part words, P5, copied to the MON 60 buffer, then 5NOPAR hands the job to the ND-500 side). ND
+     * FORTRAN-500-K02 on lane 2 (lane B 2026-12-23, WSL ~/laneB-keep/q60b6 and q60b6m): two calls between 55B and
+     * 56B, P1 "(PACK-ONE:DOMAIN-USER)FORTRAN-500-K02'"; each came back at P+2 with A 0, D T X B L as loaded, and
+     * the list and the first 16 words of each area unchanged. On the ND-5000 each followed a MON 377B of
+     * SINTRAN's ND-500 swapper (nd100x bridge log "MON 377B swapper words") and changed no mailbox, page or
+     * segment that the bridge logs. sintranx runs no ND-500 swapper: the host places the domain from its name at
+     * the first 10B (the Q42 design), as for 160B below. What the swapper does with the words is not carved. */
+    case 06u:
     case 0160u:   /* place a segment: two calls; neither area changed */
         /* The segment words 160B is given (at 053432B: 000101 000000 040000 000002 166276 ...) are not used: the
          * domain is placed by the host from its name at the first 10B (the Q42 design, nd-lang plan page). What
