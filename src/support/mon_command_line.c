@@ -965,9 +965,13 @@ static int disable_termination_from_program(const char* params, char* why, size_
  *   - B with a file ("MSLT1:DATA" new, MSLT1:DATA and (SYSTEM)TEMP-FILE-36D:TEMP there): nothing printed, the file
  *     then held those 29 bytes with even parity;
  *   - B with (SYSTEM)NOSUCH:DATA: CR LF NO SUCH FILE NAME CR LF.
+ * Through 317B with spaces between the parameters, as SIBAS's installer INST-SIB-100-F02 gives it (nd-lang probe
+ * MSLU, lane 2, 2026-12-23): BACKGROUND (SYSTEM)TEMP-FILE-36D:TEMP and B "MSLU1:DATA" wrote the same 29 bytes and
+ * printed nothing, BACKGROUND TERMINAL printed the terminal text, BACKGROUND (SYSTEM)NOSUCH:DATA and
+ * ,BACKGROUND,MSLU2:DATA (not there) NO SUCH FILE NAME. BACKGROUND alone asked OUTPUT FILE: (not built).
  * All with no termination defined; with one defined (DEFINE-TERMINATION-HANDLING, above) it stops by name. Not
- * measured, so stopped by name: another user than SYSTEM, R or another abbreviation, a terminal number, other than
- * two parameters. */
+ * measured, so stopped by name: another user than SYSTEM, R or another abbreviation, a terminal number, RT to a
+ * file, other than two parameters. */
 static int list_termination_from_program(const char* params, char* why, size_t why_max) {
     static char text[40];
     static const char none[] = "\r\n\r\nNO TERMINATION DEFINED!\r\n";
@@ -978,9 +982,12 @@ static int list_termination_from_program(const char* params, char* why, size_t w
         return no(why, why_max, "LIST-TERMINATION-HANDLING through 70B by another user than SYSTEM: not measured");
     if (mon_system()->term_count != 0u)
         return no(why, why_max, "LIST-TERMINATION-HANDLING through 70B with a termination defined: not measured");
-    if (*p != ',')
-        return no(why, why_max, "LIST-TERMINATION-HANDLING through 70B with no comma after the name: not measured");
-    p++;
+    /* a comma or a space after the name: SIBAS's 'LIST-TERMINATION-HANDLING BACKGROUND (SYSTEM)TEMP-FILE-36D:TEMP'
+     * through 317B gave what the comma form gives (nd-lang probe MSLU, lane 2, 2026-12-23) */
+    if (*p != ',' && *p != ' ')
+        return no(why, why_max, "LIST-TERMINATION-HANDLING through 70B with no comma or space after the name: "
+                                "not measured");
+    if (*p == ',') p++;
     memset(&f, 0, sizeof f);
     if (cut(p, &f) != 0 || f.n != 2)
         return no(why, why_max, "LIST-TERMINATION-HANDLING through 70B with other than RT or BACKGROUND and an output "
@@ -996,8 +1003,8 @@ static int list_termination_from_program(const char* params, char* why, size_t w
         mon_command_put_text(none);
         return MON_COMMAND_DONE;
     }
-    if (strcmp(kind, "B") != 0)
-        return no(why, why_max, "LIST-TERMINATION-HANDLING through 70B to a file after RT or BACKGROUND: not measured");
+    if (strcmp(kind, "RT") == 0)
+        return no(why, why_max, "LIST-TERMINATION-HANDLING through 70B to a file after RT: not measured");
     MonCommandLines lines;
     memcpy(text, none, sizeof none);
     memset(&lines, 0, sizeof lines);

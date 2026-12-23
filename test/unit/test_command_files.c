@@ -1157,6 +1157,36 @@ static void test_capitals(void) {
                 check(same, q ? "MSLT 04: TEMP-FILE-36D:TEMP holds the 29 bytes, even parity"
                               : "MSLT 02: MSLT1:DATA holds the 29 bytes, even parity");
             }
+            /* SIBAS's installer INST-SIB-100-F02 through 317B: spaces between the parameters (nd-lang probe MSLU, lane 2,
+             * SYSTEM, MON lane low 2026-12-23, WSL ~/laneB-keep/qmslu): BACKGROUND to a file there and B to a new file
+             * printed nothing and each file held the same 29 bytes; BACKGROUND TERMINAL the terminal text; a file not
+             * there and, with commas, MSLU2:DATA not there: NO SUCH FILE NAME. BACKGROUND alone asked OUTPUT FILE: */
+            file("SYSTEM", "TEMP-FILE-36D.TEMP", "OLD TEXT THAT IS LONGER THAN THE LIST IS, TO BE CUT");
+            expect_text(lt, " BACKGROUND (SYSTEM)TEMP-FILE-36D:TEMP", MON_COMMAND_DONE, "",
+                        "MSLU 02: BACKGROUND (SYSTEM)TEMP-FILE-36D:TEMP with spaces: nothing printed");
+            expect_text(lt, " BACKGROUND TERMINAL", MON_COMMAND_DONE, none, "MSLU 03: BACKGROUND TERMINAL with spaces");
+            expect_text(lt, " B \"MSLU1:DATA\"", MON_COMMAND_DONE, "", "MSLU 04: B and a new file with spaces");
+            expect_text(lt, " BACKGROUND (SYSTEM)NOSUCH:DATA", MON_COMMAND_DONE, "\r\nNO SUCH FILE NAME\r\n",
+                        "MSLU 05: BACKGROUND and a file not there: NO SUCH FILE NAME");
+            expect_text(lt, ",BACKGROUND,MSLU2:DATA", MON_COMMAND_DONE, "\r\nNO SUCH FILE NAME\r\n",
+                        "MSLU 06: ,BACKGROUND, and a file not there: NO SUCH FILE NAME");
+            for (int q = 0; q < 2; q++) {
+                char host[512];
+                unsigned char u[80];
+                (void)snprintf(host, sizeof host, "%s/SYSTEM/%s", root, q ? "TEMP-FILE-36D.TEMP" : "MSLU1.DATA");
+                FILE* fp = fopen(host, "rb");
+                const size_t got = fp ? fread(u, 1, sizeof u, fp) : 0;
+                if (fp) fclose(fp);
+                int same = got == sizeof none - 1u;
+                for (size_t i = 0; same && i < got; i++) same = (u[i] & 0177) == (unsigned char)none[i];
+                check(same, q ? "MSLU 02: TEMP-FILE-36D:TEMP holds the 29 bytes"
+                              : "MSLU 04: MSLU1:DATA holds the 29 bytes");
+            }
+            {
+                char w[300];
+                check(lt(" BACKGROUND", w, sizeof w) == MON_COMMAND_NOT_SUPPORTED,
+                      "MSLU 07: BACKGROUND alone asked OUTPUT FILE: through 317B: not built, stops by name");
+            }
         }
         mon_config_set_current_user("LANE2");
         check(mon_session_set_user(NULL, "LANE2") == MON_PASSWORD_OK, "MSLT: LANE2 again");
