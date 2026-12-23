@@ -350,6 +350,15 @@ core lane's to plan. Not built.
   for each wait is not read yet (L07 MESCA at 026-S3IMPIT 033156 sets ESCOP 002170 as the start; the copy into input
   datafield word 25 is not resolved).
 
+- 267B, 2026-12-23 (MON lane high, from the silent lane's round 57): ESCAPE during a 267B wait ends the program on
+  lane 2 (VISI-SERVER-A05 as ND-OPERATIONS: MON 267 at 075275B, USER BREAK AT 75276B, WSL
+  ~/silent-lane/r57re/job23/transcript.txt; probe M2TU (77777B,4): USER BREAK, the address written in the 267B
+  handler's comment as the MON's own, NOT VALIDATED against a kept transcript). sintranx made the call again
+  #4242 times and never took the ESCAPE: 267B waited with no wake on a typed byte unless No Wait was armed. Fixed in
+  ndmonlib: 267B waits as 104B (a typed byte wakes it; an ESCAPE ends the program with a user break; another byte
+  waits for the rest, MONTO); test test_hold_267B_typed_escape (5 checks failed first). Open here: the printed
+  address (the word after the MON for VISI-SERVER, as 104B), and checking it on sintranx with VISI-SERVER.
+
 ## M193 - 60B: function 23's P+1 return measured and built; function 0's first-use A explained and built (closed, 2026-12-23)
 
 - **23B, closed.** Probe MR23 (nd-lang tools/image/nd100-probes, MRVH with D stored alone) as the only probe after a

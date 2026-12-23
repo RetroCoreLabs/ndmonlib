@@ -85,6 +85,18 @@ MonResult mon_work_267B_TimeOut(MonContext* ctx, MonArgs_267B* a) {
     /* The LOCAL character with a 276B handler on: the same (nd-lang probe LOCFB on lane 2). */
     if (mon_console_local_to_handler(ctx)) return MON_SUCCESS;
 
+    /* An ESCAPE typed during the wait ends the program with a user break, as in 104B: lane 2, nd-lang probe M2TU
+     * ((77777B,4), ESCAPE after 90 s gave USER BREAK, 2026-12-22) and VISI-SERVER-A05 as ND-OPERATIONS in the silent
+     * lane's round 57 (MON 267 at 075275B, ESCAPE after 300 s gave USER BREAK AT 75276B and the @; WSL
+     * ~/silent-lane/r57re/job23/transcript.txt). The bytes before it are thrown away (mon_console_poll_user_break).
+     * The address printed is the host's P (BUGS M194). With a 300B handler on: taken above. */
+    if (ctx->wait_retry && ctx->wait_result == MON_WAIT_WOKEN && mon_console_poll_user_break())
+    {
+        mon_timeq_hold_end(mon_session()); /* out of the time queue */
+        mon_end_program_user_break(ctx);
+        return MON_ERROR;
+    }
+
     MonSession* s = mon_session();
     /* After the early end and a byte read (4): the whole time, A 0, a byte typed during it or waiting
      * at its start does not end it (nd-lang probe MONZB B and C on lane 2,
@@ -144,8 +156,26 @@ MonResult mon_work_267B_TimeOut(MonContext* ctx, MonArgs_267B* a) {
      * the next 267B ran its whole time, MONZG 2; timeout-restart-flag-2026-12-08.md there). Checked in
      * every slice of the wait, as the typed byte. An RT program has no restart flag here (restart_flag
      * gives NULL): what its 267B does with a message to an armed port is not measured. */
-    int (*const early)(void) = armed ? restart_flag_or_typed_byte : flag ? restart_flag_set : NULL;
-    const int held = mon_clock_hold_call_until(ctx, ms, "267B TimeOut", early);
+    /* Not armed: the wait a typed byte ends, as 104B's, so that an ESCAPE is seen at once (above); a byte that is not
+     * an ESCAPE does not end the 267B, it waits for the rest of its time (MONTO: (764B,1) ran its whole time though a
+     * line was typed 3 s into it). The restart flag ends it as before (0 back here with the flag set). */
+    if (!armed)
+    {
+        const int w = mon_clock_hold_call_typed_or_restart(ctx, ms, "267B TimeOut", flag);
+        if (w == 1)
+            return MON_SUCCESS; /* waits, made again */
+        if (restart_flag_set())
+        {
+            *flag = 0u;
+            a->RestartReason = 1;
+            mon_set_success(ctx);
+            return MON_SUCCESS;
+        }
+        a->RestartReason = 0;
+        mon_set_success(ctx);
+        return MON_SUCCESS;
+    }
+    const int held = mon_clock_hold_call_until(ctx, ms, "267B TimeOut", restart_flag_or_typed_byte);
     if (held == 1) return MON_SUCCESS;   /* waits, made again */
     if (held == 2 && restart_flag_set()) {
         if (armed) {

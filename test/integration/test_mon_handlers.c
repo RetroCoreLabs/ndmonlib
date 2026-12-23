@@ -8157,6 +8157,80 @@ static void test_hold_104B_typed_escape(void) {
     mon_file_table_set_console(keep);
 }
 
+/* 267B of 5 seconds under a run library on a typed terminal, keys typed during the wait. Lane 2: ESCAPE during a
+ * 267B wait ended the program with USER BREAK (nd-lang probe M2TU, (77777B,4), 2026-12-22; VISI-SERVER-A05 as
+ * ND-OPERATIONS in round 57, USER BREAK AT 75276B with the MON at 075275B, WSL ~/silent-lane/r57re/job23); a line
+ * typed during it did not end it (MONTO, (764B,1), the whole time). sintranx called it again and again and never
+ * took the ESCAPE. */
+static void test_hold_267B_typed_escape(void)
+{
+    static volatile int stop;
+    ConsoleIO con;
+    memset(&con, 0, sizeof con);
+    con.read_char = typed_read;
+    con.write_char = typed_write;
+    con.char_available = typed_available;
+    con.peek_char = typed_peek;
+    con.peek_waiting = typed_peek_waiting;
+    con.is_typed = typed_is_typed;
+    con.wait_for_input_until = typed_wait_until;
+    ConsoleIO *keep = mon_file_table_get_console();
+    mon_file_table_set_console(&con);
+    printf("== 267B TimeOut: a key typed during the wait ==\n");
+    for (int round = 0; round < 2; round++)
+    { /* 0: a line and ESCAPE, 1: one letter */
+        MonContext ctx;
+        MonWaitState st;
+        memset(&st, 0, sizeof st);
+        st.makes_waits = 1;
+        st.stop = &stop;
+        typed_count = 0;
+        typed_waits = 0;
+        init_ctx(&ctx);
+        memset(mock_mem, 0, sizeof(mock_mem));
+        mock_write_word(NULL, 0x100, 5u); /* 5 seconds */
+        mock_write_word(NULL, 0x104, 2u);
+        mock_write_word(NULL, 0x108, 0x55u);
+        ctx.arg_count = 3;
+        ctx.arg_addresses[0] = 0x100;
+        ctx.arg_addresses[1] = 0x104;
+        ctx.arg_addresses[2] = 0x108;
+        ctx.mon_number = 0267;
+        mon_wait_enter(&st, &ctx);
+        check(mon_dispatch(&ctx) == MON_SUCCESS && ctx.wait_requested &&
+                  ctx.call_wait.wait == mon_wait_time_or_typed,
+              "267B on a typed terminal: the wait a typed byte ends");
+        check(mon_wait_note(&st, &ctx) == 1 && st.pending, "267B asks for the wait");
+        if (!st.pending)
+            break;
+        if (round == 0)
+            type_keys("WHO\r\033", 5);
+        else
+            type_keys("X", 1);
+        const MonWaitResult r = mon_wait_make(&st);
+        check(r == MON_WAIT_WOKEN, "267B: the typed byte ends the wait at once");
+        ctx.wait_requested = 0;
+        mon_wait_enter(&st, &ctx);
+        const MonResult again = mon_dispatch(&ctx);
+        if (round == 0)
+        {
+            check(again == MON_ERROR && ctx.halt_requested && ctx.user_break,
+                  "267B: ESCAPE during the wait ends the program with a user break (M2TU, "
+                  "VISI-SERVER-A05)");
+        }
+        else
+        {
+            check(
+                again == MON_SUCCESS && !ctx.halt_requested && ctx.wait_requested &&
+                    ctx.call_wait.timeout_ms > 4000 && ctx.call_wait.timeout_ms <= 5000,
+                "267B: a letter typed during the wait: it waits for the rest of the time (MONTO)");
+        }
+        mon_tin_discard();
+    }
+    typed_count = 0;
+    mon_file_table_set_console(keep);
+}
+
 /* A program's thread makes a call after its session has ended: refused by name, nothing reached. */
 static void test_late_call_of_ended_session(void) {
     static MonSession s;
@@ -14910,6 +14984,7 @@ int main(void) {
     test_hold_104B_restart_flag();
     test_hold_until_whole_time();
     test_hold_104B_typed_escape();
+    test_hold_267B_typed_escape();
     test_late_call_of_ended_session();
     test_263B_as_sintran();
     test_503B_as_sintran();

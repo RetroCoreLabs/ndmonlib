@@ -18277,7 +18277,9 @@
      "state": "open"
     }
    ],
-   "tests": [],
+   "tests": [
+    "test_hold_267B_typed_escape"
+   ],
    "variants": null,
    "changes": [
     {
