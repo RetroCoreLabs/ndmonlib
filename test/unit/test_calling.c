@@ -4851,6 +4851,16 @@ static void test_114B(void)
     mock_init_ctx(&ctx); ctx.arg_count = 0; ctx.mon_number = 0114; ctx.set_i1 = mock_set_i1;
     (void)run_nd500(&ctx);
     check(ctx.halt_requested, "114B with no rate given by the host: stops by name");
+    /* An ND-500 program calling 114B when the host has reported no ND-500 instructions at all: the program is
+     * running, so its machine has run instructions, and 0 would be an answer nothing measured (COBOL-85-K01 on
+     * sintranx printed "Lines/minute (CPU time): n17727" from two such 0s; the application lane, 2026-12-23).
+     * It stops by name, with or without a rate. */
+    memset(mon_session()->cpu_instructions, 0, sizeof mon_session()->cpu_instructions);
+    mon_cpu_rate_set(MON_CPU_ND500, 2000u);
+    mock_init_ctx(&ctx); ctx.arg_count = 0; ctx.mon_number = 0114; ctx.set_i1 = mock_set_i1;
+    (void)run_nd500(&ctx);
+    check(ctx.halt_requested, "ND-500 114B with no ND-500 instructions reported: stops by name");
+    mon_cpu_rate_set(MON_CPU_ND500, 0u);
     mon_program()->cpu = MON_CPU_NONE;
 }
 

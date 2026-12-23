@@ -45,6 +45,14 @@ MonResult mon_114B_GetTimeUsed(MonContext* ctx) {
 MonResult mon_work_114B_GetTimeUsed(MonContext* ctx, MonArgs_114B* a) {
     uint64_t units;
     const MonCpuKind cpu = mon_program()->cpu;
+    /* The calling program runs on this machine, so the host must have reported instructions for it by now
+     * (mon_cpu_executed at each monitor call). None reported means the host does not count them; 0 would be an
+     * answer nothing measured (COBOL-85-K01 on sintranx, BUGS M201). */
+    if ((cpu == MON_CPU_ND100 || cpu == MON_CPU_ND500) && mon_session()->cpu_instructions[cpu] == 0u) {
+        mon_request_halt(ctx, "GetTimeUsed (114B): the host has reported no instructions run on this "
+                              "machine's CPU, so the CPU time is not known");
+        return MON_ERROR;
+    }
     if (mon_cpu_time_units(mon_session(), cpu, false, &units) != 0) {
         mon_request_halt(ctx, "GetTimeUsed (114B): the host gives no instructions-a-second of this "
                               "machine's CPU");

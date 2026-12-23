@@ -419,7 +419,7 @@ void mon_register_all_handlers(void) {
         "Gets the time you have used the CPU since you logged in. In batch jobs, you get the time since you entered the job. CPU time is in basic time units (1/50th second). Can also be used from RT-programs.",  /* Description */
         "[O] TimeUsed (LONGINT): CPU time used in basic time units (1/50s). Output returned in W1 register.",  /* Parameter details */
         mon_114B_GetTimeUsed,  /* Handler */
-        MON_STATUS_VALIDATED,    /* Status */
+        MON_STATUS_IN_PROGRESS,    /* Status: BUGS M201 open */
         1             /* Param count */
     );
     mon_register_ex(

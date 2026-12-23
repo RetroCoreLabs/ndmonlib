@@ -6225,3 +6225,20 @@ ISIZE 044203B calls GET0, then GZTRE (044276B, the device to a datafield in X; e
   NOT VALIDATED.
 Which word gives the count is still not found. Next: read 004475B and the bank 044270B points
 into, then a probe that prints 313B and 66B side by side after the wake.
+
+## M201 - 114B from an ND-500 program on sintranx answered 0 CPU time (stop by name built; the count and the rate open)
+
+The application lane, 2026-12-23: COBOL-85-K01 on sintranx (6dacbf0, ndmonlib 678a97b) printed "Lines/minute (CPU
+time): n17727" after compiling a six-line program, where lane 2 prints 2000. Its two 114B calls (ND-500 MON log
+~/app-ue/logs-bas72-cmp-cobol, calls 113 and 165) were answered W1 0. mon_cpu_time_units answered 0 because no ND-500
+instruction had been reported for the session, without looking at the rate: an answer nothing measured.
+Built: 114B for a program whose own machine has no instructions reported stops by name (mon_114B_GetTimeUsed.c;
+test_calling "ND-500 114B with no ND-500 instructions reported", failed before).
+Open, both the core lane's (nd500x and sintranx), from the ND-500 lane's reading of the code (nd-lang
+docs/measurements/nd500-registers-2026-12-23.md section 22; NOT VALIDATED by a run):
+- nd500x nd500_mon_glue.c reports the ND-500 instructions (mon_cpu_executed) before mon_dispatch makes the program's
+  own session the one served, so on sintranx the count goes to another session;
+- sintranx gives no ND-500 rate (mon_cpu_rate_set); only nd500x's front end does, from an ini key, and the rate is
+  not known. Ronny's answer to question 24 is to count emulated time; until a rate is measured on lane 2, 114B after
+  the count is fixed stops by name for the missing rate.
+

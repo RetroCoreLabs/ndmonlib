@@ -3203,6 +3203,9 @@ static void clear_device(void)
     told("CLEAR-DEVICE 77", NULL, NULL, NL "ILLEGAL DEVICE" NL);
     told("CLEAR-DEVICE 9999", NULL, NULL, NL "NOT OCTAL NUMBER" NL NL);
     told("CLEAR-DEVICE X", NULL, NULL, NL "ILLEGAL PARAMETER" NL NL);
+    /* HELP as the answer to the question (lane 2, the instruction lane's run ~/insn-lane/pn/S1, session.log
+     * 2026-12-23): CR LF, ILLEGAL PARAMETER, CR LF, CR LF, as X. */
+    told("CLEAR-DEVICE", "HELP", NULL, "LOGICAL UNIT NUMBER (OCT): HELP" NL NL "ILLEGAL PARAMETER" NL NL);
     stops("CLEAR-DEVICE 22", NULL);   /* a device it clears: not found on lane 2 */
     check(mon_session_set_user(NULL, "LANE2") == MON_PASSWORD_OK, "LANE2 again");
 }

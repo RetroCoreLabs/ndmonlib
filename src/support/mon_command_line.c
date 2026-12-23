@@ -1108,6 +1108,14 @@ static int run_clear_device(const Fields* f, const char* text, char* why, size_t
     }
     if (len == 1u && isalpha((unsigned char)t[0]) && toupper((unsigned char)t[0]) != 'B')
         return refuse_framed(MON_ERR_ILLEGAL_PARAMETER); /* X */
+    {
+        /* Letters only, more than one: HELP gave the same answer as X (lane 2, ~/insn-lane/pn/S1, 2026-12-23). Other
+         * mixes of letters and digits are not measured. */
+        bool letters = len > 1u;
+        for (size_t k = 0; k < len && letters; k++)
+            if (!isalpha((unsigned char)t[k])) letters = false;
+        if (letters) return refuse_framed(MON_ERR_ILLEGAL_PARAMETER); /* HELP */
+    }
     if (t[len - 1u] == 'B' || t[len - 1u] == 'b') len--;
     if (len == 0u || len > 6u) return no(why, why_max, "CLEAR-DEVICE with a parameter of this form (not measured)");
     for (size_t k = 0; k < len; k++) {
