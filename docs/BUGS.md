@@ -4616,7 +4616,12 @@ Still open:
 - From an ND-100 program (nd-lang probe MONMC, nd-lang `docs/measurements/moncall-151b-122b-343b-nd100-2026-12-11.md`): 377B and 310B, input part,
   wait flag 0 and (377B) 1, gave A 177777B at once, though the ND-500 sweep MC28 had reserved 255 and 200
   (input) with wait flag 1. The ND-100 entry answers those two as measured; why they differ is not known.
-  Wait flag 0 on any other device from an ND-100 program stops by name.
+- Wait flag 0, input part, from an ND-100 program, every number 0 to 276B (nd-lang probe M122W, two runs,
+  `docs/measurements/moncall-122b-wait0-sweep-nd100-2026-12-23.md`), built 2026-12-23: the list's numbers were
+  reserved (A 0), every other one up to 275B came back at once at P+1 with A 177777B, and the handler now gives that.
+  276B (190, which 140B found held by a system RT program) did not come back in either run, so SINTRAN III waits
+  there (that it waits for that holder is NOT VALIDATED). Still stopped by name: 276B and up, the output part with
+  wait flag 0, and a listed number that is busy.
 - Numbers above 1789 (output part) and 1794 (input part): not known, the call stops by name.
   Which number stops SINTRAN III, and why, was not found. Probes MC37 to MC40 (nd-lang
   `docs/measurements/moncalls-m9-2026-11-30.md` section 4): 1790 and 1791 alone answer -1 and do

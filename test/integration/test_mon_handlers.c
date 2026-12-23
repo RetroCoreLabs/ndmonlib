@@ -13373,6 +13373,28 @@ static void terminal_numbers_nd100(MonSession* s39, MonSession* s48) {
     m50_mem[0110] = 0310;
     (void)mt_100(&ctx, &c, 0122, 0, 0100);
     check(!ctx.halt_requested && c.skip == 0 && c.a == 0177777u, "ND-100 122B of 310B input, wait flag 0: A 177777B (MONMC J)");
+    /* M122W (lane 2, SYSTEM on terminal 1, 2026-12-23, MON lane low): every number 0 to 275B, input part, wait flag 0;
+     * the numbers SINTRAN III reserved are the list's, every other one came back at once at P+1 with A 177777B. 276B
+     * (190, held by a system RT program, GTNU) did not come back in either run, and stays a stop here. */
+    {
+        static const uint16_t none[] = {0, 4, 5, 6, 010, 016, 040, 0100, 0177, 0236, 0275};
+        m50_mem[0120] = 0; m50_mem[0130] = 0;
+        for (size_t i = 0; i < sizeof none / sizeof none[0]; i++) {
+            m50_mem[0110] = none[i];
+            (void)mt_100(&ctx, &c, 0122, 0, 0100);
+            check(!ctx.halt_requested && c.skip == 0 && c.a == 0177777u,
+                  "ND-100 122B of a number SINTRAN III does not reserve, input, wait flag 0: A 177777B (M122W)");
+        }
+        m50_mem[0110] = 0276;
+        (void)mt_100(&ctx, &c, 0122, 0, 0100);
+        check(ctx.halt_requested, "ND-100 122B of 276B input, wait flag 0: waits on lane 2, stops by name (M122W)");
+        ctx.halt_requested = false;
+        m50_mem[0110] = 4; m50_mem[0120] = 1;
+        (void)mt_100(&ctx, &c, 0122, 0, 0100);
+        check(ctx.halt_requested, "ND-100 122B of 4 output, wait flag 0: not measured, stops by name");
+        ctx.halt_requested = false;
+        m50_mem[0120] = 0;
+    }
     /* MPEA (lane 2, SYSTEM on terminal 1, 2026-12-14; nd-lang docs/measurements/mon37-lane2-2026-12-14.md): 1363B
      * input part, the device PICDISP-07/08/09 ask for, wait flag 1 and wait flag 0: P+1 with A 177777B both times,
      * back at once */

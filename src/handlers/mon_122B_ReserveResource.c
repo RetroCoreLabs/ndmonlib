@@ -255,6 +255,17 @@ MonResult mon_work_122B_ReserveResource(MonContext* ctx, MonArgs_122B* a) {
             return MON_SUCCESS;
         }
     }
+    /* Wait flag 0, input part, a number SINTRAN III does not reserve: measured from an ND-100 program for every number
+     * 0 to 275B (nd-lang probe M122W, lane 2, SYSTEM on terminal 1, 2026-12-23, MON lane low, two runs, from 0 and from
+     * 236B; nd-lang docs/measurements/moncall-122b-wait0-sweep-nd100-2026-12-23.md): each came back at once at P+1 with
+     * A 177777B, as with wait flag 1. The numbers it reserved (A 0) are exactly the list's. 276B (190, held by a system
+     * RT program, GTNU) did not come back in either run, so it is not answered here. 277B and up were not reached. */
+    if (a->WaitFlag == 0u && io_flag == 0u && device_no <= 0275u && measured_device(device_no, 0u) == 0 &&
+        mon_session()->rt_program == NULL) {
+        a->Status = 0177777u;
+        mon_set_success(ctx);
+        return MON_SUCCESS;
+    }
     if (a->WaitFlag != 1u || io_flag > 1u || measured_device(device_no, io_flag) < 0) {
         mon_request_halt(ctx, "ReserveResource (122B) from an ND-100 program: this device, part or wait "
                               "flag was not measured");
