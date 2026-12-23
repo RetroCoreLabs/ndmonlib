@@ -97,11 +97,16 @@ emulation:
     (segment 31) and returned that address; lane 2 gives 023337B on both CPUs.
 
   verified:
-    - claim: 'From an ND-100 background program on terminal 1: A = 023337B, D = T = X = 0.'
+    - claim: 'From an ND-100 background program on terminal 1: A = 023337B, D T X as loaded.'
       evidence: >-
-        nd-lang tools/image/nd100-probes/MONRB.MAC, SINTRAN III VSX/500 L on nd100x (lane 2),
-        one boot, 2026-12-01: D T X loaded 1111 2222 3333, after the call A D T X = 023337
-        000000 000000 000000. 27B with 023337B and 27B with 0 gave the same 26 words.
+        nd-lang tools/image/nd100-probes/MR30.MAC, SINTRAN III VSX/500 L on nd100x (lane 2),
+        2026-12-23: A 0, T 5 and D X 47 075777B, 7 075111B, 0 0; each register stored on its own
+        straight after the call; A 023337B and D T X as loaded every time. The guest MON trace
+        gave the same. 27B with 023337B and 27B with 0 gave the same 26 words (MONRB, 2026-12-01).
+    - claim: 'From an ND-100 background program on a second terminal (lane 2 telnet terminal): A = 023365B, D T X as loaded.'
+      evidence: >-
+        nd-lang tools/image/nd100-probes/MR30.MAC run there on lane 2, 2026-12-23 (SET-AVAILABLE
+        on terminal 1 first): the same three cases, A 023365B, D T X as loaded.
     - claim: 'From an ND-500 program on terminal 1: normal return, ERRCODE 0, RTDescrAddress = 023337B.'
       evidence: >-
         nd-lang tools/image/nd500-probes/G30R.PLNC, compiled with PLANC-500 G and linked with
@@ -122,7 +127,9 @@ emulation:
     - >-
       The addresses of BAK02 and up: not entered; the shells have one terminal.
     - >-
-      Why D, T and X come back 0: GTRT was not carved down to its exit.
+      Why MONRB printed D T X 0 (2026-12-01 and again 2026-12-23) when MR30 and the guest trace
+      show them as loaded for the same call: MONRB's assembly listing has no diagnostics; the
+      cause was not found.
 
   sources:
     - doc: 'NDInsight/tools/sintran-segment-carver/versions/L-VSX-500/re/mon-analysis/30B-GetOwnRTAddress/README.md'
@@ -133,15 +140,12 @@ emulation:
 calling:
   nd100:
     measured:
-      - what: 'A 0, D T X 1111 2222 3333: A 023337B, D T X 0 after the call'
-        evidence: 'nd-lang tools/image/nd100-probes/MONRB.MAC, SINTRAN III VSX/500 L on nd100x (lane 2), one boot, 2026-12-01'
+      - what: 'A 0, T 5, D X 47 075777B / 7 075111B / 0 0: A 023337B (terminal 1) or 023365B (the second terminal), D T X as loaded'
+        evidence: 'nd-lang tools/image/nd100-probes/MR30.MAC, SINTRAN III VSX/500 L on nd100x (lane 2), 2026-12-23, each register stored alone after the call'
     available: true
     params: []
     result:
-      - {name: RTDescrAddress, reg: A, source: {doc: measured, note: 'MONRB: 023337B, BAK01 in SYMBOL-2-LIST of L07'}}
-      - {name: RegD, reg: D, source: {doc: measured, note: 'MONRB: D loaded 1111, 0 after the call'}}
-      - {name: RegT, reg: T, source: {doc: measured, note: 'MONRB: T loaded 2222, 0 after the call'}}
-      - {name: RegX, reg: X, source: {doc: measured, note: 'MONRB: X loaded 3333, 0 after the call'}}
+      - {name: RTDescrAddress, reg: A, source: {doc: measured, note: 'MONRB, MR30: 023337B, BAK01 in SYMBOL-2-LIST of L07; D T X are left as loaded (MR30)'}}
     return:
       form: no_skip
       source: {doc: manual, example: mac, note: 'MON 30 / STA RTPRO - no JMP ERROR; MONRB cannot tell a skip apart'}
@@ -166,3 +170,8 @@ changes:
     old: 'nd500x returns a pointer to a SYNTHETIC RT description at 0xF8001000 (segment 31); no ND-100 calling form'
     new: 'the background RT program of the terminal (BAK01 023337B for terminal 1) from the session record; ND-100 calling form'
     why: 'lane 2 gives 023337B to ND-100 (MONRB) and ND-500 (G30R) programs; the old address and record were made up'
+  - date: '2026-12-23'
+    field: verified, calling
+    old: 'D T X 0 after the call (MONRB)'
+    new: 'D T X as loaded (MR30, terminal 1 and a second terminal)'
+    why: 'MR30 stores each register alone after the call and the guest trace agrees; MONRB shows 0 for the same call, cause not found'

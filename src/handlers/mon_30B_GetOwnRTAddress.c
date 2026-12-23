@@ -10,8 +10,10 @@
  * address of the terminal's background RT program, held in the session's record
  * (mon_session.h, mon_session_rt): BAK01 = 023337B for terminal 1. Measured on lane 2
  * (SINTRAN III VSX/500 L on nd100x), 2026-12-01:
- *   - ND-100 program on terminal 1 (nd-lang probe MONRB): A 023337B; D, T and X 0 after the
- *     call, whatever they held before (loaded 1111, 2222, 3333);
+ *   - ND-100 program on terminal 1 (nd-lang probe MR30, 2026-12-23): A 023337B; D, T and X as
+ *     loaded (47 5 075777B, 7 5 075111B, 0 5 0), each stored alone after the call; from a second
+ *     terminal A 023365B and the same. MONRB (2026-12-01) printed D T X 0 for the same call; why is
+ *     not known, and the guest trace agrees with MR30;
  *   - ND-500 program on terminal 1 (nd-lang probe G30R): normal return, ERRCODE 0, 023337B;
  *   - L07 SYMBOL-2-LIST: BAK01=023337.
  * No RT description is written into the program's memory: SINTRAN III keeps it in its own
@@ -44,10 +46,7 @@ MonResult mon_work_30B_GetOwnRTAddress(MonContext* ctx, MonArgs_30B* a) {
         mon_request_halt(ctx, why);
         return MON_ERROR;
     }
-    a->RTDescrAddress = rt->address;
-    a->RegD = 0u;   /* MONRB: D, T and X were 0 after the call */
-    a->RegT = 0u;
-    a->RegX = 0u;
+    a->RTDescrAddress = rt->address;   /* D, T and X are left as loaded (MR30) */
     mon_log(MON_LOG_DEBUG, "30B: OUT: RTDescrAddress=%06o (%s)", (unsigned)rt->address, rt->name);
     mon_set_success(ctx);
     return MON_SUCCESS;

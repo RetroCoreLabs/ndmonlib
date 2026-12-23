@@ -11872,8 +11872,9 @@ static void test_open_with_nd500_number(void) {
     check(fno == 5, "G50GA opened with 5: 5 back (G50G case 4)");
     if (fno == 5) (void)mon_file_close(5);
 }
-/* 30B from an ND-100 program on terminal 1 (nd-lang probe MONRB, lane 2): A 023337B, the RT
- * description of BAK01 (L07 SYMBOL-2-LIST), and D T X 0. */
+/* 30B from an ND-100 program on terminal 1 (nd-lang probes MONRB and MR30, lane 2): A 023337B, the RT
+ * description of BAK01 (L07 SYMBOL-2-LIST), and D T X as loaded (MR30 stores each register alone after the call,
+ * 2026-12-23, WSL ~/laneB-keep/qmr70; MONRB showed 0s for the same call, cause not found). */
 static void test_getownrtaddress_30B_nd100(void) {
     printf("Test: 30B from an ND-100 program gives BAK01 023337B\n");
     MonContext ctx;
@@ -11886,7 +11887,7 @@ static void test_getownrtaddress_30B_nd100(void) {
     MonResult r = mon_nd100_dispatch(&ctx, &c);
     check(r == MON_SUCCESS && !ctx.halt_requested, "the call is carried out");
     check(c.a == 023337u, "A is 023337B");
-    check(c.d == 0 && c.t == 0 && c.x == 0, "D T X are 0");
+    check(c.d == 01111 && c.t == 02222 && c.x == 03333, "D T X as loaded (MR30)");
     check(c.skip == 0, "back at P+1");
 }
 

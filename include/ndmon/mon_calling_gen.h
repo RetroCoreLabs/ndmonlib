@@ -1115,9 +1115,6 @@ static inline MonResult mon_nd100_27B(MonContext *ctx, MonNd100 *c)
 /* ---- MON 30B GetOwnRTAddress (metadata/calls/30B_GetOwnRTAddress.yaml) ------------------------------------------ */
 typedef struct MonArgs_30B {
     uint32_t RTDescrAddress;
-    uint32_t RegD;
-    uint32_t RegT;
-    uint32_t RegX;
 } MonArgs_30B;
 MonResult mon_work_30B_GetOwnRTAddress(MonContext *ctx, MonArgs_30B *a);
 
@@ -1132,18 +1129,12 @@ static inline void mon_return_nd100_30B(MonContext *ctx, MonNd100 *c, const MonA
     c->skip = 0;                           /* P+1 */
     if (r == MON_SUCCESS) {
         c->a = (uint16_t)a->RTDescrAddress;  /* RTDescrAddress */
-        c->d = (uint16_t)a->RegD;  /* RegD */
-        c->t = (uint16_t)a->RegT;  /* RegT */
-        c->x = (uint16_t)a->RegX;  /* RegX */
     }
 }
 static inline MonResult mon_nd100_30B(MonContext *ctx, MonNd100 *c)
 {
     MonArgs_30B a;
     a.RTDescrAddress = 0;
-    a.RegD = 0;
-    a.RegT = 0;
-    a.RegX = 0;
     const int e = mon_fetch_nd100_30B(c, &a);
     if (e != 0) {
         mon_set_error(ctx, e);
@@ -1171,9 +1162,6 @@ static inline MonResult mon_nd500_30B(MonContext *ctx)
 {
     MonArgs_30B a;
     a.RTDescrAddress = 0;
-    a.RegD = 0;
-    a.RegT = 0;
-    a.RegX = 0;
     const int e = mon_fetch_nd500_30B(ctx, &a);
     if (e != 0) {
         mon_set_error(ctx, e);
