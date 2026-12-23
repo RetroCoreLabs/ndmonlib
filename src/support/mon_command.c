@@ -1298,6 +1298,12 @@ static void say_named(const char* name, uint32_t code) {
         mon_print_error_text(code);
         return;
     }
+    /* 321B function 7 then gives the code and 3, as after NO SUCH FILE NAME above: 000026B 000003B after COPY-FILE
+     * with a source on a directory not entered (lane 2, probe UE7 through 317B, new-planc
+     * tools/image/nd100-probes/UE7.MAC, 2026-12-23; the instruction lane saw the same after INSTALL-DS-D's COPY-FILE).
+     * The other codes here were not measured with function 7 and are not stored (BUGS.md M42). */
+    if (code == (uint32_t)MON_ERR_DIRECTORY_NOT_ENTERED)
+        mon_last_error_set(code);
     mon_command_put_text("\"\r\n");
     mon_command_put_text(mon_error_text(code, text, sizeof text));
     mon_command_put_text("\r\n");

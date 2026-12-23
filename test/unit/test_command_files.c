@@ -438,6 +438,25 @@ static void test_copy_short_names(void) {
                 "\r\n\"(RO)TEST\"\r\nNOT READ ACCESS\r\n", "(RO)TEST is RONNY's TEST:SYMB: NOT READ ACCESS");
     expect_text(mon_command_copy_file, "\"SN8:DATA\",(PACK-T:SYSTEM)HELLO:C", MON_COMMAND_DONE,
                 "\r\n\"(PACK-T:SYSTEM)HELLO:C\"\r\nDIRECTORY NOT ENTERED\r\n", "(PACK-T:...): DIRECTORY NOT ENTERED");
+    {
+        /* 321B function 7 after the refusal: 000026B 000003B, and the read clears it (0 0 the next time). Lane 2,
+         * probe UE7 through 317B as SYSTEM (new-planc tools/image/nd100-probes/UE7.MAC, 2026-12-23): COPY-FILE with a
+         * source on a directory not entered printed the name and DIRECTORY NOT ENTERED, then function 7 gave 26B 3;
+         * a second function 7 with no command between gave 0 0. The instruction lane saw the same 26B 3 after
+         * INSTALL-DS-D's failed COPY-FILE. */
+        uint16_t w7[3] = {0, 0, 0};
+        mon_last_error_set(0u);
+        mon_last_error_program_exit();
+        mon_last_error_program_start();
+        expect_text(mon_command_copy_file, "\"SN8:DATA\",(PACK-T:SYSTEM)HELLO:C", MON_COMMAND_DONE,
+                    "\r\n\"(PACK-T:SYSTEM)HELLO:C\"\r\nDIRECTORY NOT ENTERED\r\n",
+                    "(PACK-T:...) again, for function 7");
+        check(
+            mon_last_error_take(w7) == 3u && w7[0] == 026u && w7[1] == 3u,
+            "COPY-FILE DIRECTORY NOT ENTERED: 321B function 7 gives 000026B 000003B (UE7 case 4)");
+        check(mon_last_error_take(w7) == 2u && w7[0] == 0u && w7[1] == 0u,
+              "function 7 again: 0 0 (UE7 case 5)");
+    }
     expect_text(mon_command_copy_file, "\"SN9:DATA\",(PACK-ONE-X:SYSTEM)HELLO:C", MON_COMMAND_DONE,
                 "\r\n\"(PACK-ONE-X:SYSTEM)HELLO:C\"\r\nDIRECTORY NOT ENTERED\r\n",
                 "(PACK-ONE-X:...): longer than the name, DIRECTORY NOT ENTERED");
