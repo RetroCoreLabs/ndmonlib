@@ -8,6 +8,23 @@ VSX/500 L on the nd100x emulator with its ND-5000 (both emulators, no real ND ha
 written up in nd-lang `docs/measurements/moncalls-lane2-2026-11-30.md` and
 `docs/measurements/moncalls-lane2-break-2026-11-30.md`.
 
+## M191 - Memory words outside a program's load range keep what the program before left; the two sides may leave different values (open, not measured, 2026-12-23)
+
+- **What was seen.** ACCRT-F00:BPUN (LOAD-BINARY, block 110000B-117777B, start 110143B) tests the word at 223B
+  (`LDA I *+107` at 110145B goes through the word at 110254B, which holds 223B), and its BPUN does not set that word.
+  If the word is 0, the program calls 134B at 110147B and ends with `USER BREAK AT  110150B`. Otherwise it goes on to
+  122B (device 530B, input part, wait flag 0) and 50B.
+  - Lane 2, LOAD-BINARY ACCRT-F00 as the first program after log-in (nd-lang lane-2 run qacc, SYSTEM on
+    terminal 1): `USER BREAK AT  110150B` through 134B. sintranx with a fresh session, and round 53: the same.
+  - Lane 2 after five other programs (UE-FUNC-NO-B01, UE-PMAN-NO-B00, UE-PSERVER-C03, WERRA-TEXT-PROC and the
+    ESCAPEs between them; run qrows2): 223B was not 0, 122B gave A 0, 50B gave 56B, `NO SUCH FILE NAME`. sintranx
+    after the same five reached 122B once and stopped by name. That stop is not built on.
+- **Another case.** The FMAC-1920C chain in M99: what the program before (and an ESCAPE at @) leaves decides the
+  registers the next program starts with, and lane 2 and sintranx leave different ones.
+- **What is not known.** What a terminal's ND-100 memory outside the loaded block holds when a program starts,
+  on either side, after any given program. Neither side was read word by word. A fix needs that measured: a lane-2
+  read of low memory after a known program, then the same in sintranx.
+
 ## M188 - mon_handlers failed once in a Release ctest; the failing check was not kept (open)
 
 **Case.** On 2026-12-23 a Release ctest (a fresh build of 592f1ae's tree with MON lane high's uncommitted edits to
