@@ -13470,10 +13470,13 @@ static void terminal_numbers_nd100(MonSession* s39, MonSession* s48) {
      * wait flag 1: P+1 with A 177777B, the calls BACKUP-SERV-I02 and PICDISP-07 make */
     m50_mem[0110] = 0377; m50_mem[0120] = 0; m50_mem[0130] = 0;
     (void)mt_100(&ctx, &c, 0122, 0, 0100);
-    check(!ctx.halt_requested && c.skip == 0 && c.a == 0177777u, "ND-100 122B of 377B input, wait flag 0: A 177777B (MONMC I)");
+    check(!ctx.halt_requested && c.skip == 0 && c.a == 0177777u, "ND-100 122B of 377B input, wait flag 0: A 177777B (MONMG I, M122X)");
     m50_mem[0110] = 0310;
     (void)mt_100(&ctx, &c, 0122, 0, 0100);
-    check(!ctx.halt_requested && c.skip == 0 && c.a == 0177777u, "ND-100 122B of 310B input, wait flag 0: A 177777B (MONMC J)");
+    /* 310B: A 0 (nd-lang probes M122X, M310A and MONMG, lane 2, 2026-12-23). MONMC's 177777B (2026-12-11) is void: MONMC
+     * assembled with 2 MAC diagnostics (its label IOF is a MAC mnemonic); MONMG is MONMC with that label renamed. */
+    check(!ctx.halt_requested && c.skip == 0 && c.a == 0, "ND-100 122B of 310B input, wait flag 0: A 0 (MONMG J, M122X)");
+    (void)mon_release_device(0310, 0);
     /* M122W (lane 2, SYSTEM on terminal 1, 2026-12-23, MON lane low): every number 0 to 275B, input part, wait flag 0;
      * the numbers SINTRAN III reserved are the list's, every other one came back at once at P+1 with A 177777B. 276B
      * (190, held by a system RT program, GTNU) did not come back in either run, and stays a stop here. */
@@ -13558,7 +13561,7 @@ static void terminal_numbers_nd100(MonSession* s39, MonSession* s48) {
     m50_mem[0110] = 0310;
     m50_mem[0110] = 0377; m50_mem[0130] = 1;
     (void)mt_100(&ctx, &c, 0122, 0, 0100);
-    check(!ctx.halt_requested && c.skip == 0 && c.a == 0177777u, "ND-100 122B of 377B input, wait flag 1: A 177777B (MONMC K)");
+    check(!ctx.halt_requested && c.skip == 0 && c.a == 0177777u, "ND-100 122B of 377B input, wait flag 1: A 177777B (MONMG K)");
     /* MONIR (lane 2, SYSTEM on terminal 1, 2026-12-14): 1223B input part, the call NOTIS-IR-SW-G makes, wait flag 1
      * and wait flag 0: P+1 with A 0 both times (reserved at once); output part with wait flag 1: A 177777B */
     m50_mem[0110] = 01223; m50_mem[0130] = 0;

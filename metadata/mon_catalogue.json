@@ -82,7 +82,7 @@
    {
     "octal": "122B",
     "name": "ReserveResource",
-    "score": 21
+    "score": 22
    },
    {
     "octal": "336B",
@@ -9140,8 +9140,12 @@
        "evidence": "nd-lang tools/image/nd100-probes/DEV1B.MAC, lane 2 run 3 2026-12-05 (nd-lang docs/measurements/rt-loading-lane2-2026-12-05.md section 4)"
       },
       {
-       "what": "Device 377B input part wait flag 0, 310B input part wait flag 0, and 377B input part wait flag 1: back at P+1 at once with A 177777B each time (the calls of BACKUP-SERV-I02, -I05, P-BACKUP-SERV-I and PICDISP-07). The ND-500 sweep MC28 had reserved 255 and 200 (input) with wait flag 1; why the ND-100 program got 177777B is not known (ndmonlib BUGS M2).",
+       "what": "VOID (MONMC assembled with 2 MAC diagnostics: its label IOF is a MAC mnemonic; found 2026-12-23). It had given: device 377B input part wait flag 0, 310B input part wait flag 0, and 377B input part wait flag 1, A 177777B each time; 123B of 377B and 310B A 177777B.",
        "evidence": "nd-lang tools/image/nd100-probes/MONMC.MAC, SYSTEM on terminal 1, SINTRAN III VSX/500 L on nd100x (lane 2), tools/image/lane2-commands/MCF2.cmds, 2026-12-11 (nd-lang docs/measurements/moncall-151b-122b-343b-nd100-2026-12-11.md)"
+      },
+      {
+       "what": "MONMG (MONMC with the label IOF renamed IOP, 0 diagnostics): 377B input part wait flag 0 and wait flag 1 A 177777B at P+1 at once (the calls of BACKUP-SERV-I02, -I05, P-BACKUP-SERV-I); 310B input part wait flag 0 A 0 (PICDISP-07's call); 123B of 377B (not reserved) A 0 and of 310B A 0. The ND-500 sweep MC28 had reserved 255 (377B) with wait flag 1; why the ND-100 program gets 177777B is not known (ndmonlib BUGS M2).",
+       "evidence": "nd-lang tools/image/nd100-probes/MONMG.MAC, SYSTEM on terminal 1, SINTRAN III VSX/500 L on nd100x (lane 2), tools/image/lane2-nd100.sh, 2026-12-23 (nd-lang docs/measurements/moncall-122b-wait0-sweep-nd100-2026-12-23.md section MONMG)"
       },
       {
        "what": "Wait flag 0, input part, A the address of the list of the addresses of DEV, IOP, WF, every number 0 to 276B: the numbers of the input list (1-3, 7, 17B, 44B-47B, 52B-77B, 200B-235B) A 0 at P+1 (given back with 123B); every other number up to 275B A 177777B at P+1 at once; 276B did not come back (two runs). 277B to 377B (probe M122X, one run): 277B-361B A 0, 362B-377B A 177777B (373B-376B too, though the ND-500 list reserved them). 310B gave A 0 here and A 177777B in MONMC; why is not known.",
@@ -9278,7 +9282,7 @@
    ],
    "variant_summary": null,
    "validated_problems": [],
-   "complexity": 21
+   "complexity": 22
   },
   {
    "octal": "123B",

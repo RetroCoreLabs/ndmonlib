@@ -184,12 +184,13 @@ MonResult mon_122B_ReserveResource(MonContext* ctx) {
 MonResult mon_work_122B_ReserveResource(MonContext* ctx, MonArgs_122B* a) {
     const uint32_t device_no = a->DeviceNo;
     const uint32_t io_flag = a->IOFlag;
-    /* Measured from an ND-100 program (nd-lang probe MONMC, lane 2, SYSTEM on terminal 1, 2026-12-11;
-     * nd-lang docs/measurements/moncall-151b-122b-343b-nd100-2026-12-11.md): device 377B input part
-     * (BACKUP-SERV-I02, -I05, P-BACKUP-SERV-I) and 310B input part (PICDISP-07), wait flag 0, came back
-     * at once at P+1 with A 177777B; 377B input with wait flag 1 the same. The ND-500 sweep (MC28) had
-     * reserved 255 and 200 (input) with wait flag 1; why the ND-100 program got 177777B for them is not
-     * known (BUGS M2). These two answer as measured; wait flag 0 on any other device still stops.
+    /* Measured from an ND-100 program (nd-lang probe MONMG, lane 2, SYSTEM on terminal 1, 2026-12-23;
+     * nd-lang docs/measurements/moncall-122b-wait0-sweep-nd100-2026-12-23.md): device 377B input part
+     * (BACKUP-SERV-I02, -I05, P-BACKUP-SERV-I), wait flag 0 and wait flag 1, came back at once at P+1 with
+     * A 177777B (M122X gave the same with wait flag 0). The ND-500 sweep (MC28) had reserved 255 (input) with
+     * wait flag 1; why the ND-100 program gets 177777B is not known (BUGS M2). 310B (PICDISP-07) gave A 0 and
+     * takes the list's path below. The first probe of these, MONMC (2026-12-11), assembled with 2 MAC
+     * diagnostics (its label IOF is a MAC mnemonic), so its 122B rows are void; MONMG is MONMC with it renamed.
      * 1363B input part, the device PICDISP-07/08/09 ask for after 140B gave 177777B: wait flag 1 and wait flag 0
      * both came back at once at P+1 with A 177777B (nd-lang probe MPEA, lane 2, SYSTEM on terminal 1, 2026-12-14;
      * docs/measurements/mon37-lane2-2026-12-14.md).
@@ -197,7 +198,7 @@ MonResult mon_work_122B_ReserveResource(MonContext* ctx, MonArgs_122B* a) {
      * same, P+1 at once with A 177777B (nd-lang probe MPEK, lane 2, SYSTEM on terminal 1, 2026-12-18; the same
      * page). */
     if (io_flag == 0u &&
-        (device_no == 0377u || device_no == 0310u || device_no == 01363u || device_no == 01365u ||
+        (device_no == 0377u || device_no == 01363u || device_no == 01365u ||
          device_no == 01371u) &&
         a->WaitFlag <= 1u &&
         mon_session()->rt_program == NULL) {

@@ -4622,7 +4622,7 @@ a listed number is reserved (status 0), an unlisted one gives -1.
 
 Still open:
 
-- From an ND-100 program (nd-lang probe MONMC, nd-lang `docs/measurements/moncall-151b-122b-343b-nd100-2026-12-11.md`): 377B and 310B, input part,
+- (Void, see below: MONMC assembled with diagnostics.) From an ND-100 program (nd-lang probe MONMC, nd-lang `docs/measurements/moncall-151b-122b-343b-nd100-2026-12-11.md`): 377B and 310B, input part,
   wait flag 0 and (377B) 1, gave A 177777B at once, though the ND-500 sweep MC28 had reserved 255 and 200
   (input) with wait flag 1. The ND-100 entry answers those two as measured; why they differ is not known.
 - Wait flag 0, input part, from an ND-100 program, every number 0 to 276B (nd-lang probe M122W, two runs,
@@ -4631,8 +4631,11 @@ Still open:
   276B (190, which 140B found held by a system RT program) did not come back in either run, so SINTRAN III waits
   there (that it waits for that holder is NOT VALIDATED). 277B to 377B (probe M122X, the same page): 277B-361B were
   reserved (the list's), 362B-377B gave A 177777B at once, among them 373B-376B, which the ND-500 list has as reserved;
-  built. Open: 310B gave A 0 in M122X and A 177777B in MONMC; the handler keeps MONMC's answer, and why the two
-  differ is not known. Still stopped by name: 276B, 400B and up, the output part with wait flag 0, and a listed number
+  built. 310B gave A 0 in M122X, M310A and MONMG (2026-12-23); MONMC's A 177777B (2026-12-11) is void: MONMC
+  assembled with 2 MAC diagnostics (ILL. MNEMONIC IOF, RANGE EXCEEDED; its label IOF is a MAC mnemonic), and
+  lane2-commands.sh did not check. MONMG (MONMC with IOF renamed IOP, 0 diagnostics) gave 377B A 177777B with wait
+  flags 0 and 1, and 123B of 377B (not reserved) A 0 where MONMC gave 177777B; what ndmonlib's 123B gives there
+  was not checked. Built: 310B takes the list's path (A 0). Still stopped by name: 276B, 400B and up, the output part with wait flag 0, and a listed number
   that is busy.
 - Numbers above 1789 (output part) and 1794 (input part): not known, the call stops by name.
   Which number stops SINTRAN III, and why, was not found. Probes MC37 to MC40 (nd-lang
