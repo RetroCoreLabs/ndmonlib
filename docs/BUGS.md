@@ -5436,8 +5436,8 @@ whether the lane-2 terminal has XON/XOFF, is not measured. The CFREE wake-up was
 wait, then letters ten at a time, no break character), the 1B returned A when the sixth ten
 were typed, and the rest stayed in the buffer for the command processor. With the 72 places
 of terminal 1 the driver's CFREE < 20B is the 57th byte held; mon_console_line_waiting now
-wakes there (test_mon_handlers "CFREE"). Seen in the same probes and not looked into: 66B on
-device 1 right after each of those 1B calls answered 0 with some 50 bytes still waiting. See also M36: the echo comes when a byte is read, not when
+wakes there (test_mon_handlers "CFREE"). Seen in the same probes: 66B answered 0 with bytes
+still waiting, see M199. See also M36: the echo comes when a byte is read, not when
 it is typed.
 
 ## M36 - Typed characters are echoed when a call reads them, not when they are typed (fixed 2026-12-01, two parts open)
@@ -6191,3 +6191,24 @@ senders in `xmsg`, `xmsg_net` and `tadadm` now give XFPRV first, as XMSG-COMMAND
 from another system (020177-020221, stops by name), the 76B records and routine 137302, and the words
 that hold 020154 (007046, 007302, 007572, 010212, 012062, 015346, 016034) or 020156 (011427, besides
 XSDRN's 006013): pool words of other handlers, their calls not read; no other service checks privilege here.
+
+## M199 - 66B after a 1B that waited answers 0 with bytes still waiting (open, not built)
+
+Measured on SINTRAN III VSX/500 L (lane 2, 2026-12-23), ND-100 programs, 4B break strategy 1 on
+device 1:
+- nd-lang probe M66W: ABC and then XY RETURN typed while the program ran a busy loop (no read
+  waiting), then 66B: 6. After 1B gave A: 5. After 1B gave B and C: 3. After 1B gave X: 2. The
+  bytes were echoed when 1B read them. So with bytes typed ahead 66B counts every byte waiting, as
+  ndmonlib does (and as probe MC27 gave before).
+- nd-lang probes M35G and M35H: a 1B that found nothing typed waited, the letters were echoed as
+  they were typed, and the 1B woke at the 57th byte (M35). 66B right after it answered 0, and 0
+  again after two more 1B calls each gave A, with some 50 bytes still waiting. Those bytes were
+  there: after the program ended the command processor read them.
+ndmonlib answers the count of bytes waiting in both cases, so in the second case it gives about 56
+where SINTRAN gives 0. The cause is not found: in the terminal driver (MP-P2-TERM-DRIV) a byte
+that comes in while a read waits is stored with the driver holding echo control (DFLAG 5ECHO), and
+313B's worker (RP-P2-MONCALLS IBRSIZ) counts BHOLD, but which word 66B's terminal worker reads
+was not carved (in the K05 carve, 003-S3COM 037175B ISIZE only fetches the device and goes on
+through JPL I to a routine not yet read). So nothing is built and no test pins either answer.
+Next: carve ISIZE's worker (L07), then a probe that prints 313B and 66B side by side after the
+wake.
