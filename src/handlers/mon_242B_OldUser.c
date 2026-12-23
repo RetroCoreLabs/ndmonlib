@@ -7,6 +7,7 @@
 
 #include "mon.h"
 #include "mon_calling_gen.h"
+#include "mon_password.h"
 #include "mon_session.h"
 
 #include <stdio.h>
@@ -15,7 +16,13 @@ MonResult mon_work_242B_OldUser(MonContext* ctx, MonArgs_242B* a) {
     MonSession* s = mon_session();
     (void)a;
     if (s->old_user[0] != '\0') {
-        snprintf(s->user, sizeof s->user, "%s", s->old_user);
+        /* the enter moves back to the user logged in, its time left (mon_session_back_user) */
+        if (mon_session_back_user(s, s->old_user) != MON_PASSWORD_OK)
+        {
+            mon_request_halt(ctx,
+                             "OldUser (242B): the user logged in is not to be had from USERS.JSON");
+            return MON_ERROR;
+        }
         s->old_user[0] = '\0';
     }
     mon_set_success(ctx);

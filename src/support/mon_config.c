@@ -1080,7 +1080,8 @@ int mon_config_user_entered(const char* user, int step) {
         if (step > 0 && n < 255u) cJSON_SetNumberValue(count, (double)(n + 1u));
         if (step < 0 && n > 0u) cJSON_SetNumberValue(count, (double)(n - 1u));
     }
-    if (step > 0) {
+    if (step == 1)
+    {
         const double now = (double)mon_nd_date_of(mon_clock_now());
         cJSON* at = cJSON_GetObjectItemCaseSensitive(entry, MON_CONFIG_LAST_ENTERED_KEY);
         if (at && cJSON_IsNumber(at)) cJSON_SetNumberValue(at, now);

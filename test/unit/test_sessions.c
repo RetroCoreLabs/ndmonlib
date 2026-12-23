@@ -1117,6 +1117,58 @@ static int entry_is(const uint16_t want[32], uint32_t entered)
     return ok;
 }
 
+/* Sets the whole number `key` of `user` in USERS.JSON to `v` (the same width or shorter); 1 when done. */
+static int set_user_key(const char *user, const char *key, long v)
+{
+    static char text[8192];
+    char find[64];
+    char num[24];
+    FILE *f = fopen(s_path, "r");
+    size_t n;
+    char *at;
+    char *end;
+    if (f == NULL)
+    {
+        return 0;
+    }
+    n = fread(text, 1, sizeof text - 1u, f);
+    (void)fclose(f);
+    text[n] = '\0';
+    (void)snprintf(find, sizeof find, "\"%s\"", user);
+    at = strstr(text, find);
+    (void)snprintf(find, sizeof find, "\"%s\":", key);
+    at = at != NULL ? strstr(at, find) : NULL;
+    if (at == NULL)
+    {
+        return 0;
+    }
+    at += strlen(find);
+    while (*at == ' ' || *at == '\t')
+    {
+        at++;
+    }
+    end = at;
+    while (*end >= '0' && *end <= '9')
+    {
+        end++;
+    }
+    (void)snprintf(num, sizeof num, "%ld", v);
+    if (strlen(num) > (size_t)(end - at))
+    {
+        return 0;
+    }
+    memset(at, ' ', (size_t)(end - at));
+    memcpy(at, num, strlen(num));
+    f = fopen(s_path, "w");
+    if (f == NULL)
+    {
+        return 0;
+    }
+    (void)fputs(text, f);
+    (void)fclose(f);
+    return 1;
+}
+
 /* The whole number `key` of `user` in USERS.JSON, -1 when not there. */
 static long user_key(const char *user, const char *key)
 {
@@ -1244,10 +1296,33 @@ static void user_entry(void)
     call(&b, 044, "lane2", 0300, 0);
     check(answered(1, 0300) && entry_is(lane2_out, now), "44B LANE2 by SYSTEM, LANE2 logged out: byte 1 is 0 (case E)");
 
+    /* 241B moves the terminal's enter from the user before to the new one, 242B moves it back, and LOGOUT takes it
+     * off the user it is on at that moment (lane B, nd-lang probes ENTA and ENTB on lane 2 as SYSTEM, 2026-12-23, the
+     * pack's byte 1 read from outside: qenta2 SYSTEM 2 to 1 and ADA-COMMON 0 to 1 after 241B, back to 2 and 0 after
+     * 242B; qent4 with SYSTEM on a second terminal: 3, then 2 and 1 after 241B, and terminal 1's LOGOUT with no 242B
+     * took ADA-COMMON to 0 and left SYSTEM). A second 241B before a 242B was not measured. */
     call(&b, 0241, "LANE2", 0, 0200);
-    check(answered(1, 0) && user_key("LANE2", "ndfs.enter_count") == 0 && user_key("SYSTEM", "ndfs.enter_count") == 2,
-          "241B NewUser counts no log-in (not measured)");
+    check(answered(1, 0) && user_key("LANE2", "ndfs.enter_count") == 1 &&
+              user_key("SYSTEM", "ndfs.enter_count") == 1,
+          "241B NewUser moves the enter: SYSTEM 2 to 1, LANE2 0 to 1 (ENTA)");
+    check(user_key("LANE2", "ndfs.last_entered") == (long)now,
+          "241B writes LANE2's last-entered time (ENTA)");
+    check(set_user_key("SYSTEM", "ndfs.last_entered", 2602604685L),
+          "SYSTEM's time set to an old one");
     call(&b, 0242, "", 5, 0);
+    check(answered(1, 0) && user_key("LANE2", "ndfs.enter_count") == 0 &&
+              user_key("SYSTEM", "ndfs.enter_count") == 2,
+          "242B OldUser moves it back: SYSTEM 2, LANE2 0 (ENTA)");
+    check(user_key("SYSTEM", "ndfs.last_entered") == 2602604685L,
+          "242B leaves SYSTEM's last-entered time as it was (ENTA)");
+    call(&b, 0241, "LANE2", 0, 0200);
+    check(mon_session_set_user(&b, NULL) == MON_PASSWORD_OK &&
+              user_key("LANE2", "ndfs.enter_count") == 0 &&
+              user_key("SYSTEM", "ndfs.enter_count") == 1,
+          "LOGOUT after a 241B with no 242B takes the new user's enter off, SYSTEM keeps 1 (ENTB)");
+    check(mon_session_set_user(&b, "SYSTEM") == MON_PASSWORD_OK &&
+              user_key("SYSTEM", "ndfs.enter_count") == 2,
+          "SYSTEM logs in again");
 
     call(&b, 044, "NODATE", 0300, 0);
     check(s_ctx.halt_requested && strstr(s_ctx.halt_reason, "ndfs.user_date_created") != NULL && untouched(-1),

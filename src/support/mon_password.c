@@ -476,7 +476,7 @@ static void entered_off(MonSession *s)
     }
 }
 
-static int set_user(MonSession *s, const char *user, bool enter)
+static int set_user(MonSession *s, const char *user, bool enter, bool back)
 {
     cJSON *root;
     cJSON *entry;
@@ -511,6 +511,17 @@ static int set_user(MonSession *s, const char *user, bool enter)
     {
         entered_off(s);
         (void)mon_config_user_entered(user, 1);
+        (void)snprintf(s->entered_user, sizeof s->entered_user, "%s", user);
+    }
+    else if (s->entered_user[0] != '\0')
+    {
+        /* 241B NewUser moves the terminal's enter from the user before to the new one and writes its time; 242B
+         * OldUser (mon_session_back_user) moves it back and leaves the time. LOGOUT then takes it off the user it
+         * is on (lane B, nd-lang probes ENTA and ENTB on lane 2, 2026-12-23, the pack's byte 1 and bytes 24-27 read
+         * from outside). A second 241B before a 242B was not measured: it moves the enter again here, NOT
+         * VALIDATED. A session with no log-in counted (an RT program) moves nothing. */
+        entered_off(s);
+        (void)mon_config_user_entered(user, back ? 2 : 1);
         (void)snprintf(s->entered_user, sizeof s->entered_user, "%s", user);
     }
     /* Fits: mon_users_find finds no name of MON_USER_NAME_MAX characters or more. */
@@ -554,10 +565,15 @@ static int set_user(MonSession *s, const char *user, bool enter)
 
 int mon_session_set_user(MonSession *s, const char *user)
 {
-    return set_user(s, user, true);
+    return set_user(s, user, true, false);
 }
 
 int mon_session_switch_user(MonSession *s, const char *user)
 {
-    return set_user(s, user, false);
+    return set_user(s, user, false, false);
+}
+
+int mon_session_back_user(MonSession *s, const char *user)
+{
+    return set_user(s, user, false, true);
 }

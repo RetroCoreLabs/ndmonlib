@@ -459,7 +459,9 @@ int mon_config_user_entry(const char* user, uint8_t entry[64], char* why, size_t
  * the log-in adds 1 to byte 1 (ndfs.enter_count) and writes the clock's time into bytes 24-27
  * (ndfs.last_entered); the LOGOUT takes the 1 off. A count that is not there or not 0 to 255 is
  * left as it is (44B then stops by name); 255 at a log-in and 0 at a log-out are left as they are
- * (not measured, BUGS.md M81). Returns 1 when USERS.JSON was written.
+ * (not measured, BUGS.md M81). Step +2 adds the 1 and leaves the time: 242B OldUser giving the
+ * enter back to the user logged in (lane B, probe ENTA on lane 2, 2026-12-23: SYSTEM's bytes 24-27
+ * the same before 241B and after 242B). Returns 1 when USERS.JSON was written.
  */
 int mon_config_user_entered(const char* user, int step);
 

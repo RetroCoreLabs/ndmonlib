@@ -141,11 +141,19 @@ void mon_password_wipe(void *p, size_t size);
  *  @return MON_PASSWORD_OK, or _NO_FILE, _BAD_FILE, _NO_USER and the session is as it was. */
 int mon_session_set_user(MonSession *s, const char *user);
 
-/** @brief As mon_session_set_user, but no log-in and no log-out of the user entry: the enter
- *         count and the last-entered time stay as they are (241B NewUser; not measured there).
+/** @brief As mon_session_set_user, for 241B NewUser: the terminal's enter moves from the user it is on
+ *         to `user` (that user's enter count +1 and its last-entered time written, the other's -1);
+ *         with no enter counted (an RT program) nothing moves (lane B, probes ENTA and ENTB on lane 2,
+ *         2026-12-23).
  *  @param s The session; NULL is the console session. @param user The user name, or NULL.
  *  @return As mon_session_set_user. */
 int mon_session_switch_user(MonSession *s, const char *user);
+
+/** @brief As mon_session_switch_user, for 242B OldUser: the enter moves back to `user` and that user's
+ *         last-entered time is left as it was (probe ENTA on lane 2, 2026-12-23).
+ *  @param s The session; NULL is the console session. @param user The user name.
+ *  @return As mon_session_set_user. */
+int mon_session_back_user(MonSession *s, const char *user);
 
 #ifdef __cplusplus
 }
