@@ -5464,8 +5464,13 @@ Still open:
   (nd500x change, reported). nd500x's own command-line reader reads the console itself; bytes
   typed ahead during a program are in this buffer, echoed, and mon_console_take_pushback /
   mon_console_take_readahead hand them over first (the shell may echo them a second time: not checked).
-- 511B DVIO with its own strategies: its worker is not carved; the stored byte is tested with the
-  call's break strategy (inference). The break bit of a byte typed before a 503B changed the
+- 511B DVIO with its own strategies: settled 2026-12-23 by carve, no change needed. On a terminal
+  511B already sets the terminal's tables first and reads with the break bit stored when the
+  byte came in, as 503B does. The L bytes (026-S3IMPIT): 511B jumps at 141226B through 141237B
+  into XNINS 141277B, the body NINST (503B) falls into, which sets BRKTA at 141360B. Not measured:
+  PLANC's Monitor Call Package refuses 511B (probe G511T, lane 2, 2026-12-23, the error return at
+  once), and lane 2 has no ND-500 assembler. On a device that is not a terminal, the call's own
+  strategy is tested on the byte, which is not carved. The break bit of a byte typed before a 503B changed the
   tables is the one set when it came in (as the driver does it; not measured for 313B's count).
 - 50B X 0: RETURN echoed as CR, see M38 (fixed).
 

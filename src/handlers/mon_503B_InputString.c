@@ -166,7 +166,10 @@ MonResult mon_dvinst_read(MonContext* ctx, uint32_t device_no,
      * (mon_terminal_tables_from_read). 511B DVIO does the same on a terminal: in SINTRAN's
      * ND-500 terminal read the tables come from the message (5BRST, 5ECHS) for both calls,
      * and only the byte limit differs (NPL source MP-P2-N500 141160B..141306B, the SMCNO test
-     * at 141322B; read from the NPL, not from carved bytes). Since the terminal input buffer
+     * at 141322B). The carved L bytes agree (026-S3IMPIT, load 32000B): 511B's entry 141027B,
+     * after its output phase, jumps at 141226B through the word 141237B (= 141277B) into XNINS,
+     * the body 503B's NINST (141272B) falls into; from there every path that reads reaches
+     * 141360B, which sets BRKTA from message word 111B, and the echo table after it. Since the terminal input buffer
      * does the echo and break with the terminal's tables (BUGS.md M36, M41), a DVIO that did
      * not set them echoed its reply with the table the terminal had (nd500x test
      * "MON 511B DVIO prompt-then-read", echo strategy -1). */
@@ -417,9 +420,10 @@ MonResult mon_dvinst_read(MonContext* ctx, uint32_t device_no,
              * in: echoed then; with echo strategies 3 to 8 a character not echoed was not
              * stored and BEL (7) was echoed in its place; with break strategy 1, ctrl-O,
              * ctrl-P, ctrl-V, ctrl-X and ctrl-Z made the next character break. For 503B the
-             * terminal's tables are the ones this call set above (NINST). 511B DVIO's worker
-             * is not carved: its own break strategy is tested on the stored byte (inference,
-             * not measured; BUGS.md M36). */
+             * terminal's tables are the ones this call set above (NINST), and the same for 511B
+             * DVIO, which runs the same XNINS body (carved, see above; BUGS.md M36). The
+             * call's own strategy is tested here only on a device that is not a terminal
+             * (no ninst), which is not carved or measured. */
             (void)echo_table_ptr;
             const bool brk = ninst ? stored_brk
                                    : mon_break_test(break_strat, break_table_ptr, eight_bit_io, tb);
