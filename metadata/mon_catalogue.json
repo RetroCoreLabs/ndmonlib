@@ -306,8 +306,8 @@
     },
     {
      "id": "M199",
-     "title": "66B after a 1B that waited answers 0 with bytes still waiting (open, not built)",
-     "state": "open"
+     "title": "66B after a 1B that waited answers 0 with bytes still waiting (closed 2026-12-23: the probes' fault, no difference)",
+     "state": "fixed"
     }
    ],
    "tests": [
@@ -6046,8 +6046,8 @@
     },
     {
      "id": "M199",
-     "title": "66B after a 1B that waited answers 0 with bytes still waiting (open, not built)",
-     "state": "open"
+     "title": "66B after a 1B that waited answers 0 with bytes still waiting (closed 2026-12-23: the probes' fault, no difference)",
+     "state": "fixed"
     }
    ],
    "tests": [

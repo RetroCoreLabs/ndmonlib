@@ -6217,7 +6217,18 @@ from another system (020177-020221, stops by name), the 76B records and routine 
 that hold 020154 (007046, 007302, 007572, 010212, 012062, 015346, 016034) or 020156 (011427, besides
 XSDRN's 006013): pool words of other handlers, their calls not read; no other service checks privilege here.
 
-## M199 - 66B after a 1B that waited answers 0 with bytes still waiting (open, not built)
+## M199 - 66B after a 1B that waited answers 0 with bytes still waiting (closed 2026-12-23: the probes' fault, no difference)
+
+**Settled.** It was a fault in the probes, not in SINTRAN or ndmonlib. In nd-lang M35F, M35G and M35H the `MON 66` is
+followed straight by `STA CNT`, with no `JMP *+1`. 66B gives the skip return on success, so the skip jumped over the
+store and CNT kept its 0 (M66W, which has the `JMP *+1`, printed the counts). The ND-500 lane stepped SINTRAN's 66B
+live on lane 2 with M35H and its keys (nd-lang docs/measurements/nd500-registers-2026-12-23.md section 24): ISIZE
+044203B, the device-1 datafield 053607B, TYPRING 114040B (bit 15 set, bit 4 clear), LDT 50 and JPL I to 004475B, which
+reads word 50B of the datafield's copy in bank 5 (physical 5:134063B) = 70B = 56, the bytes waiting; the call
+skip-returns with A 56. ndmonlib counts the bytes waiting the same way, so nothing is built. The carve notes below,
+the 121035B branch among them, are for a TYPRING with bit 4 set, which this terminal does not take. What follows is
+the entry as it was written before this was found.
+
 
 Measured on SINTRAN III VSX/500 L (lane 2, 2026-12-23), ND-100 programs, 4B break strategy 1 on
 device 1:
