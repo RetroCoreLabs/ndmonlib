@@ -136,6 +136,24 @@ static void test_terminal_mode_yes(void) {
     CHECK(s_out_n >= 10 && memcmp(&s_out[s_out_n - 9], "FILE 63\r\n", 9) == 0, "the rest comes after the third NUL");
 }
 
+/* Y, the line UE-INSTALL-C gives (TERMINAL-MODE,,,Y,,,): lane 2, typed as SYSTEM (lane B, MON lane low 2026-12-23,
+ * ~/laneB-keep/qtmpage): an empty line and @, then HELP stopped after 20 lines and each CR let 20 more through, as
+ * for YES; TERMINAL-MODE,,,N,,,, turned it off. */
+static void test_terminal_mode_y(void) {
+    printf("== TERMINAL-MODE,,,Y,,, then 64 lines; ,,,N,,,, turns it off ==\n");
+    static const unsigned char nuls[] = {0, 0, 0};
+    char why[160] = "";
+    reset(nuls, sizeof nuls);
+    mon_set_terminal_mode(1u, 0);
+    CHECK(mon_command_terminal_mode(",,,Y,,,", why, sizeof why) == MON_COMMAND_DONE, "TERMINAL-MODE,,,Y,,, is taken");
+    CHECK((mon_get_terminal_mode(1u) & 4) != 0, "Y sets TERMO bit 2");
+    type_return_and_list(64);
+    CHECK(s_stops == 3, "Y: three stops for 1 + 64 lines");
+    CHECK(count_lf(0, s_stop_at[0]) == 20, "Y: 20 line feeds before the first stop");
+    CHECK(mon_command_terminal_mode(",,,N,,,,", why, sizeof why) == MON_COMMAND_DONE, "TERMINAL-MODE,,,N,,,, is taken");
+    CHECK((mon_get_terminal_mode(1u) & 4) == 0, "N clears TERMO bit 2");
+}
+
 static void test_no_stop(void) {
     printf("== TERMINAL-MODE,,,NO, then 64 lines: no stop ==\n");
     char why[160] = "";
@@ -161,6 +179,7 @@ static void test_52b_mode(void) {
 
 int main(void) {
     test_terminal_mode_yes();
+    test_terminal_mode_y();
     test_no_stop();
     test_52b_mode();
     printf("%d passed, %d failed\n", s_passed, s_failed);

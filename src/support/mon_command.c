@@ -917,12 +917,15 @@ static int terminal_mode_answer(size_t field, const char* question, const char* 
         *caps = 1;
         return 0;
     }
-    if (field == 2u && len == 3 && a[0] == 'Y' && a[1] == 'E' && a[2] == 'S') {
+    /* Y to the third as YES: lane 2 took TERMINAL-MODE,,,Y,,,, typed as SYSTEM without a word, then stopped HELP
+     * after 20 lines and let 20 more through at each CR (MON lane low 2026-12-23, ~/laneB-keep/qtmpage; the line
+     * UE-INSTALL-C gives through 317B) */
+    if (field == 2u && ((len == 1 && a[0] == 'Y') || (len == 3 && a[0] == 'Y' && a[1] == 'E' && a[2] == 'S'))) {
         *page = 1;
         return 0;
     }
     if (why && why_max) snprintf(why, why_max, "TERMINAL-MODE: the answer '%.*s' to %s was not "
-                                 "measured (only an empty answer, N, and Y to the first)",
+                                 "measured (only an empty answer, N, Y to the first, and Y or YES to the third)",
                                  (int)(len > 20 ? 20 : len), a, question);
     return MON_COMMAND_NOT_SUPPORTED;
 }
