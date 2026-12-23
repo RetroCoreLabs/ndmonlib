@@ -1285,6 +1285,44 @@ static void test_capitals(void) {
             }
         }
     }
+    /* MODE through 70B after 241B NewUser, an output file named without a user that only SYSTEM has (the UE
+     * installer's "MODE (SYSTEM)X-COM-036:MODE,UE-TEMP:SYMB" after 241B to USER-ENVIRONMENT). nd-lang probes MR70U and
+     * MR70V, lane 2, SYSTEM then 241B NewUser RONNY, 2026-12-23 (WSL ~/laneB-keep/qmr70u, qmr70v): with
+     * (SYSTEM)Q70U:SYMB given public RWA, "MODE (SYSTEM)Q70M:MODE,Q70U:SYMB" wrote SYSTEM's file (20 bytes before, 131
+     * after) and RONNY got no Q70U; with SYSTEM's default access (public R) it answered NOT WRITE ACCESS. */
+    {
+        const MonCommandFn mo = mon_command_at_door("MODE", MON_DOOR_70B_ND100);
+        char why[300], buf[256], path[512], rwhy[200];
+        if (mo) {
+            file("SYSTEM", "Q70M.MODE", "@WHO-IS-ON\r\n");
+            file("SYSTEM", "Q70U.SYMB", "OLD\r\n");
+            snprintf(path, sizeof path, "%s/SYSTEM/Q70U.SYMB", root);
+            check(mon_rights_set(path, MON_RIGHTS_WORD(MON_RIGHT_R | MON_RIGHT_W | MON_RIGHT_A,
+                                                       MON_RIGHT_R | MON_RIGHT_W | MON_RIGHT_A, 0x1Fu),
+                                 rwhy, sizeof rwhy) == 0, "MR70V: Q70U:SYMB public RWA");
+            mon_config_set_current_user("RONNY");
+            mon_file_table_set_console(&console);
+            out_len = 0;
+            out[0] = '\0';
+            why[0] = '\0';
+            const int r = mo(" (SYSTEM)Q70M:MODE,Q70U:SYMB", why, sizeof why);
+            if (r != MON_COMMAND_DONE) printf("     got %d: %s\n", r, why);
+            check(r == MON_COMMAND_DONE && out_len == 0 && mon_mode_running(),
+                  "MR70V 02: MODE to SYSTEM's Q70U:SYMB from RONNY: nothing printed, the job is set up");
+            if (r == MON_COMMAND_DONE) {
+                ConsoleIO* job = mon_file_table_get_console();
+                for (const char* p = " N\r\n"; *p; p++) job->write_char(job->context, *p);
+                mon_mode_escape();   /* closes the job's files */
+                content("SYSTEM", "Q70U.SYMB", buf, sizeof buf);
+                for (char* p = buf; *p; p++) *p = (char)(*p & 0177);
+                check(strncmp(buf, " N\r\n", 4) == 0, "MR70V: the output went into SYSTEM's Q70U:SYMB");
+                snprintf(path, sizeof path, "%s/RONNY/Q70U.SYMB", root);
+                check(access(path, F_OK) != 0, "MR70V: RONNY got no Q70U:SYMB");
+            }
+            mon_file_table_set_console(&console);
+            mon_config_set_current_user("SYSTEM");
+        }
+    }
     /* MODE through 70B from an ND-100 program (nd-lang probes MPDA, MPDB, lane 2, SYSTEM, lane-b-round11-2026-12-14.md
      * section 1): nothing printed, P+1; the program's file 1 is the job's from then on (MPDA: its text went into
      * QMO1:TEMP, which began with it), and the job's lines are carried out after the program's end. TERMINAL as the

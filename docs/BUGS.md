@@ -1108,6 +1108,14 @@ the terminal. This is MODE 102555B as carved (it plugs the two files into the pr
   `@CC QMD2 A` as the answer (its first parameter, CC), NO SUCH FILE NAME, ` *** BATCH JOB ABORTED ***`, and the
   program ends (MON_COMMAND_END_PROGRAM); the bytes equal lane 2's session.log. Test test_command_files: 3 checks
   failed before.
+- **Built 2026-12-23** (output_open, mon_command_line.c): an output file named without a user that the own user does
+  not have is SYSTEM's file when SYSTEM has it, as MON 50B looks up. nd-lang probes MR70U and MR70V on lane 2, SYSTEM
+  then 241B NewUser RONNY, `MODE (SYSTEM)Q70M:MODE,Q70U:SYMB` with only SYSTEM holding Q70U:SYMB (WSL
+  ~/laneB-keep/qmr70u, qmr70v): with public RWA on it SYSTEM's file was written (20 bytes, then 131) and RONNY got
+  none; with public R only, NOT WRITE ACCESS. This is UE-INSTALL-C01's `MODE (SYSTEM)X-COM-036:MODE,UE-TEMP:SYMB`
+  after 241B to USER-ENVIRONMENT, which stopped on it in sintranx (MON lane low's run, 2026-12-23). Tests
+  test_command_files (MR70V: 1 check failed before) and test_command_line. Open: the NOT WRITE ACCESS case through
+  70B (lane 2 printed it and the program ended; the bytes were not read) still stops by name.
 - **Open, each stops by name:** a parameter left out with no job set up; any other MODE from a program while a job
   runs (an inner level, an input file that does not open, an answer without @, an answer that opens a file); an
   input or output file that does not open with no job (not measured); the ND-500 door.

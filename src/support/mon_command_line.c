@@ -223,7 +223,13 @@ static int output_open(const char* out, int* file, char* why, size_t why_max) {
          * up as a file (FLOPPY-DISC-1 and TERMINAL-60 gave NO SUCH FILE NAME there, as here). */
         if (strcasecmp(out, "LINE-PRINTER") == 0) return 033;
         text[0] = '\0';
-        r = mon_file_host_path(out, "SYMB", path, sizeof path, text, sizeof text);
+        /* A name without a user that the own user does not have is SYSTEM's file when SYSTEM has it, as MON 50B
+         * looks up (GFILI): nd-lang probes MR70U and MR70V on lane 2 (2026-12-23, SYSTEM after 241B NewUser RONNY,
+         * "MODE (SYSTEM)Q70M:MODE,Q70U:SYMB" with only SYSTEM holding Q70U:SYMB): with public RWA on it SYSTEM's file
+         * was written (20 bytes before, 131 after) and RONNY got none; with public R only it answered NOT WRITE
+         * ACCESS. The write right is the open's to check below. The UE installer's MODE ... ,UE-TEMP:SYMB after 241B
+         * to USER-ENVIRONMENT is this case. */
+        r = mon_file_host_path_read_lookup(out, "SYMB", path, sizeof path, text, sizeof text);
         if (r == MON_ERR_NO_SUCH_FILE_NAME) {
             if (!mon_name_is_terminal(out)) return r;
             (void)no(why, why_max, "TERMINAL shortened to less than TERM");
