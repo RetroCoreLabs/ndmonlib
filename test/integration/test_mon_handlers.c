@@ -7966,8 +7966,8 @@ static void test_nd100_device0_line_reader(void) {
     check(!mon_session()->line_edit.cut_long, "ND-100 1B device 0: the cut is MONED's only, off after a stop");
     /* ESCAPE while MONED reads, no 300B handler (BUGS.md M187): GREP's first read on lane 2 gave CR LF,
      * "USER BREAK AT    2176B", CR LF and the @; GREP makes no 300B call (sintranx level-5 log). The
-     * earlier "no USER BREAK" measurement was COS-CONN-TO-E02, which calls 300B SetEscapeHandling at
-     * 131110B before its C-T: read, so its @ came from its own handler. AB typed, then ESCAPE (lane 2,
+     * earlier "no USER BREAK" measurement was COS-CONN-TO-E02, which calls 300B SetEscapeHandling (MON at
+     * 131107B, return 131110B) before its C-T: read, so its @ came from its own handler. AB typed, then ESCAPE (lane 2,
      * GREP, WSL laneB-keep/qgab): AB echoed, CR LF, the same line, CR LF, then the @. */
     mon_session()->moned_on = false;
     out_len = 0; out_text[0] = 0;

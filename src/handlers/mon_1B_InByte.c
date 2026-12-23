@@ -93,7 +93,7 @@ static int moned_escape(MonContext* ctx, MonSession* s) {
     /* No 300B handler (BUGS.md M187): ESCAPE as the first key of GREP's first read on lane 2 gave CR LF,
      * "USER BREAK AT    2176B", CR LF, then the @. GREP makes no 300B call (sintranx level-5 log, WSL
      * laneB-keep/mlow-sx-GREP). The earlier "no USER BREAK" measurement (moned-long-line-escape-lane2) was
-     * COS-CONN-TO-E02, which calls 300B at 131110B before its C-T: read, so that @ came from its own handler.
+     * COS-CONN-TO-E02, which calls 300B (MON at 131107B, return 131110B) before its C-T: read, so that @ came from its own handler.
      * 2176B: S3CP prints word 0 of the escape block 144330B; ESCER 042314B leaves ESCOP's own 002176B there
      * when CMDFF 144326B is not 0, and CMDFF was 144450B at GREP's ESCAPE (lane 2, laneB-keep/qcob), set by
      * the S3FS / commoncode code that saves the registers when COBST 144324B is 2 (L07 carve, M187).
