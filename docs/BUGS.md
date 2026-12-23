@@ -234,9 +234,13 @@ VALIDATED here and is not needed for this fix.
   as MON 0B and 43B do.
 - **How it shows.** Each such file is named in a WARN log line, "ERROR 24: closed without writing back
   the segment it is connected as (not measured, BUGS M189)", with its host path.
-- **Open.** What SINTRAN III does with such a file at ERROR 24 was not measured on lane 2. Needed: a
-  program that connects a file as a segment, writes through it, then runs an illegal instruction; then
-  the file's bytes read at @.
+- **Can it happen?** Not through ndmonlib today. Only 412B FileAsSegment connects a file as a segment
+  (mapped_as_segment is set nowhere else), and 412B has no ND-100 form (metadata/calls/412B_FileAsSegment.yaml:
+  calling nd100 false, nd500 true). ERROR 24 is an ND-100 program's end. So no ND-100 program reaches ERROR 24
+  with such a file, and a lane-2 probe of the case cannot be written as an ND-100 MAC program. The log line
+  stays so that a new way to connect a file is seen at once.
+- **Open.** If a way for an ND-100 program to connect a file as a segment is found, measure on lane 2 what
+  SINTRAN III does with the file at ERROR 24.
 
 ## M182 - 412B FileAsSegment from an ND-500 program: what a program reads through the segment is not measured (open, 2026-12-22)
 
