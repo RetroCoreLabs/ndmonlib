@@ -1397,8 +1397,8 @@ void mon_register_all_handlers(void) {
         "[I] DirName (STRING): Directory name string (1-16 characters).\\n[O] DirIndex "
         "(INTEGER)\\n[O] NameIndex (INTEGER)", /* Parameter details */
         mon_243B_GetDirNameIndex,              /* Handler */
-        MON_STATUS_VALIDATED, /* Status: PACK-ONE and other names measured on lane 2 (MONFH, MONFI), ND-10624A included */
-        3 /* Param count */
+        MON_STATUS_IN_PROGRESS, /* Status: PACK-ONE and an entered floppy measured on lane 2 (MONFH, MONFI, MONFJ); other devices open (BUGS M202) */
+        3                       /* Param count */
     );
     mon_register_ex(
         164,           /* MON number (decimal) */

@@ -28,6 +28,22 @@ Open:
 - record words 7-8 other than 0 0 (every 127B record had 016523 000102): not measured, stop by name.
 - a name of more than 13 characters, a file text over 79 characters: not measured, stop by name (as 127B).
 
+## M202 - 243B GetDirNameIndex with an entered floppy: built as measured; the name index of other devices open (open, 2026-12-23)
+
+The application lane found UE-INSTALL-C stop on sintranx: 243B with the short name 210518C03-SW (the floppy
+210518C03-SW-01D entered) gave 026B, on lane 2 the skip. Measured on lane 2 (nd-lang probe MONFJ as SYSTEM, after
+ENTER-DIRECTORY 210518C03-SW-01D,FLOPPY-DISC-1,0; LIST-DIRECTORIES-ENTERED: DIR INDEX 0 : DISC-75MB-1 UNIT 0 :
+PACK-ONE, DIR INDEX 40 : FLOPPY-DISC-1 UNIT 0 : 210518C03-SW-01D): 210518C03-SW-01D, 210518C03-SW and 210518C took
+the skip with A 1, T 050B; PACK-ONE A 0, T 0; QQNONE P+1 026B, D T X as loaded. So T is the directory index (40) and
+A the name index.
+
+Built (`test_nd100_243B_entered_floppy`, 4 checks failed first): 243B looks the name up among the entered
+directories with mon_directory_find (GDIRI, whole or short), T the directory's index, A 0 for the main directory and
+1 for FLOPPY-DISC-1 unit 0; the name may be 16 characters and the apostrophe (the YAML's 16 bytes were too few).
+
+Open, each stops by name: the name index of any other device (where SINTRAN takes it from is NOT VALIDATED); a
+short name that fits two entered directories (027B in GDIRI, not measured at 243B); a name of 17 or more characters.
+
 ## M197 - 70B from an ND-100 program: a text with no apostrophe is its first 103 bytes (317B the same, built); the 103 not explained (open, 2026-12-23)
 
 SINTRAN III takes up to 103 bytes of a 70B text that has no apostrophe (nd-lang probes MSLY, MSLZ and MSL0 on lane 2,

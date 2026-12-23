@@ -11873,6 +11873,82 @@ static MonResult nd100_x(MonContext* ctx, MonNd100* c, uint32_t mon, uint16_t x)
     return mon_nd100_dispatch(ctx, c);
 }
 
+/* 243B with the floppy 210518C03-SW-01D entered (nd-lang probe MONFJ, lane 2 as SYSTEM, 2026-12-23, after
+ * ENTER-DIRECTORY 210518C03-SW-01D,FLOPPY-DISC-1,0; LIST-DIRECTORIES-ENTERED printed DIR INDEX 0 : DISC-75MB-1 UNIT 0 :
+ * PACK-ONE and DIR INDEX 40 : FLOPPY-DISC-1 UNIT 0 : 210518C03-SW-01D): 210518C03-SW-01D, the short 210518C03-SW (the
+ * name UE-INSTALL-C gives) and 210518C took the skip with A 1, T 050B; PACK-ONE skip A 0 T 0; QQNONE P+1 026B, D T X
+ * as loaded. */
+static int fj_dev2; /* 1: the floppy is on FLOPPY-DISC-2, a device not measured */
+static int fj_dir_count(void *ctx)
+{
+    (void)ctx;
+    return 2;
+}
+static int fj_dir_entry(void *ctx, int i, MonDirectoryInfo *out)
+{
+    (void)ctx;
+    if (i < 0 || i > 1)
+        return -1;
+    memset(out, 0, sizeof *out);
+    if (i == 0)
+    {
+        snprintf(out->name, sizeof out->name, "%s", "PACK-ONE");
+        snprintf(out->device, sizeof out->device, "%s", "DISC-75MB-1");
+        out->index = 0;
+        out->is_main = out->is_default = true;
+    }
+    else
+    {
+        snprintf(out->name, sizeof out->name, "%s", "210518C03-SW-01D");
+        snprintf(out->device, sizeof out->device, "%s",
+                 fj_dev2 ? "FLOPPY-DISC-2" : "FLOPPY-DISC-1");
+        out->index = 40;
+    }
+    return 0;
+}
+static void test_nd100_243B_entered_floppy(void)
+{
+    MonContext ctx;
+    MonNd100 c;
+    static MonDirectoryHost fake;
+    printf("== 243B GetDirNameIndex with an entered floppy (nd-lang MONFJ) ==\n");
+    const MonHostServices old = *mon_host_services();
+    MonHostServices h = old;
+    fake = *mon_host_files_builtin();
+    fake.dir_count = fj_dir_count;
+    fake.dir_entry = fj_dir_entry;
+    h.directories = &fake;
+    mon_host_services_set(&h);
+    fj_dev2 = 0;
+    memset(m50_mem, 0, sizeof m50_mem);
+    static const char *const fl[] = {"210518C03-SW-01D'", "210518C03-SW'", "210518C'"};
+    for (unsigned i = 0; i < 3u; i++)
+    {
+        m50_text(0100, fl[i]);
+        const MonResult r = nd100_x(&ctx, &c, 0243, 0100);
+        if (c.skip != 1)
+            printf("  %s: skip %d A %o%s%s\n", fl[i], c.skip, (unsigned)c.a,
+                   ctx.halt_requested ? ", stopped: " : "",
+                   ctx.halt_requested ? ctx.halt_reason : "");
+        check(
+            r == MON_SUCCESS && !ctx.halt_requested && c.skip == 1 && c.a == 1 && c.t == 050 &&
+                c.d == 022 && c.x == 0100,
+            "ND-100 243B 210518C03-SW-01D, 210518C03-SW, 210518C: skip, A 1, T 050B (MONFJ a b e)");
+    }
+    m50_text(0100, "PACK-ONE'");
+    check(nd100_x(&ctx, &c, 0243, 0100) == MON_SUCCESS && c.skip == 1 && c.a == 0 && c.t == 0,
+          "ND-100 243B PACK-ONE with a floppy entered: skip, A 0, T 0 (MONFJ c)");
+    m50_text(0100, "QQNONE'");
+    check(nd100_x(&ctx, &c, 0243, 0100) == MON_ERROR && !ctx.halt_requested && c.skip == 0 &&
+              c.a == 026 && c.d == 022 && c.t == 033 && c.x == 0100,
+          "ND-100 243B QQNONE: 026B, D T X as loaded (MONFJ d)");
+    fj_dev2 = 1;
+    m50_text(0100, "210518C03-SW'");
+    check(nd100_x(&ctx, &c, 0243, 0100) == MON_ERROR && ctx.halt_requested,
+          "ND-100 243B for a directory on a device not measured (FLOPPY-DISC-2): stops by name");
+    mon_host_services_set(&old);
+}
+
 static void test_nd100_243B_213B(void) {
     MonContext ctx; MonNd100 c;
     char hp[1024];
@@ -14629,6 +14705,7 @@ int main(void) {
     test_user_param_logout();
     test_nd100_256B();
     test_nd100_243B_213B();
+    test_nd100_243B_entered_floppy();
     test_221B_pages_as_sintran();
     test_executecommand_317B();
     test_m15_43B_16B_71B_72B_as_sintran();

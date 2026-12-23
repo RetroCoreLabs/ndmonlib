@@ -21,6 +21,8 @@
 #include "mon_log.h"
 #include "mon_calling_gen.h"
 #include "mon_file_table.h"
+#include "mon_host_files.h"
+#include <stdio.h>
 #include <ctype.h>
 #include <string.h>
 
@@ -35,30 +37,69 @@ MonResult mon_243B_GetDirNameIndex(MonContext* ctx) {
  * matched with the carved comparator COMPS (mon_sintran_comps): on lane 2 PACK-ONE, PACK,
  * pack-one, an empty text, P-O, PACK- and P-ONE gave name index 0 and directory index 0; NODIR,
  * PACK-ONE:, PACK-ONE-X and ND-10624A (INSTALL-GAMES-NO's call) gave 026B DIRECTORY NOT ENTERED
- * (probes MONFH a to f, MONFI a to e). A name with no apostrophe in 16 bytes was not measured and
- * stops by name. */
+ * (probes MONFH a to f, MONFI a to e). A name with no apostrophe in 17 bytes (16 characters and the
+ * apostrophe were taken, MONFJ) was not measured and stops by name. */
 MonResult mon_work_243B_GetDirNameIndex(MonContext* ctx, MonArgs_243B* a) {
-    char name[17];
+    char name[18];
     size_t n = 0;
     int ended = 0;
     for (uint32_t i = 0; i < a->DirName_len && i < sizeof a->DirName; i++) {
         const unsigned c = a->DirName[i];
         if (c == 047u) { ended = 1; break; }
-        if (n >= 16u) break;
+        if (n >= 17u)
+            break;
         name[n++] = (char)toupper((int)(c & 0177u));
     }
     name[n] = 0;
     if (!ended) {
-        mon_request_halt(ctx, "GetDirNameIndex (243B): a directory name with no apostrophe in 16 bytes (not measured)");
+        mon_request_halt(ctx, "GetDirNameIndex (243B): a directory name with no apostrophe in 17 "
+                              "bytes (not measured)");
         return MON_ERROR;
     }
     mon_log(MON_LOG_DEBUG, "MON 243B GetDirNameIndex: IN: DirName='%s'", name);
-    if (mon_sintran_comps(name, "PACK-ONE") != 0) {
-        a->NameIndex = 0;
-        a->DirIndex = 0;
-        mon_set_success(ctx);
-        return MON_SUCCESS;
+    /* The entered directories, whole name or short, as GDIRI looks them up (mon_directory_find). With the floppy
+     * 210518C03-SW-01D entered on FLOPPY-DISC-1 unit 0 (nd-lang probe MONFJ, lane 2 as SYSTEM, 2026-12-23):
+     * 210518C03-SW-01D, 210518C03-SW (UE-INSTALL-C's call) and 210518C gave the skip with A 1 and T 050B, the
+     * directory index LIST-DIRECTORIES-ENTERED printed (DIR INDEX 40); PACK-ONE A 0, T 0; QQNONE 026B. So T is the
+     * directory index and A the name index. The name index of FLOPPY-DISC-1 unit 0 was 1 and of the main directory 0;
+     * where SINTRAN takes it from is NOT VALIDATED, so another device stops by name. A short name that fits two
+     * directories (027B in GDIRI) was not measured at 243B and stops by name. */
+    MonDirectoryInfo d;
+    const int found = mon_directory_find(name, &d);
+    if (found == 026)
+    {
+        mon_set_error(ctx, 026); /* DIRECTORY NOT ENTERED */
+        return MON_ERROR;
     }
-    mon_set_error(ctx, 026);   /* DIRECTORY NOT ENTERED */
-    return MON_ERROR;
+    if (found != 0)
+    {
+        mon_request_halt(
+            ctx, found == 027
+                     ? "GetDirNameIndex (243B): a short name that fits two entered directories "
+                       "(not measured)"
+                     : "GetDirNameIndex (243B): the host gives no list of entered directories");
+        return MON_ERROR;
+    }
+    uint32_t name_index;
+    if (d.is_main)
+    {
+        name_index = 0;
+    }
+    else if (strcmp(d.device, "FLOPPY-DISC-1") == 0 && d.unit == 0)
+    {
+        name_index = 1;
+    }
+    else
+    {
+        char why[160];
+        snprintf(why, sizeof why,
+                 "GetDirNameIndex (243B): the name index of %s unit %d (not measured)", d.device,
+                 d.unit);
+        mon_request_halt(ctx, why);
+        return MON_ERROR;
+    }
+    a->NameIndex = name_index;
+    a->DirIndex = (uint32_t)d.index;
+    mon_set_success(ctx);
+    return MON_SUCCESS;
 }

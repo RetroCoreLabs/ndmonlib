@@ -114,10 +114,10 @@ calling:
   nd100:
     available: true
     params:
-      - {name: DirName, loc: reg_addr, regs: [X], kind: text, bytes: 16, source: {doc: manual, example: mac, note: 'LDX (DIRNAM: the directory name, ending with an apostrophe'}}
+      - {name: DirName, loc: reg_addr, regs: [X], kind: text, bytes: 17, source: {doc: manual, example: mac, note: 'LDX (DIRNAM: the directory name, ending with an apostrophe; MONFJ: 210518C03-SW-01D, 16 characters and the apostrophe, was taken'}}
     result:
-      - {name: NameIndex, reg: A, source: {doc: manual, example: mac, note: 'STA NAMIX; MONFH: 0 for PACK-ONE'}}
-      - {name: DirIndex, reg: T, source: {doc: manual, example: mac, note: 'STT DIRIX; MONFH: 0 for PACK-ONE'}}
+      - {name: NameIndex, reg: A, source: {doc: manual, example: mac, note: 'STA NAMIX; MONFH: 0 for PACK-ONE; MONFJ: 1 for a floppy on FLOPPY-DISC-1 unit 0'}}
+      - {name: DirIndex, reg: T, source: {doc: manual, example: mac, note: 'STT DIRIX; MONFH: 0 for PACK-ONE; MONFJ: 050B for the floppy LIST-DIRECTORIES-ENTERED gave DIR INDEX 40'}}
     return:
       form: skip_on_ok
       error_reg: A

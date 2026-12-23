@@ -6,14 +6,14 @@
   "registered": 244,
   "not_started": 25,
   "state": {
-   "validated": 35,
-   "in progress": 107,
+   "validated": 34,
+   "in progress": 108,
    "stub": 102,
    "not started": 25
   },
   "with_variants": 4,
   "validated_mismatches": 0,
-  "open_bugs": 81,
+  "open_bugs": 82,
   "cpu": {
    "nd100": {
     "calls_with_form": 127,
@@ -16375,12 +16375,12 @@
    "yaml": "metadata/calls/243B_GetDirNameIndex.yaml",
    "registry": {
     "registered": true,
-    "status": "VALIDATED",
+    "status": "IN_PROGRESS",
     "handler": "mon_243B_GetDirNameIndex"
    },
-   "state": "validated",
+   "state": "in progress",
    "handler_file": "src/handlers/mon_243B_GetDirNameIndex.c",
-   "stop_sites": 2,
+   "stop_sites": 4,
    "forms": {
     "nd100": {
      "has_form": true,
@@ -16418,9 +16418,16 @@
     "ndmonlib": [],
     "shell_mode_only": null
    },
-   "bugs": [],
+   "bugs": [
+    {
+     "id": "M202",
+     "title": "243B GetDirNameIndex with an entered floppy: built as measured; the name index of other devices open (open, 2026-12-23)",
+     "state": "open"
+    }
+   ],
    "tests": [
-    "test_nd100_243B_213B"
+    "test_nd100_243B_213B",
+    "test_nd100_243B_entered_floppy"
    ],
    "variants": null,
    "changes": [
@@ -16432,7 +16439,7 @@
    ],
    "variant_summary": null,
    "validated_problems": [],
-   "complexity": 6
+   "complexity": 9
   },
   {
    "octal": "244B",

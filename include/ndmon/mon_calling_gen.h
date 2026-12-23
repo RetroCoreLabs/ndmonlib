@@ -4848,7 +4848,7 @@ static inline MonResult mon_nd100_242B(MonContext *ctx, MonNd100 *c)
 
 /* ---- MON 243B GetDirNameIndex (metadata/calls/243B_GetDirNameIndex.yaml) ----------------------------------------- */
 typedef struct MonArgs_243B {
-    uint8_t  DirName[16];
+    uint8_t  DirName[17];
     uint32_t DirName_len;
     uint32_t NameIndex;
     uint32_t DirIndex;
@@ -4857,11 +4857,11 @@ MonResult mon_work_243B_GetDirNameIndex(MonContext *ctx, MonArgs_243B *a);
 
 static inline int mon_fetch_nd100_243B(MonNd100 *c, MonArgs_243B *a)
 {
-    {   /* DirName: bytes from the word address in X, left byte first; at most 16;
+    {   /* DirName: bytes from the word address in X, left byte first; at most 17;
          * the copy ends after an apostrophe (047B), which the work part reads as the end */
         const uint16_t at = c->x;
         uint32_t i = 0;
-        while (i < 16u) {
+        while (i < 17u) {
             const uint16_t word = mon_nd100_list_word(c, (uint16_t)(at + (i >> 1)));
             const uint8_t ch = (uint8_t)((i & 1u) ? word : (word >> 8));
             a->DirName[i++] = ch;
