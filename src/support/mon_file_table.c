@@ -8,6 +8,7 @@
 
 #include "mon_command_priv.h"
 #include "mon_file_table.h"
+#include "mon_nd500_state.h"
 #include "mon_terminal_input.h"
 #include "mon_session.h"
 #include "mon.h"
@@ -3501,6 +3502,23 @@ int mon_console_local_to_handler(MonContext* ctx) {
  * at the handler with A 4, T 4214B, X the handler, L 177777B, D its own - as in a wait. With no handler
  * on, nothing is taken here: what an ESCAPE then does to a computing ND-100 program is BUGS.md M82. */
 int mon_console_computing_to_handler(MonContext* ctx) {
+    /* After 60B 15B set the ESC restart address, an ESCAPE while the program computes restarts it there with the
+     * registers of its last 60B call, as in a 1B wait (nd-lang probe MR15E on lane 2, 2026-12-23: a loop with no
+     * monitor call, A D T X 1234 2345 3456 4567, came back at RST with 0 6 3 4; BUGS M190). With a 300B handler
+     * on as well the order was not measured; the restart is taken first, as in 1B. The ESCAPE is taken; when the
+     * host cannot set B the call stops by name (halt_requested) and 1 is given: the host must check it. */
+    if (mon_system()->nd500_cpu[0].break_addr != 0u) {
+        mon_tin_arrive();
+        ConsoleIO* con = mon_session()->console;
+        if (con && con->peek_char) {
+            const int c = con->peek_char(con->context);
+            if (c >= 0 && mon_is_escape_break(1, (uint8_t)c)) {
+                if (con->read_char) con->read_char(con->context);   /* the ESCAPE is taken */
+                mon_session()->tin_escape_typed_on = false;
+                return mon_nd500_escape_break_stop(ctx);
+            }
+        }
+    }
     if (mon_console_escape_to_handler(ctx)) return 1;
     return mon_console_local_to_handler(ctx);
 }

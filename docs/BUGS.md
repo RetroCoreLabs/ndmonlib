@@ -373,6 +373,14 @@ VALIDATED here and is not needed for this fix.
   MONED read with the address set restarts the program there with those registers (MonContext.escape_to_handler,
   escape_set_d, escape_set_b), when the host sets MonContext.escape_b_host to say it applies B; otherwise it stops
   by name. S is left as the host has it. Test test_nd100_60B_break_address.
+- **An ESCAPE while the program computes, measured and built** (MON lane low 2026-12-23, nd-lang probe MR15E, WSL
+  ~/laneB-keep/qmr15e4): 15B with its first parameter at the code word RST, then a loop with no call and A D T X
+  1234 2345 3456 4567; the ESCAPE in the loop restarted the program at RST with A 0 D 6 T 3 X 4, the 15B call's
+  registers (A as answered), B 002602B as before. mon_console_computing_to_handler takes it now (before a 300B
+  handler, as in 1B; that order is not measured); test escape_to_handler in test_sessions.c. The host must set
+  escape_b_host in its poll and check halt_requested (when it does not, the call stops by name and gives 1).
+  Seen on the way: the first 15B after a boot writes its nine bytes into the second parameter, so a probe needs
+  room for them there.
 - **Open, each stops by name until measured:** nd100x does not yet set escape_b_host or apply escape_b (core
   lane); BCHFL not 0; the 147B case; when SGBRKADR is cleared
   (16B, the program's end, or never); an ESCAPE with both this address and a 300B handler set. Not covered: an

@@ -23,6 +23,7 @@
 #include "mon_file_table.h"
 #include "mon_login.h"
 #include "mon_session.h"
+#include "mon_nd500_state.h"
 #include "mon_batch.h"
 #include "mon_device_records.h"
 #include "mon_terminal_input.h"
@@ -1893,6 +1894,29 @@ static void escape_to_handler(void)
     call(&s, 1, "", 0, 1);
     check(s_ctx.halt_requested && s_ctx.user_break && !s_ctx.escape_to_handler,
           "1B and ESCAPE after 301B: a user break again");
+    {
+        /* ESCAPE while the program computes after 60B 15B set the ESC restart address: on lane 2 the program went
+         * on at the address of 15B's first parameter with the registers of its last 60B call (A as answered, D T X
+         * as given), not those it had in its loop (nd-lang probe MR15E, 2026-12-23, WSL ~/laneB-keep/qmr15e4: "R
+         * 000000 000006 000003 000004" after A D T X 1234 2345 3456 4567 in the loop; BUGS M190). */
+        MonNd500Cpu* cpu = mon_nd500_cpu(0);
+        const MonNd500Cpu was = *cpu;
+        cpu->break_addr = 030u;
+        cpu->have_regs60 = true;
+        cpu->regs60_a = 0; cpu->regs60_d = 6; cpu->regs60_t = 3; cpu->regs60_x = 4; cpu->regs60_l = 2;
+        cpu->regs60_b = 02602u;
+        s_keys = "\033";
+        memset(&s_ctx, 0, sizeof s_ctx);
+        s_ctx.escape_b_host = 1;
+        (void)mon_session_serve(&s);
+        const int r190 = mon_console_computing_to_handler(&s_ctx);
+        check(r190 == 1 && s_ctx.escape_to_handler && s_ctx.escape_p == 030u &&
+                  s_ctx.escape_a == 0 && s_ctx.escape_set_d && s_ctx.escape_d == 6 && s_ctx.escape_t == 3 &&
+                  s_ctx.escape_x == 4 && s_ctx.escape_set_b && s_ctx.escape_b == 02602u && !s_ctx.halt_requested &&
+                  *s_keys == '\0',
+              "computing and ESCAPE after 60B 15B: on at the restart address with the last 60B registers (MR15E)");
+        *cpu = was;
+    }
     (void)mon_session_serve(before);
     s_keys = "";
     s_n = 0;
