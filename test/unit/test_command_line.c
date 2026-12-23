@@ -4336,6 +4336,20 @@ static void termination(void)
             mon_session()->bg_term = 0;
             check(fn(",RT,HELLO", why, sizeof why) == MON_COMMAND_NOT_SUPPORTED && why[0],
                   "70B DEFINE RT: not measured, stops by name");
+            /* Spaces as the separators and BACKGROUND in full, the SIBAS installer's line (INST-SIB-100-F02 through
+             * 317B and 70B). Lane B 2026-12-23 (nd-lang command file MDTB, typed as SYSTEM; typed and 70B behave the
+             * same, UEN2 and UEN3): LIST-TERMINATION-HANDLING then listed "(SYSTEM)INST-SIB-100-F02:PROG ?/CONT",
+             * and after "B QQ  X,Y" it listed "QQ  X,Y", the inner blanks and comma kept. */
+            sys->term_count = 0;
+            s_n = 0;
+            s_out[0] = '\0';
+            check(fn(" BACKGROUND (SYSTEM)INST-SIB-100-F02:PROG ?/CONT", why, sizeof why) == MON_COMMAND_DONE &&
+                      s_n == 0 && sys->term_count == 1u &&
+                      strcmp(sys->term_commands[0], "(SYSTEM)INST-SIB-100-F02:PROG ?/CONT") == 0,
+                  "70B DEFINE BACKGROUND <command> with spaces: nothing printed, the command stored (MDTB)");
+            check(fn(" B QQ  X,Y", why, sizeof why) == MON_COMMAND_DONE && s_n == 0 && sys->term_count == 1u &&
+                      strcmp(sys->term_commands[0], "QQ  X,Y") == 0,
+                  "70B DEFINE B QQ  X,Y: the rest of the line is the command (MDTB)");
         }
     }
     sys->term_count = 0;

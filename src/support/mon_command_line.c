@@ -820,14 +820,23 @@ static int define_termination_from_program(const char *params, char *why, size_t
     snprintf(line, sizeof line, "%s", params ? params : "");
     line[strcspn(line, "\r")] = '\0';
     const char *p = line;
-    if (*p != ',')
+    /* The separator after the name: a comma (DTH) or a space (the SIBAS installer's line; lane B MDTB, 2026-12-23:
+     * "DEFINE-TERMINATION-HANDLING BACKGROUND (SYSTEM)INST-SIB-100-F02:PROG ?/CONT" defined that command) */
+    if (*p != ',' && *p != ' ')
         return no(
             why, why_max,
-            "DEFINE-TERMINATION-HANDLING through 70B with no comma after the name: not measured");
+            "DEFINE-TERMINATION-HANDLING through 70B with no separator after the name: not measured");
     p++;
-    if (!((p[0] == 'B' || p[0] == 'b') && p[1] == ',' && p[2] != '\0'))
+    while (*p == ' ') p++;
+    char kind[16];
+    size_t k = 0;
+    while (*p && *p != ',' && *p != ' ' && k + 1u < sizeof kind) kind[k++] = *p++;
+    kind[k] = '\0';
+    /* B or BACKGROUND, one separator, a command: measured (DTH, MDTB); anything else stops by name */
+    if (termination_kind(kind) != 1 || (*p != ',' && *p != ' ') || p[1] == '\0')
         return no(why, why_max,
-                  "DEFINE-TERMINATION-HANDLING through 70B other than B,<command>: not measured");
+                  "DEFINE-TERMINATION-HANDLING through 70B other than B or BACKGROUND and a command: not measured");
+    p -= k; /* back to the kind: define_termination reads it again */
     if (strcmp(mon_session()->user, "SYSTEM") != 0)
         return no(
             why, why_max,
