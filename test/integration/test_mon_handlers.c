@@ -6803,8 +6803,9 @@ static void test_nd100_50B(void) {
             m50_text(03240, "DATA'");
         }
         /* 257B on the same file open with access 0 to 5 (nd-lang probe M2QAC on lane 2, SYSTEM, 2026-12-22;
-         * DS-SUPPORT-D04 opens with access 3): the skip, T the file, and the code 1 0 2 0 2 1 in A and
-         * in D (D was loaded with 125252B before the call). Access 6 and 7 did not open there (112B and
+         * DS-SUPPORT-D04 opens with access 3): the skip, T the file, the code 1 0 2 0 2 1 in A, and D 0
+         * (D was loaded with 125252B before the call; rerun 2026-12-23 with D stored alone - the first run
+         * stored STD then STT, so its D column was A). Access 6 and 7 did not open there (112B and
          * 114B: the file was not contiguous), so 257B on them was not measured. */
         {
             static const uint16_t code[6] = {1u, 0u, 2u, 0u, 2u, 1u};
@@ -6815,9 +6816,13 @@ static void test_nd100_50B(void) {
                 c.x = 03200; c.a = 03240; c.t = 1; c.d = 0125252; memset(&ctx, 0, sizeof ctx); ctx.mon_number = 0257;
                 const MonResult rk = mon_nd100_dispatch(&ctx, &c);
                 char what[120];
-                snprintf(what, sizeof what, "ND-100 257B a file open with access %u: the skip, T the file, A and D %u (M2QAC)",
+                snprintf(what, sizeof what,
+                         "ND-100 257B a file open with access %u: the skip, T the file, A %u, D 0 "
+                         "(M2QAC)",
                          (unsigned)k, (unsigned)code[k]);
-                check(fk >= 0100 && rk == MON_SUCCESS && c.skip == 1 && c.t == fk && c.a == code[k] && c.d == code[k], what);
+                check(fk >= 0100 && rk == MON_SUCCESS && c.skip == 1 && c.t == fk &&
+                          c.a == code[k] && c.d == 0u,
+                      what);
                 if (fk >= 0100) mon_file_close(fk);
             }
         }
@@ -6945,10 +6950,13 @@ static void test_nd100_50B(void) {
                 fclose(fs);
             static const char *const dn[3] = {"MQAD--C'", "MQAD-EN-C'", "MQAD--C'"};
             static const uint16_t dw[3] = {057, 0255, 057};
+            /* D after the call, D loaded 125252B before it (M2QAD rerun 2026-12-23 with D stored alone; the first
+             * run stored STD then STT, so its D column was A) */
+            static const uint16_t dd[3] = {0125252, 0, 0125252};
             static const char *const dm[3] = {
-                "M2QAD 01: 257B MQAD--C:ERR, two files it fits, none open: 057B in A and D",
-                "M2QAD 02: 257B MQAD-EN-C:ERR, one file it fits, not open: 255B in A and D",
-                "M2QAD 03: 257B MQAD--C:ERR, two files it fits, one open: 057B in A and D"};
+                "M2QAD 01: 257B MQAD--C:ERR, two files it fits, none open: 057B in A, D kept",
+                "M2QAD 02: 257B MQAD-EN-C:ERR, one file it fits, not open: 255B in A, D 0",
+                "M2QAD 03: 257B MQAD--C:ERR, two files it fits, one open: 057B in A, D kept"};
             uint16_t fd0 = 0;
             for (int q = 0; q < 3; q++)
             {
@@ -6965,10 +6973,11 @@ static void test_nd100_50B(void) {
                 c.x = 03200;
                 c.a = 03240;
                 c.t = 1;
+                c.d = 0125252;
                 memset(&ctx, 0, sizeof ctx);
                 ctx.mon_number = 0257;
                 check(mon_nd100_dispatch(&ctx, &c) == MON_ERROR && c.skip == 0 && c.a == dw[q] &&
-                          c.d == dw[q] && !ctx.halt_requested,
+                          c.d == dd[q] && !ctx.halt_requested,
                       dm[q]);
             }
             check(fd0 >= 0100, "M2QAD: 50B MQAD-EN-C1:ERR access 0 opened the file");
@@ -11651,8 +11660,8 @@ static void test_nd100_257B(void)
     const MonResult made = mon_nd100_dispatch(&ctx, &c);
     m50_text(03250, "ZZNOSUCHQ'");
     (void)m2_regs(&ctx, &c, 0257, 03240, 044, 0112, 03250);
-    check(!ctx.halt_requested && c.skip == 0 && c.a == 056 && c.t == 0112 && c.d == 056,
-          "MONQA: ND-100 257B no such file: 056B at P+1, T kept; D the code too (M2QAD 05)");
+    check(!ctx.halt_requested && c.skip == 0 && c.a == 056 && c.t == 0112 && c.d == 044,
+          "MONQA: ND-100 257B no such file: 056B at P+1, T and D kept (M2QAD 05, D stored alone)");
     (void)m2_regs(&ctx, &c, 0257, 03240, 044, 0112, 03200);
     check(made == MON_SUCCESS && !ctx.halt_requested && c.skip == 0 && c.a == 0255 && c.t == 0112,
           "MONQA: ND-100 257B a file that is there, not open: 255B at P+1");

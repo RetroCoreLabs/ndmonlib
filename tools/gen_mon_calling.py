@@ -460,6 +460,14 @@ def gen_return_nd100(call):
             need(bool(ret.get("error_also_source")), w,
                  "nd100 return error_also needs error_also_source")
             also.append(f"        c->{REGS[extra]} = (uint16_t)ctx->error_code;  /* the code in {extra} too, measured */")
+        # error_zero: {reg: D, codes: [255B]} - that register set to 0 on those error codes only, measured (257B)
+        ez = ret.get("error_zero")
+        if ez:
+            need(ez.get("reg") in REGS and ez.get("reg") != ret["error_reg"] and ez.get("codes") and
+                 bool(ret.get("error_zero_source")), w,
+                 "nd100 return error_zero needs reg (not error_reg), codes and error_zero_source")
+            conds = " || ".join(f"ctx->error_code == 0{int(str(k).rstrip('B'), 8):o}" for k in ez["codes"])
+            also.append(f"        if ({conds}) c->{REGS[ez['reg']]} = 0u;  /* {ez['reg']} 0 on these codes, measured */")
         return ([] if sets else ["    (void)a;"]) + [
             "    if (r == MON_SUCCESS) {",
             "        c->skip = 1;                       /* success: P+2 */",

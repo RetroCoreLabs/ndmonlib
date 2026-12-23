@@ -261,7 +261,7 @@ MonResult mon_work_257B_OpenFileInfo(MonContext* ctx, MonArgs_257B* a) {
         }
         a->FileNo = (uint32_t)fn;
         a->AccessCode = code_of_access[e->access_mode];
-        a->AccessCodeInD = a->AccessCode;
+        a->ValueD = 0u; /* D 0 on the skip (M2QAC rerun with D stored alone, lane 2) */
         mon_set_success(ctx);
         return MON_SUCCESS;
     }

@@ -77,7 +77,7 @@
    {
     "octal": "60B",
     "name": "N500M",
-    "score": 20
+    "score": 21
    },
    {
     "octal": "122B",
@@ -5238,23 +5238,23 @@
      "available": true,
      "measured": [
       {
-       "what": "User SYSTEM on terminal 1, D T X loaded 2 3 4. Function 15B (RESRV), with zeros and with the parameters of ND-500-MON-J and NFS-PLACE: back at P+2, A 0 and D 0, T and X as loaded, every time (also a second 15B while reserved, a 16B with nothing reserved). 16B (RELES): the same. The first 15B after the boot wrote CR LF first; later ones wrote nothing, also from other programs in the same boot.",
+       "what": "User SYSTEM on terminal 1, D T X loaded 2 3 4. Function 15B (RESRV), with zeros and with the parameters of ND-500-MON-J and NFS-PLACE: back at P+2, A 0 and D 0, T and X as loaded, every time (also a second 15B while reserved, a 16B with nothing reserved). 16B (RELES): the same. The first 15B after the boot wrote CR LF first; later ones wrote nothing, also from other programs in the same boot. NOT VALIDATED: every D in this line is A - the probe stored STD then STT over D's word (ndmonlib BUGS M193).",
        "evidence": "nd-lang tools/image/nd100-probes/MRVA.MAC, MRVC.MAC, MRVD.MAC, MRVE.MAC, MRVF.MAC, MRVG.MAC, SINTRAN III VSX/500 L on nd100x with its ND-5000 (lane 2), runs 1 to 4 (nd-lang docs/measurements/moncall-60b-104b-users-monb2-2026-12-14.md section 3)"
       },
       {
-       "what": "Function 0B (RRREG), register 5: back at P+1 with A and D 002007B after a 15B and a 16B in the same log-in, the value words not written; as the first ND-500 use after the boot: CR LF CR LF \"> Loading Control Store\" CR LF \"> Loading Swapper\" on the terminal, then back at P+1 with A and D 002324B",
+       "what": "Function 0B (RRREG), register 5: back at P+1 with A and D 002007B after a 15B and a 16B in the same log-in, the value words not written; as the first ND-500 use after the boot: CR LF CR LF \"> Loading Control Store\" CR LF \"> Loading Swapper\" on the terminal, then back at P+1 with A and D 002324B NOT VALIDATED: every D in this line is A - the probe stored STD then STT over D's word (ndmonlib BUGS M193).",
        "evidence": "nd-lang probe MRVB.MAC on lane 2, runs 1 and 5 (moncall-60b-104b-users-monb2-2026-12-14.md section 3)"
       },
       {
-       "what": "Function 23B (REACS, read control store) as SYSTEM CONFIGURATION A00 calls it (list: function, control-store address as two words, word count as two words 0 and 11B, data area; A the list, D 11B, T 4): in the first probe run after the boot (another program's 60B calls at P=146257 just before and after it; whether that is the cause is not validated): back at P+1 with A and D 002034B, the data area untouched. In a later program of the same boot: back at P+2 with A 0 and D 0, T and X as loaded, nine words written to the data area (address 0: 150000 000000 053260 130000 0 0 030470 0 0; address 7777B: 050000 000014 052461 040000 0 0 010000 0 0). SYSTEM-CONFIG itself read 7777B the same and address 0 as 000000 000000 000001 100000 0 0 014517 027232 0. Not built in ndmonlib (no control store; BUGS M167).",
+       "what": "Function 23B (REACS, read control store) as SYSTEM CONFIGURATION A00 calls it (list: function, control-store address as two words, word count as two words 0 and 11B, data area; A the list, D 11B, T 4): in the first probe run after the boot (another program's 60B calls at P=146257 just before and after it; whether that is the cause is not validated): back at P+1 with A and D 002034B, the data area untouched. In a later program of the same boot: back at P+2 with A 0 and D 0, T and X as loaded, nine words written to the data area (address 0: 150000 000000 053260 130000 0 0 030470 0 0; address 7777B: 050000 000014 052461 040000 0 0 010000 0 0). SYSTEM-CONFIG itself read 7777B the same and address 0 as 000000 000000 000001 100000 0 0 014517 027232 0. Not built in ndmonlib (no control store; BUGS M167). NOT VALIDATED: every D in this line is A - the probe stored STD then STT over D's word (ndmonlib BUGS M193).",
        "evidence": "nd-lang probes MRVH.MAC and MRVI.MAC on lane 2, and memory dumps of (SYSTEM)SYSTEM-CONFIG:PROG at its 60B calls (nd-lang docs/measurements/xmsg-200b-plan-2026-12-18.md section 12)"
       },
       {
-       "what": "Function 170B (not in the manual's function list) as ND-500/5000 MONITOR J04 calls it right after its 15B (list: function, two words 0 and 3, two words 000047B and 027063B, then the word 177777B; A the list, D 7, T 7): back at P+2 with A 0 and D 0, T and X as loaded; the first parameter kept, the second rewritten to 000070B 027232B. What the value is, is not known. Not built in ndmonlib (BUGS M168).",
+       "what": "Function 170B (not in the manual's function list) as ND-500/5000 MONITOR J04 calls it right after its 15B (list: function, two words 0 and 3, two words 000047B and 027063B, then the word 177777B; A the list, D 7, T 7): back at P+2 with A 0 and D 0, T and X as loaded; the first parameter kept, the second rewritten to 000070B 027232B. What the value is, is not known. Not built in ndmonlib (BUGS M168). NOT VALIDATED: every D in this line is A - the probe stored STD then STT over D's word (ndmonlib BUGS M193).",
        "evidence": "nd-lang probe MRVJ.MAC on lane 2 and memory dumps of (SYSTEM)ND-500-MON-J:PROG at its 60B calls (nd-lang docs/measurements/xmsg-200b-plan-2026-12-18.md section 13)"
       },
       {
-       "what": "Function 170B with both parameters set to 125252B first: back at P+2, A 0, D 0; parameter 1 (CPU type) written 0 3, parameter 2 (microprogram version) 000070B 027232B. Function 25B (micro start) with SYSTEM CONFIGURATION A00's list (start address 0 0, a text area): P+2, A 0, D 0, the area not written. Built from the ND-500 machine setting (ndmonlib mon_config_set_nd500_machine, default ND-5800 and 11930): 23B at cells 0 and 7777B gives the microprogram number in word 6, as Ronny decided 2026-12-18.",
+       "what": "Function 170B with both parameters set to 125252B first: back at P+2, A 0, D 0; parameter 1 (CPU type) written 0 3, parameter 2 (microprogram version) 000070B 027232B. Function 25B (micro start) with SYSTEM CONFIGURATION A00's list (start address 0 0, a text area): P+2, A 0, D 0, the area not written. Built from the ND-500 machine setting (ndmonlib mon_config_set_nd500_machine, default ND-5800 and 11930): 23B at cells 0 and 7777B gives the microprogram number in word 6, as Ronny decided 2026-12-18. NOT VALIDATED: every D in this line is A - the probe stored STD then STT over D's word (ndmonlib BUGS M193).",
        "evidence": "nd-lang probe MRVK.MAC on lane 2 (nd-lang docs/measurements/xmsg-200b-plan-2026-12-18.md section 16)"
       },
       {
@@ -5293,6 +5293,11 @@
     {
      "id": "M186",
      "title": "60B from ND-500-MON-J (`ND NC-A06`): what the place calls and RUNN give that is not used or not written (open, 2026-12-22)",
+     "state": "open"
+    },
+    {
+     "id": "M193",
+     "title": "60B: the D values from probes MRVA-MRVK are not measured (open, 2026-12-23)",
      "state": "open"
     },
     {
@@ -5357,11 +5362,16 @@
      "date": "2026-12-23",
      "what": null,
      "by": null
+    },
+    {
+     "date": "2026-12-23",
+     "what": null,
+     "by": null
     }
    ],
    "variant_summary": null,
    "validated_problems": [],
-   "complexity": 20
+   "complexity": 21
   },
   {
    "octal": "61B",
@@ -17423,11 +17433,11 @@
        "evidence": "nd-lang tools/image/nd100-probes/M2QAB.MAC, SINTRAN III VSX/500 L on nd100x (lane 2), SYSTEM, one run, 2026-12-22"
       },
       {
-       "what": "One file, \"MQC-A\":DATA (not contiguous), opened with 50B access k and asked by 257B, D loaded with 125252B before the call: the skip, T the file (101B), A and D the code: access 0 1, 1 0, 2 2, 3 0, 4 2, 5 1. Access 6 and 7 did not open (112B, 114B), so 257B on them was not measured.",
+       "what": "One file, \"MQC-A\":DATA (not contiguous), opened with 50B access k and asked by 257B, D loaded with 125252B before the call: the skip, T the file (101B), A the code: access 0 1, 1 0, 2 2, 3 0, 4 2, 5 1; D 0 (rerun 2026-12-23 with D stored alone; the first run printed A as D). Access 6 and 7 did not open (112B, 114B), so 257B on them was not measured.",
        "evidence": "nd-lang tools/image/nd100-probes/M2QAC.MAC, SINTRAN III VSX/500 L on nd100x (lane 2), SYSTEM, one run, 2026-12-22"
       },
       {
-       "what": "A short name that fits two files: SYSTEM's MQAD-EN-C1:ERR and MQAD-SW-C1:ERR, X MQAD--C, A ERR, D loaded with 125252B: P+1, A and D 57B (AMBIGUOUS FILE NAME), both closed, with MQAD-EN-C1 open, and after it was closed again; MQAD-EN-C (fits one, not open) P+1, A and D 255B; ZZQADNO (no such file) P+1, A and D 56B. T kept. XIN0001U-A00 asks for UE-ERMSG--C:ERR, SYSTEM having UE-ERMSG-EN-C09 and -SW-C09:ERR. Two open files one name fits were not measured.",
+       "what": "A short name that fits two files: SYSTEM's MQAD-EN-C1:ERR and MQAD-SW-C1:ERR, X MQAD--C, A ERR, D loaded with 125252B: P+1, A 57B (AMBIGUOUS FILE NAME), D as loaded, both closed, with MQAD-EN-C1 open, and after it was closed again; MQAD-EN-C (fits one, not open) P+1, A 255B, D 0; ZZQADNO (no such file) P+1, A 56B, D as loaded. T kept. XIN0001U-A00 asks for UE-ERMSG--C:ERR, SYSTEM having UE-ERMSG-EN-C09 and -SW-C09:ERR. Two open files one name fits were not measured. D from the rerun with D stored alone (2026-12-23); the first run printed A as D.",
        "evidence": "nd-lang tools/image/nd100-probes/M2QAD.MAC, SINTRAN III VSX/500 L on nd100x (lane 2), SYSTEM, two runs, 2026-12-23"
       }
      ],
@@ -17469,7 +17479,13 @@
     "test_nd100_257B"
    ],
    "variants": null,
-   "changes": [],
+   "changes": [
+    {
+     "date": "2026-12-23",
+     "what": null,
+     "by": null
+    }
+   ],
    "variant_summary": null,
    "validated_problems": [],
    "complexity": 16

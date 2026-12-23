@@ -123,9 +123,9 @@ calling:
         evidence: "nd-lang tools/image/nd100-probes/MONQA.MAC, SINTRAN III VSX/500 L on nd100x (lane 2), one run, 2026-12-01 (nd-lang docs/measurements/nd100-compilers-shell-2026-11-30.md section 9)"
       - what: "A shortened name answers as the full one: (SYSTEM)MQAB-ABCDEF:ERR, X MQAB-ABC or MQAB-ABCDEF, A ERR; not open: P+1, A 255B (also after 43B closed it); opened by 50B as MQAB-ABC with access 0: the skip, T 101B, A 1, for both names. NOTIS-DRAW-B asks for UE-ERMSG-EN-C:ERR, the file being UE-ERMSG-EN-C09:ERR."
         evidence: "nd-lang tools/image/nd100-probes/M2QAB.MAC, SINTRAN III VSX/500 L on nd100x (lane 2), SYSTEM, one run, 2026-12-22"
-      - what: "One file, \"MQC-A\":DATA (not contiguous), opened with 50B access k and asked by 257B, D loaded with 125252B before the call: the skip, T the file (101B), A and D the code: access 0 1, 1 0, 2 2, 3 0, 4 2, 5 1. Access 6 and 7 did not open (112B, 114B), so 257B on them was not measured."
+      - what: "One file, \"MQC-A\":DATA (not contiguous), opened with 50B access k and asked by 257B, D loaded with 125252B before the call: the skip, T the file (101B), A the code: access 0 1, 1 0, 2 2, 3 0, 4 2, 5 1; D 0 (rerun 2026-12-23 with D stored alone; the first run printed A as D). Access 6 and 7 did not open (112B, 114B), so 257B on them was not measured."
         evidence: "nd-lang tools/image/nd100-probes/M2QAC.MAC, SINTRAN III VSX/500 L on nd100x (lane 2), SYSTEM, one run, 2026-12-22"
-      - what: "A short name that fits two files: SYSTEM's MQAD-EN-C1:ERR and MQAD-SW-C1:ERR, X MQAD--C, A ERR, D loaded with 125252B: P+1, A and D 57B (AMBIGUOUS FILE NAME), both closed, with MQAD-EN-C1 open, and after it was closed again; MQAD-EN-C (fits one, not open) P+1, A and D 255B; ZZQADNO (no such file) P+1, A and D 56B. T kept. XIN0001U-A00 asks for UE-ERMSG--C:ERR, SYSTEM having UE-ERMSG-EN-C09 and -SW-C09:ERR. Two open files one name fits were not measured."
+      - what: "A short name that fits two files: SYSTEM's MQAD-EN-C1:ERR and MQAD-SW-C1:ERR, X MQAD--C, A ERR, D loaded with 125252B: P+1, A 57B (AMBIGUOUS FILE NAME), D as loaded, both closed, with MQAD-EN-C1 open, and after it was closed again; MQAD-EN-C (fits one, not open) P+1, A 255B, D 0; ZZQADNO (no such file) P+1, A 56B, D as loaded. T kept. XIN0001U-A00 asks for UE-ERMSG--C:ERR, SYSTEM having UE-ERMSG-EN-C09 and -SW-C09:ERR. Two open files one name fits were not measured. D from the rerun with D stored alone (2026-12-23); the first run printed A as D."
         evidence: "nd-lang tools/image/nd100-probes/M2QAD.MAC, SINTRAN III VSX/500 L on nd100x (lane 2), SYSTEM, two runs, 2026-12-23"
     available: true
     params:
@@ -134,12 +134,12 @@ calling:
     result:
       - {name: FileNo, reg: T}
       - {name: AccessCode, reg: A}
-      - {name: AccessCodeInD, reg: D, source: {doc: measured, note: 'M2QAC: D was loaded with 125252B and came back as the code in A, for access 0 to 5'}}
+      - {name: ValueD, reg: D, source: {doc: measured, note: 'M2QAC rerun 2026-12-23 with D stored alone: D loaded with 125252B came back 0, for access 0 to 5 (the first run stored STD then STT, so its D column was A)'}}
     return:
       form: skip_on_ok
       error_reg: A
-      error_also: [D]
-      error_also_source: {doc: measured, note: 'M2QAD: D loaded with 125252B came back as the error code (56B, 57B, 255B); the manual says D holds the device number of a peripheral file, not measured'}
+      error_zero: {reg: D, codes: [255B]}
+      error_zero_source: {doc: measured, note: 'M2QAD rerun 2026-12-23 with D stored alone, D loaded with 125252B: 255B gave D 0, 56B and 57B left D as loaded (the first run stored STD then STT, so its D column was A); the manual says D holds the device number of a peripheral file, not measured'}
       source: {doc: manual, example: mac, note: 'JMP ERROR straight after MON 257; STT FILNO, STA ACODE on the normal return; MONQA'}
   nd500:
     available: false
@@ -166,3 +166,9 @@ extraction:
   validated: true
   ocr_corrected: true
   ocr_notes: Extracted from source document page 370-371
+changes:
+  - date: '2026-12-23'
+    field: calling
+    old: 'D = the code: in A and D on the skip (M2QAC) and on every error (M2QAD)'
+    new: 'D 0 on the skip; on an error D 0 for 255B, kept for 56B and 57B'
+    why: 'M2QAC and M2QAD stored STD then STT, so their D column was A (found by MON lane low with 60B probe MR70); both rerun on lane 2 with D stored alone.'
