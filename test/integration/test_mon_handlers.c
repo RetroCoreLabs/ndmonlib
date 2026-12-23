@@ -2977,7 +2977,7 @@ static struct {
     uint32_t run_regs[MON_ND500_REGS];
     int      places, runs, polls;
     int      std_given;     /* place() was given a standard-domain record */
-    char     std_name[32], std_pseg[96], std_dseg[96], std_dom[96];
+    char std_name[32], std_pseg[96], std_dseg[96], std_dom[96];
     uint32_t std_p, std_tha;
 } d60;
 
@@ -3173,7 +3173,8 @@ static void test_nd100_60B_standard_domain(void)
               strcmp(d60.std_dseg, "(PACK-ONE:ADA-COMMON)ADA-COMPILER-A00:DSEG") == 0 && d60.std_p == 0x08003F69u &&
               d60.std_tha == 0x0804224Eu,
           "60B 10B for a standard domain: place() is given its record (name, :PSEG, :DSEG, P, THA)");
-    check(strcmp(d60.std_dom, "(none)") == 0, "60B 10B for a standard domain of a :PSEG and :DSEG: no :DOM file");
+    check(strcmp(d60.std_dom, "(none)") == 0,
+          "60B 10B for a standard domain of a :PSEG and :DSEG: no :DOM file");
     /* a name that is no standard domain: as before */
     mon_nd500_forget();
     m50_mem[0400] = 047103;
@@ -3201,7 +3202,7 @@ static void test_nd100_60B_define_standard_domain_dom(void)
     MonContext ctx;
     MonNd100 c;
     char path[1200];
-    static const uint16_t rec[] = {050114, 040516, 041462, 023404, 000001, 000003, 000000,
+    static const uint16_t rec[] = {050114, 040516, 041462, 023404, 000001, 000003,  000000,
                                    000000, 000000, 004000, 003134, 004015, 0110656, 000000};
     static const uint16_t file[] = {024104, 047515, 040511, 047055, 052523, 042522, 024520,
                                     046101, 047103, 026465, 030060, 026507, 030060, 023400};
@@ -3221,7 +3222,7 @@ static void test_nd100_60B_define_standard_domain_dom(void)
     m50_mem[02572] = 0722;
     m50_mem[02601] = 0161;
     memcpy(&m50_mem[0525], rec, sizeof rec);
-    memcpy(&m50_mem[011101 & 07777], file, sizeof file);   /* the test memory masks to 12 bits */
+    memcpy(&m50_mem[011101 & 07777], file, sizeof file); /* the test memory masks to 12 bits */
     memset(&c, 0, sizeof c);
     c.read_word = m50_read;
     c.write_word = m50_write;
@@ -3235,7 +3236,8 @@ static void test_nd100_60B_define_standard_domain_dom(void)
     MonResult r = mon_nd100_dispatch(&ctx, &c);
     if (ctx.halt_requested)
         printf("  stopped: %s\n", ctx.halt_reason);
-    check(r == MON_SUCCESS && c.skip == 1 && c.a == 0 && c.t == 0177777 && c.x == 02602 && !ctx.halt_requested,
+    check(r == MON_SUCCESS && c.skip == 1 && c.a == 0 && c.t == 0177777 && c.x == 02602 &&
+              !ctx.halt_requested,
           "60B 161B: the skip, A 0, T X as loaded");
     /* 130B PLANC2, then 10B: the domain is placed from its one :DOM file */
     MonHostServices hs;
@@ -3249,11 +3251,13 @@ static void test_nd100_60B_define_standard_domain_dom(void)
     check(n500_raw(&ctx, &c, 0130, 0400, 0600, 0700, 5) == MON_SUCCESS && c.skip == 1 && c.a == 0 &&
               m50_mem[0600] == 004000 && m50_mem[0601] == 003134,
           "60B 130B for the name 161B defined: the skip, its P");
-    check(n500_raw(&ctx, &c, 010, 01000, 0, 0, 077) == MON_SUCCESS && c.skip == 1 && d60.places == 1 &&
-              d60.std_given && strcmp(d60.std_name, "PLANC2") == 0 &&
-              strcmp(d60.std_dom, "(DOMAIN-USER)PLANC-500-G00:DOM") == 0 && strcmp(d60.std_pseg, "(none)") == 0 &&
-              strcmp(d60.std_dseg, "(none)") == 0 && d60.std_p == 0x0800065Cu && d60.std_tha == 0x080D91AEu,
-          "60B 10B for a standard domain of one :DOM: place() is given the :DOM file, no :PSEG or :DSEG, P, THA");
+    check(n500_raw(&ctx, &c, 010, 01000, 0, 0, 077) == MON_SUCCESS && c.skip == 1 &&
+              d60.places == 1 && d60.std_given && strcmp(d60.std_name, "PLANC2") == 0 &&
+              strcmp(d60.std_dom, "(DOMAIN-USER)PLANC-500-G00:DOM") == 0 &&
+              strcmp(d60.std_pseg, "(none)") == 0 && strcmp(d60.std_dseg, "(none)") == 0 &&
+              d60.std_p == 0x0800065Cu && d60.std_tha == 0x080D91AEu,
+          "60B 10B for a standard domain of one :DOM: place() is given the :DOM file, no :PSEG or "
+          ":DSEG, P, THA");
     memset(&hs, 0, sizeof hs);
     mon_host_services_set(&hs);
     /* record words 7-8 other than the 0 0 measured: not measured, stops by name */

@@ -311,7 +311,8 @@ static MonResult work_60B(MonContext *ctx, MonArgs_60B *a)
         memcpy(sd.name, rec, n);
         if (dom && (rec[14] | rec[15] | rec[16] | rec[17]) != 0u)
         {
-            mon_request_halt(ctx, "N500M (60B) function 161B with record words 7-8 not 0 0: not measured");
+            mon_request_halt(
+                ctx, "N500M (60B) function 161B with record words 7-8 not 0 0: not measured");
             return MON_ERROR;
         }
         sd.dom = dom;
@@ -325,11 +326,12 @@ static MonResult work_60B(MonContext *ctx, MonArgs_60B *a)
             m++;
         if (m == 0u || text[m] != '\'')
         {
-            mon_request_halt(
-                ctx, dom ? "N500M (60B) function 161B with a domain file text not ended by an apostrophe "
-                           "within 79 characters: not measured"
-                         : "N500M (60B) function 127B with a domain file text not ended by an apostrophe "
-                           "within 79 characters: not measured");
+            mon_request_halt(ctx, dom ? "N500M (60B) function 161B with a domain file text not "
+                                        "ended by an apostrophe "
+                                        "within 79 characters: not measured"
+                                      : "N500M (60B) function 127B with a domain file text not "
+                                        "ended by an apostrophe "
+                                        "within 79 characters: not measured");
             return MON_ERROR;
         }
         memcpy(sd.file, text, m);
@@ -436,16 +438,14 @@ static MonResult work_60B(MonContext *ctx, MonArgs_60B *a)
              * :LINK or :DOM, only the :PSEG is looked up; 127B opened the :PSEG and the :DSEG). */
             /* One defined by 161B is one :DOM file (LIST-STANDARD-DOMAINS gave program and data segment both
              * (PACK-ONE:DOMAIN-USER)PLANC-500-G00:DOM;1, section 20). */
-            char pseg[sizeof cpu->domain + 8], dseg[sizeof cpu->domain + 8], domf[sizeof cpu->domain + 8];
+            char pseg[sizeof cpu->domain + 8], dseg[sizeof cpu->domain + 8],
+                domf[sizeof cpu->domain + 8];
             snprintf(pseg, sizeof pseg, "%s:PSEG", cpu->domain);
             snprintf(dseg, sizeof dseg, "%s:DSEG", cpu->domain);
             snprintf(domf, sizeof domf, "%s:DOM", cpu->domain);
-            const MonNd500StandardDomain std = {cpu->std_name,
-                                                cpu->std_dom ? NULL : pseg,
-                                                cpu->std_dom ? NULL : dseg,
-                                                cpu->start,
-                                                cpu->std_tha,
-                                                cpu->std_dom ? domf : NULL};
+            const MonNd500StandardDomain std = {
+                cpu->std_name, cpu->std_dom ? NULL : pseg, cpu->std_dom ? NULL : dseg, cpu->start,
+                cpu->std_tha,  cpu->std_dom ? domf : NULL};
             if (h->place(h->ctx, mon_session(), cpu->domain, cpu->start,
                          cpu->standard ? &std : NULL, cpu->regs, hw, sizeof hw) != 0)
             {
