@@ -2810,7 +2810,29 @@ static void test_nd100_60B(void) {
     }
     /* 23B, 170B and 25B: answered from the ND-500 machine setting (Ronny 2026-12-18, "high level, version only";
      * BUGS M167, M168; nd-lang probes MRVH-MRVK). */
-    check(n500_setting_checks(), "60B 23B, 170B, 25B from the ND-500 machine setting");
+    {
+        /* 23B before the ND-500 has been started since the boot: P+1, A 002034B, D T X as loaded, the area not
+         * written, at both cells and again (probe MR23 as the first program after a boot, D stored alone; and the
+         * skip with the words after MRVB's 0B had loaded the control store in the same boot: lane 2 2026-12-23,
+         * WSL ~/laneB-keep/qmr23 and qmr23b, BUGS M193) */
+        MonContext x; MonNd100 c23;
+        const uint16_t z[2] = {0, 0}, c7[2] = {0, 07777}, nn[2] = {0, 011};
+        const bool was = mon_nd500_cpu(0)->started;
+        mon_nd500_cpu(0)->started = false;
+        int ok23 = nd100_n500m_list(&x, &c23, 023, z, nn, 011, 4) == MON_SUCCESS && c23.skip == 0 &&
+                   c23.a == 02034 && c23.d == 011 && c23.t == 4 && c23.x == 4 && area_untouched(99);
+        ok23 &= nd100_n500m_list(&x, &c23, 023, c7, nn, 011, 4) == MON_SUCCESS && c23.skip == 0 && c23.a == 02034 &&
+                c23.d == 011 && area_untouched(99) && !mon_nd500_cpu(0)->started;
+        mon_nd500_cpu(0)->started = true;
+        check(ok23, "60B 23B before the ND-500 is started: P+1, A 002034B, D T X as loaded, nothing written (MR23)");
+        mon_nd500_cpu(0)->started = was;
+    }
+    {
+        const bool was = mon_nd500_cpu(0)->started;
+        mon_nd500_cpu(0)->started = true;   /* the words come from a loaded control store (MR23 after MRVB) */
+        check(n500_setting_checks(), "60B 23B, 170B, 25B from the ND-500 machine setting");
+        mon_nd500_cpu(0)->started = was;
+    }
     mon_nd500_forget();
     check(nd100_n500m(&ctx, &c, 016, 0) == MON_ERROR && ctx.halt_requested,
           "60B 16B as the first ND-500 use: not measured, stops by name");

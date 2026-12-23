@@ -22,8 +22,8 @@
  * which of the two SINTRAN writes them to is NOT VALIDATED; they go to the caller's terminal here.
  *  - 23B REACS (read control store), as SYSTEM-CONFIG calls it (MRVH, MRVI): the skip return with A 0 and D 0
  *    and the words read into the data area in a later program of the boot; P+1 with A and D 002034B and the area
- *    untouched in the first program after the boot: 002034B is EUSRON, another user on the ND-500. Answered from
- *    the ND-500 machine setting (BUGS M167).
+ *    untouched before the ND-500 is started since the boot (MR23 first after a boot; after MRVB's 0B it skips):
+ *    002034B is EUSRON, another user on the ND-500. Answered from the ND-500 machine setting (BUGS M167).
  *  - 170B (not in the manual), as ND-500-MON-J calls it after its 15B (MRVJ): P+2, A 0, D as loaded (MR70), the first parameter
  *    written 0 3 (CPU type), the second 000070B 11930 (version; MRVK). Answered for the setting 5800 / 11930 (M168).
  *  - 25B (micro start) with start address 0 (MRVK): P+2, A 0, D 0, nothing written.
@@ -173,6 +173,14 @@ static MonResult work_60B(MonContext *ctx, MonArgs_60B *a)
          * 027470B and 027755B). That word gets the setting's number; no other word is invented, so the rest of the
          * area is not written and any other cell or count stops by name. NOTE: in the real ND-5800 file word 6 of
          * cell 0 is 014517B and the number 11930 is word 7; word 6 is where the program looks (section 14). */
+        if (!cpu->started) {
+            /* Before the ND-500 is started since the boot (no 0B first use yet): P+1, A 002034B (EUSRON), D T X as
+             * loaded, the data area not written, at cells 0 and 7777B and again; the call does not start it (probe
+             * MR23 as the first program after a boot, D stored alone, lane 2 2026-12-23, WSL ~/laneB-keep/qmr23;
+             * after MRVB's 0B in the same boot MR23 got the skip and the words, qmr23b; BUGS M193) */
+            a->ValueA = 02034u; a->ValueD = a->Area1.c ? a->Area1.c->d : 0u; a->Skip = 0u;
+            break;
+        }
         uint8_t w[4];
         mon_area_get(&a->Area1, w, 4u);
         const uint32_t cell = ((uint32_t)w[0] << 24) | ((uint32_t)w[1] << 16) | ((uint32_t)w[2] << 8) | w[3];
