@@ -255,6 +255,16 @@ int mon_command_create_file(const char* params, char* why, size_t why_max) {
         pages[k++] = *p++;
     }
     pages[k] = '\0';
+    /* An empty page count, then a comma and nothing more: "CREATE-FILE (ADA-COMMON)ADA-INST-DD-A00:PROG,," from
+     * INSTALL-ADA-A00 through 317B. Lane 2 at @ (MON lane high 2026-12-23, WSL ~/laneH-keep/m2-cf): NAME,, printed
+     * nothing and made a contiguous file of 0 pages, the file ",0" makes. A text after the second comma, and an empty
+     * count at the end ("NAME," asked NUMBER OF PAGES:), are not built. */
+    if (k == 0 && p[0] == ',' && p[1] == '\0')
+    {
+        strcpy(pages, "0");
+        k = 1;
+        p++;
+    }
     if (*p) return not_measured(why, why_max, "CREATE-FILE with more than two parameters");
     if (k == 0) return not_measured(why, why_max, "CREATE-FILE with an empty page count");
     for (k = 0; pages[k]; k++) {

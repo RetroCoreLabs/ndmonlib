@@ -9394,6 +9394,18 @@ static void test_callcommand_70B_create_file_M10(void) {
     check(call_70B(&ctx, "CRE-FI M41C,0'") == MON_SUCCESS && access(path, F_OK) == 0,
           "70B CRE-FI M41C,0: the file M41C:DATA (type DATA by default)");
     unlink(path);
+    /* An empty page count and an empty third parameter, as INSTALL-ADA-A00 gives it through 317B:
+     * "CREATE-FILE (ADA-COMMON)ADA-INST-DD-A00:PROG,,". Lane 2 at @ (MON lane high 2026-12-23, WSL
+     * ~/laneH-keep/m2-cf): "CREATE-FILE (SYSTEM)M2CFA:PROG,," and "CREATE-FILE M2CFB:DATA,," printed nothing and made
+     * a contiguous file of 0 pages (ndtool --stat), the same file ",0" makes; the second gave FILE ALREADY EXISTS. */
+    host_path_of(path, sizeof(path), "M2CFB.DATA");
+    unlink(path);
+    out_len = 0;
+    out_text[0] = '\0';
+    check(call_70B(&ctx, "CREATE-FILE M2CFB:DATA,,'") == MON_SUCCESS && !ctx.error_flag &&
+              out_text[0] == '\0' && access(path, F_OK) == 0,
+          "70B CREATE-FILE M2CFB:DATA,,: made, nothing printed (lane 2, m2-cf)");
+    unlink(path);
     host_path_of(path, sizeof(path), "M41B.DATA"); unlink(path);
     /* the 3 pages are charged to the owner, as 221B does (the same file-layer routine) */
     write_user_list("{ \"users\": [\n"
