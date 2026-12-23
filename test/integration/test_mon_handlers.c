@@ -2243,6 +2243,47 @@ static void test_nd100_220B_zero_bytes(void) {
                      mons[m] == 050 ? "50B" : "220B", zn[i].what);
             check(ok, what);
         }
+    /* A comma in a name from an ND-100 program's memory (nd-lang probe MR50C, lane 2, as SYSTEM, A the type 'SYMB'',
+     * T 1, D 17B as NOTIS-BG-SW-B02, 2026-12-23, WSL ~/laneB-keep/qmr50c): "LIST-FILES:PLOTG,TERMINAL", "ZZQ,R:SYMB",
+     * "ZZQ:SY,MB" and "ZZQ," each gave 021B at P+1, D T as loaded; "ZZQ:SYMB" gave 056B. 50B only (220B not
+     * measured). */
+    static const struct
+    {
+        uint16_t w[7];
+        const char *what;
+    } cm[] = {
+        {{055132, 050454, 051072, 051531, 046502, 023400, 0}, "ZZQ,R:SYMB"},
+        {{055132, 050472, 051531, 026115, 041047, 0, 0}, "ZZQ:SY,MB"},
+        {{055132, 050454, 023400, 0, 0, 0, 0}, "ZZQ,"},
+    };
+    for (size_t i = 0; i < sizeof cm / sizeof cm[0]; i++)
+    {
+        MonContext ctx;
+        MonNd100 c;
+        char what[120];
+        memset(m50_mem, 0, sizeof m50_mem);
+        for (unsigned w = 0; w < 7; w++)
+            m50_mem[0100 + w] = cm[i].w[w];
+        m50_mem[0200] = 051531;
+        m50_mem[0201] = 046502;
+        m50_mem[0202] = 023400; /* 'SYMB'' */
+        memset(&c, 0, sizeof c);
+        c.read_word = m50_read;
+        c.write_word = m50_write;
+        c.skip = -1;
+        c.x = 0100;
+        c.a = 0200;
+        c.t = 1;
+        c.d = 017;
+        memset(&ctx, 0, sizeof ctx);
+        ctx.mon_number = 050;
+        const MonResult r = mon_nd100_dispatch(&ctx, &c);
+        const int ok = r == MON_ERROR && !ctx.halt_requested && c.skip == 0 && c.a == 021 && c.d == 017 && c.t == 1;
+        if (!ok)
+            printf("     got r %d skip %d A %o halt %d\n", (int)r, c.skip, c.a, ctx.halt_requested);
+        snprintf(what, sizeof what, "MR50C 50B: %s gives 021B at P+1", cm[i].what);
+        check(ok, what);
+    }
     mon_config_set_current_user("TESTUSER");
 }
 

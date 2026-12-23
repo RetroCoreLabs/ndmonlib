@@ -1044,6 +1044,12 @@ and 262B, and ESC gives USER BREAK AT 2176B; the same loop as sintranx now gives
 user) not measured; the 220B answers in that loop are read only from [GRET] trace lines, which can show another
 program's registers (nd100x trace, core lane).
 
+- **Built 2026-12-23:** a comma in the name from an ND-100 program's memory, through OpenFile: 021B at P+1, D T as
+  loaded (nd-lang probe MR50C, lane 2, as SYSTEM: "LIST-FILES:PLOTG,TERMINAL" as NOTIS-BG-SW-B02 gives it,
+  "ZZQ,R:SYMB", "ZZQ:SY,MB", "ZZQ,"; application lane, NOTIS-BG-SW-B02 printed NO SUCH FILE NAME on sintranx and
+  ILLEGAL CHARACTER IN PARAMETER on lane 2). Test test_mon_handlers MR50C: 3 checks failed before. Open: a comma
+  through 220B DirectOpen (stops by name) and in a name read from the terminal (X 0).
+
 ## M155 - 70B DELETE-USERS-FILES as SYSTEM: NAME:TYPE and a line with no manual check built; TERMINAL-STATUS partly built (open, 2026-12-14)
 
 Measured on lane 2 as SYSTEM (nd-lang probe MPEC, docs/measurements/lane-b-round12-2026-12-14.md section 3):

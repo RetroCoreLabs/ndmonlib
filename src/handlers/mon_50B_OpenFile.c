@@ -78,6 +78,19 @@ MonResult mon_work_50B_OpenFile(MonContext* ctx, MonArgs_50B* a) {
         {
             mon_set_error(ctx, MON_ERR_ILLEGAL_CHARACTER); /* 021B */
             return MON_ERROR;
+        }        /* A comma before the apostrophe: 021B at P+1, D T as loaded (nd-lang probe MR50C, lane 2, as SYSTEM,
+         * 2026-12-23: "LIST-FILES:PLOTG,TERMINAL" as NOTIS-BG-SW-B02 gives it, "ZZQ,R:SYMB", "ZZQ:SY,MB", "ZZQ,";
+         * "ZZQ:SYMB" gave 056B). Measured for 50B only; 220B comes through here too and stops by name. */
+        for (uint32_t j = 0; j < k; j++)
+        {
+            if (a->FileName[j] != 054u) continue;
+            if (ctx->mon_number != 050)
+            {
+                mon_request_halt(ctx, "OpenFile: a comma in the name through another call than 50B was not measured");
+                return MON_ERROR;
+            }
+            mon_set_error(ctx, MON_ERR_ILLEGAL_CHARACTER); /* 021B */
+            return MON_ERROR;
         }
     }
     if (a->FileName_from_terminal) {
