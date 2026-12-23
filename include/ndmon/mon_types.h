@@ -224,6 +224,12 @@ typedef struct MonContext {
      * docs/measurements/round22-lane2-2026-12-13.md section 6). In every other state D stays. */
     int escape_set_d;
     uint16_t escape_d;
+    /* With escape_to_handler: when escape_set_b is set, B is set to escape_b too. Only the ESC restart after
+     * 60B 15B gives it (mon_nd500_escape_break_stop, BUGS.md M190). escape_b_host: set by the host before the
+     * call when its run library applies escape_b; without it that restart stops by name instead. */
+    int escape_set_b;
+    uint16_t escape_b;
+    int escape_b_host;
 
     /* Blocking-read suspend: a handler sets wait_requested when a terminal/INBT
      * read finds no input. The MON call is NOT committed - the CPU rewinds PC to

@@ -35,6 +35,11 @@ typedef struct MonNd500Cpu {
      * (5P-P2-MON60.NPL line 1899: 5P1=:SGBRKADR); an ESC then restarts the ND-100 program at it (S3SM5
      * 150240B-150344B). 0: none. When SINTRAN clears it is not measured. */
     uint16_t break_addr;
+    /* The record SINTRAN keeps the registers of the ND-100 program's last 60B call in (165777B+7 on lane 2): X T A D
+     * L B as the program gave them, A as the call answered it (BUGS.md M190). S is not kept: the host keeps its own
+     * (lane 2 had S 145 both at the 60B and in the record). */
+    bool have_regs60;
+    uint16_t regs60_x, regs60_t, regs60_a, regs60_d, regs60_l, regs60_b;
     /* The domain an ND-100 program (ND-500-MON-J) is placing and running through 60B (mon_nd500_domain.h): */
     char     domain[32];   /* the name 130B was given, without its apostrophe; "" none */
     bool     have_start;   /* 56B gave the start address */
@@ -51,8 +56,10 @@ struct MonContext;
 
 /* An ESC from the own terminal while 60B 15B has set the restart address (SGBRKADR, CPU 0): SINTRAN goes on in the
  * program at that address (S3SM5 150240B), unless BCHFL (144075B) is set or the record's function word is 147B
- * (N5S3REL). Not built: the registers at the restart, BCHFL, the 147B case and when the address is cleared are not
- * measured (BUGS.md M190). Returns 1 after a stop by name when the address is set, else 0. */
+ * (N5S3REL). The program goes on at the address with the registers of its last 60B call (MonNd500Cpu.regs60; lane B
+ * 2026-12-23, write watch on the record) when the host sets B (MonContext.escape_b_host); otherwise, and with no 60B
+ * registers kept, it stops by name. Not built: BCHFL, the 147B case and when the address is cleared (BUGS.md M190).
+ * Returns 1 when the address is set (the restart or a stop), else 0. */
 int mon_nd500_escape_break_stop(struct MonContext *ctx);
 
 /* Every CPU back to "not started", nothing reserved: a new SINTRAN III system. */

@@ -24,7 +24,7 @@
  *    and the words read into the data area in a later program of the boot; P+1 with A and D 002034B and the area
  *    untouched in the first program after the boot: 002034B is EUSRON, another user on the ND-500. Answered from
  *    the ND-500 machine setting (BUGS M167).
- *  - 170B (not in the manual), as ND-500-MON-J calls it after its 15B (MRVJ): P+2, A 0, D 0, the first parameter
+ *  - 170B (not in the manual), as ND-500-MON-J calls it after its 15B (MRVJ): P+2, A 0, D as loaded, the first parameter
  *    written 0 3 (CPU type), the second 000070B 11930 (version; MRVK). Answered for the setting 5800 / 11930 (M168).
  *  - 25B (micro start) with start address 0 (MRVK): P+2, A 0, D 0, nothing written.
  * Everything else stops by name: other functions, other registers, 16B or a 0B that is not the first
@@ -81,7 +81,31 @@ static const MonNd500DomainHost* domain_host(MonContext* ctx, const char* call) 
     return h;
 }
 
+static MonResult work_60B(MonContext *ctx, MonArgs_60B *a);
+
+/* Every 60B call from an ND-100 program leaves its registers in SINTRAN's record (lane B 2026-12-23, write watch on
+ * 166006B-166015B over ND-500-MON-J, WSL ~/laneB-keep/qmonjrec): 034465B MOVEWs P X T A D L S B in at the call,
+ * 141571B steps P to the skip and 141631B stores the answered A. Both of ND-500-MON-J's 60B calls did it (their
+ * GMON registers, then A 0). An ESC after 15B restarts the program with them (mon_nd500_escape_break_stop). */
 MonResult mon_work_60B_N500M(MonContext* ctx, MonArgs_60B* a) {
+    const MonResult r = work_60B(ctx, a);
+    MonNd100 *c = a->Area1.c;
+    if (r == MON_SUCCESS && c != NULL && !ctx->wait_requested && !ctx->halt_requested)
+    {
+        MonNd500Cpu *cpu = mon_nd500_cpu(0u);
+        cpu->regs60_x = c->x;
+        cpu->regs60_t = c->t;
+        cpu->regs60_a = (uint16_t)a->ValueA;
+        cpu->regs60_d = c->d;
+        cpu->regs60_l = c->l;
+        cpu->regs60_b = c->b;
+        cpu->have_regs60 = true;
+    }
+    return r;
+}
+
+static MonResult work_60B(MonContext *ctx, MonArgs_60B *a)
+{
     static char why[160];
     MonNd500Cpu* cpu = mon_nd500_cpu(0u);
     switch (a->FuncCode) {
@@ -192,7 +216,11 @@ MonResult mon_work_60B_N500M(MonContext* ctx, MonArgs_60B* a) {
         const uint8_t ver[4] = {0u, 070u, (uint8_t)(micro >> 8), (uint8_t)micro};
         mon_area_put(&a->Area1, type, 4u);
         mon_area_put(&a->Area2, ver, 4u);
-        a->ValueA = 0u; a->ValueD = 0u; a->Skip = 1u;
+        /* D back as loaded: FGCPUTYPE only writes the two parameters and goes to RET5 (5P-P2-MON60.NPL), and lane 2
+         * gave D 7 back for D 7 (ND-500-MON-J, app-l2 nm1 trace). MRVJ loaded D 0, so it could not tell. */
+        a->ValueA = 0u;
+        a->ValueD = a->Area1.c ? a->Area1.c->d : 0u;
+        a->Skip = 1u;
         break;
     }
     /* ND-500-MON-J's calls for ND TEST-REAL, ND BM-FILERE-B02 and ND NC-A06 on lane 2 (lane B 2026-12-22, the

@@ -2735,9 +2735,11 @@ static int n500_setting_checks(void) {
     /* another cell, or another count: no word to give, stops by name */
     ok &= nd100_n500m_list(&ctx, &c, 023, cs1, nine, 011, 4) == MON_ERROR && ctx.halt_requested;
     ok &= nd100_n500m_list(&ctx, &c, 023, cs0, eight, 010, 4) == MON_ERROR && ctx.halt_requested;
-    /* 170B: CPU type 0 3 and version 000070B 11930 (MRVJ, MRVK) */
-    ok &= nd100_n500m_list(&ctx, &c, 0170, cs1, cs1, 7, 7) == MON_SUCCESS && c.skip == 1 && c.a == 0 && c.d == 0 &&
-          m50_mem[0320] == 0 && m50_mem[0321] == 3 && m50_mem[0330] == 070 && m50_mem[0331] == 11930u;
+    /* 170B: CPU type 0 3 and version 000070B 11930 (MRVJ, MRVK); D back as loaded (lane 2, ND-500-MON-J: in D 7,
+     * out D 7, app-l2 nm1 trace) */
+    ok &= nd100_n500m_list(&ctx, &c, 0170, cs1, cs1, 7, 7) == MON_SUCCESS && c.skip == 1 &&
+          c.a == 0 && c.d == 7 && m50_mem[0320] == 0 && m50_mem[0321] == 3 &&
+          m50_mem[0330] == 070 && m50_mem[0331] == 11930u;
     /* 25B at address 0 (SYSTEM-CONFIG's): P+2, A D 0, the area not written (MRVK); another address stops */
     ok &= nd100_n500m_list(&ctx, &c, 025, cs0, cs0, 0, 2) == MON_SUCCESS && c.skip == 1 && c.a == 0 && c.d == 0 &&
           area_untouched(99) && m50_mem[0330] == 0;
@@ -2890,9 +2892,39 @@ static void test_nd100_60B_break_address(void)
     check(nd100_n500m_list(&ctx, &c, 015, zero, zero, 0, 0) == MON_SUCCESS && c.skip == 1 &&
               mon_nd500_cpu(0)->break_addr == 0320u,
           "60B 15B: the address of its first parameter is kept as the ESC restart address");
+    /* The restart registers (lane B 2026-12-23, write watch on 166006B-166015B, WSL ~/laneB-keep/qmonjrec): every
+     * 60B call MOVEWs the caller's P X T A D L S B into the record at 165777B+7 (034465B), the return steps P to the
+     * skip (141571B MIN ,X 7) and stores the answered A (141631B STA ,X 12); the MON 1B wait leaves it; the ESC puts
+     * SGBRK there as P (150344B, 141571B). So the program goes on at the address with the registers of its last 60B. */
+    memset(&c, 0, sizeof c);
+    c.read_word = m50_read;
+    c.write_word = m50_write;
+    c.skip = -1;
+    m50_mem[0322] = 0336;
+    m50_mem[0323] = 0400;
+    m50_mem[0324] = 0404;
+    m50_mem[0336] = 0170;
+    c.a = 0322;
+    c.d = 7;
+    c.t = 7;
+    c.x = 0337;
+    c.l = 010626;
+    c.b = 0515;
     memset(&ctx, 0, sizeof ctx);
-    check(mon_nd500_escape_break_stop(&ctx) == 1 && ctx.halt_requested,
-          "ESC with the restart address set: stops by name (registers not measured)");
+    ctx.mon_number = 060;
+    check(mon_nd100_dispatch(&ctx, &c) == MON_SUCCESS && c.skip == 1 && c.a == 0u,
+          "60B 170B (ND-500-MON-J's last 60B on lane 2): the skip, A 0");
+    memset(&ctx, 0, sizeof ctx);
+    check(mon_nd500_escape_break_stop(&ctx) == 1 && ctx.halt_requested && !ctx.escape_to_handler,
+          "ESC with the restart address set, host that cannot set B: stops by name");
+    memset(&ctx, 0, sizeof ctx);
+    ctx.escape_b_host = 1;
+    check(mon_nd500_escape_break_stop(&ctx) == 1 && !ctx.halt_requested && ctx.escape_to_handler &&
+              ctx.escape_p == 0320u && ctx.escape_a == 0u && ctx.escape_t == 7u &&
+              ctx.escape_x == 0337u && ctx.escape_l == 010626u && ctx.escape_set_d &&
+              ctx.escape_d == 7u && ctx.escape_set_b && ctx.escape_b == 0515u,
+          "ESC with the restart address set: the program goes on there with the registers of its "
+          "last 60B");
     mon_nd500_forget();
 }
 

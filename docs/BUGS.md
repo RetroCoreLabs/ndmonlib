@@ -317,10 +317,20 @@ VALIDATED here and is not needed for this fix.
   mechanism.
 - **60B function 170B, D differs.** Lane 2 gives D back unchanged (7); ndmonlib gives D 0 (sintranx round 54,
   ND-500-MON-J call 61). Open; not in M190's ESCAPE path but it is what the restart would load.
-- **Built.** 60B 15B keeps the address of its first parameter (MonNd500Cpu.break_addr, CPU 0); an ESCAPE in a
-  1B wait or a MONED read with that address set stops by name (mon_nd500_escape_break_stop).
-- **Open, each stops by name until measured:** the registers the program gets at the restart (the eight words
-  LRB loads; lane-B debugger request queued 2026-12-23); BCHFL not 0; the 147B case; when SGBRKADR is cleared
+- **Who fills the record, measured** (lane B 2026-12-23, write watch on 166006B-166015B over the whole run, WSL
+  ~/laneB-keep/qmonjrec; all under PCR 025606, level 1): each 60B call first clears the words (034405B), then MOVEWs
+  the caller's P X T A D L S B in (034465B; for the first call 146257 307 112 272 12 010626 145 465, its GMON
+  registers); the return steps P to the skip (141571B MIN ,X 7) and stores the answered A (141631B STA ,X 12). The
+  second 60B (170B) did the same. Nothing else wrote the words until the ESC; then 150344B stored SGBRK-1 and
+  141571B made it SGBRK. Word 004007B (RTREF in SYMBOL-1-LIST) read 023337B, not 165777B; that it is RTREF in this
+  view is NOT VALIDATED, so whether the record is the RT description stays open.
+- **Built.** 60B 15B keeps the address of its first parameter (MonNd500Cpu.break_addr, CPU 0). Every 60B call from
+  an ND-100 program keeps X T D L B as given and A as answered (MonNd500Cpu.regs60). An ESCAPE in a 1B wait or a
+  MONED read with the address set restarts the program there with those registers (MonContext.escape_to_handler,
+  escape_set_d, escape_set_b), when the host sets MonContext.escape_b_host to say it applies B; otherwise it stops
+  by name. S is left as the host has it. Test test_nd100_60B_break_address.
+- **Open, each stops by name until measured:** nd100x does not yet set escape_b_host or apply escape_b (core
+  lane); BCHFL not 0; the 147B case; when SGBRKADR is cleared
   (16B, the program's end, or never); an ESCAPE with both this address and a 300B handler set. Not covered: an
   ESCAPE in a 310B wait (mon_escape_handler_take there is unchanged).
 

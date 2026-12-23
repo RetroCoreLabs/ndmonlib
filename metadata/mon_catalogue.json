@@ -65,11 +65,6 @@
     "score": 35
    },
    {
-    "octal": "60B",
-    "name": "N500M",
-    "score": 32
-   },
-   {
     "octal": "343B",
     "name": "Configuration",
     "score": 29
@@ -83,6 +78,11 @@
     "octal": "122B",
     "name": "ReserveResource",
     "score": 20
+   },
+   {
+    "octal": "60B",
+    "name": "N500M",
+    "score": 19
    },
    {
     "octal": "336B",
@@ -5231,7 +5231,7 @@
    },
    "state": "in progress",
    "handler_file": "src/handlers/mon_60B_N500M.c",
-   "stop_sites": 18,
+   "stop_sites": 5,
    "forms": {
     "nd100": {
      "has_form": true,
@@ -5352,7 +5352,7 @@
    ],
    "variant_summary": null,
    "validated_problems": [],
-   "complexity": 32
+   "complexity": 19
   },
   {
    "octal": "61B",
