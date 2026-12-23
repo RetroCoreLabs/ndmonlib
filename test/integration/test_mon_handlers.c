@@ -2698,6 +2698,9 @@ static MonResult nd100_n500m(MonContext* ctx, MonNd100* c, uint16_t func, uint16
 }
 
 /* The list at 300B: 310B (the function), then 320B, 330B, 340B (parameters of two words, the third an area). */
+/* What nd100_n500m_list puts in words 2-7 of its second area (0 unless a test sets it). */
+static uint16_t m50_p2_fill;
+
 static MonResult nd100_n500m_list(MonContext* ctx, MonNd100* c, uint16_t func, const uint16_t p1[2],
                                   const uint16_t p2[2], uint16_t d, uint16_t t) {
     memset(c, 0, sizeof *c);
@@ -2706,6 +2709,7 @@ static MonResult nd100_n500m_list(MonContext* ctx, MonNd100* c, uint16_t func, c
     m50_mem[0300] = 0310; m50_mem[0301] = 0320; m50_mem[0302] = 0330; m50_mem[0303] = 0340;
     m50_mem[0310] = func;
     m50_mem[0320] = p1[0]; m50_mem[0321] = p1[1]; m50_mem[0330] = p2[0]; m50_mem[0331] = p2[1];
+    for (unsigned i = 2; i < 8u; i++) m50_mem[0330 + i] = m50_p2_fill;   /* the rest of the second area */
     for (unsigned i = 0; i < 12u; i++) m50_mem[0340 + i] = 0125252;
     c->a = 0300; c->d = d; c->t = t; c->x = 4;
     memset(ctx, 0, sizeof *ctx);
@@ -2790,13 +2794,16 @@ static void test_nd100_60B(void) {
     {
         const uint16_t name[2] = {047103, 0}, zero[2] = {0, 0};
         /* 15B with ND-500-MON-J's list (a first parameter, then an area): from the area's first byte on, the nine
-         * bytes "88. 8.17'" (lane B, the debugger at 146256B: 000112B held 000000 000003 " 6. 6'" before) */
-        m50_mem[0334] = 0x3620u;
+         * bytes "88. 8.17'" (lane B, the debugger at 146256B: 000112B held 000000 000003 " 6. 6'" before), then a zero
+         * byte; the word after is not touched (MR15V, lane 2 2026-12-23: area filled with 125252B, the same ten bytes
+         * on the first 15B after the boot and on a second one after a 16B) */
+        m50_p2_fill = 0125252u;
         check(nd100_n500m_list(&ctx, &c, 015, zero, zero, 012, 0112) == MON_SUCCESS &&
                   c.skip == 1 && c.a == 0 && c.d == 012 && m50_mem[0330] == 0x3838u && m50_mem[0331] == 0x2e20u &&
                   m50_mem[0332] == 0x382eu && m50_mem[0333] == 0x3137u &&
-                  (m50_mem[0334] >> 8) == 0x27u,
-              "60B 15B with a second parameter: \"88. 8.17'\" written there");
+                  m50_mem[0334] == 0x2700u && m50_mem[0335] == 0125252u,
+              "60B 15B with a second parameter: \"88. 8.17'\" and a zero byte written there (MR15V)");
+        m50_p2_fill = 0u;
         check(nd100_n500m_list(&ctx, &c, 0130, name, zero, 5, 020051) == MON_SUCCESS && c.skip == 0 &&
                   c.a == 02113 && c.d == 5 && c.t == 020051 && c.x == 4 && area_untouched(99) &&
                   m50_mem[0320] == 047103 && m50_mem[0330] == 0,

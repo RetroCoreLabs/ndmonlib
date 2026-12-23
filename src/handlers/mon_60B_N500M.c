@@ -121,11 +121,13 @@ static MonResult work_60B(MonContext *ctx, MonArgs_60B *a)
         cpu->break_addr = (uint16_t)a->Area1.addr;
         /* ND-500-MON-J's 15B has a second parameter (list 000011B, 000112B): lane 2 wrote the nine bytes "88. 8.17'"
          * there, from its first byte (lane B 2026-12-22, the debugger at 146256B, WSL ~/laneB-keep/nd60dbg3; before
-         * it the area held 000000 000003 " 6. 6'"). The bytes after the apostrophe were not read; none is written.
+         * it the area held 000000 000003 " 6. 6'"), and a zero byte after the apostrophe; the word after that is not
+         * touched. The same ten bytes come on the first 15B after the boot and on a second 15B after a 16B (probe
+         * MR15V, area filled with 125252B, lane 2 2026-12-23, WSL ~/laneB-keep/qmr15v).
          * Where SINTRAN takes the text from is NOT VALIDATED. A list with no second
          * parameter (the probes MRVA-MRVD) gets nothing written. */
         if (a->Area2.addr != 0u) {
-            static const uint8_t ver[9] = {'8', '8', '.', ' ', '8', '.', '1', '7', '\''};
+            static const uint8_t ver[10] = {'8', '8', '.', ' ', '8', '.', '1', '7', '\'', 0};
             mon_area_put(&a->Area2, ver, sizeof ver);
         }
         /* D back as loaded: MR70's 15B (ND-500-MON-J's list, D 6) stored D 6 after the call (lane 2 2026-12-23, WSL
