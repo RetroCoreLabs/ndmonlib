@@ -52,7 +52,7 @@ Calls with an ND-100 calling form (`src/core/mon_calling_gen.c`) and no registry
 | `11B` | GetBasicTime (TIME) | Validated | 16 | `mon_11B_GetBasicTime` |  |
 | `12B` | SetCommandBuffer (SETCM) | Validated | 37 | `mon_12B_SetCommandBuffer` |  |
 | `13B` | ClearInBuffer (CIBUF) | Validated | 42 | `mon_13B_ClearInBuffer` |  |
-| `30B` | GetOwnRTAddress (GETRT) | Validated | 27 | `mon_30B_GetOwnRTAddress` |  |
+| `30B` | GetOwnRTAddress (GETRT) | Validated | 24 | `mon_30B_GetOwnRTAddress` |  |
 | `32B` | OutMessage (MSG) | Validated | 48 | `mon_32B_OutMessage` |  |
 | `45B` | GetTypeRing (GTYPR) | Validated | 61 | `mon_45B_GetTypeRing` |  |
 | `100B` | StartRTProgram (RT) | Validated | 7 | `mon_100B_StartRTProgram` |  |

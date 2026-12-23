@@ -242,20 +242,18 @@ points to are all read behind page table 2 (test test_page_table_switch_120B: 12
 the ND-100 maps only register- or indirect-based data addresses through the alternative page table is NOT
 VALIDATED here and is not needed for this fix.
 
-## M193 - 60B: the D values from probes MRVA-MRVK are not measured (open, 2026-12-23)
+## M193 - 60B: D after 23B's P+1 return is not measured (open, 2026-12-23)
 
 - **Why.** Probes MRVA, MRVB, MRVH, MRVI, MRVJ and MRVK stored the registers after MON 60 with STD then STT. STD
   writes A and D into two words and STT then overwrites D's word with T, so every "D" they printed was A (MON lane
-  low, probe MR70, ndmonlib 8992603). The 257B probe M2QAD had the same flaw; it was rerun with D stored alone
-  (257B now: 255B gives D 0, 56B and 57B keep D).
-- **Measured since, with D stored alone (MR70):** 15B and 170B give D back as loaded; 16B with D 0 gives D 0.
-- **Now unknown, code unchanged (each answers D as before):**
-  - 0B RRREG: D after the P+1 return, 002007B after a 15B and a 16B and 002324B as the first ND-500 use (the code
-    gives D = A);
-  - 23B REACS: D after the P+1 return with A 002034B, and after the P+2 return (code: D 0);
-  - 25B micro start: D after P+2 (code: D 0);
-  - 16B with D not 0 loaded.
-- **To close:** rerun MRVB, MRVI and MRVK with D loaded with 125252B and stored alone (COPY SD DA after STT, STX, STA).
+  low, probe MR70, ndmonlib 8992603). The 257B probes M2QAC and M2QAD had the same flaw and were rerun (f4b79fe).
+- **Measured since, with D stored alone** (MR70; MRVB, MRVH, MRVI, MRVK and M2VKD in one lane-2 boot, MON lane
+  high 2026-12-23, nd-lang tools/image/nd100-probes): D comes back as loaded for 0B (D 2), 15B (6, at the skip and
+  at P+1), 16B (0 and 5), 23B at P+2 (11B), 25B (0 and 5) and 170B (7). Building them is MON lane low's.
+- **Open:** 23B's P+1 return (A 002034B, seen only as the first probe after a boot on 2026-12-18) did not happen
+  in this boot, so its D is not measured.
+- **Seen on the way, for MON lane low (A, not D):** 0B as the first ND-500 use gave P+1 with A 002007B (the older
+  record says 002324B); MRVK's 15B, run after MRVI's 16B, gave P+1 with A 002011B.
 
 ## M192 - SINTRAN's last error (RERNU, RERPR, UEFLG) is not kept; 317B prints errors a program asked to keep (open, 2026-12-23)
 
