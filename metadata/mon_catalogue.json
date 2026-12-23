@@ -7777,6 +7777,11 @@
    },
    "bugs": [
     {
+     "id": "M194",
+     "title": "ESCAPE in a 104B wait: USER BREAK AT should give the word after the MON (open, 2026-12-23)",
+     "state": "open"
+    },
+    {
      "id": "M142",
      "title": "Round 11 stops: 104B count 0 with a bad unit and 67B of other terminals built; the rest open (open, 2026-12-14)",
      "state": "open"
@@ -7858,7 +7863,7 @@
    ],
    "variant_summary": null,
    "validated_problems": [],
-   "complexity": 13
+   "complexity": 14
   },
   {
    "octal": "105B",

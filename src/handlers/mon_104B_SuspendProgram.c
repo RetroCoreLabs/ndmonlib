@@ -154,11 +154,14 @@ MonResult mon_work_104B_SuspendProgram(MonContext* ctx, MonArgs_104B* a) {
     }
     /* A byte typed during the wait wakes the program (mon_clock_hold_call_typed): the bytes go through
      * the terminal driver as they come in, and an ESCAPE among them ends the program at once with
-     * USER BREAK at this MON's address. Lane 2: probe TAH (a 104B of 5 seconds at 6B), WHO-IS-ON
+     * USER BREAK AT the address after this MON. Lane 2: probe TAH (its MON 104 is at 5B, the word after it 6B), WHO-IS-ON
      * RETURN and then ESCAPE typed during the wait gave "USER BREAK AT 6B" and the @ at once, and
      * WHO-IS-ON was never echoed or run (nd-lang docs/measurements/type-ahead-2026-12-09.md section 2
      * case f; mon_console_poll_user_break throws the bytes before the ESCAPE away). A byte that is not
-     * an ESCAPE: the wait goes on for what is left. */
+     * an ESCAPE: the wait goes on for what is left. The same on lane 2 for COS-XFTRA-E02 (MON at 057162B, USER
+     * BREAK AT 57163B in three runs; silent-rows lane, nd-lang docs/measurements/silent-rows-2026-12-23.md) and
+     * FTP-SERVER-C07 (100065B). The address printed is the host's: today it prints the MON's own address here,
+     * because the call is made again after the wait (BUGS M194). */
     if (ctx->wait_retry && ctx->wait_result == MON_WAIT_WOKEN && mon_console_poll_user_break()) {
         mon_timeq_hold_end(mon_session());   /* out of the time queue */
         if (mon_get_user_escape_enabled(1)) {

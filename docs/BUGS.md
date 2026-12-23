@@ -242,6 +242,17 @@ points to are all read behind page table 2 (test test_page_table_switch_120B: 12
 the ND-100 maps only register- or indirect-based data addresses through the alternative page table is NOT
 VALIDATED here and is not needed for this fix.
 
+## M194 - ESCAPE in a 104B wait: USER BREAK AT should give the word after the MON (open, 2026-12-23)
+
+Lane 2 prints the address after the MON 104 when ESCAPE breaks a program waiting in 104B SuspendProgram: probe
+TAH (MON 104 at 5B, USER BREAK AT 6B; nd-lang docs/measurements/type-ahead-2026-12-09.md section 2 case f),
+COS-XFTRA-E02 (MON at 057162B, 57163B in three runs) and FTP-SERVER-C07 (100065B) (silent-rows lane, nd-lang
+docs/measurements/silent-rows-2026-12-23.md). sintranx prints the MON's own address (57162B, 100064B), because the
+104B wait is "made again after the wait" and the program ends with P still on the MON. A wait in 1B gives the
+MON's address on both (CC-COM-100 154020B; probe MPEH). The printed address comes from the host's P at the end
+(nd100x / sintranx), and ndmonlib has no way today to say "the break is after this call": a change there is the
+core lane's to plan. Not built.
+
 ## M193 - 60B: function 23's P+1 return measured and built; function 0's first-use A explained and built (closed, 2026-12-23)
 
 - **23B, closed.** Probe MR23 (nd-lang tools/image/nd100-probes, MRVH with D stored alone) as the only probe after a
