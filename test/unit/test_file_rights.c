@@ -217,6 +217,22 @@ static void test_other_user(void)
           "237B keeps acorn.access and ndfs.parity and writes rights 31");
 }
 
+/* SYSTEM sets the access of another user's file: the Ada installer INSTALL-ADA-A00 on lane 2 (nd-lang application
+ * lane, WSL ~/app-l2/adaA/emulator.err lines 12856 and 22606, 2026-12-23), logged in as SYSTEM: 237B on
+ * (ADA-COMMON)X-COM-SCRATCH--X:0123 with RWACD three times took the skip, A D T X as loaded, both times. The manual:
+ * "User SYSTEM and RT may set the access protection for any files". */
+static void test_system_other_user(void)
+{
+    mon_config_set_current_user("SYSTEM");
+    put_text("OTHER/SYSACC.DATA", "ABC");
+    check(set_access("(OTHER)SYSACC:DATA", "RWACD", "RWACD", "RWACD") == 0,
+          "SYSTEM on another user's file: 237B takes the skip (INSTALL-ADA-A00, lane 2)");
+    check(word_of("OTHER/SYSACC.DATA") == MON_RIGHTS_WORD(0x1F, 0x1F, 0x1F),
+          "SYSTEM on another user's file: the new word is kept (the manual; not read back on lane "
+          "2)");
+    mon_config_set_current_user("TESTUSER");
+}
+
 int main(void)
 {
     char cmd[600];
@@ -246,6 +262,7 @@ int main(void)
     test_open_check();
     test_empty_keeps();
     test_other_user();
+    test_system_other_user();
 
     snprintf(cmd, sizeof cmd, "rm -rf '%s'", g_root);
     if (system(cmd) != 0) printf("note: could not remove %s\n", g_root);

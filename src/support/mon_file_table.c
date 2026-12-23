@@ -1428,15 +1428,19 @@ int mon_file_set_access(const char* spec, unsigned word, unsigned keep_mask, cha
         return delete_stop(why, why_max, rwhy);
     /* The owner may change the access with or without D in the own tier: own R, then RWA,
      * then RWACD, all normal returns (G50R cases 1, 7, 8). */
-    if (strcasecmp(owner, me_upper) != 0) {
+    /* SYSTEM on another user's file: the Ada installer INSTALL-ADA-A00 on lane 2, logged in as SYSTEM, set
+     * (ADA-COMMON)X-COM-SCRATCH--X:0123 to RWACD three times through 237B and took the skip, twice (nd-lang
+     * application lane, WSL ~/app-l2/adaA, 2026-12-23); the manual (@SET-FILE-ACCESS rule 1): "User SYSTEM and RT
+     * may set the access protection for any files". So it goes on as for the owner. That the file then held the
+     * new word was not read back on lane 2. */
+    const bool system_on_other =
+        strcasecmp(owner, me_upper) != 0 && strcmp(me_upper, "SYSTEM") == 0;
+    if (strcasecmp(owner, me_upper) != 0 && !system_on_other)
+    {
         unsigned tier;
         /* LANE2 on (SYSTEM)MON-CALL-NAMES-A:DATA, public R: 070B (G50S case 20). The manual
-         * (@SET-FILE-ACCESS rule 1) says D access is needed, and that SYSTEM may set any
-         * file's access; neither a tier with D nor SYSTEM on another user's file was
-         * measured, so both stop by name. */
-        if (strcmp(me_upper, "SYSTEM") == 0)
-            return delete_stop(why, why_max, "SetFileAccess: SYSTEM on another user's file "
-                               "was not measured");
+         * (@SET-FILE-ACCESS rule 1) says D access is needed; another user with D in its tier
+         * was not measured, so it stops by name. */
         if (mon_rights_for_user(found, me_upper, &tier, rwhy, sizeof rwhy) != 0)
             return delete_stop(why, why_max, rwhy);
         if (!(tier & MON_RIGHT_D)) return MON_ERR_NOT_DIRECTORY_ACCESS;
