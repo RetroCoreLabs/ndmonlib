@@ -25,6 +25,14 @@ Open:
 - record words 4-5 (1, 3): NOT VALIDATED. They lie in the name field of words 0-6, where 127B's records hold bytes
   left over from earlier use; not kept. Decoding them needs 5NDFS's body (170164B) read through or a second :DOM
   defined on lane 2.
+  Carve read in order 2026-12-23 (NDInsight L-VSX-500 re/ND500-SYSTEM-MONITOR/FUNCS-BODIES/FUNCS-domain-trace-cpu.ASM):
+  the body first calls the routines whose addresses are at 170243B-170245B (043740B, 004414B, 170356B). 170356B
+  copies with MOVEW to 170056B (T from 170515B, L 2000B from 170516B, source from B-66) and sets B-176 to 170077B
+  (from 170517B); its loop at 170373B scans up to 77B entries of 3 words. The body's loop (170171B-170236B) walks
+  those entries: an entry whose word 0 is not 0 gives, with 44B added, a pointer X, and the body takes X+0 to B-175 and
+  the double words X+1 and X+3 (page sums). NOT VALIDATED: which records X points at, whether 170056B holds the 60B
+  record, and so whether record words 4-5 reach these sums. Not settled from the carve this round; next: read
+  043740B and 004414B and the 170056B layout, or define a second :DOM on lane 2 with other P/THA and compare.
 - record words 7-8 other than 0 0 (every 127B record had 016523 000102): not measured, stop by name.
 - a name of more than 13 characters, a file text over 79 characters: not measured, stop by name (as 127B).
 
