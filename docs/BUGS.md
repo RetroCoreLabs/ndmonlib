@@ -8,6 +8,32 @@ VSX/500 L on the nd100x emulator with its ND-5000 (both emulators, no real ND ha
 written up in nd-lang `docs/measurements/moncalls-lane2-2026-11-30.md` and
 `docs/measurements/moncalls-lane2-break-2026-11-30.md`.
 
+## M197 - 70B from an ND-100 program: a text with no apostrophe is its first 103 bytes; 317B and the 103 not explained (open, 2026-12-23)
+
+SINTRAN III takes up to 103 bytes of a 70B text that has no apostrophe (nd-lang probes MSLY, MSLZ and MSL0 on lane 2,
+2026-12-23). COPY-FILE with a quoted new destination and a source not there printed the source it read, then NO SUCH
+FILE NAME: at bytes 72-81 and 75-84 the whole name, at 101-110 "KLM", from 111 on nothing (SOURCE FILE: was asked).
+80 bytes followed by 0 bytes: the name, then ILLEGAL CHARACTER IN PARAMETER. The NOTIS installer INST-RG-EN-100 gives
+such a text (94 bytes, then a 141B byte and a 0 byte, no apostrophe); lane 2 carried it out (DIRECTORY NOT ENTERED).
+
+Built: the ND-100 fetch takes 103 bytes (70B_CallCommand.yaml), and with no apostrophe in them they are the line.
+
+Open:
+- Why 103 is not read in the code; only COPY-FILE was measured, so a command whose own buffer is shorter may cut
+  sooner.
+- 317B with no apostrophe was not measured and still stops by name (COMSB and UECOM are one body, so the same 103 is
+  likely; NOT VALIDATED).
+- The A register after the error answers (31B, 54B, 127B, 200B in MSLY) is not explained; ndmonlib gives A as loaded.
+
+## M198 - TRON-48-NO: one ESCAPE at a 1B wait on device 0 was answered P+1 error 0 (open, not reproduced, 2026-12-23)
+
+In round 57 (sintranx 64fc3cf, ndmonlib 5287224) ESCAPE at TRON-48-NO's last 1B wait (165735B, T 0) gave "P+1,
+error 0B" and the program ran on to ERROR 24 ILLEGAL INSTRUCTION (WSL ~/ts57-work/mon-logs/g5897-00). Lane 2 and a
+rerun on the same binary gave USER BREAK AT 2176B (instruction lane, WSL ~/insn-lane/err/P-TRON-48-NO). MON lane
+low's runs on that binary (fresh terminal, ESCAPE at the 1B wait at 161215B T 1) gave USER BREAK AT 161214B. No
+commit between the round 56 and 57 pins changed the 1B device-0 path. NOT VALIDATED: that it depends on when the
+ESCAPE arrives relative to the wait and the call made again.
+
 ## M196 - 60B load the control store and start the swapper: built as done; the check on an empty name not built (open, 2026-12-23)
 
 ND FORTRAN-500-K02 makes 60B function thirty-seven (CSLOA, load the control store) and function fifty-four (RUNSW, start

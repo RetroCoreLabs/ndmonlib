@@ -52,7 +52,7 @@
    {
     "octal": "70B",
     "name": "CallCommand",
-    "score": 61
+    "score": 63
    },
    {
     "octal": "321B",
@@ -62,7 +62,7 @@
    {
     "octal": "1B",
     "name": "InByte",
-    "score": 35
+    "score": 36
    },
    {
     "octal": "343B",
@@ -274,6 +274,11 @@
     "shell_mode_only": true
    },
    "bugs": [
+    {
+     "id": "M198",
+     "title": "TRON-48-NO: one ESCAPE at a 1B wait on device 0 was answered P+1 error 0 (open, not reproduced, 2026-12-23)",
+     "state": "open"
+    },
     {
      "id": "M187",
      "title": "1B InByte, MONED line read: ESCAPE at GREP's first read prints no USER BREAK line; SINTRAN III prints `USER BREAK AT    2176B` (fixed 2026-12-23)",
@@ -665,7 +670,7 @@
     "tested": 0
    },
    "validated_problems": [],
-   "complexity": 35
+   "complexity": 36
   },
   {
    "octal": "2B",
@@ -6248,6 +6253,10 @@
      "available": true,
      "measured": [
       {
+       "what": "A text with no apostrophe (COPY-FILE \"NEW:SYMB\" and a source not there, the source placed later and later): SINTRAN printed the source it read and NO SUCH FILE NAME. At bytes 72-81 and 75-84 the whole name, at 101-110 \"KLM\" (bytes 101-103), from byte 111 on nothing (it asked SOURCE FILE:). 80 bytes followed by 0 bytes: the name and ILLEGAL CHARACTER IN PARAMETER. Every case at P+1 with D T X as loaded. So up to 103 bytes are taken; which command decides the 103 (COPY-FILE only was measured) is not known.",
+       "evidence": "nd-lang tools/image/nd100-probes/MSLY.MAC, MSLZ.MAC and MSL0.MAC, SINTRAN III VSX/500 L on nd100x (lane 2), as SYSTEM, 2026-12-23 (WSL ~/laneB-keep/qmsly, qmslz, qmsl0); the NOTIS installer INST-RG-EN-100 gives such a text (NOTIS lane)"
+      },
+      {
        "what": "LIST-FILE ()GREP,, and LIST-FILE ()M70LF,, (FIND-FILE's line: three fields, the output file and the third empty) listed to the terminal at once, one line per file and nothing before the first (nothing for GREP, no such file), the empty user part as the own user; back at P+1 with A D T X as loaded.",
        "evidence": "nd-lang tools/image/nd100-probes/M70LF.MAC, SYSTEM on terminal 1, SINTRAN III VSX/500 L on nd100x (lane 2), 2026-12-22 (nd-lang docs/measurements/moncall-70b-list-files-find-file-lane2-2026-12-22.md)"
       },
@@ -6449,6 +6458,11 @@
     "shell_mode_only": null
    },
    "bugs": [
+    {
+     "id": "M197",
+     "title": "70B from an ND-100 program: a text with no apostrophe is its first 103 bytes; 317B and the 103 not explained (open, 2026-12-23)",
+     "state": "open"
+    },
     {
      "id": "M177",
      "title": "ENTER-DIRECTORY, RENAME-FILE and LIST-USERS through 70B: the forms not measured (open, 2026-12-21)",
@@ -6739,11 +6753,16 @@
      "date": "2026-12-22",
      "what": null,
      "by": null
+    },
+    {
+     "date": "2026-12-23",
+     "what": null,
+     "by": null
     }
    ],
    "variant_summary": null,
    "validated_problems": [],
-   "complexity": 61
+   "complexity": 63
   },
   {
    "octal": "71B",
@@ -20393,6 +20412,11 @@
    },
    "bugs": [
     {
+     "id": "M197",
+     "title": "70B from an ND-100 program: a text with no apostrophe is its first 103 bytes; 317B and the 103 not explained (open, 2026-12-23)",
+     "state": "open"
+    },
+    {
      "id": "M192",
      "title": "SINTRAN's last error (RERNU, RERPR, UEFLG) is not kept; 317B prints errors a program asked to keep (open, 2026-12-23)",
      "state": "open"
@@ -20441,7 +20465,7 @@
    ],
    "variant_summary": null,
    "validated_problems": [],
-   "complexity": 10
+   "complexity": 11
   },
   {
    "octal": "320B",

@@ -268,6 +268,8 @@ emulation:
 calling:
   nd100:
     measured:
+      - what: 'A text with no apostrophe (COPY-FILE "NEW:SYMB" and a source not there, the source placed later and later): SINTRAN printed the source it read and NO SUCH FILE NAME. At bytes 72-81 and 75-84 the whole name, at 101-110 "KLM" (bytes 101-103), from byte 111 on nothing (it asked SOURCE FILE:). 80 bytes followed by 0 bytes: the name and ILLEGAL CHARACTER IN PARAMETER. Every case at P+1 with D T X as loaded. So up to 103 bytes are taken; which command decides the 103 (COPY-FILE only was measured) is not known.'
+        evidence: 'nd-lang tools/image/nd100-probes/MSLY.MAC, MSLZ.MAC and MSL0.MAC, SINTRAN III VSX/500 L on nd100x (lane 2), as SYSTEM, 2026-12-23 (WSL ~/laneB-keep/qmsly, qmslz, qmsl0); the NOTIS installer INST-RG-EN-100 gives such a text (NOTIS lane)'
       - what: 'LIST-FILE ()GREP,, and LIST-FILE ()M70LF,, (FIND-FILE''s line: three fields, the output file and the third empty) listed to the terminal at once, one line per file and nothing before the first (nothing for GREP, no such file), the empty user part as the own user; back at P+1 with A D T X as loaded.'
         evidence: 'nd-lang tools/image/nd100-probes/M70LF.MAC, SYSTEM on terminal 1, SINTRAN III VSX/500 L on nd100x (lane 2), 2026-12-22 (nd-lang docs/measurements/moncall-70b-list-files-find-file-lane2-2026-12-22.md)'
       - what: 'OPERATOR HELLO FROM MPAF: CR LF, ***hh.mm.ss TERMINAL      1:, CR LF, the text, one CR LF (two at the @ prompt); HOLD 1,1 and HOLD 2,2: nothing printed; SET-TEMPORARY-FILE "(SYSTEM)MPAE:BRF" and "MPAE:MAC" (files there): FILE ALREADY EXISTS; "(SYSTEM)TEMP-FILE-MPAE:TEMP" (no such file): nothing printed, the file made with 0 pages and marked; M5MACIMG:DATA: FILE TYPE ALREADY DEFINED; (SYSTEM)NOSUCH-MPAG: "(SYSTEM)NOSUCH-MPAG" and NO SUCH FILE NAME with no empty line first; (SYSTEM)PMPAF started that program and the caller ended. All at P+1 with A D T X as loaded'
@@ -348,7 +350,7 @@ calling:
         evidence: 'nd-lang tools/image/nd100-probes/MPED.MAC, SINTRAN III VSX/500 L on nd100x (lane 2), as SYSTEM, 2026-12-14 (nd-lang docs/measurements/lane-b-round12-2026-12-14.md section 4)'
     available: true
     params:
-      - {name: Command, loc: reg_addr, regs: [A], kind: text, bytes: 80, source: {doc: manual, page: 99, example: mac, note: 'LDA (CMND'}}
+      - {name: Command, loc: reg_addr, regs: [A], kind: text, bytes: 103, source: {doc: measured, note: 'the manual (page 99, LDA (CMND) gives 80 characters; SINTRAN III VSX/500 L took up to 103 bytes of a text with no apostrophe (nd-lang probes MSLY, MSLZ, MSL0 on lane 2, 2026-12-23)'}}
     result: []
     return:
       form: no_skip
@@ -613,3 +615,8 @@ changes:
     old: '(SET-FILE-ACCESS from an ND-500 program not measured; it stopped by name)'
     new: 'measured (M70SF) and built: the ND-100 answers, at the ND-500 door too; a comma straight after the command name is the separator'
     why: 'LINKAGE-LOAD-H02:DOM stopped on it (application lane, 2026-12-22)'
+  - date: '2026-12-23'
+    field: calling
+    old: 'Command: at most 80 bytes; a text with no apostrophe in them stops by name'
+    new: 'Command: at most 103 bytes from an ND-100 program; with no apostrophe in them the 103 bytes are the text'
+    why: 'nd-lang probes MSLY, MSLZ and MSL0 on lane 2 (MON lane low); the NOTIS installer INST-RG-EN-100 stopped there in sintranx.'

@@ -112,7 +112,7 @@ MonResult mon_70B_CallCommand(MonContext* ctx) {
 
 /* The ND-100 work part (the generated entry mon_nd100_70B: A the address of the text, back at
  * P+1). The text ends at the apostrophe, as in the manual example (ND-860228.2 EN p99); a text
- * with no apostrophe in its 80 bytes was not measured and stops by name. The line is then
+ * with no apostrophe in its 103 bytes is those 103 bytes (lane 2, see below). The line is then
  * answered as SINTRAN III answered it from an ND-100 program (mon_command_line_nd100). */
 MonResult mon_work_70B_CallCommand(MonContext* ctx, MonArgs_70B* a) {
     /* 317B's ND-100 work part comes here too (mon_317B_ExecuteCommand.c: COMSB and UECOM are one body in
@@ -126,10 +126,16 @@ MonResult mon_work_70B_CallCommand(MonContext* ctx, MonArgs_70B* a) {
         line[n] = (char)(a->Command[n] & 0177u);   /* parity bit off, as SINTRAN reads text */
         n++;
     }
-    if (n >= a->Command_len || n >= sizeof a->Command) {
+    /* No apostrophe in the bytes fetched: from an ND-100 program through 70B, the 103 bytes are the text. SINTRAN III
+     * took up to 103 bytes (nd-lang probes MSLY, MSLZ and MSL0 on lane 2, 2026-12-23: COPY-FILE printed a source at
+     * bytes 75-84 whole, one at 101-110 as its first three bytes and one from 111 on not at all). 317B with no
+     * apostrophe was not measured and stops by name, as before. */
+    if (ctx->mon_number == 070u && n == sizeof a->Command && a->Command_len == sizeof a->Command) {
+        /* the whole fetch is the line (the parity bits are off, as above) */
+    } else if (n >= a->Command_len || n >= sizeof a->Command) {
         static char reason[160];
         snprintf(reason, sizeof reason,
-                 "%s from an ND-100 program: no apostrophe in the first 80 bytes of the text; "
+                 "%s from an ND-100 program: no apostrophe in the text; "
                  "not measured",
                  call);
         mon_request_halt(ctx, reason);

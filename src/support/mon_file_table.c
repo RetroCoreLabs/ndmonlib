@@ -5450,7 +5450,9 @@ int mon_file_copy(const char* dest, int dest_new, const char* src, int* bad_side
     if (rd == MON_FILE_DELETE_STOP) return rd;
     rs = copy_source(src, me_upper, spath, sizeof spath, why, why_max);
     if (rs == MON_FILE_DELETE_STOP) return rs;
-    /* Each refusal measured had one bad name; which is printed when both are bad was not. */
+    /* Both bad: a destination not there (unquoted) with a source whose directory is not entered named the source
+     * (lane B on lane 2, probes CPFA-CPFC, 2026-12-23, case 5). Any other pair was not measured. */
+    if (rd == MON_ERR_NO_SUCH_FILE_NAME && rs == MON_ERR_DIRECTORY_NOT_ENTERED) { *bad_side = 2; return rs; }
     if (rd && rs) return delete_stop(why, why_max, "COPY-FILE with both names refused (which "
                                      "SINTRAN III names was not measured)");
     if (rd) { *bad_side = 1; return rd; }

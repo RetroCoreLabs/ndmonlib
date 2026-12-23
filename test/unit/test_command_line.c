@@ -856,6 +856,17 @@ static void listing(void)
     told("LIST-FILES ZZ,NOSUCH", NULL, NULL, NL "NO SUCH FILE NAME" NL);
     asked("COPY-FILE", "\"NEW\"", NULL, "DESTINATION FILE: \"NEW\"" NL "SOURCE FILE: ");
     told("COPY-FILE \"NEW:SYMB\",ZZ:SYMB", NULL, NULL, "");
+    /* Lane 2 (nd-lang probe MSLY through 70B, 2026-12-23): a quoted new destination, 52 spaces, a source not there:
+     * the source named, NO SUCH FILE NAME, no destination made (lane B: the quoted name is not made when the source
+     * fails) */
+    told("COPY-FILE \"MLXD:SYMB\"                                                     ABCDEFGHIJ", NULL, NULL,
+         NL "\"ABCDEFGHIJ\"" NL "NO SUCH FILE NAME" NL);
+    check(!there("LANE2/MLXD.SYMB"), "MLXD not made");
+    /* Both names refused, the destination unquoted and not there, the source's directory not entered: lane 2 named the
+     * source (lane B, probes CPFA-CPFC, 2026-12-23, case 5: "(ND-:FLOPPY-USER)SRCF:SYMB", DIRECTORY NOT ENTERED) */
+    told("COPY-FILE QQNEWX:SYMB (ND-:FLOPPY-USER)SRCF:SYMB", NULL, NULL,
+         NL "\"(ND-:FLOPPY-USER)SRCF:SYMB\"" NL "DIRECTORY NOT ENTERED" NL);
+    check(!there("LANE2/QQNEWX.SYMB"), "QQNEWX not made");
     /* "C6 ,ZZ": C6, then an empty source file (the space ended C6, the comma ended the empty one), ZZ not read.
      * Lane 2 with three files: "" and AMBIGUOUS FILE NAME; LANE2 holds ZZ and NEW here. ",ZZ": the empty
      * destination the same (nd-lang docs/measurements/command-params-lane2-2026-12-09.md) */

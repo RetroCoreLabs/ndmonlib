@@ -2297,18 +2297,18 @@ static inline MonResult mon_nd100_67B(MonContext *ctx, MonNd100 *c)
 
 /* ---- MON 70B CallCommand (metadata/calls/70B_CallCommand.yaml) ---------------------------------------------- */
 typedef struct MonArgs_70B {
-    uint8_t  Command[80];
+    uint8_t  Command[103];
     uint32_t Command_len;
 } MonArgs_70B;
 MonResult mon_work_70B_CallCommand(MonContext *ctx, MonArgs_70B *a);
 
 static inline int mon_fetch_nd100_70B(MonNd100 *c, MonArgs_70B *a)
 {
-    {   /* Command: bytes from the word address in A, left byte first; at most 80;
+    {   /* Command: bytes from the word address in A, left byte first; at most 103;
          * the copy ends after an apostrophe (047B), which the work part reads as the end */
         const uint16_t at = c->a;
         uint32_t i = 0;
-        while (i < 80u) {
+        while (i < 103u) {
             const uint16_t word = mon_nd100_list_word(c, (uint16_t)(at + (i >> 1)));
             const uint8_t ch = (uint8_t)((i & 1u) ? word : (word >> 8));
             a->Command[i++] = ch;

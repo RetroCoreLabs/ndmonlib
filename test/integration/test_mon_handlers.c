@@ -940,9 +940,9 @@ static void test_outnumber_35B_as_sintran(void) {
  * and -1 gave the normal return (no error exit) with 174B as the routine's value (W1), the three
  * arguments not written. */
 /* The page-table switch (Ronny's answer to question 38, 2026-12-22): the host tells ndmonlib when a program switches
- * to its alternative page table with MON 33B and back with 34B (mon_program_page_table_switched). 120B from an
- * ND-100 program after 33B: lane 2 gave 174B for one list (nd-lang probe M2SGY, BUGS M183), why not carved, so it
- * stops by name; a new program starts on its normal page table. */
+ * to its alternative page table with MON 33B and back with 34B (mon_program_page_table_switched). 120B and 117B from
+ * an ND-100 program after 33B are carried out, the list, its words and the buffer read behind page table 2, as lane 2
+ * did (UE-INSTALL-C01, probe LBWA; BUGS M183); a new program starts on its normal page table. */
 static void test_321B_nd500_function_outside(void) {
     static const uint32_t fns[] = {9u, 10u, 100u, 1000u, 0xFFFFFFFFu};
     printf("== 321B from the ND-500, a function outside 1 to 8 (probe G321N) ==\n");
@@ -9600,6 +9600,38 @@ static void test_callcommand_70B_create_file_M10(void) {
               access(path, F_OK) == 0,
           "70B CREATE-FILE M70-A:DATA,0: made (a - in the name, M22)");
     unlink(path);
+    /* From an ND-100 program, a text with no apostrophe: SINTRAN reads up to 103 bytes (nd-lang probes MSLY, MSLZ and
+     * MSL0 on lane 2, 2026-12-23: COPY-FILE with a quoted new destination and a source not there printed the source it
+     * read; at bytes 75-84 whole, at 101-110 as "KLM", from 111 on not at all). MSLY's case 2 and MSL0's case 2. */
+    {
+        MonContext c70; MonNd100 r70;
+        char line[200];
+        write_user_list("{ \"users\": [\n"
+                        "  { \"name\": \"TESTUSER\", \"directory_index\": 0, \"user_index\": 11,\n"
+                        "    \"ndfs.pages_reserved\": 10, \"ndfs.pages_used\": 0 }\n"
+                        "] }\n");
+        snprintf(line, sizeof line, "COPY-FILE \"MLXD:SYMB\" %52sABCDEFGHIJ", "");
+        check(strlen(line) == 84u, "the 84-byte text");
+        out_len = 0; out_text[0] = '\0';
+        mon_file_table_set_console(&capture_console);
+        MonResult r70b = nd100_70B_at(&c70, &r70, line, 0);
+        mon_file_table_set_console(NULL);
+        check(r70b == MON_SUCCESS && !c70.halt_requested && r70.skip == 0 &&
+                  strcmp(out_text, "\r\n\"ABCDEFGHIJ\"\r\nNO SUCH FILE NAME\r\n") == 0,
+              "70B from an ND-100 program, 84 bytes and no apostrophe: the source at bytes 75-84 read (MSLY)");
+        snprintf(line, sizeof line, "COPY-FILE \"MLXM:SYMB\" %78sKLMNOPQRST", "");
+        out_len = 0; out_text[0] = '\0';
+        mon_file_table_set_console(&capture_console);
+        r70b = nd100_70B_at(&c70, &r70, line, 0);
+        mon_file_table_set_console(NULL);
+        check(r70b == MON_SUCCESS && !c70.halt_requested && r70.skip == 0 &&
+                  strcmp(out_text, "\r\n\"KLM\"\r\nNO SUCH FILE NAME\r\n") == 0,
+              "70B from an ND-100 program, the source at bytes 101-110: only the 103 bytes, \"KLM\" (MSL0)");
+        host_path_of(path, sizeof(path), "MLXD.SYMB");
+        check(access(path, F_OK) != 0, "MLXD:SYMB not made: the source failed");
+        snprintf(path, sizeof path, "%s/%s", root, MON_CONFIG_USER_FILE);
+        unlink(path);
+    }
 
     /* The UE installer's form, a (user) prefix: "CREATE-FILE (SYSTEM)UE-CH-LAMU-C00:PROG,0" (lane B, new-planc
      * docs/measurements/create-file-user-prefix-70b-lane2-2026-12-20.md): as the user named, the file made with
