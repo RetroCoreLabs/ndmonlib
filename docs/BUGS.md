@@ -2456,6 +2456,29 @@ Open (kept as before the port, each named):
     table. sintranx does not run the command processor, so it has no such registers to store: the values can
     only be copied, and are not built. The 027100B copy (X := B+7, LRB, LDX, SRB 40 at 027102B-027106B) is in
     the carved 006-S3FS and 012-S3SFS (both load address 026000B, same words); which ends run it is still open.
+  - An ESCAPE typed at the @ prompt after a MON 0 end (open, 2026-12-23). Measured from lane B's run
+    qfmacstart3 (CC-COM-100, ESCAPE; F32-FMAC-1920C, )9EXIT, its MON 0B at P 170266B with X 2 T 170265 A 0 D 1
+    L 170265 B 160473; ESCAPE at @; FMAC-1920C): FMAC-1920C started with X 000040 T 000001 A 000000 D 026125
+    L 027043 B 144200, the same six as after an error end above. So on lane 2 the ESCAPE at @ writes the
+    command processor's registers over the MON 0 ones; sintranx keeps the MON 0 ones (X 2 T 170265 ...).
+    Whether FMAC-1920C behaves differently because of it is not measured. Where each value comes from (carved
+    TCI 027032B in S3IMED, NDInsight re/command-processor/S3CP-PARSER/TCI-ETCI.md and MODE-BATCH/TCI-027032.md):
+    T 1 is the SAT 1 before TCI's MON 1 at 027062B; D 026125 is the return address `COPY SL DD` keeps at
+    027032B, the word after EDIT's call of ETCI/TCI in its loop at 026124B (EDIT.md); B 144200 is the S3CP
+    frame; X is word 42 of the record [B-146] loaded at 027035B; L 027043 is the return of `JPL I 56` at 027042B
+    into resident 004273B (RRPOO/ESCON), made when bit 1 of that word is set and CUSER (146274B) is not
+    negative; L 027034 (the two-ESCAPEs-at-ENTER case) is the return of 3ENTE at 027033B when it is not made.
+    A is loaded at 027040B from CUSER and nothing after it on the terminal path loads A before MON 1.
+    ESCON 004273B (resident common code, read in NDInsight's resident SINTRAN-DATA_commoncode.dis): it stores
+    T A D at 004267B (STF at 004274B), and on its long path B, X, L at 004264B-004266B (004305B-004310B); its
+    exit 004443B-004452B loads them back (LDX, L, B, LDF) and returns by EXIT. So on that exit A is CUSER and
+    X is word 42 as TCI read them. Open, NOT VALIDATED, three points: (1) A 0 would then be CUSER 0 also when
+    RONNY was logged in (the REGSA run above), which is not checked; (2) X 000040 has bit 1 clear, yet L 027043
+    says the call was made - the two do not fit unless ESCON's other path, 004343B-004346B (IRW 20 into the
+    level-1 B X A P registers, SAA 4, MST PID, ION, then JPL I 120 with no return), is where the ESCAPE is
+    taken, which is not read; (3) where word 42 of the [B-146] record gets 40B (and 42B in the ENTER case) is
+    not carved: no writer was found in the carve notes. Not built: copying the six values would copy S3CP's
+    answer (nd-lang question 48).
   - The parameter list at 144047B that 014164B gives MON 167 is S3CP data set at run time (0 in the carved
     image): not read.
   - 323B SegmentOverlay from a program started as a subsystem (lane 2, nd-lang probes MONST and MONSU,
