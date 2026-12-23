@@ -13892,13 +13892,41 @@ static void test_nd100_217B_67B_325B(void) {
     check(nd100_call4(&ctx, &c, 0325, 3, 022, 033, 044) == MON_ERROR && ctx.halt_requested,
           "ND-100 325B a mask other than the job's at @ after a job: not measured, stops by name "
           "(M115)");
-    if (qno >= 0100)
+    /* A second job and the masks (probe Q325E on lane 2 as SYSTEM, new-planc lane2-commands/Q325E.cmds,
+     * 2026-12-23): five MODE jobs one after another, each read -1 first, then set its mask, then -1. Every job read
+     * 0 first, also after a job left 1 or 4. Masks 1 and 4 (and 5, Q325) were read back in the job and at @ after
+     * it; 2, 10B and 20B gave A as loaded and then read 0, in the job and at @. The job's output, CC lines and
+     * WHO-IS-ON echoed to the terminal, was the same with every mask. */
+    static const uint16_t q325_set[] = {1u, 2u, 4u, 010u, 020u};
+    static const uint16_t q325_kept[] = {1u, 0u, 4u, 0u, 0u};
+    for (size_t i = 0; i < sizeof q325_set / sizeof q325_set[0]; i++) {
+        const int qn = mon_file_open("Q325M", "MODE", 1);
+        char qmsg[200];
+        if (qn >= 0100 && mon_mode_begin(qn, 0, mwhy, sizeof mwhy) == 0) {
+            const MonResult r1 = nd100_call4(&ctx, &c, 0325, 0177777, 022, 033, 044);
+            const uint16_t first = c.a;
+            const MonResult r2 = nd100_call4(&ctx, &c, 0325, q325_set[i], 022, 033, 044);
+            const uint16_t set = c.a;
+            const MonResult r3 = nd100_call4(&ctx, &c, 0325, 0177777, 022, 033, 044);
+            const uint16_t again = c.a;
+            snprintf(qmsg, sizeof qmsg, "ND-100 325B in MODE job %zu: -1 0, %o as loaded, -1 %o (got %o %o %o; Q325E)",
+                     i + 1u, q325_set[i], q325_kept[i], first, set, again);
+            check(r1 == MON_SUCCESS && r2 == MON_SUCCESS && r3 == MON_SUCCESS && first == 0u && set == q325_set[i] &&
+                      again == q325_kept[i], qmsg);
+            mon_mode_escape();
+        } else {
+            check(false, "a MODE job begins on Q325M:MODE after a job (Q325E)");
+        }
+        snprintf(qmsg, sizeof qmsg, "ND-100 325B -1 at @ after MODE job %zu: %o (Q325E)", i + 1u, q325_kept[i]);
+        check(nd100_call4(&ctx, &c, 0325, 0177777, 022, 033, 044) == MON_SUCCESS && c.a == q325_kept[i], qmsg);
+    }
     {
-        const int q2 = mon_file_open("Q325M", "MODE", 1);
-        check(
-            q2 >= 0100 && mon_mode_begin(q2, 0, mwhy, sizeof mwhy) == -1 &&
-                strstr(mwhy, "325B") != NULL,
-            "a second MODE job with the first job's mask kept: not measured, stops by name (M115)");
+        const int qn = mon_file_open("Q325M", "MODE", 1);
+        if (qn >= 0100 && mon_mode_begin(qn, 0, mwhy, sizeof mwhy) == 0) {
+            check(nd100_call4(&ctx, &c, 0325, 3, 022, 033, 044) == MON_ERROR && ctx.halt_requested,
+                  "ND-100 325B mask 3 in a MODE job: not measured, stops by name (M115)");
+            mon_mode_escape();
+        }
     }
     s->batch_echo_mask = 0;
     s->mode_job_started = false;
@@ -13983,6 +14011,12 @@ static void test_nd100_143B_16B_kinds(void) {
      * output (MEXA batch: 1 102B 101B 0). */
     static uint8_t btext[] = "@ENTER SYSTEM,,,\r@PMEXA\r";
     if (fno >= 0100 && ono >= 0100 && mon_mode_begin_batch(btext, sizeof btext - 1u, 17u, fno, ono) == 0) {
+        /* 325B in a batch job (probe Q325E, batch file lane2-commands/Q325B.BATC on lane 2): -1 0, 4 as loaded, then
+         * -1 0: the 4 is not kept, as it is in a MODE job. */
+        check(nd100_call4(&ctx, &c, 0325, 0177777, 022, 033, 044) == MON_SUCCESS && c.a == 0 &&
+                  nd100_call4(&ctx, &c, 0325, 4, 022, 033, 044) == MON_SUCCESS && c.a == 4 &&
+                  nd100_call4(&ctx, &c, 0325, 0177777, 022, 033, 044) == MON_SUCCESS && c.a == 0,
+              "ND-100 325B in a batch job: -1 0, 4 4, -1 0 (Q325E batch)");
         check(nd100_call4(&ctx, &c, 016, 0, 0, 0, 0) == MON_ERROR && c.skip == 0 && c.a == 0240,
               "ND-100 16B of device 0 in a batch job: 240B at P+1 (MEXA batch)");
         check(nd100_call4(&ctx, &c, 016, 0, 0, 1, 0) == MON_ERROR && c.skip == 0 && c.a == 0240,

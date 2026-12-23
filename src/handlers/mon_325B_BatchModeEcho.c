@@ -38,22 +38,61 @@ MonResult mon_work_325B_BatchModeEcho(MonContext* ctx, MonArgs_325B* a) {
      * 2026-12-23): at @ -1 0, 5 5, -1 0; then a MODE job (with that 5 set just before): -1 0, 5 5, -1 5; at @ after
      * it: -1 5, 5 5, -1 5. So a mask set at @ before any job is not read back, a job starts at 0 and keeps what it
      * sets, and @ after the job reads the job's mask. Batch jobs were not measured. */
-    if (s->mode_job_started && s->echo_job_batch)
+    /* Probe Q325E (lane2-commands/Q325E.cmds, 2026-12-23): five MODE jobs one after another each read 0 first,
+     * also after a job left a mask; in a job masks 1, 4 and 5 were read back, 2, 10B and 20B gave A as loaded and
+     * then read 0 (in the job and at @ after it). In a batch job: -1 0, 4 as loaded, -1 0. The job's output was the
+     * same with every mask. Other masks were not measured. */
+    const bool measured_mask =
+        mask == 1u || mask == 2u || mask == 4u || mask == 5u || mask == 010u || mask == 020u;
+    if (mon_mode_running() && s->echo_job_batch)
+    {
+        if (mask == 0177777u)
+        {
+            a->OldMask = 0u; /* Q325E batch: nothing kept */
+        }
+        else if (mask == 4u)
+        {
+            a->OldMask = mask;
+        }
+        else
+        {
+            mon_request_halt(
+                ctx,
+                "BatchModeEcho (325B) in a batch job with a mask other than 4 is not measured");
+            return MON_ERROR; /* BUGS.md M115 */
+        }
+    }
+    else if (s->mode_job_started && s->echo_job_batch)
     {
         mon_request_halt(
-            ctx, "BatchModeEcho (325B) in or after a batch job is not measured"); /* BUGS.md M115 */
+            ctx, "BatchModeEcho (325B) after a batch job is not measured"); /* BUGS.md M115 */
         return MON_ERROR;
     }
-    if (mon_mode_running())
+    else if (mon_mode_running())
     {
-        if (mask != 0177777u)
-            s->batch_echo_mask = mask;
-        a->OldMask = mask == 0177777u ? s->batch_echo_mask : mask; /* Q325 job: 0, 5, 5 */
+        if (mask == 0177777u)
+        {
+            a->OldMask = s->batch_echo_mask; /* Q325 job: 0, then what was kept */
+        }
+        else if (measured_mask)
+        {
+            s->batch_echo_mask =
+                (uint16_t)(mask & 5u); /* 1, 4, 5 kept; 2, 10B, 20B read 0 (Q325E) */
+            a->OldMask = mask;
+        }
+        else
+        {
+            mon_request_halt(
+                ctx,
+                "BatchModeEcho (325B) in a MODE job with a mask other than 1, 2, 4, 5, 10B or 20B "
+                "is not measured"); /* BUGS.md M115 */
+            return MON_ERROR;
+        }
     }
     else if (mask == 0177777u)
     {
-        a->OldMask =
-            s->mode_job_started ? s->batch_echo_mask : 0u; /* MONLA l, n, p; Q325 after: 5 */
+        a->OldMask = s->mode_job_started ? s->batch_echo_mask
+                                         : 0u; /* MONLA l, n, p; Q325 after: the job's */
     }
     else if (!s->mode_job_started || mask == s->batch_echo_mask)
     {

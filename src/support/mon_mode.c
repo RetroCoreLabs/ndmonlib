@@ -494,16 +494,8 @@ bool mon_mode_question_aborted(void) {
     return true;
 }
 
-int mon_mode_begin(int input_file, int output_file, char* why, size_t why_max) {
-    if (mon_session()->mode_job_started && mon_session()->batch_echo_mask != 0u)
-    {
-        /* A job before this one left a 325B BatchModeEcho mask; whether a new job starts it at 0 again was not
-         * measured (the first job did start at 0: probe Q325, mon_325B_BatchModeEcho.c, BUGS.md M115) */
-        (void)mon_file_close(input_file);
-        if (output_file > 0) (void)mon_file_close(output_file);
-        if (why && why_max) snprintf(why, why_max, "a MODE job after BatchModeEcho (325B) set echo bits is not built");
-        return -1;
-    }
+int mon_mode_begin(int input_file, int output_file, char *why, size_t why_max)
+{
     const int r = mon_mode_enter();
     if (r != 0) {
         (void)mon_file_close(input_file);

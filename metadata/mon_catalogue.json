@@ -6170,7 +6170,7 @@
     },
     {
      "id": "M115",
-     "title": "ND-100 forms of 67B, 217B and 325B (2026-12-10): built as measured; other devices, indexes above 377B, 325B in a batch job and after a second job open (open, 2026-12-10; MODE job built 2026-12-23)",
+     "title": "ND-100 forms of 67B, 217B and 325B (2026-12-10): built as measured; other devices, indexes above 377B, 325B with masks not measured open (open, 2026-12-10; MODE and batch jobs built 2026-12-23)",
      "state": "open"
     }
    ],
@@ -14812,7 +14812,7 @@
    "bugs": [
     {
      "id": "M115",
-     "title": "ND-100 forms of 67B, 217B and 325B (2026-12-10): built as measured; other devices, indexes above 377B, 325B in a batch job and after a second job open (open, 2026-12-10; MODE job built 2026-12-23)",
+     "title": "ND-100 forms of 67B, 217B and 325B (2026-12-10): built as measured; other devices, indexes above 377B, 325B with masks not measured open (open, 2026-12-10; MODE and batch jobs built 2026-12-23)",
      "state": "open"
     },
     {
@@ -21151,7 +21151,7 @@
    },
    "state": "in progress",
    "handler_file": "src/handlers/mon_325B_BatchModeEcho.c",
-   "stop_sites": 3,
+   "stop_sites": 5,
    "forms": {
     "nd100": {
      "has_form": true,
@@ -21192,7 +21192,7 @@
    "bugs": [
     {
      "id": "M115",
-     "title": "ND-100 forms of 67B, 217B and 325B (2026-12-10): built as measured; other devices, indexes above 377B, 325B in a batch job and after a second job open (open, 2026-12-10; MODE job built 2026-12-23)",
+     "title": "ND-100 forms of 67B, 217B and 325B (2026-12-10): built as measured; other devices, indexes above 377B, 325B with masks not measured open (open, 2026-12-10; MODE and batch jobs built 2026-12-23)",
      "state": "open"
     }
    ],
@@ -21209,7 +21209,7 @@
    ],
    "variant_summary": null,
    "validated_problems": [],
-   "complexity": 6
+   "complexity": 8
   },
   {
    "octal": "326B",

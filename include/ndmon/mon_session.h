@@ -507,8 +507,8 @@ typedef struct MonSession {
     uint16_t   goto_address;
     /* 325B BatchModeEcho (mon_325B_BatchModeEcho.c, BUGS.md M115): the mask set in the last job (0 at a job's
      * start; a mask set at @ before any job is not kept, probe Q325), whether a MODE or batch job has started in
-     * this session (mon_mode_begin, mon_mode_begin_batch), and whether the last one was a batch job (its 325B not
-     * measured). What the mask does to the echo was not measured. */
+     * this session (mon_mode_begin, mon_mode_begin_batch), and whether the last one was a batch job (in one the mask is not
+     * kept, probe Q325E). What the mask does to the echo was not measured. */
     uint16_t   batch_echo_mask;
     bool       mode_job_started;
     bool       echo_job_batch;
