@@ -10209,6 +10209,90 @@ static void test_241B_nd500(void)
     snprintf(s->old_user, sizeof s->old_user, "%s", old);
     mon_config_set_domain(NULL);
 }
+/* 256B after 241B NewUser (nd-lang probe M2NF on lane 2, run as SYSTEM, 2026-12-23): the own directory is the user
+ * the program has become, then SYSTEM. BACKUP-SERV is only UTILITY's, FMAC-1408D only SYSTEM's, LINKAGE-LOAD only
+ * UTILITY's. As SYSTEM: BACKUP-SERV 056B, FMAC-1408D found in SYSTEM, LINKAGE-LOAD 056B. After 241B UTILITY:
+ * BACKUP-SERV and LINKAGE-LOAD found in UTILITY, FMAC-1408D in SYSTEM. After 242B OldUser: BACKUP-SERV 056B. */
+static MonResult m2_regs(MonContext *ctx, MonNd100 *c, uint16_t mon, uint16_t a, uint16_t d,
+                         uint16_t t, uint16_t x);
+static void test_fullfilename_256B_after_241B(void)
+{
+    MonContext ctx;
+    MonNd100 c100;
+    char dir[600], path[1024];
+    const char *made[][2] = {{"SYSTEM", "FMAC-1408D.PROG"},
+                             {"UTILITY", "BACKUP-SERV-I05.PROG"},
+                             {"UTILITY", "LINKAGE-LOAD-H02.UTIL"},
+                             {NULL, NULL}};
+    printf("== 256B FullFileName after 241B NewUser (M2NF) ==\n");
+    for (int i = 0; made[i][0]; i++)
+    {
+        FILE *f;
+        snprintf(dir, sizeof dir, "%s/%s", root, made[i][0]);
+        mkdir(dir, 0700);
+        snprintf(path, sizeof path, "%s/%s", dir, made[i][1]);
+        f = fopen(path, "wb");
+        if (!f)
+        {
+            check(0, "the M2NF test files can be made");
+            return;
+        }
+        fputs("X", f);
+        fclose(f);
+    }
+    write_user_list("{ \"users\": [\n"
+                    "  { \"name\": \"SYSTEM\", \"directory_index\": 0, \"user_index\": 0 },\n"
+                    "  { \"name\": \"UTILITY\", \"directory_index\": 0, \"user_index\": 2 }\n"
+                    "] }\n");
+    MonSession *s = mon_session();
+    char was[sizeof s->user], old[sizeof s->old_user];
+    snprintf(was, sizeof was, "%s", s->user);
+    snprintf(old, sizeof old, "%s", s->old_user);
+    snprintf(s->user, sizeof s->user, "%s", "SYSTEM");
+    s->old_user[0] = '\0';
+    const char *fmac = "(PACK-ONE:SYSTEM)FMAC-1408D:PROG;1'";
+    const char *bsrv = "(PACK-ONE:UTILITY)BACKUP-SERV-I05:PROG;1'";
+    const char *link = "(PACK-ONE:UTILITY)LINKAGE-LOAD-H02:UTIL;1'";
+    check(call_fullfilename_256B(&ctx, "BACKUP-SERV", "") == MON_ERROR &&
+              ctx.error_code == MON_ERR_NO_SUCH_FILE_NAME,
+          "as SYSTEM: BACKUP-SERV 056B (M2NF 1)");
+    check(call_fullfilename_256B(&ctx, "FMAC-1408D", "") == MON_SUCCESS &&
+              memcmp(&mock_mem[0x600], fmac, strlen(fmac)) == 0,
+          "as SYSTEM: FMAC-1408D in SYSTEM (M2NF 2)");
+    check(call_fullfilename_256B(&ctx, "LINKAGE-LOAD", "") == MON_ERROR &&
+              ctx.error_code == MON_ERR_NO_SUCH_FILE_NAME,
+          "as SYSTEM: LINKAGE-LOAD 056B (M2NF 3)");
+    check(call_241B_nd500(&ctx, "UTILITY", 0) == MON_SUCCESS && strcmp(s->user, "UTILITY") == 0,
+          "241B UTILITY: skip (M2NF 4)");
+    check(call_fullfilename_256B(&ctx, "BACKUP-SERV", "") == MON_SUCCESS &&
+              memcmp(&mock_mem[0x600], bsrv, strlen(bsrv)) == 0,
+          "after 241B: BACKUP-SERV in UTILITY (M2NF 5)");
+    if (memcmp(&mock_mem[0x600], bsrv, strlen(bsrv)) != 0)
+        printf("     got error %d '%.48s'\n", ctx.error_code, (const char *)&mock_mem[0x600]);
+    check(call_fullfilename_256B(&ctx, "FMAC-1408D", "") == MON_SUCCESS &&
+              memcmp(&mock_mem[0x600], fmac, strlen(fmac)) == 0,
+          "after 241B: FMAC-1408D in SYSTEM (M2NF 6)");
+    check(call_fullfilename_256B(&ctx, "LINKAGE-LOAD", "") == MON_SUCCESS &&
+              memcmp(&mock_mem[0x600], link, strlen(link)) == 0,
+          "after 241B: LINKAGE-LOAD in UTILITY (M2NF 7)");
+    check(m2_regs(&ctx, &c100, 0242, 047, 021, 0224, 0254) == MON_SUCCESS && c100.skip == 1 &&
+              c100.a == 0 && strcmp(s->user, "SYSTEM") == 0,
+          "242B OldUser from the ND-100: skip, A 0, back to SYSTEM (M2NF 10)");
+    check(call_fullfilename_256B(&ctx, "BACKUP-SERV", "") == MON_ERROR &&
+              ctx.error_code == MON_ERR_NO_SUCH_FILE_NAME,
+          "after 242B: BACKUP-SERV 056B again (M2NF 11)");
+    snprintf(s->user, sizeof s->user, "%s", was);
+    snprintf(s->old_user, sizeof s->old_user, "%s", old);
+    for (int i = 0; made[i][0]; i++)
+    {
+        snprintf(path, sizeof path, "%s/%s/%s", root, made[i][0], made[i][1]);
+        unlink(path);
+    }
+    snprintf(path, sizeof path, "%s/UTILITY", root);
+    rmdir(path);
+    snprintf(path, sizeof path, "%s/%s", root, MON_CONFIG_USER_FILE);
+    unlink(path);
+}
 
 static void test_gusna_214B(void) {
     MonContext ctx;
@@ -13914,6 +13998,7 @@ int main(void) {
     test_iomty_336B_unknown_function_stops();
     test_gusna_214B();
     test_241B_nd500();
+    test_fullfilename_256B_after_241B();
     test_nd100_206B_background();
     test_nd100_206B_rt();
     test_nd100_245B();

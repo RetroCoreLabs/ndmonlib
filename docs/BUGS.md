@@ -5049,6 +5049,13 @@ match gives that file's full name, more than one 057B, none 056B. Test
 test_fullfilename_256B_abbreviation. Not measured on SINTRAN III: the matching rules are the ones
 50B already follows; what 256B gives for an abbreviation there has not been run.
 
+Measured 2026-12-23 on lane 2 (nd-lang probe M2NF, run as SYSTEM), the own user before and after 241B NewUser:
+as SYSTEM, BACKUP-SERV (only UTILITY's BACKUP-SERV-I05:PROG) and LINKAGE-LOAD (only UTILITY's LINKAGE-LOAD-H02:UTIL)
+gave 056B and FMAC-1408D gave (PACK-ONE:SYSTEM)FMAC-1408D:PROG;1. After 241B UTILITY both UTILITY names were found
+there and FMAC-1408D still in SYSTEM; after 242B OldUser BACKUP-SERV gave 056B again. So the own user is the one
+241B made, then SYSTEM. ndmonlib already answered all nine cases this way; test test_fullfilename_256B_after_241B.
+Still not measured: an abbreviation that matches files in both the own user and SYSTEM.
+
 ## M27 - 45B GetTypeRing: the own terminal (unit 1) and a file that is not open (fixed 2026-11-30)
 
 `src/handlers/mon_45B_GetTypeRing.c` gave status 0 for unit 1, the user's own terminal, because
