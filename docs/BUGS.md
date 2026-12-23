@@ -242,7 +242,7 @@ points to are all read behind page table 2 (test test_page_table_switch_120B: 12
 the ND-100 maps only register- or indirect-based data addresses through the alternative page table is NOT
 VALIDATED here and is not needed for this fix.
 
-## M193 - 60B: 23B's P+1 return measured and built; 0B's first-use A depends on the pack, not on 15B/16B (open for 0B, 2026-12-23)
+## M193 - 60B: 23B's P+1 return measured and built; 0B's first-use A not explained (open for 0B, 2026-12-23)
 
 - **23B, closed.** Probe MR23 (nd-lang tools/image/nd100-probes, MRVH with D stored alone) as the only probe after a
   boot (lane 2, MON lane low, WSL ~/laneB-keep/qmr23): 15B skip; 23B at cell 0 and at 7777B both P+1, A 002034B,
@@ -257,7 +257,12 @@ VALIDATED here and is not needed for this fix.
   (MON lane high; again MON lane low, WSL ~/laneB-keep/qmrvb-a). MRVB first and MR30 second on the pack, MR30 run
   after MRVB (qmrvb-b): A 002007B. Also 002007B: MRVB first then MR23 (qmr23b), and the five-probe boot. The
   second probe runs only after MRVB, so what differs when MRVB runs is the pack (one more file put on SYSTEM before
-  the boot), not a 15B and 16B before it. ndmonlib today gives 002324B at the first use and 002007B after a 15B and
+  the boot), not a 15B and 16B before it. **But** (correction, same day) MRVB's :PROG as the only file put, run
+  with lane2-commands.sh as SYSTEM under the debugger (no assembly or link before it; WSL ~/laneB-keep/qdbg0b-a)
+  also gave 002007B, stopped at the return (P 35B: A 002007B, D 2, T 3, X 4, B 201B, L 25B). So the pack's files
+  alone do not explain it either; what decides it is NOT VALIDATED (time since the boot, or what ran before, are
+  open guesses). The last instructions before the return restore the level-1 X, P and L with IRW (005007B-005014B);
+  where A's 002007B is written was not reached in the ring read so far. ndmonlib today gives 002324B at the first use and 002007B after a 15B and
   a 16B, a rule this measurement does not hold up (MRVA then MRVB also had two files on the pack). What 002324B
   and 002007B are (a disc or memory address that the pack's file layout moves?) is NOT VALIDATED: the next step is
   the 0B worker in the L07 carve. Until then the two values stay as measured, each named here.
