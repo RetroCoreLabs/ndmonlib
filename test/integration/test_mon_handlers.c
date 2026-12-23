@@ -3700,6 +3700,33 @@ static void test_nd100_327B(void) {
                   !ctx.halt_requested,
               "ND-100 327B function 3: skip, the full name and an apostrophe byte by byte at X (MONWA i)");
     }
+    /* nd-lang probe M327F on lane 2 (2026-12-23), D 22B, X the buffer filled with 177777B: function 4 on a file opened
+     * with access 0 skipped with A as loaded, D 140000B (TYPRING), T 4, X 1 (GTYPR's status), the words at X kept;
+     * on the terminal (A 1) D 114054B, X 3. A file opened with another access was not measured: stopped by name. */
+    {
+        for (int i = 0; i < 16; i++)
+            m50_mem[0556 + i] = 0177777u;
+        const MonResult r = nd100_327(&ctx, &c, 4, f);
+        check(r == MON_ERROR && ctx.halt_requested, "ND-100 327B function 4 on a file opened with "
+                                                    "access 2: stopped by name (not measured)");
+        check(nd100_open(&ctx, &c, "\"QQWF\"'", "DATA'", 0) == MON_SUCCESS && c.skip == 1,
+              "ND-100 50B make QQWF:DATA, access 0");
+        const uint16_t g = c.a;
+        int kept = 1;
+        for (int i = 0; i < 16; i++)
+            m50_mem[0556 + i] = 0177777u;
+        const MonResult r2 = nd100_327(&ctx, &c, 4, g);
+        for (int i = 0; i < 16; i++)
+            kept &= m50_mem[0556 + i] == 0177777u;
+        check(r2 == MON_SUCCESS && c.skip == 1 && c.a == g && c.d == 0140000u && c.t == 4 &&
+                  c.x == 1 && kept,
+              "ND-100 327B function 4 on a file opened with access 0: D 140000B, X 1, the buffer "
+              "kept (M327F e)");
+        check(nd100_327(&ctx, &c, 4, 1) == MON_SUCCESS && c.skip == 1 && c.a == 1 &&
+                  c.d == 0114054u && c.t == 4 && c.x == 3,
+              "ND-100 327B function 4 on the terminal: D 114054B, X 3 (M327F f)");
+        mon_file_close((int)g);
+    }
     mon_file_close((int)f);
 }
 

@@ -21406,6 +21406,10 @@
       {
        "what": "QQWA:DATA opened with access 0 as 101B: function 2 skipped with 400B in A, function 1 skipped with A as loaded. Function 2 with A 116B (no file open with it) 132B, A 2 133B, A 77B 133B; function 4 with A 116B 132B; each at P+1.",
        "evidence": "nd-lang tools/image/nd100-probes/MONWB.MAC, lane 2, one run, 2026-12-09 (same document)"
+      },
+      {
+       "what": "M327F:MAC, the probe source, opened with 50B T 0 as 101B; function 4 with A 101B skipped with A as loaded, D 140000B, T 4, X 1, the 16 words at X kept; function 4 with A 1 (the terminal) skipped with A as loaded, D 114054B, T 4, X 3.",
+       "evidence": "nd-lang tools/image/nd100-probes/M327F.MAC, SINTRAN III VSX/500 L on nd100x (lane 2), one run, 2026-12-23 (ndmonlib BUGS M8)"
       }
      ],
      "note": null
@@ -21497,7 +21501,7 @@
    ],
    "variant_summary": null,
    "validated_problems": [],
-   "complexity": 15
+   "complexity": 16
   },
   {
    "octal": "330B",

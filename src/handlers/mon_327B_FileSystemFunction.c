@@ -207,6 +207,34 @@ MonResult mon_work_327B_FileSystemFunction(MonContext* ctx, MonArgs_327B* a) {
     OpenFileEntry* e = is_mass_storage_file(u) ? mon_file_table_get((int)u) : NULL;
     const int open_disk = e && e->in_use && e->host_file && !e->is_terminal;
 
+    /* D and X as loaded unless the function gives them (MONWA, MONWB: functions 1 to 3) */
+    a->RegD = a->LoadedD;
+    a->RegX = a->LoadedX;
+
+    /* Function 4 (MFFSC 111630B calls GTYPR 113312B, the L07 carve of 006-S3FS): measured with nd-lang probe M327F on
+     * lane 2 (2026-12-23), D 22B before: on a file opened with access 0 the skip, A as loaded, D 140000B (TYPRING:
+     * bit 14 5RFILE and bit 15 5IOBT), X 1 (GTYPR's status, open for write), the words at X kept; on the terminal (A 1)
+     * D 114054B (the TYPRING 45B gives for unit 1) and X 3. Every other file or device was not measured and stops. */
+    if (func == 4u)
+    {
+        if (u == 1u)
+        {
+            a->RegA = u;
+            a->RegD = 0114054u;
+            a->RegX = 3u;
+            mon_set_success(ctx);
+            return MON_SUCCESS;
+        }
+        if (open_disk && e->access_mode == ACCESS_SEQ_WRITE)
+        {
+            a->RegA = u;
+            a->RegD = 0140000u;
+            a->RegX = 1u;
+            mon_set_success(ctx);
+            return MON_SUCCESS;
+        }
+    }
+
     if (func == 1u || func == 2u) {
         if (open_disk) {
             if (func == 1u) {

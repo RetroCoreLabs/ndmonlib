@@ -13,8 +13,8 @@ Status is taken from the authoritative registration table in `src/core/mon_regis
 
 | Status | Count | Share |
 |--------|-------|-------|
-| Validated | 36 | 14.8% |
-| In progress | 106 | 43.4% |
+| Validated | 34 | 13.9% |
+| In progress | 108 | 44.3% |
 | Stub | 102 | 41.8% |
 | **Total** | **244** | 100% |
 
@@ -43,7 +43,7 @@ Calls with an ND-100 calling form (`src/core/mon_calling_gen.c`) and no registry
 | `331B` | DiskMirroring | `src/handlers/mon_331B_DiskMirroring.c` |
 | `342B` | UELAMUFunction | `src/handlers/mon_342B_UELAMUFunction.c` |
 
-## Validated - 36
+## Validated - 34
 
 | MON | Name | Status | Code lines | Handler | Notes |
 |-----|------|--------|------------|---------|-------|
@@ -57,14 +57,12 @@ Calls with an ND-100 calling form (`src/core/mon_calling_gen.c`) and no registry
 | `45B` | GetTypeRing (GTYPR) | Validated | 61 | `mon_45B_GetTypeRing` |  |
 | `100B` | StartRTProgram (RT) | Validated | 7 | `mon_100B_StartRTProgram` |  |
 | `113B` | GetCurrentTime (CLOCK) | Validated | 31 | `mon_113B_GetCurrentTime` |  |
-| `114B` | GetTimeUsed (TUSED) | Validated | 24 | `mon_114B_GetTimeUsed` |  |
-| `122B` | ReserveResource (RESRV) | Validated | 176 | `mon_122B_ReserveResource` |  |
+| `122B` | ReserveResource (RESRV) | Validated | 182 | `mon_122B_ReserveResource` |  |
 | `143B` | ExecutionInfo (RSIO) | Validated | 50 | `mon_143B_ExecutionInfo` |  |
 | `206B` | TerminationHandling (EDTRM) | Validated | 49 | `mon_206B_TerminationHandling` |  |
 | `213B` | GetDirUserIndexes (MUIDI) | Validated | 66 | `mon_213B_GetDirUserIndexes` |  |
 | `230B` | GetEscLocalChars (MGDAE) | Validated | 31 | `mon_230B_GetEscLocalChars` |  |
 | `242B` | OldUser (RUSCN) | Validated | 18 | `mon_242B_OldUser` |  |
-| `243B` | GetDirNameIndex (FDINA) | Validated | 35 | `mon_243B_GetDirNameIndex` |  |
 | `245B` | GetNameEntry (GNAEN) | Validated | 63 | `mon_245B_GetNameEntry` |  |
 | `255B` | PIOCFunction (PIOCM) | Validated | 25 | `mon_255B_PIOCFunction` |  |
 | `256B` | FullFileName (DEABF) | Validated | 281 | `mon_256B_FullFileName` |  |
@@ -84,7 +82,7 @@ Calls with an ND-100 calling form (`src/core/mon_calling_gen.c`) and no registry
 | `503B` | InputString (DVINST) | Validated | 320 | `mon_503B_InputString` |  |
 | `504B` | OutputString (DVOUTS) | Validated | 159 | `mon_504B_OutputString` |  |
 
-## In progress - 106
+## In progress - 108
 
 | MON | Name | Status | Code lines | Handler | Notes |
 |-----|------|--------|------------|---------|-------|
@@ -93,8 +91,8 @@ Calls with an ND-100 calling form (`src/core/mon_calling_gen.c`) and no registry
 | `3B` | SetEcho (ECHOM) | In progress | 43 | `mon_3B_SetEcho` |  |
 | `5B` | ReadScratchFile (RDISK) | In progress | 14 | `mon_5B_ReadScratchFile` |  |
 | `6B` | WriteScratchFile (WDISK) | In progress | 21 | `mon_6B_WriteScratchFile` |  |
-| `7B` | ReadBlock (RPAGE) | In progress | 32 | `mon_7B_ReadBlock` | stale 'AUTO-GENERATED STUB' header comment (handler is implemented; comment can be removed) |
-| `10B` | WriteBlock (WPAGE) | In progress | 32 | `mon_10B_WriteBlock` | stale 'AUTO-GENERATED STUB' header comment (handler is implemented; comment can be removed) |
+| `7B` | ReadBlock (RPAGE) | In progress | 36 | `mon_7B_ReadBlock` | stale 'AUTO-GENERATED STUB' header comment (handler is implemented; comment can be removed) |
+| `10B` | WriteBlock (WPAGE) | In progress | 36 | `mon_10B_WriteBlock` | stale 'AUTO-GENERATED STUB' header comment (handler is implemented; comment can be removed) |
 | `14B` | ClearOutBuffer (COBUF) | In progress | 19 | `mon_14B_ClearOutBuffer` |  |
 | `15B` | SETUP (SETUP) | In progress | 25 | `mon_15B_SETUP` |  |
 | `16B` | GetTerminalType (MGTTY) | In progress | 54 | `mon_16B_GetTerminalType` |  |
@@ -116,24 +114,25 @@ Calls with an ND-100 calling form (`src/core/mon_calling_gen.c`) and no registry
 | `54B` | DeleteFile (MDLFI) | In progress | 67 | `mon_54B_DeleteFile` |  |
 | `56B` | SetUserParam (PASET) | In progress | 13 | `mon_56B_SetUserParam` |  |
 | `57B` | GetUserParam (PAGET) | In progress | 13 | `mon_57B_GetUserParam` |  |
-| `60B` | N500M (N500M) | In progress | 356 | `mon_60B_N500M` |  |
+| `60B` | N500M (N500M) | In progress | 384 | `mon_60B_N500M` |  |
 | `62B` | GetBytesInFile (RMAX) | In progress | 27 | `mon_62B_GetBytesInFile` |  |
 | `64B` | WarningMessage (ERMSG) | In progress | 22 | `mon_64B_WarningMessage` |  |
 | `65B` | ErrorMessage (QERMS) | In progress | 355 | `mon_65B_ErrorMessage` |  |
 | `66B` | InBufferSpace (ISIZE) | In progress | 40 | `mon_66B_InBufferSpace` |  |
 | `67B` | OutBufferSpace (OSIZE) | In progress | 34 | `mon_67B_OutBufferSpace` |  |
-| `70B` | CallCommand (COMMND) | In progress | 95 | `mon_70B_CallCommand` |  |
+| `70B` | CallCommand (COMMND) | In progress | 100 | `mon_70B_CallCommand` |  |
 | `71B` | DisableEscape (DESCF) | In progress | 21 | `mon_71B_DisableEscape` |  |
 | `72B` | EnableEscape (EESCF) | In progress | 21 | `mon_72B_EnableEscape` |  |
 | `73B` | SetMaxBytes (SMAX) | In progress | 47 | `mon_73B_SetMaxBytes` |  |
 | `74B` | SetStartByte (SETBT) | In progress | 63 | `mon_74B_SetStartByte` |  |
 | `75B` | GetStartByte (REABT) | In progress | 23 | `mon_75B_GetStartByte` |  |
-| `76B` | SetBlockSize (SETBS) | In progress | 46 | `mon_76B_SetBlockSize` |  |
+| `76B` | SetBlockSize (SETBS) | In progress | 42 | `mon_76B_SetBlockSize` |  |
 | `104B` | SuspendProgram (HOLD) | In progress | 107 | `mon_104B_SuspendProgram` |  |
 | `105B` | StopRTProgram (ABORT) | In progress | 45 | `mon_105B_StopRTProgram` |  |
 | `111B` | SetClock (UPDAT) | In progress | 34 | `mon_111B_SetClock` |  |
+| `114B` | GetTimeUsed (TUSED) | In progress | 29 | `mon_114B_GetTimeUsed` |  |
 | `117B` | ReadFromFile (RFILE) | In progress | 202 | `mon_117B_ReadFromFile` |  |
-| `120B` | WriteToFile (WFILE) | In progress | 170 | `mon_120B_WriteToFile` |  |
+| `120B` | WriteToFile (WFILE) | In progress | 178 | `mon_120B_WriteToFile` |  |
 | `123B` | ReleaseResource (RELES) | In progress | 62 | `mon_123B_ReleaseResource` |  |
 | `124B` | ForceReserve (PRSRV) | In progress | 69 | `mon_124B_ForceReserve` |  |
 | `125B` | ForceRelease (PRLRS) | In progress | 35 | `mon_125B_ForceRelease` |  |
@@ -152,7 +151,7 @@ Calls with an ND-100 calling form (`src/core/mon_calling_gen.c`) and no registry
 | `200B` | XMSGFunction (XMSG) | In progress | 939 | `mon_200B_XMSGFunction` |  |
 | `201B` | HDLCfunction (MHDLC) | In progress | 34 | `mon_201B_HDLCfunction` | stale 'AUTO-GENERATED STUB' header comment (handler is implemented; comment can be removed) |
 | `212B` | ReentrantSegment (SREEN) | In progress | 15 | `mon_212B_ReentrantSegment` |  |
-| `214B` | GetUserName (GUSNA) | In progress | 78 | `mon_214B_GetUserName` |  |
+| `214B` | GetUserName (GUSNA) | In progress | 81 | `mon_214B_GetUserName` |  |
 | `215B` | GetObjectEntry (DROBJ) | In progress | 29 | `mon_215B_GetObjectEntry` |  |
 | `217B` | GetAllFileIndexes (GUIOI) | In progress | 63 | `mon_217B_GetAllFileIndexes` |  |
 | `220B` | DirectOpen (DOPEN) | In progress | 36 | `mon_220B_DirectOpen` |  |
@@ -162,6 +161,7 @@ Calls with an ND-100 calling form (`src/core/mon_calling_gen.c`) and no registry
 | `233B` | SetTemporaryFile (STEFI) | In progress | 46 | `mon_233B_SetTemporaryFile` |  |
 | `237B` | SetFileAccess (SFACC) | In progress | 93 | `mon_237B_SetFileAccess` |  |
 | `241B` | NewUser (SUSCN) | In progress | 92 | `mon_241B_NewUser` |  |
+| `243B` | GetDirNameIndex (FDINA) | In progress | 69 | `mon_243B_GetDirNameIndex` |  |
 | `244B` | GetDirEntry (GDIEN) | In progress | 39 | `mon_244B_GetDirEntry` |  |
 | `250B` | GetDefaultDir (FDFDI) | In progress | 48 | `mon_250B_GetDefaultDir` |  |
 | `254B` | GetErrorDevice (GERDV) | In progress | 38 | `mon_254B_GetErrorDevice` |  |
@@ -176,13 +176,13 @@ Calls with an ND-100 calling form (`src/core/mon_calling_gen.c`) and no registry
 | `303B` | OffEscLocalFunction (ELOFF) | In progress | 19 | `mon_303B_OffEscLocalFunction` |  |
 | `306B` | GetTerminalMode (GTMOD) | In progress | 46 | `mon_306B_GetTerminalMode` |  |
 | `315B` | LAMUFunction (MLAMU) | In progress | 102 | `mon_315B_LAMUFunction` |  |
-| `317B` | ExecuteCommand (UECOM) | In progress | 106 | `mon_317B_ExecuteCommand` |  |
+| `317B` | ExecuteCommand (UECOM) | In progress | 108 | `mon_317B_ExecuteCommand` |  |
 | `321B` | UEAdministrator (UEADM) | In progress | 422 | `mon_321B_UEAdministrator` |  |
 | `323B` | SegmentOverlay (SPLRE) | In progress | 328 | `mon_323B_SegmentOverlay` |  |
-| `325B` | BatchModeEcho (MBECH) | In progress | 29 | `mon_325B_BatchModeEcho` |  |
-| `327B` | FileSystemFunction (FSMTY) | In progress | 175 | `mon_327B_FileSystemFunction` |  |
+| `325B` | BatchModeEcho (MBECH) | In progress | 77 | `mon_325B_BatchModeEcho` |  |
+| `327B` | FileSystemFunction (FSMTY) | In progress | 196 | `mon_327B_FileSystemFunction` |  |
 | `330B` | TerminalStatus (TERST) | In progress | 33 | `mon_330B_TerminalStatus` |  |
-| `334B` | GetErrorMessage (GETXM) | In progress | 75 | `mon_334B_GetErrorMessage` |  |
+| `334B` | GetErrorMessage (GETXM) | In progress | 127 | `mon_334B_GetErrorMessage` |  |
 | `336B` | Terminal (IOMTY) | In progress | 243 | `mon_336B_Terminal` |  |
 | `343B` | Configuration (CONFG) | In progress | 233 | `mon_343B_Configuration` |  |
 | `347B` | NucleusFunction (NUCL) | In progress | 13 | `mon_347B_NucleusFunction` |  |

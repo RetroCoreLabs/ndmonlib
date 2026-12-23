@@ -202,13 +202,19 @@ calling:
         evidence: 'nd-lang tools/image/nd100-probes/MONWA.MAC, SINTRAN III VSX/500 L on nd100x (lane 2), 2026-12-09 (nd-lang docs/measurements/nd100-calling-forms-batch2-2026-12-09.md)'
       - what: 'QQWA:DATA opened with access 0 as 101B: function 2 skipped with 400B in A, function 1 skipped with A as loaded. Function 2 with A 116B (no file open with it) 132B, A 2 133B, A 77B 133B; function 4 with A 116B 132B; each at P+1.'
         evidence: 'nd-lang tools/image/nd100-probes/MONWB.MAC, lane 2, one run, 2026-12-09 (same document)'
+      - what: 'M327F:MAC, the probe source, opened with 50B T 0 as 101B; function 4 with A 101B skipped with A as loaded, D 140000B, T 4, X 1, the 16 words at X kept; function 4 with A 1 (the terminal) skipped with A as loaded, D 114054B, T 4, X 3.'
+        evidence: 'nd-lang tools/image/nd100-probes/M327F.MAC, SINTRAN III VSX/500 L on nd100x (lane 2), one run, 2026-12-23 (ndmonlib BUGS M8)'
     available: true
     params:
       - {name: FuncCode, loc: reg, regs: [T], kind: int16, source: {doc: manual, example: mac, note: 'LDT FUNC'}}
       - {name: FileNo, loc: reg, regs: [A], kind: int16, source: {doc: manual, example: mac, note: 'LDA FILNO'}}
       - {name: FileName, loc: reg_addr, regs: [X], kind: text, bytes: 64, io: O, when: success, source: {doc: measured, note: 'function 3 only: the full name and an apostrophe, byte by byte at X, the byte after it kept (MONWA row i); functions 1 and 2 write nothing there'}}
+      - {name: LoadedD, loc: reg, regs: [D], kind: int16, source: {doc: measured, note: 'D as loaded: functions 1 to 3 give it back (MONWA, MONWB)'}}
+      - {name: LoadedX, loc: reg, regs: [X], kind: int16, source: {doc: measured, note: 'X as loaded: functions 1 to 3 give it back (MONWA, MONWB)'}}
     result:
       - {name: RegA, reg: A, source: {doc: measured, note: 'MONWA rows g to i, MONWB rows d and e: function 2 the block size in words, functions 1 and 3 the file number as loaded'}}
+      - {name: RegD, reg: D, source: {doc: measured, note: 'function 4 the TYPRING word (nd-lang probe M327F rows e and f: 140000B for a disk file opened with access 0, 114054B for the terminal); functions 1 to 3 D as loaded'}}
+      - {name: RegX, reg: X, source: {doc: measured, note: 'function 4 the GTYPR status (M327F: 1 the disk file, 3 the terminal); functions 1 to 3 X as loaded'}}
     return:
       form: skip_on_ok
       error_reg: A

@@ -4821,6 +4821,14 @@ Still open:
   run yet: nd-lang `tools/image/nd100-probes/M327F.MAC` (A, D, T, X and the buffer at X after
   function 4 on an open file and on the terminal). Still to write: an ND-500 probe that keeps W1
   after a direct call of function 2 (G321J.s's way: our planc output, the call changed by hand).
+- 327B function 4 from an ND-100 program, measured 2026-12-23 (M327F on lane 2, D 22B, X a buffer of 177777B): on
+  a file opened with access 0 the skip, A as loaded, D 140000B, T 4, X 1, the buffer kept; on the terminal (A 1)
+  D 114054B, X 3. So D is GTYPR's TYPRING word (114054B is what 45B gives for unit 1) and X its status (1 open for
+  write, 3 also a terminal): carve words 3 and 0. Built (test_nd100_327B, 2 checks failed first; D and X are now
+  results, given back as loaded by functions 1 to 3). Still open: function 4 on a file opened with another access
+  or on another device (stops by name), why the file's TYPRING is 140000B where 45B gave 40000B for the scratch
+  file (bit 15 5IOBT: GUESS, NOT VALIDATED, that it follows the access), and the ND-500 form (1015B for five
+  parameters).
 
 ## M9 - 70B CallCommand: only CREATE-FILE (2026-11-30)
 
