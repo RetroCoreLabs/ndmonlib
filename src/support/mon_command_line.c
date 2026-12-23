@@ -229,7 +229,10 @@ static int output_open(const char* out, int* file, char* why, size_t why_max) {
             return -1;
         }
         if (r != 0 && r != MON_ERR_NOT_DIRECTORY_ACCESS) {
-            (void)no(why, why_max, "this name of an output file");
+            /* The look-up's answer goes into the stop, so the case can be measured on lane 2 */
+            char what[80];
+            snprintf(what, sizeof what, "this name of an output file (the look-up answered %d)", r);
+            (void)no(why, why_max, what);
             return -1;
         }
     }
