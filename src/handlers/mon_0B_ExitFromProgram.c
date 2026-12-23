@@ -86,7 +86,12 @@ int mon_nd100_error24(MonNd100Error24 kind, uint16_t at, char* text, size_t text
      * (lane 2: DMAC-1915E ended with ERROR 24 after it opened APPM2:BRF for write, and BRF-LINKER's LOAD
      * APPM2 then read the file; nd-lang application lane run dm1). Whether SINTRAN III closes them at the
      * error or on the way back to @ cannot be told from the terminal. There is no MonContext here, so a
-     * file connected as a segment is not written back (not measured for ERROR 24). */
+     * file connected as a segment is not written back (not measured for ERROR 24): each such file is
+     * named in the log (BUGS M189). */
+    char seg_names[512];
+    if (mon_file_table_segment_files_open(seg_names, sizeof seg_names) > 0)
+        mon_log(MON_LOG_WARN, "ERROR 24: closed without writing back the segment it is connected as "
+                              "(not measured, BUGS M189): %s", seg_names);
     mon_file_table_close_all_but_scratch(NULL);
     return 0;
 }

@@ -225,6 +225,19 @@ points to are all read behind page table 2 (test test_page_table_switch_120B: 12
 the ND-100 maps only register- or indirect-based data addresses through the alternative page table is NOT
 VALIDATED here and is not needed for this fix.
 
+## M189 - ERROR 24 with a file connected as a segment: no write-back, not measured (open, 2026-12-23)
+
+- **What happens.** A program that ends with ERROR 24 has its files closed, the scratch file not
+  (mon_nd100_error24, src/handlers/mon_0B_ExitFromProgram.c; lane 2: DMAC-1915E's APPM2:BRF was free for
+  BRF-LINKER's LOAD afterwards, nd-lang application lane run dm1). There is no MonContext at that point,
+  so a file connected as a segment (412B) is closed without its segment being written back to the file,
+  as MON 0B and 43B do.
+- **How it shows.** Each such file is named in a WARN log line, "ERROR 24: closed without writing back
+  the segment it is connected as (not measured, BUGS M189)", with its host path.
+- **Open.** What SINTRAN III does with such a file at ERROR 24 was not measured on lane 2. Needed: a
+  program that connects a file as a segment, writes through it, then runs an illegal instruction; then
+  the file's bytes read at @.
+
 ## M182 - 412B FileAsSegment from an ND-500 program: what a program reads through the segment is not measured (open, 2026-12-22)
 
 LED-NEW (application lane, ~/app-ue logs) calls 412B with file 100B, logical segment 0 and access type 3; the answer

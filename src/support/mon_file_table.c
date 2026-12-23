@@ -341,6 +341,23 @@ void mon_file_table_mark_job_file(int file_number) {
     if (e && e->in_use) e->job_file = true;   /* mon_file_table_get gives a slot, open or not */
 }
 
+int mon_file_table_segment_files_open(char* names, size_t names_max) {
+    int n = 0;
+    size_t used = 0;
+    if (names && names_max) names[0] = '\0';
+    for (int i = 0; i < FILE_TABLE_SIZE; i++) {
+        const OpenFileEntry* entry = &mon_session()->open_files[i];
+        if (!entry->in_use || entry->open_gen < mon_session()->file_generation) continue;
+        if (!entry->mapped_as_segment) continue;
+        if (names && used + 1 < names_max) {
+            const int w = snprintf(names + used, names_max - used, "%s%s", n ? ", " : "", entry->host_path);
+            if (w > 0) used = (size_t)w + used < names_max ? used + (size_t)w : names_max - 1;
+        }
+        n++;
+    }
+    return n;
+}
+
 static void close_all_files(MonContext* ctx, bool keep_scratch) {
     /* TERMINAL opened by name is closed too (G5TM: after 43B -1 it opened again as 1). */
     mon_file_table_close_terminal();

@@ -663,6 +663,16 @@ static void test_error24_closes_files(void) {
     check(fno >= 64 && mon_file_table_get(fno) != NULL && mon_file_table_get(fno)->in_use, "the program's file is open before the error");
     check(mon_nd100_error24(MON_ND100_ERROR24_ILLEGAL, 0126311u, text, sizeof text) == 0, "ERROR 24 line made");
     check(!mon_file_table_get(fno)->in_use, "after ERROR 24 the program's file is closed");
+    /* A file connected as a segment is named (BUGS M189): it is closed with no write-back at ERROR 24. */
+    char names[256];
+    int sno = mon_file_open("E24OPEN", "DATA", ACCESS_SEQ_WRITE);
+    check(sno >= 64 && mon_file_table_segment_files_open(names, sizeof names) == 0, "no file connected as a segment yet");
+    mon_file_table_get(sno)->mapped_as_segment = true;
+    check(mon_file_table_segment_files_open(names, sizeof names) == 1 && strstr(names, "E24OPEN") != NULL,
+          "the file connected as a segment is named by its path");
+    check(mon_nd100_error24(MON_ND100_ERROR24_ILLEGAL, 0126311u, text, sizeof text) == 0 &&
+              !mon_file_table_get(sno)->in_use,
+          "ERROR 24 closes it too");
 }
 
 int main(void) {

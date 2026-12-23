@@ -677,6 +677,11 @@ int mon_file_open_owner_rights(const char* filename, const char* filetype, uint8
 /* The session ends: an open it made last is nobody's from now on. */
 void mon_file_session_gone(const struct MonSession* s);
 int mon_file_close(int file_number);
+/* The open files of the ending program that are connected as a segment: their count, and their host
+ * paths joined by ", " into names (cut to names_max). ERROR 24 closes files with no MonContext, so such
+ * a file is not written back there; the caller reports each by name (BUGS M189). */
+int mon_file_table_segment_files_open(char* names, size_t names_max);
+
 OpenFileEntry* mon_file_table_get(int file_number);
 
 /* The file number of the open file an ND-500 program named n (OpenFileEntry.nd500_number),
