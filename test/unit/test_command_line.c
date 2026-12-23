@@ -4298,6 +4298,20 @@ static void termination(void)
     mon_session()->bg_term = 0;
     told("ENABLE-TERMINATION-HANDLING B,,F", NULL, NULL, NL "FATAL-ERROR TERMINATION ENABLED" NL NL);
     check(mon_session()->bg_term == 2u, "ENABLE B,,F: fatal error on");
+    /* With a termination defined, parameters after the third are not looked at: BACKGROUND,,,,, (the SIBAS MODE
+     * job's line), ,B,,,, and BACKGROUND,,,,,U each printed both ENABLED lines (lane 2, nd-lang command file METF,
+     * MON lane low 2026-12-23). */
+    mon_session()->bg_term = 0;
+    told("ENABLE-TERMINATION-HANDLING BACKGROUND,,,,,", NULL, NULL,
+         NL "USER-BREAK TERMINATION ENABLED" NL NL "FATAL-ERROR TERMINATION ENABLED" NL NL);
+    check(mon_session()->bg_term == 3u, "ENABLE BACKGROUND,,,,,: user break and fatal error on");
+    mon_session()->bg_term = 0;
+    told("ENABLE-TERMINATION-HANDLING,B,,,,", NULL, NULL,
+         NL "USER-BREAK TERMINATION ENABLED" NL NL "FATAL-ERROR TERMINATION ENABLED" NL NL);
+    mon_session()->bg_term = 0;
+    told("ENABLE-TERMINATION-HANDLING BACKGROUND,,,,,U", NULL, NULL,
+         NL "USER-BREAK TERMINATION ENABLED" NL NL "FATAL-ERROR TERMINATION ENABLED" NL NL);
+    check(mon_session()->bg_term == 3u, "ENABLE BACKGROUND,,,,,U: the U in the sixth place is not looked at");
     stops("DISABLE-TERMINATION-HANDLING B,", NULL);
     told("DEFINE-TERMINATION-HANDLING,B,UE-INSTALL-C ?/CONT", NULL, NULL, NL);
     told("LIST-TERMINATION-HANDLING B", "", NULL, "OUTPUT FILE: " NL NL NL "UE-INSTALL-C ?/CONT" NL);

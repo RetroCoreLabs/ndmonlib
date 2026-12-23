@@ -709,9 +709,14 @@ static int termination_handling(const Fields* f, const char* text, bool enable, 
      * lane B 2026-12-22, probe METH, through 70B and typed at @). With a termination defined it is not measured. */
     const bool nothing_defined_own = mon_system()->term_count == 0u && f->n > 0 && termination_kind(field(f, 0)) == 1 &&
                                      t[0] == '\0' && bits != 0u;
-    if (f->n > 4 && !(extra_empty && nothing_defined_own))
+    /* With a termination defined, ENABLE of the own terminal's background does not look at the parameters after the
+     * third: BACKGROUND,,,,, (the SIBAS MODE job's line), ,B,,,, and BACKGROUND,,,,,U each printed both ENABLED lines
+     * (lane 2, nd-lang command file METF, 2026-12-23). DISABLE and RT with more are not measured. */
+    const bool defined_own_enable = enable && mon_system()->term_count != 0u && f->n > 0 &&
+                                    termination_kind(field(f, 0)) == 1 && t[0] == '\0' && bits != 0u;
+    if (f->n > 4 && !(extra_empty && nothing_defined_own) && !defined_own_enable)
         return no(why, why_max, "TERMINATION-HANDLING with more than three parameters: not measured");
-    if (f->n == 4 && field(f, 3)[0] != '\0')
+    if (f->n == 4 && field(f, 3)[0] != '\0' && !defined_own_enable)
         return no(why, why_max, "TERMINATION-HANDLING with more than three parameters: not measured");
     if (f->n > 2 && bits == 0u)
         return no(why, why_max, "TERMINATION-HANDLING with a third parameter other than U or F: not measured");
