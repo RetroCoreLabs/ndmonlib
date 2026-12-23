@@ -1063,6 +1063,21 @@ static void job(const char *line, const char *text)
  * section 4, run RTL3, output to the terminal) echoed each line as it stands with CR LF, after the
  * loader's own prompt. A program reads RIFIL whatever the job's output is (RP-P2-MONCALLS.NPL 2611-2615); the echo
  * goes to the job's output file. */
+/* An output file whose look-up cannot be answered stops by name, and the stop carries the look-up's own reason:
+ * UE-INSTALL-C01 in sintranx stopped at MODE (SYSTEM)X-COM-036:MODE,UE-TEMP:SYMB with no reason given (application
+ * lane runs nue57 and nue58, 2026-12-23). Here LANE2 names a file only SYSTEM has, which the look-up does not take
+ * (not measured). */
+static void mode_output_lookup_reason(void)
+{
+    file_with("LANE2/RTJ2.MODE", "@CC X\r\n");
+    file_with("SYSTEM/QQ-ONLY.SYMB", "X\r\n");
+    const int r = type("MODE RTJ2,QQ-ONLY:SYMB", NULL, NULL, NULL);
+    check(r == MON_COMMAND_NOT_SUPPORTED && strstr(s_step.why, "output file") != NULL &&
+              strstr(s_step.why, "fits a file of SYSTEM") != NULL,
+          "MODE to an output file the look-up cannot answer: the stop names the look-up's reason");
+    if (r == MON_COMMAND_MODE) mon_mode_end();
+}
+
 static void mode_program_lines(void)
 {
     char line[64], why[200];
@@ -1207,6 +1222,7 @@ static void mode_jobs(void)
     s_n = 0;
     check(job_line("MODE MP9,TERMINAL") == MON_COMMAND_NOT_SUPPORTED && !mon_mode_running(),
           "DELETE-FILE's question in a job was not measured: stops by name");
+    mode_output_lookup_reason();
     mode_program_lines();
     mode_loader_error();
 }

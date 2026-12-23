@@ -222,6 +222,7 @@ static int output_open(const char* out, int* file, char* why, size_t why_max) {
          * prompt (nd-lang terminal-numbers-2026-12-02.md section 11, SYSTEM on lane 2). Another peripheral is looked
          * up as a file (FLOPPY-DISC-1 and TERMINAL-60 gave NO SUCH FILE NAME there, as here). */
         if (strcasecmp(out, "LINE-PRINTER") == 0) return 033;
+        text[0] = '\0';
         r = mon_file_host_path(out, "SYMB", path, sizeof path, text, sizeof text);
         if (r == MON_ERR_NO_SUCH_FILE_NAME) {
             if (!mon_name_is_terminal(out)) return r;
@@ -229,9 +230,10 @@ static int output_open(const char* out, int* file, char* why, size_t why_max) {
             return -1;
         }
         if (r != 0 && r != MON_ERR_NOT_DIRECTORY_ACCESS) {
-            /* The look-up's answer goes into the stop, so the case can be measured on lane 2 */
-            char what[80];
-            snprintf(what, sizeof what, "this name of an output file (the look-up answered %d)", r);
+            /* The look-up's answer and its own reason go into the stop, so the case can be measured on lane 2 */
+            char what[300];
+            snprintf(what, sizeof what, "this name of an output file (the look-up answered %d%s%s)", r,
+                     text[0] ? ": " : "", text);
             (void)no(why, why_max, what);
             return -1;
         }
