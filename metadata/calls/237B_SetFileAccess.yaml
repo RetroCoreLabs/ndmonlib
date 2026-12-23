@@ -182,7 +182,9 @@ emulation:
       evidence: "nd-lang docs/measurements/moncall-237b-214b-2026-12-01.md section 1"
     - claim: "An empty access text leaves that tier as it was: from public N, friend R, own RW, the texts R/RWA/(empty), (empty)/RWA/RWACD and R/(empty)/RWACD kept own RW, public N and friend R."
       evidence: "nd-lang probe tools/image/nd500-probes/G50U.PLNC on lane 2 (SINTRAN III VSX/500 L on nd100x with its ND-5000), read back with ndtool --stat; G50T from the default word could not tell; nd-lang docs/measurements/file-access-2026-12-01.md"
-    - claim: "Not measured, stopped by name: SYSTEM on another user's file, another user with D, fewer than four arguments. The order of the letter check and the file lookup is inference."
+    - claim: "SET-FILE-ACCESS at the @ prompt on LANE2's files (SFX1:DATA public NONE, friend and own RWACD; SFX2:DATA RWACD all three): LANE3, not a friend, on SFX2 R,R,R: kept, FILE-STATISTICS READ / READ / READ; LANE3 on SFX1: NOT DIRECTORY ACCESS; SYSTEM, not a friend, on SFX1 N,R,RWA and RWACD,N,N: NOT DIRECTORY ACCESS, unchanged. The same routine serves 237B here; 237B itself on another user's file was not measured by these runs. Through 237B the Ada installer as SYSTEM took the skip on (ADA-COMMON)X-COM-SCRATCH--X:0123 (ADA-COMMON: no friends, default public R; the file's own word not read), so SYSTEM on another user's file stops by name until the two agree."
+      evidence: "nd-lang tools/image/lane2-commands/SFX1.cmds, SINTRAN III VSX/500 L on nd100x (lane 2), SYSTEM on terminal 1, LANE2 and LANE3 on terminal 2, one run, 2026-12-23; nd-lang docs/measurements/set-file-access-2026-12-09.md section 7"
+    - claim: "Not measured, stopped by name: fewer than four arguments. The order of the letter check and the file lookup is inference."
       evidence: "ndmonlib src/handlers/mon_237B_SetFileAccess.c, src/support/mon_file_table.c mon_file_set_access"
 calling:
   nd100:

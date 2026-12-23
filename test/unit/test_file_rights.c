@@ -223,13 +223,32 @@ static void test_other_user(void)
  * "User SYSTEM and RT may set the access protection for any files". */
 static void test_system_other_user(void)
 {
-    mon_config_set_current_user("SYSTEM");
+    /* Lane 2, SINTRAN III VSX/500 L, 2026-12-23 (nd-lang commands file run by MON lane high, SET-FILE-ACCESS at
+     * the @ prompt, read back with FILE-STATISTICS): LANE2 made SFX1:DATA (public NONE, friend and own RWACD) and
+     * SFX2:DATA set to RWACD,RWACD,RWACD. LANE3 (public tier) on (LANE2)SFX2 R,R,R: nothing printed, read back
+     * READ / READ / READ. LANE3 on (LANE2)SFX1 R,R,R: NOT DIRECTORY ACCESS. SYSTEM on (LANE2)SFX1 N,R,RWA and
+     * RWACD,N,N: NOT DIRECTORY ACCESS both, the file unchanged. So SYSTEM needs D in its tier like any other
+     * user. */
+    mon_config_set_current_user("OTHER");
     put_text("OTHER/SYSACC.DATA", "ABC");
-    check(set_access("(OTHER)SYSACC:DATA", "RWACD", "RWACD", "RWACD") == 0,
-          "SYSTEM on another user's file: 237B takes the skip (INSTALL-ADA-A00, lane 2)");
-    check(word_of("OTHER/SYSACC.DATA") == MON_RIGHTS_WORD(0x1F, 0x1F, 0x1F),
-          "SYSTEM on another user's file: the new word is kept (the manual; not read back on lane "
-          "2)");
+    put_text("OTHER/SYSACD.DATA", "ABC");
+    check(set_access("SYSACC:DATA", "N", "RWACD", "RWACD") == 0 &&
+              set_access("SYSACD:DATA", "RWACD", "RWACD", "RWACD") == 0,
+          "the owner sets its two files");
+    mon_config_set_current_user("SYSTEM");
+    check(set_access("(OTHER)SYSACC:DATA", "N", "R", "RWA") == 88888u,
+          "SYSTEM on another user's file: stops by name (the @ prompt and 237B measurements disagree)");
+    check(word_of("OTHER/SYSACC.DATA") == MON_RIGHTS_WORD(0x00, 0x1F, 0x1F),
+          "SYSTEM stopped: the word is unchanged");
+    mon_config_set_current_user("SCRATCH");
+    check(set_access("(OTHER)SYSACC:DATA", "N", "R", "RWA") == MON_ERR_NOT_DIRECTORY_ACCESS,
+          "another user, public NONE: NOT DIRECTORY ACCESS (lane 2, LANE3 on SFX1)");
+    /* SCRATCH is no friend of OTHER, so the public tier applies, as for LANE3 */
+    mon_config_set_current_user("SCRATCH");
+    check(set_access("(OTHER)SYSACD:DATA", "R", "R", "R") == 0,
+          "another user with D in its tier: the normal return (lane 2, LANE3 on SFX2)");
+    check(word_of("OTHER/SYSACD.DATA") == MON_RIGHTS_WORD(0x01, 0x01, 0x01),
+          "another user with D: the new word is kept (read back R / R / R on lane 2)");
     mon_config_set_current_user("TESTUSER");
 }
 
@@ -251,7 +270,8 @@ int main(void)
              "  { \"name\": \"SYSTEM\", \"directory_index\": 0, \"user_index\": 0 },\n"
              "  { \"name\": \"TESTUSER\", \"directory_index\": 0, \"user_index\": 9 },\n"
              "  { \"name\": \"OTHER\", \"directory_index\": 0, \"user_index\": 10,\n"
-             "    \"ndfs.default_file_access\": 1057, \"ndfs.friends\": \"TESTUSER=R, GUEST=RWA\" }\n"
+             "    \"ndfs.default_file_access\": 1057, \"ndfs.friends\": \"TESTUSER=R, GUEST=RWA\" },\n"
+             "  { \"name\": \"SCRATCH\", \"directory_index\": 0, \"user_index\": 11 }\n"
              "] }\n");
     mon_config_set_sintran_root(g_root);
     mon_config_set_current_user("TESTUSER");

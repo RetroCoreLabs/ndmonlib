@@ -2215,8 +2215,14 @@ file work is `mon_file_set_access_letters`, shared with 237B SetFileAccess. The 
 Still open, each stops by name:
 - through 70B, a parameter left out: SINTRAN asked `OWN ACCESS (R,W,A,C,D IN COMBINATIONS OR N): ` at the terminal
   and took the answer typed there (MONSF 12); a program door here cannot ask;
-- an empty file name, a name in quotes; SYSTEM on another user's file (the SYSTEM part of SFA1 did not log in, so
-  it was not measured); another user's file with D access.
+- an empty file name, a name in quotes.
+Measured 2026-12-23 at the @ prompt (nd-lang commands SFX1, section 7 of the page above), files of LANE2:
+SFX1:DATA public NONE / friend RWACD / own RWACD, SFX2:DATA RWACD all three. LANE3 (not a friend) on SFX2 R,R,R:
+kept, read back READ / READ / READ - built. LANE3 on SFX1: NOT DIRECTORY ACCESS - built. SYSTEM (not a friend) on
+SFX1 N,R,RWA and RWACD,N,N: NOT DIRECTORY ACCESS, unchanged. But through 237B the Ada installer, as SYSTEM, took the
+skip on (ADA-COMMON)X-COM-SCRATCH--X:0123, ADA-COMMON having no friends and a default of public R (the file's own
+word not read). The two do not agree yet, so SYSTEM on another user's file stops by name; this takes back 26c14f1.
+Open: the scratch file's word before that 237B (a breakpoint read on lane 2), and 237B by SYSTEM on SFX1.
 Not measured, inference in the code: whether the letters or the file are looked at first; a sixth parameter and
 more (the @ prompt reads as many as it has questions, as S3FS CLPAR does); the 70B door at an ND-500 program.
 

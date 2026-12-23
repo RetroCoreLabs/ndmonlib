@@ -1428,24 +1428,27 @@ int mon_file_set_access(const char* spec, unsigned word, unsigned keep_mask, cha
         return delete_stop(why, why_max, rwhy);
     /* The owner may change the access with or without D in the own tier: own R, then RWA,
      * then RWACD, all normal returns (G50R cases 1, 7, 8). */
-    /* SYSTEM on another user's file: the Ada installer INSTALL-ADA-A00 on lane 2, logged in as SYSTEM, set
-     * (ADA-COMMON)X-COM-SCRATCH--X:0123 to RWACD three times through 237B and took the skip, twice (nd-lang
-     * application lane, WSL ~/app-l2/adaA, 2026-12-23); the manual (@SET-FILE-ACCESS rule 1): "User SYSTEM and RT
-     * may set the access protection for any files". So it goes on as for the owner. That the file then held the
-     * new word was not read back on lane 2. */
-    const bool system_on_other =
-        strcasecmp(owner, me_upper) != 0 && strcmp(me_upper, "SYSTEM") == 0;
-    if (strcasecmp(owner, me_upper) != 0 && !system_on_other)
+    /* Another user, SYSTEM included, needs D in the tier that applies to it (lane 2, SINTRAN III VSX/500 L,
+     * 2026-12-23, SET-FILE-ACCESS at the @ prompt read back with FILE-STATISTICS: LANE3 on LANE2's file with
+     * public RWACD set R,R,R and it was kept; LANE3 and SYSTEM on LANE2's file with public NONE, friend RWACD:
+     * NOT DIRECTORY ACCESS, the file unchanged). The manual's "User SYSTEM and RT may set the access protection
+     * for any files" (@SET-FILE-ACCESS rule 1) did not hold for SYSTEM there. The Ada installer INSTALL-ADA-A00,
+     * as SYSTEM, set (ADA-COMMON)X-COM-SCRATCH--X:0123 through 237B and took the skip (nd-lang application
+     * lane, 2026-12-23); that file's access word was not read, so whether SYSTEM's tier there held D is not
+     * known. LANE2 on (SYSTEM)MON-CALL-NAMES-A:DATA, public R: 070B (G50S case 20). */
+    /* SYSTEM on another user's file stops by name: the two measurements do not agree. At the @ prompt SYSTEM
+     * was refused on a file with public NONE (above); through 237B the Ada installer, as SYSTEM, took the skip
+     * on (ADA-COMMON)X-COM-SCRATCH--X:0123, where ADA-COMMON has no friends and a default of public R
+     * (application lane, ndtool on the lane-2 packs) - that the file had the default word is not measured. */
+    if (strcasecmp(owner, me_upper) != 0 && strcmp(me_upper, "SYSTEM") == 0)
+        return delete_stop(why, why_max, "SetFileAccess: SYSTEM on another user's file was not measured "
+                                         "for this door (refused at the @ prompt, taken through 237B)");
+    if (strcasecmp(owner, me_upper) != 0)
     {
         unsigned tier;
-        /* LANE2 on (SYSTEM)MON-CALL-NAMES-A:DATA, public R: 070B (G50S case 20). The manual
-         * (@SET-FILE-ACCESS rule 1) says D access is needed; another user with D in its tier
-         * was not measured, so it stops by name. */
         if (mon_rights_for_user(found, me_upper, &tier, rwhy, sizeof rwhy) != 0)
             return delete_stop(why, why_max, rwhy);
         if (!(tier & MON_RIGHT_D)) return MON_ERR_NOT_DIRECTORY_ACCESS;
-        return delete_stop(why, why_max, "SetFileAccess: another user's file with D access "
-                           "was not measured");
     }
     word = (old_word & keep_mask) | (word & ~keep_mask);
     if (mon_rights_set(found, word, rwhy, sizeof rwhy) != 0) return delete_stop(why, why_max, rwhy);
