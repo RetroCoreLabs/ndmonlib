@@ -4,8 +4,8 @@
   "source_of_truth": "src/core/mon_registry.c registration status",
   "total": 244,
   "counts": {
-    "VALIDATED": 37,
-    "IN_PROGRESS": 105,
+    "VALIDATED": 36,
+    "IN_PROGRESS": 106,
     "NOT_IMPLEMENTED": 102
   },
   "mismatch_count": 0,
@@ -3149,8 +3149,8 @@
       "decimal": 207,
       "short_name": "UECOM",
       "long_name": "ExecuteCommand",
-      "status": "VALIDATED",
-      "registry_status": "VALIDATED",
+      "status": "IN_PROGRESS",
+      "registry_status": "IN_PROGRESS",
       "param_count": null,
       "handler": "mon_317B_ExecuteCommand",
       "source_file": "src/handlers/mon_317B_ExecuteCommand.c",

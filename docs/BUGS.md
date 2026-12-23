@@ -242,6 +242,43 @@ points to are all read behind page table 2 (test test_page_table_switch_120B: 12
 the ND-100 maps only register- or indirect-based data addresses through the alternative page table is NOT
 VALIDATED here and is not needed for this fix.
 
+## M192 - SINTRAN's last error (RERNU, RERPR, UEFLG) is not kept; 317B prints errors a program asked to keep (open, 2026-12-23)
+
+- **What happens.** ndmonlib keeps only how the last program ended (mon_last_error_take) and the 321B
+  function 3/4 bits (MonSession.ue_flags, set but never read). SINTRAN keeps more, and programs use it:
+  UE-INSTALL-C01 (lane 2, lane B run queinst3, WSL ~/laneB-keep/queinst3) calls 321B function 3 with the word
+  000004B before every 317B and functions 4 and 7 after it. For "CREATE-FILE UE-INSTALL-C:PROG 0" on a file
+  that is there, SINTRAN printed nothing inside the 317B. The program took the code with function 7, then
+  printed it itself (64B with A 000076B), followed by its own script line "^@CREATE-FILE ..." and " ^". On
+  sintranx, ndmonlib's 317B prints FILE ALREADY EXISTS itself, and the program prints nothing.
+- **The carve** (L07 segments in NDInsight, read without a run; RERNU = 144104B = B-74 and RERPR = 144105B = B-73
+  with B 144200B; UEFLG = 145462B; FLQER = 145453B):
+  - The terminal datafield (B-146) words 30-33 hold the error. At the return to the command level (S3CP
+    047743B-047747B) SINTRAN copies words 30 and 31 into RERNU and RERPR, and words 32 and 33 into B-72 and
+    B-71. When FLQER is not 0 it makes the same copy (050225B-050231B).
+  - ERLIS, the error lister (S3ERRP 060033B), stores the code into datafield word 30 and into RERNU on one
+    branch (060036B-060043B; the record whose word 1 bit 0 decides it was not carved). It skips the print
+    when UEFLG bit 2 is set (060071B: the jump to 060701B passes the print routine at 060546B). 64B and 65B
+    call ERLIS (their worker's link cell 17035B holds 060033B).
+  - The 70B/317B body sets UEFLG bit 11B when B-103 is 1 and datafield word 17 is 077777B (the constant at
+    047416B, read by `LDT 106` at 047310B), and bit 7 otherwise (047303B-047320B).
+  - 321B function 3 sets the word's bits AND 17B in UEFLG and function 4 clears them. S3CP 067112B turns bit 3
+    into bit 12B. S3CP 070213B and 070430B clear bits 6 and 2.
+  - 321B function 7 (065747B) gives word 0 RERNU; word 1 7, 4, 6 or 5 for UEFLG bit 12B, 7, 11B or 10B,
+    0 when RERNU is 0, else 2 or 3 from RERNU's high byte; word 2 RERPR; then clears RERNU, RERPR, FLQER and
+    the four bits (066070B-066071B among them).
+  - ESCER (042314B-042320B), the ESCAPE path: when COBST (144324B) is 0, it clears RERNU, RERPR and FLQER.
+- **Open, each stops by name until measured:**
+  - who fills datafield words 30-33 at a MON 0B end: the 0B worker LEAVE is zero-filled in this image
+    (mon-analysis/0B-ExitFromProgram), so it cannot be read. A lane-B write watch on word 30 is queued;
+  - the words function 7 gives after the CREATE-FILE error (lane B, queued);
+  - the case with no error: the carve gives word 1 0, but probe MPAD measured 0, 3, 0 twice;
+  - the ERLIS branch condition; the S3RTL `,B -73` stores (040360B, 045230B, 066055B), which are RERPR only if
+    that segment's B is 144200B;
+  - the 129 CONNECT-TO stops of function 7 in the application runs are not this: each came after a program
+    that ndmonlib had stopped by name, so there was no SINTRAN end to report.
+- **Not built.**
+
 ## M190 - ESCAPE after 60B 15B set the ESC restart address: SINTRAN restarts the program, not built (open, 2026-12-23)
 
 - **What happens on lane 2.** ND-500-MON-J (HELP, EXIT at "Command:", then ESCAPE at its "ND-5000:" read) does

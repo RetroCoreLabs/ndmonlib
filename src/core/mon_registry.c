@@ -1908,7 +1908,7 @@ void mon_register_all_handlers(void) {
         "Executes a SINTRAN III command. Specify the command name and the parameters as a text string.\n\n- An ",  /* Description */
         "[I] Command (STRING): SINTRAN III command string to execute (up to 35 chars).",  /* Parameter details */
         mon_317B_ExecuteCommand,  /* Handler */
-        MON_STATUS_VALIDATED,    /* Status */
+        MON_STATUS_IN_PROGRESS,    /* Status: an error a program asked to keep is printed (BUGS.md M192) */
         1             /* Param count */
     );
     mon_register_ex(

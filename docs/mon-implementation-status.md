@@ -13,8 +13,8 @@ Status is taken from the authoritative registration table in `src/core/mon_regis
 
 | Status | Count | Share |
 |--------|-------|-------|
-| Validated | 37 | 15.2% |
-| In progress | 105 | 43.0% |
+| Validated | 36 | 14.8% |
+| In progress | 106 | 43.4% |
 | Stub | 102 | 41.8% |
 | **Total** | **244** | 100% |
 
@@ -43,7 +43,7 @@ Calls with an ND-100 calling form (`src/core/mon_calling_gen.c`) and no registry
 | `331B` | DiskMirroring | `src/handlers/mon_331B_DiskMirroring.c` |
 | `342B` | UELAMUFunction | `src/handlers/mon_342B_UELAMUFunction.c` |
 
-## Validated - 37
+## Validated - 36
 
 | MON | Name | Status | Code lines | Handler | Notes |
 |-----|------|--------|------------|---------|-------|
@@ -76,7 +76,6 @@ Calls with an ND-100 calling form (`src/core/mon_calling_gen.c`) and no registry
 | `310B` | In8AndFlag (TBIN8) | Validated | 117 | `mon_310B_In8AndFlag` |  |
 | `312B` | CheckMonCall (MOINF) | Validated | 21 | `mon_312B_CheckMonCall` |  |
 | `313B` | InBufferState (IBRISZ) | Validated | 75 | `mon_313B_InBufferState` |  |
-| `317B` | ExecuteCommand (UECOM) | Validated | 106 | `mon_317B_ExecuteCommand` |  |
 | `320B` | UELogin (UELOG) | Validated | 13 | `mon_320B_UELogin` |  |
 | `322B` | GetSegmentNo (GSGNO) | Validated | 27 | `mon_322B_GetSegmentNo` |  |
 | `332B` | TerminalLineInfo (TREPP) | Validated | 43 | `mon_332B_TerminalLineInfo` |  |
@@ -85,7 +84,7 @@ Calls with an ND-100 calling form (`src/core/mon_calling_gen.c`) and no registry
 | `503B` | InputString (DVINST) | Validated | 320 | `mon_503B_InputString` |  |
 | `504B` | OutputString (DVOUTS) | Validated | 159 | `mon_504B_OutputString` |  |
 
-## In progress - 105
+## In progress - 106
 
 | MON | Name | Status | Code lines | Handler | Notes |
 |-----|------|--------|------------|---------|-------|
@@ -177,6 +176,7 @@ Calls with an ND-100 calling form (`src/core/mon_calling_gen.c`) and no registry
 | `303B` | OffEscLocalFunction (ELOFF) | In progress | 19 | `mon_303B_OffEscLocalFunction` |  |
 | `306B` | GetTerminalMode (GTMOD) | In progress | 46 | `mon_306B_GetTerminalMode` |  |
 | `315B` | LAMUFunction (MLAMU) | In progress | 102 | `mon_315B_LAMUFunction` |  |
+| `317B` | ExecuteCommand (UECOM) | In progress | 106 | `mon_317B_ExecuteCommand` |  |
 | `321B` | UEAdministrator (UEADM) | In progress | 422 | `mon_321B_UEAdministrator` |  |
 | `323B` | SegmentOverlay (SPLRE) | In progress | 328 | `mon_323B_SegmentOverlay` |  |
 | `325B` | BatchModeEcho (MBECH) | In progress | 29 | `mon_325B_BatchModeEcho` |  |
