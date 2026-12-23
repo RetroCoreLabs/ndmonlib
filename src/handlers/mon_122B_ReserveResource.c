@@ -205,6 +205,15 @@ MonResult mon_work_122B_ReserveResource(MonContext* ctx, MonArgs_122B* a) {
         mon_set_success(ctx);
         return MON_SUCCESS;
     }
+    /* 373B-376B input part, wait flag 0: on the ND-500 list (MC28, wait flag 1) but A 177777B at once at P+1 from an
+     * ND-100 program, as 377B (nd-lang probe M122X, lane 2, SYSTEM on terminal 1, 2026-12-23; nd-lang
+     * docs/measurements/moncall-122b-wait0-sweep-nd100-2026-12-23.md). Why they differ is not known (BUGS M2). */
+    if (a->WaitFlag == 0u && io_flag == 0u && device_no >= 0373u && device_no <= 0376u &&
+        mon_session()->rt_program == NULL) {
+        a->Status = 0177777u;
+        mon_set_success(ctx);
+        return MON_SUCCESS;
+    }
     /* Wait flag 0 on a device that is free: measured from an ND-100 program (nd-lang probe MONIR, lane 2, SYSTEM
      * on terminal 1, 2026-12-14): device 1223B input part, the call NOTIS-IR-SW-G makes, came back at once at P+1
      * with A 0, as with wait flag 1. So it is reserved at once here too. A busy device with wait flag 0 (SINTRAN
@@ -259,9 +268,11 @@ MonResult mon_work_122B_ReserveResource(MonContext* ctx, MonArgs_122B* a) {
      * 0 to 275B (nd-lang probe M122W, lane 2, SYSTEM on terminal 1, 2026-12-23, MON lane low, two runs, from 0 and from
      * 236B; nd-lang docs/measurements/moncall-122b-wait0-sweep-nd100-2026-12-23.md): each came back at once at P+1 with
      * A 177777B, as with wait flag 1. The numbers it reserved (A 0) are exactly the list's. 276B (190, held by a system
-     * RT program, GTNU) did not come back in either run, so it is not answered here. 277B and up were not reached. */
-    if (a->WaitFlag == 0u && io_flag == 0u && device_no <= 0275u && measured_device(device_no, 0u) == 0 &&
-        mon_session()->rt_program == NULL) {
+     * RT program, GTNU) did not come back in either run, so it is not answered here.
+     * 277B to 377B (nd-lang probe M122X, lane 2, the same day and page): 277B-361B reserved (the list's), 362B-377B
+     * A 177777B at once (373B-376B are answered above). */
+    if (a->WaitFlag == 0u && io_flag == 0u && device_no <= 0377u && device_no != 0276u &&
+        measured_device(device_no, 0u) == 0 && mon_session()->rt_program == NULL) {
         a->Status = 0177777u;
         mon_set_success(ctx);
         return MON_SUCCESS;

@@ -4620,8 +4620,11 @@ Still open:
   `docs/measurements/moncall-122b-wait0-sweep-nd100-2026-12-23.md`), built 2026-12-23: the list's numbers were
   reserved (A 0), every other one up to 275B came back at once at P+1 with A 177777B, and the handler now gives that.
   276B (190, which 140B found held by a system RT program) did not come back in either run, so SINTRAN III waits
-  there (that it waits for that holder is NOT VALIDATED). Still stopped by name: 276B and up, the output part with
-  wait flag 0, and a listed number that is busy.
+  there (that it waits for that holder is NOT VALIDATED). 277B to 377B (probe M122X, the same page): 277B-361B were
+  reserved (the list's), 362B-377B gave A 177777B at once, among them 373B-376B, which the ND-500 list has as reserved;
+  built. Open: 310B gave A 0 in M122X and A 177777B in MONMC; the handler keeps MONMC's answer, and why the two
+  differ is not known. Still stopped by name: 276B, 400B and up, the output part with wait flag 0, and a listed number
+  that is busy.
 - Numbers above 1789 (output part) and 1794 (input part): not known, the call stops by name.
   Which number stops SINTRAN III, and why, was not found. Probes MC37 to MC40 (nd-lang
   `docs/measurements/moncalls-m9-2026-11-30.md` section 4): 1790 and 1791 alone answer -1 and do
@@ -4816,10 +4819,10 @@ Still open:
   nothing) is in the ND-500 interface (5MPM), which was not read: NOT VALIDATED. Function 4 (111630B):
   `STA I 135`, then `JPL I 135` to 113312B (GTYPR, the 006-S3FS routine the NDInsight 327B folder
   calls "not reachable"; it is reached from here), then A into B-frame word 2, X into word 0 and D
-  into word 3. Which registers words 0 and 3 are is NOT VALIDATED. The 1015B for five parameters is
-  not raised in MFFSC; it comes from the ND-500 side's parameter count, not read. Probe ready, not
-  run yet: nd-lang `tools/image/nd100-probes/M327F.MAC` (A, D, T, X and the buffer at X after
-  function 4 on an open file and on the terminal). Still to write: an ND-500 probe that keeps W1
+  into word 3. Words 0 and 3 are X and D: probe M327F on lane 2 (2026-12-23, run by MON lane high) gave the new
+  values in X and D (built in 24855bc). The 1015B for five parameters is
+  not raised in MFFSC; it comes from the ND-500 side's parameter count, not read. Probe nd-lang
+  `tools/image/nd100-probes/M327F.MAC` (function 4 on an open file and on the terminal) has been run; see 24855bc. Still to write: an ND-500 probe that keeps W1
   after a direct call of function 2 (G321J.s's way: our planc output, the call changed by hand).
 - 327B function 4 from an ND-100 program, measured 2026-12-23 (M327F on lane 2, D 22B, X a buffer of 177777B): on
   a file opened with access 0 the skip, A as loaded, D 140000B, T 4, X 1, the buffer kept; on the terminal (A 1)

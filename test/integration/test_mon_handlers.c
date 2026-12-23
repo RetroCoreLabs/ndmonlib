@@ -13416,6 +13416,21 @@ static void terminal_numbers_nd100(MonSession* s39, MonSession* s48) {
         (void)mt_100(&ctx, &c, 0122, 0, 0100);
         check(ctx.halt_requested, "ND-100 122B of 276B input, wait flag 0: waits on lane 2, stops by name (M122W)");
         ctx.halt_requested = false;
+        /* M122X (lane 2, 2026-12-23): 277B-361B reserved (the list's), 362B-377B A 177777B, among them 373B-376B
+         * that the ND-500 list (MC28) has as reserved */
+        static const uint16_t none2[] = {0362, 0372, 0373, 0376};
+        for (size_t i = 0; i < sizeof none2 / sizeof none2[0]; i++) {
+            m50_mem[0110] = none2[i];
+            (void)mt_100(&ctx, &c, 0122, 0, 0100);
+            check(!ctx.halt_requested && c.skip == 0 && c.a == 0177777u,
+                  "ND-100 122B of 362B-376B input, wait flag 0: A 177777B (M122X)");
+            ctx.halt_requested = false;
+        }
+        m50_mem[0110] = 0361;
+        (void)mt_100(&ctx, &c, 0122, 0, 0100);
+        check(!ctx.halt_requested && c.skip == 0 && c.a == 0, "ND-100 122B of 361B input, wait flag 0: A 0 (M122X)");
+        (void)mon_release_device(0361, 0);
+        ctx.halt_requested = false;
         m50_mem[0110] = 4; m50_mem[0120] = 1;
         (void)mt_100(&ctx, &c, 0122, 0, 0100);
         check(ctx.halt_requested, "ND-100 122B of 4 output, wait flag 0: not measured, stops by name");
