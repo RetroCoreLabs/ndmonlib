@@ -240,6 +240,14 @@ VALIDATED here and is not needed for this fix.
   032477B loads the level-1 registers from that record (X := B+7, LRB) and level 1 goes on at 000011B. The NPL
   (5P-P2-MON60.NPL line 1899): `IF 5FUNCTION=N5RES THEN 5P1=:SGBRKADR FI`, N5RES = 15B; line 267: N5S3REL = 147,
   "ESCAPE TYPED WHEN MONITOR STARTED FROM S3.OPCOM".
+- **The registers, measured** 2026-12-23 by lane B with the lane-2 debugger (WSL ~/laneB-keep/qmonj2): at the
+  next level-1 stop at P 000011B, X 000337 T 000007 A 0 D 000007 L 010626 B 000515 (S not readable there). These
+  equal words 051777B-052005B (X T A D L S B, S 000145) of the block at 051767B read at the break at 150354B, the
+  block level 2 loads with LRB; word 051776B (P) then held 146260B. At that break X was 141430B and the S3SM5 store
+  went into the record at B-11 = 165777B (word 7 = 166006B), not into this block; how 000011B gets from there to
+  the P that level 1 starts with, and who wrote X 337 D 7 T 7 L 010626 B 515 into the block (they are not the
+  program's registers at its MON 1B: X 73 B 262), is not carved. Not built: copying the six values would copy the
+  answer for this one program, not the mechanism.
 - **Built.** 60B 15B keeps the address of its first parameter (MonNd500Cpu.break_addr, CPU 0); an ESCAPE in a
   1B wait or a MONED read with that address set stops by name (mon_nd500_escape_break_stop).
 - **Open, each stops by name until measured:** the registers the program gets at the restart (the eight words
