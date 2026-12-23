@@ -218,7 +218,7 @@ calling:
         evidence: 'nd-lang tools/image/nd100-probes/MPEJ.MAC, lane 2, one run, 2026-12-18 (nd-lang docs/measurements/317b-lane2-2026-12-17.md)'
     available: true
     params:
-      - {name: Command, loc: reg_addr, regs: [A], kind: text, bytes: 80, source: {doc: manual, example: mac, note: 'LDA (CMND; CMND, ''CLOSE-FILE 102'''}}
+      - {name: Command, loc: reg_addr, regs: [A], kind: text, bytes: 103, source: {doc: measured, note: 'the manual (LDA (CMND; CMND, ''CLOSE-FILE 102'') gives 80 characters; SINTRAN III VSX/500 L took up to 103 bytes, as 70B: a text of 110 bytes with no apostrophe gave the source at 101-110 as KLM, an apostrophe at 104 read the source at 94-103 whole, a source at 120-129 was not reached (probe UE8 on lane 2, new-planc tools/image/nd100-probes/UE8.MAC, 2026-12-23)'}}
     result: []
     return:
       form: no_skip

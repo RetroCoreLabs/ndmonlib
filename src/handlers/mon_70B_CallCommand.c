@@ -128,11 +128,16 @@ MonResult mon_work_70B_CallCommand(MonContext* ctx, MonArgs_70B* a) {
     }
     /* No apostrophe in the bytes fetched: from an ND-100 program through 70B, the 103 bytes are the text. SINTRAN III
      * took up to 103 bytes (nd-lang probes MSLY, MSLZ and MSL0 on lane 2, 2026-12-23: COPY-FILE printed a source at
-     * bytes 75-84 whole, one at 101-110 as its first three bytes and one from 111 on not at all). 317B with no
-     * apostrophe was not measured and stops by name, as before. */
-    if (ctx->mon_number == 070u && n == sizeof a->Command && a->Command_len == sizeof a->Command) {
+     * bytes 75-84 whole, one at 101-110 as its first three bytes and one from 111 on not at all). 317B the same (probe
+     * UE8 on lane 2, 2026-12-23, new-planc tools/image/nd100-probes/UE8.MAC: 84 bytes and 0 bytes after them printed
+     * the source and ILLEGAL CHARACTER IN PARAMETER, 110 bytes printed "KLM"). */
+    if ((ctx->mon_number == 070u || ctx->mon_number == 0317u) && n == sizeof a->Command &&
+        a->Command_len == sizeof a->Command)
+    {
         /* the whole fetch is the line (the parity bits are off, as above) */
-    } else if (n >= a->Command_len || n >= sizeof a->Command) {
+    }
+    else if (n >= a->Command_len || n >= sizeof a->Command)
+    {
         static char reason[160];
         snprintf(reason, sizeof reason,
                  "%s from an ND-100 program: no apostrophe in the text; "

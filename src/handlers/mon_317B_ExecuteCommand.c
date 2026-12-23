@@ -163,8 +163,8 @@ MonResult mon_317B_ExecuteCommand(MonContext* ctx) {
 MonResult mon_work_317B_ExecuteCommand(MonContext* ctx, MonArgs_317B* a) {
     MonArgs_70B c;
     memset(&c, 0, sizeof c);
-    /* 317B holds 80 bytes (its calling block); 70B from an ND-100 program now holds 103 (MSLY, MSLZ, MSL0). Whether
-     * 317B also takes 103 bytes of a text with no apostrophe is NOT VALIDATED, so only its own 80 are copied. */
+    /* 317B takes up to 103 bytes, as 70B (70B: MSLY, MSLZ, MSL0; 317B: probe UE8 on lane 2, 2026-12-23, new-planc
+     * tools/image/nd100-probes/UE8.MAC: 110 bytes and no apostrophe gave "KLM" for the source at 101-110). */
     _Static_assert(sizeof(((MonArgs_317B *)0)->Command) <= sizeof(((MonArgs_70B *)0)->Command),
                    "317B text must fit the 70B work part");
     memcpy(c.Command, a->Command, sizeof a->Command);

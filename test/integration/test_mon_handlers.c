@@ -9660,6 +9660,32 @@ static void test_callcommand_70B_create_file_M10(void) {
         check(r70b == MON_SUCCESS && !c70.halt_requested && r70.skip == 0 &&
                   strcmp(out_text, "\r\n\"KLM\"\r\nNO SUCH FILE NAME\r\n") == 0,
               "70B from an ND-100 program, the source at bytes 101-110: only the 103 bytes, \"KLM\" (MSL0)");
+        /* The same through 317B: lane 2, probe UE8 as SYSTEM (new-planc tools/image/nd100-probes/UE8.MAC,
+         * 2026-12-23): 110 bytes and no apostrophe printed "KLM" (bytes 101-103); an apostrophe at 104 with the source
+         * at 94-103 read it whole; the source at 120-129 was not reached (SOURCE FILE: asked). So 317B also takes 103. */
+        snprintf(line, sizeof line, "COPY-FILE \"MLXN:SYMB\" %78sKLMNOPQRST", "");
+        memset(m50_mem, 0, sizeof m50_mem);
+        m50_text(03200, line);
+        memset(&r70, 0, sizeof r70);
+        r70.read_word = m50_read;
+        r70.write_word = m50_write;
+        r70.skip = -1;
+        r70.a = 03200;
+        r70.d = 1;
+        r70.t = 2;
+        r70.x = 3;
+        memset(&c70, 0, sizeof c70);
+        c70.mon_number = 0317;
+        c70.instruction_address = 0106;
+        out_len = 0;
+        out_text[0] = '\0';
+        mon_file_table_set_console(&capture_console);
+        r70b = mon_nd100_dispatch(&c70, &r70);
+        mon_file_table_set_console(NULL);
+        check(r70b == MON_SUCCESS && !c70.halt_requested && r70.skip == 0 &&
+                  strcmp(out_text, "\r\n\"KLM\"\r\nNO SUCH FILE NAME\r\n") == 0,
+              "317B from an ND-100 program, the source at bytes 101-110: the 103 bytes, \"KLM\" "
+              "(UE8 case 2)");
         host_path_of(path, sizeof(path), "MLXD.SYMB");
         check(access(path, F_OK) != 0, "MLXD:SYMB not made: the source failed");
         snprintf(path, sizeof path, "%s/%s", root, MON_CONFIG_USER_FILE);
