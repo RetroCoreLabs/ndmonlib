@@ -1820,13 +1820,35 @@ int mon_file_indexes_of_name(const char* spec, unsigned* dir_index, unsigned* us
      * name, another user's file too (nd-lang probe MFIX rows A and B, lane 2, as SYSTEM: (RONNY)TEST:SYMB gave
      * RONNY's indexes, (SYSTEM)FMAC-1408D:PROG the same as without the user). An abbreviation, a directory part
      * or a version still stops by name. */
+    /* The main directory's whole name before the user, "(PACK-ONE:ADA-COMMON)X-COM-SCRATCH--X:0123'": INSTALL-ADA-A00
+     * on lane 2 as SYSTEM took the skip with that user's indexes, as without the directory part (application lane,
+     * 2026-12-23). A short directory name or another directory still stops by name. */
     const char* bare = spec;
     int user_named = 0;
     if (spec[0] == '(') {
         const char* close = strchr(spec, ')');
-        const size_t ulen = close ? (size_t)(close - spec - 1) : 0u;
-        if (close != NULL && ulen > 0u && strchr(spec + 1, ':') > close && ulen == strlen(owner) &&
-            strncasecmp(spec + 1, owner, ulen) == 0) {
+        const char *ustart = spec + 1;
+        const char *colon = close ? memchr(spec + 1, ':', (size_t)(close - spec - 1)) : NULL;
+        int dir_ok = 1;
+        if (colon != NULL)
+        {
+            char dname[SINTRAN_MAX_USER + 1];
+            const size_t dlen = (size_t)(colon - spec - 1);
+            MonDirectoryInfo d;
+            dir_ok = 0;
+            if (dlen > 0u && dlen < sizeof dname)
+            {
+                memcpy(dname, spec + 1, dlen);
+                dname[dlen] = '\0';
+                dir_ok = mon_directory_find(dname, &d) == 0 && d.host_root[0] == '\0' &&
+                         strcasecmp(d.name, dname) == 0;
+            }
+            ustart = colon + 1;
+        }
+        const size_t ulen = close ? (size_t)(close - ustart) : 0u;
+        if (dir_ok && close != NULL && ulen > 0u && strchr(close, ':') != NULL &&
+            ulen == strlen(owner) && strncasecmp(ustart, owner, ulen) == 0)
+        {
             bare = close + 1;
             user_named = 1;
         }

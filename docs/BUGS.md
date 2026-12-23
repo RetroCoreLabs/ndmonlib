@@ -2401,6 +2401,16 @@ Measured on lane 2 with nd-lang probes MONWE, MONWF and MONWG (user SYSTEM on te
 as ND-OPERATIONS in the sintranx root (SSY-SERVER-A05); (RONNY)ZZNOFIL:DATA' 056B. ndmonlib gave the same
 (`test_mon_handlers`, passed with the code as it was).
 
+274B with the main directory named (2026-12-23): INSTALL-ADA-A00 on sintranx as SYSTEM stopped by name at P=053355
+on "(PACK-ONE:ADA-COMMON)X-COM-SCRATCH--X:0123'", the file it had just made with 221B and set with 237B. Lane 2,
+the same call and registers (application lane, ~/app-l2/ada6/emulator.err): skip, A 0, D 0, T 000012B, X as
+loaded. T is directory 0 and user 12B: 213B, called just before, gave T 000012B for ADA-COMMON. A second make of
+the file later gave A 1, D 1, T 000012B; its 221B had D 005001B where the first had 005000B. Built: the whole
+main-directory name before the user is taken as if it were not there (mon_file_indexes_of_name, mon_directory_find);
+a short directory name or another directory still stops by name. Test: "(PACK-ONE:USER)NAME:TYPE" in
+`test_mon_handlers`, failed first. Not checked: that ndmonlib gives object index 1 to the file made the second
+time, as lane 2 did (that is the object-index list in USERS.JSON, not 274B).
+
 ## M104 - ND-100 forms of the third batch (2026-12-09): 152B, 250B and 254B built; 60B and 347B not measured (open, 2026-12-09)
 
 Measured on lane 2 with nd-lang probe MONWD from terminal 1 and from telnet terminal 39, nd-lang

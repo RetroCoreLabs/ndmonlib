@@ -3583,6 +3583,20 @@ static void test_nd100_batch4(void) {
         check(r1 == MON_SUCCESS && !h1 && c.skip == 1 && c.d == c.a && c.x == 0100 && (t1 & 0377u) == 7u &&
                   (t1 >> 8) == 0u, "ND-100 274B another user's file by its user: skip, T 0 and its user index (MFIX A)");
         (void)ooi; (void)odi; (void)oui; (void)a1;
+        /* The main directory named as well: INSTALL-ADA-A00 on lane 2 as SYSTEM gave 274B
+         * "(PACK-ONE:ADA-COMMON)X-COM-SCRATCH--X:0123'" right after 221B made that file and 237B set it, and took the
+         * skip with A 0, D 0, T 000012B: directory 0, and 12B, the user index 213B gave for ADA-COMMON just before; a
+         * second make of the file later gave A 1, D 1 (its 221B D 005001B where the first had 005000B), the same T
+         * (application lane, ~/app-l2/ada6/emulator.err, [GMON 274B] P=053356). So the directory part changes
+         * nothing: the answer is that of "(ADA-COMMON)X-COM-SCRATCH--X:0123'". */
+        memset(m50_mem, 0, sizeof m50_mem);
+        m50_text(0100, "(PACK-ONE:OTHER)T274:DATA'");
+        check(nd100_regs(&ctx, &c, 0274, 011, 0100) == MON_SUCCESS && !ctx.halt_requested &&
+                  c.skip == 1 && c.a == a1 && c.d == a1 && c.t == t1 && c.x == 0100,
+              "ND-100 274B (PACK-ONE:USER)NAME:TYPE: the answer of (USER)NAME:TYPE "
+              "(INSTALL-ADA-A00, lane 2)");
+        if (ctx.halt_requested)
+            printf("     halt: %s\n", ctx.halt_reason ? ctx.halt_reason : "-");
         char me_part[96];
         snprintf(me_part, sizeof me_part, "(%s)M274N:DATA'", mon_config_get_current_user());
         memset(m50_mem, 0, sizeof m50_mem);
