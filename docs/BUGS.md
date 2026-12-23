@@ -2432,9 +2432,13 @@ Measured on lane 2 with nd-lang probes MONWE, MONWF and MONWG (user SYSTEM on te
 `docs/measurements/nd100-calling-forms-batch4-2026-12-09.md`.
 
 - 142B ToErrorDevice from the ND-100: the program ends with CR LF, `  ERROR 00 AT     10; ILLEGAL MONITOR
-  CALL`, CR LF, `    142`, CR LF, CR LF (the address after the MON). Not built: the report SINTRAN then
-  writes on the error device (`ERROR   * 15B:0B * <date> * BAK01.10B`, `Illegal monitor call`,
-  `Monitor call number...142B`), as for 65B.
+  CALL`, CR LF, `    142`, CR LF, CR LF (the address after the MON). The report SINTRAN then writes on the
+  error device (`ERROR   * 15B:0B * <date> * BAK01.10B`, `SINTRAN III Runtime System`, `Illegal monitor call`,
+  `Monitor call number...142B`): built 2026-12-23 for every ILLEGAL MONITOR CALL end (142B, 105B, 124B, 125B,
+  212B, 342B), left for the host to print after its @ as for 65B (mon_illegal_call_report). Lane 2 gave the same
+  block for 105B from UE-PSERVER-C03 on terminal 1 (`BAK01.146252B`, `Monitor call number...105B`, printed on the
+  console after the @). Another error device than 1, an RT program and a program with no background program
+  stop by name: not measured.
 - 134B ExitRTProgram from the ND-100: the program ends with CR LF, `USER BREAK AT      12B`, CR LF (AT,
   then the address after the MON in 8 characters). The ND-500 entry gave -1; it now stops by name.
 - After a 142B or a 134B end, the next program's 321B function 7 stops by name (not measured).

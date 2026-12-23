@@ -3496,6 +3496,37 @@ static void test_nd100_batch4(void) {
           "ND-100 142B: ERROR 00 AT 10; ILLEGAL MONITOR CALL / 142, the program ends (MONWG)");
     check(mon_session()->last_error.end_tail_written,
           "ND-100 142B: the end is marked as written whole, the command loop's CR LF included");
+    /* The error device's report after an ILLEGAL MONITOR CALL end, for the host to print after its @
+     * (mon_error_report_take), as for 65B: CR LF, "ERROR   * 15B:0B * <date> * BAKnn.<the address after the
+     * MON>B", then "SINTRAN III Runtime System", "Illegal monitor call" and "Monitor call number...<n>B", each
+     * indented 10 and ending CR LF. Lane 2: 142B (MONWG, nd100-calling-forms-batch4-2026-12-09.md) and 105B
+     * (UE-PSERVER-C03 on terminal 1, MON lane low 2026-12-23, WSL ~/laneB-keep/qps56: "BAK01.146252B",
+     * "Monitor call number...105B"; from terminal 39 the console got it with BAK02, 215b-105b-other-user-2026-12-18.md). */
+    {
+        char rep[512];
+        char bak[24];
+        const size_t n = mon_error_report_take(rep, sizeof rep);
+        static const char head[] = "\r\nERROR   * 15B:0B * ";
+        static const char tail[] =
+            "\r\n          SINTRAN III Runtime System\r\n          Illegal monitor call\r\n"
+            "          Monitor call number...142B\r\n";
+        snprintf(bak, sizeof bak, " * BAK%02u.10B", (unsigned)mon_session()->background_no);
+        const size_t hl = sizeof head - 1u, bl = strlen(bak), tl = sizeof tail - 1u;
+        check(n == hl + 19u + bl + tl && strncmp(rep, head, hl) == 0 && rep[hl + 4] == '-' &&
+                  rep[hl + 13] == ':' && strncmp(rep + hl + 19u, bak, bl) == 0 &&
+                  strcmp(rep + n - tl, tail) == 0,
+              "ND-100 142B: the error device's report, 15B:0B, BAKnn.10B, Monitor call "
+              "number...142B");
+        check(mon_error_report_take(rep, sizeof rep) == 0u, "the report is taken once");
+        /* another error device: not measured, stops by name before anything is printed */
+        uint16_t had = 1u;
+        const bool had_set = mon_error_device_get(&had);
+        mon_error_device_set(037u);
+        check(nd100_end_call(&ctx, &c, 0142, 032463, 064, 010) != MON_SUCCESS && ctx.halt_requested &&
+                  !ctx.program_ended && out_text[0] == '\0' && mon_error_report_take(rep, sizeof rep) == 0u,
+              "ND-100 142B with error device 37B: the report is not measured, stops by name, nothing printed");
+        mon_error_device_set(had_set ? had : 1u);
+    }
     mon_last_error_program_start();
     check(!mon_session()->last_error.end_tail_written, "a program start clears the mark of the end written whole");
     /* 342B (T the function) and 212B (A the address of the segment number): the same end, with their

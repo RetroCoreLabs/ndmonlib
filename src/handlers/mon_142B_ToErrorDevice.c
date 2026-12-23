@@ -24,6 +24,7 @@
 #include "mon_terminal_state.h"   /* mon_terminal_put_byte */
 #include "mon_calling_gen.h"
 #include "ndmon/mon_error_text.h" /* mon_print_error_line */
+#include "mon_illegal_call.h"     /* mon_illegal_call_report */
 #include <stdio.h>
 
 /* SINTRAN III VSX/500 L refused 142B from an ND-500 program of a user, at the console and at
@@ -46,19 +47,22 @@ MonResult mon_142B_ToErrorDevice(MonContext* ctx) {
  * was at 7, as for ERROR 24, nd100x nd100_run.c), and the program ended; probe MONOU had the same
  * end for LANE2 and SYSTEM at the console and at terminal 47B. The two numbers do not show. The
  * report SINTRAN III then wrote on the error device ("ERROR   * 15B:0B * <date> * BAK01.10B",
- * "SINTRAN III Runtime System", "Illegal monitor call", "Monitor call number...142B") is not
- * written here, as for 65B (BUGS M105). How the next program's 321B function 7 sees this end was
+ * "SINTRAN III Runtime System", "Illegal monitor call", "Monitor call number...142B") is left for
+ * the host to print after its @ (mon_illegal_call_report, BUGS M105). How the next program's 321B function 7 sees this end was
  * not measured: the last-error record is left as a program not ended in a measured way, so
  * function 7 stops by name. */
 MonResult mon_work_142B_ToErrorDevice(MonContext* ctx, MonArgs_142B* a) {
     char line[64];
     static const char number_line[] = "    142\r\n\r\n";
+    char report[320];
     mon_log(MON_LOG_INFO, MON_ID_142B ": from an ND-100 program, A %06oB T %06oB: ILLEGAL MONITOR CALL, as on lane 2",
             (unsigned)a->ErrorNumber, (unsigned)a->SubErrorNumber);
+    if (!mon_illegal_call_report(ctx, 0142u, report, sizeof report)) return MON_ERROR;
     snprintf(line, sizeof line, "  ERROR 00 AT%7o; ILLEGAL MONITOR CALL",
              (unsigned)(uint16_t)ctx->return_address);
     mon_print_error_line(line);
     for (const char* p = number_line; *p; p++) mon_terminal_put_byte(1u, (uint8_t)*p);
+    mon_error_report_set(report);
     mon_last_error_end_tail_written(); /* the second CR LF is the command loop's: the host adds none */
     mon_end_program(ctx, "ToErrorDevice (142B) from an ND-100 program: ILLEGAL MONITOR CALL, the program ends");
     mon_set_success(ctx);

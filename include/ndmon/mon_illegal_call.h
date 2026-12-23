@@ -15,7 +15,18 @@
 #ifndef NDMON_MON_ILLEGAL_CALL_H
 #define NDMON_MON_ILLEGAL_CALL_H
 
+#include <stdbool.h>
+#include <stddef.h>
+
 struct MonContext;
+
+/**
+ * @brief The error device's block after an ILLEGAL MONITOR CALL end ("ERROR   * 15B:0B * <date> * BAKnn.<the
+ * address after the MON>B", "SINTRAN III Runtime System", "Illegal monitor call", "Monitor call number...<n>B"),
+ * into report, for mon_error_report_set. Measured for a background program with error device 1 (BUGS.md M105);
+ * anything else stops the program by name (mon_request_halt) and gives false: print nothing then.
+ */
+bool mon_illegal_call_report(struct MonContext* ctx, unsigned number, char* report, size_t report_max);
 
 /* Print the two lines on terminal 1 and end the program; reason names the call for the log and the
  * program's end. number is the MON number (octal digits are printed). */
