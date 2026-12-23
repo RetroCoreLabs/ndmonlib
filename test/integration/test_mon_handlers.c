@@ -9211,6 +9211,13 @@ static void test_ueflg_bit2_keeps_error_M192(void) {
     check(call_70B(&ctx, "CREATE-FILE M192A:PROG,0'") == MON_SUCCESS && out_len == 0 &&
               mon_last_error_take(w) == 2u && w[0] == 0u && w[1] == 0u,
           "UEFLG bit 2: after a clean CREATE-FILE function 7 gives 0 0 (UE-INSTALL-C01)");
+    /* The bit outlives the program's end; the next program started clears bits 6 and 2 (S3CP RECOVER 070430B). Lane 2
+     * (nd-lang probe M2UF4, 2026-12-23): after a program set the bit with function 3 and ended with 0B, CREATE-FILE on a
+     * file there and DELETE-FILE of a missing file typed at @ printed nothing; after the next program started by name,
+     * CREATE-FILE printed FILE ALREADY EXISTS again. */
+    mon_session()->ue_flags = 0105u;
+    mon_program_load(MON_CPU_ND100, "M2E0", 0);
+    check(mon_session()->ue_flags == 01u, "a program start clears UEFLG bits 6 and 2 and keeps the others (M2UF4)");
     mon_session()->ue_flags = 0u;
     mon_set_call_command(NULL);
     unlink(path);

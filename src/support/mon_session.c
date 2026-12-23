@@ -448,6 +448,11 @@ void mon_program_load(MonCpuKind cpu, const char* name, uint32_t start_address) 
     snprintf(p->command_line, sizeof p->command_line, "%s", mon_session()->command_buffer);
     mon_session()->program_no++;
     mon_last_error_program_start();
+    /* S3CP RECOVER 070430B clears UEFLG bits 6 and 2 when a program is started by name (070213B the same for a
+     * reentrant subsystem); its end leaves them. Lane 2 (nd-lang probe M2UF4): after a program ended with bit 2
+     * set, errors typed at @ printed nothing until the next program was started (BUGS.md M192). Whether the
+     * other ways of starting a program clear them too was not read. */
+    mon_session()->ue_flags &= (uint16_t)~0104u;
     if (name) {
         strncpy(p->name, name, sizeof p->name - 1u);
     }

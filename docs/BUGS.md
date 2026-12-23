@@ -306,8 +306,12 @@ VALIDATED here and is not needed for this fix.
 - **Open, each stops by name until measured:**
   - the other refusals of the 70B command layer that print their own text (AMBIGUOUS COMMAND in mon_command.c,
     say_named and the DELETE-FILE quoted lines): with bit 2 set they still print and keep no code. Not measured;
-  - where SINTRAN clears bit 2 when a program ends without function 4 (S3CP 070213B, 070430B not read): ndmonlib
-    keeps ue_flags until function 4, so later errors stay silent;
+  - built 2026-12-23: the end of a program leaves bit 2, and the next program started clears bits 6 and 2
+    (S3CP RECOVER 070430B, mon_program_load). Lane 2, nd-lang probe M2UF4: after it ended with the bit set,
+    CREATE-FILE on a file there and DELETE-FILE of a missing file typed at @ printed nothing; after the next
+    program was started by name, FILE ALREADY EXISTS was printed again. Still open: whether the other ways of
+    starting a program (from 317B, RECOVER-PROGRAM, a reentrant subsystem) clear it as well; mon_program_load
+    clears it for all of them;
   - who fills datafield words 30-33 at a MON 0B end: the 0B worker LEAVE is zero-filled in this image
     (mon-analysis/0B-ExitFromProgram), so it cannot be read. A lane-B write watch on word 30 is queued;
   - the words function 7 gives after the CREATE-FILE error (lane B, queued);
