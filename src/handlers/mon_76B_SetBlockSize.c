@@ -83,15 +83,11 @@ MonResult mon_work_76B_SetBlockSize(MonContext* ctx, MonArgs_76B* a) {
 
     /* The size, measured on the scratch file 100B (M76 cases 01 to 05): 0 gave the normal
      * return (so did 0 BLOCKSIZE in nd-lang tests/oracle/filelib/H03, BUGS.md M16); 1 (odd)
-     * and -2 gave 174B Illegal parameter; 512 and 2048 the normal return. What size 0
-     * leaves in force was not measured: the size is left as it was (inference; BUGS.md
-     * M18). From an ND-100 program, where the size is in words, 1 and 177776B were taken
-     * (M76 ND-100 cases 03, 04): 2 and 377774B bytes here. */
-    if (block_size == 0) {
-        mon_set_success(ctx);
-        return MON_SUCCESS;
-    }
-    if ((block_size & 1u) != 0 || block_size > MAX_BLOCK_SIZE) {
+     * and -2 gave 174B Illegal parameter; 512 and 2048 the normal return. Size 0 is then in force:
+     * after 76B 0, 117B block 1 read the file's first word (nd-lang probe M18C on lane 2, an ND-100
+     * program, 2026-12-23, BUGS.md M18). From an ND-100 program, where the size is in words, 1 and
+     * 177776B were taken (M76 ND-100 cases 03, 04): 2 and 377774B bytes here. */
+    if (block_size != 0 && ((block_size & 1u) != 0 || block_size > MAX_BLOCK_SIZE)) {
         mon_log(MON_LOG_WARN, MON_ID_76B ": Invalid block size %o (must be 1-%o)",
                 block_size, MAX_BLOCK_SIZE);
         mon_set_error(ctx, MON_ERR_ILLEGAL_PARAMETER);  /* 174B Illegal parameter */

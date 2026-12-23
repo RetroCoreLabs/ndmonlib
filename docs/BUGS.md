@@ -4986,9 +4986,11 @@ Tests: `test_m18_66B_as_sintran`, `test_m18_1B_62B_76B_as_sintran`. Still open:
   the device from T (settled by probe MONP6, nd-lang moncall-t2-2026-11-30.md batch 4): 0, 777B, 100B,
   101B and -1 P+1 with 240B. 66B device 1 from the ND-100 is not in that test (the test console cannot
   count waiting bytes and stops it by name);
-- what size 0 leaves in force for 76B was not measured (ndmonlib leaves the size as it was, an
-  inference); 1B on a file opened for random read only (access 3, 7) was not measured, only
-  access 2; other terminal numbers were not measured for any of the four.
+- 76B size 0 and 1B on access 3: measured 2026-12-23 (nd-lang probe M18C on lane 2, an ND-100 program). After 76B
+  20B words, 117B block 1 read word 20B; after 76B 0 (skip return) 117B block 1 read word 0, so size 0 is in force,
+  where ndmonlib had kept the old size. Now 76B 0 sets it; 117B reads from byte 0; 120B, 7B and 10B with size 0
+  stop by name (not measured). 1B on the file opened with access 3 gave P+1 with 124B twice, as ndmonlib already
+  did. Test `test_m18c_76B_size_0_1B_access_3`. Still open: access 7, other terminal numbers for any of the four.
 
 The lane-4 runner (nd-lang `tools/moncall/run-host.sh`) now opens the scratch file
 (`PLANC_SCRATCH_FILE=1`), as nd500x does by default.

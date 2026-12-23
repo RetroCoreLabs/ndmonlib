@@ -1838,6 +1838,33 @@ static uint16_t m50_mem[4096];
 static uint16_t m50_read(void* cpu, uint16_t a) { (void)cpu; return m50_mem[a & 07777u]; }
 static void m50_write(void* cpu, uint16_t a, uint16_t v) { (void)cpu; m50_mem[a & 07777u] = v; }
 
+/* 76B size 0, and 1B on a file opened for random read (nd-lang probe M18C on lane 2, 2026-12-23, ndmonlib BUGS M18):
+ * 76B 20B words then 117B block 1 read word 20B; 76B 0 took the skip return, and 117B block 1 then read word 0, so
+ * size 0 is in force (every block starts at byte 0). 1B on the file opened with access 3: P+1 with 124B, twice. */
+static void test_m18c_76B_size_0_1B_access_3(void) {
+    printf("== 76B size 0, 1B on access 3 (probe M18C) ==\n");
+    make_file("M18CD.DATA", 128);
+    MonContext ctx;
+    MonNd100 c;
+    int fn = mon_file_open_ex("M18CD", "DATA", 2, 0);
+    check(fn > 0, "M18C: access 2");
+    memset(&c, 0, sizeof c); c.read_word = m50_read; c.write_word = m50_write; c.skip = -1;
+    c.t = (uint16_t)fn; c.a = 0; memset(&ctx, 0, sizeof ctx); ctx.mon_number = 076;
+    const OpenFileEntry* e = mon_file_table_get(fn);
+    check(mon_nd100_dispatch(&ctx, &c) == MON_SUCCESS && c.skip == 1 && e && e->block_size == 0,
+          "M18C 06: 76B 0, the skip return, block size 0 in force (07: block 1 read from byte 0)");
+    mon_file_close(fn);
+    fn = mon_file_open_ex("M18CD", "DATA", 3, 0);
+    check(fn > 0, "M18C 12: access 3");
+    for (int k = 0; k < 2; k++) {
+        memset(&c, 0, sizeof c); c.read_word = m50_read; c.write_word = m50_write; c.skip = -1;
+        c.t = (uint16_t)fn; memset(&ctx, 0, sizeof ctx); ctx.mon_number = 01;
+        check(mon_nd100_dispatch(&ctx, &c) == MON_ERROR && c.skip == 0 && c.a == 0124,
+              "M18C 13, 14: 1B on a file opened for random read: P+1, 124B");
+    }
+    mon_file_close(fn);
+}
+
 /* 62B after a sequential-write open (access 0) of a file that holds bytes: 0, before anything is written and after
  * the close (nd-lang probe MOWZ on lane 2, 2026-12-23, ndmonlib BUGS M16): ten bytes written, then access 1 gave 12B
  * bytes; access 0 gave 0 at once; access 1 and 2 after it gave 0 too. */
@@ -14407,6 +14434,7 @@ int main(void) {
     test_quoted_create_of_absent_file_succeeds();
     test_outbt_writes_survive_close_truncation();
     test_62B_after_sequential_write_open();
+    test_m18c_76B_size_0_1B_access_3();
     test_inbt_past_the_end_reports_003B();
     test_inbt_on_write_open_reports_124B();
     test_outbt_to_device_5();

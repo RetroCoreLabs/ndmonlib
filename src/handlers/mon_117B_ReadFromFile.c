@@ -148,7 +148,8 @@ MonResult mon_117B_ReadFromFile(MonContext* ctx) {
      * how sequential streaming through RFILE works. Callers sign-extend it to a
      * word (PLANC emits H WCONV), so -1 arrives here as 0xFFFFFFFF; treating it
      * as an unsigned block index seeks past the end and fails every read. */
-    uint32_t block_size = entry->block_size ? entry->block_size : DEFAULT_BLOCK_SIZE;
+    /* 0 after 76B 0: every block starts at byte 0 (probe M18C case 07) */
+    uint32_t block_size = entry->block_size;
     int32_t block_no_signed = (int32_t)block_no;
 
     if (block_no_signed < -1) {
@@ -312,7 +313,7 @@ MonResult mon_work_117B_ReadFromFile(MonContext* ctx, MonArgs_117B* a) {
         mon_set_error(ctx, MON_ERR_TRANSFER_ERROR);
         return MON_ERROR;
     }
-    const uint32_t bs = entry->block_size ? entry->block_size : DEFAULT_BLOCK_SIZE;
+    const uint32_t bs = entry->block_size;   /* 0 after 76B 0 (M18C case 07) */
     const uint64_t at = ((int32_t)a->BlockNo == -1) ? (uint64_t)entry->current_position
                                                     : (uint64_t)a->BlockNo * bs;
     const uint64_t pages_end = ((uint64_t)size + 2047u) / 2048u * 2048u;

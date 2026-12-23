@@ -36,7 +36,11 @@ MonResult mon_work_10B_WriteBlock(MonContext* ctx, MonArgs_10B* a) {
     OpenFileEntry* entry = mon_file_for_transfer(ctx, a->FileNumber);
     if (!entry) return MON_ERROR;
     MON_FILE_ACCESS_UNMEASURED(ctx, entry, "WriteBlock (10B)");
-    const uint32_t n = entry->block_size ? entry->block_size : 512u;
+    if (entry->block_size == 0) {   /* after 76B 0: only a 117B read was measured (M18C, BUGS.md M18) */
+        mon_request_halt(ctx, "WriteBlock (10B) with block size 0 in force (after 76B 0) was not measured on SINTRAN III");
+        return MON_ERROR;
+    }
+    const uint32_t n = entry->block_size;
     uint8_t* buf = (uint8_t*)malloc(n);
     if (!buf) {
         mon_set_error(ctx, MON_ERR_NO_BUFFER_SPACE);   /* 131B No more buffer space */

@@ -80,6 +80,10 @@ MonResult mon_work_120B_WriteToFile(MonContext* ctx, MonArgs_120B* a) {
         mon_request_halt(ctx, "WriteToFile (120B) from an ND-100 program on a file not open for random write was not measured on SINTRAN III");
         return MON_ERROR;
     }
+    if (entry->block_size == 0) {   /* after 76B 0: only a 117B read was measured (M18C, BUGS.md M18) */
+        mon_request_halt(ctx, "WriteToFile (120B) with block size 0 in force (after 76B 0) was not measured on SINTRAN III");
+        return MON_ERROR;
+    }
     const uint32_t n = a->Count;   /* bytes: the fetch doubled the word count */
     uint8_t* buf = (uint8_t*)malloc(n ? n : 1u);
     if (!buf) {
@@ -230,6 +234,10 @@ MonResult mon_120B_WriteToFile(MonContext* ctx) {
      * wherever the previous transfer left off, without seeking. Callers sign-extend it to a
      * word (PLANC emits H WCONV), so -1 arrives here as 0xFFFFFFFF. Any other negative number
      * is 174B. */
+    if (entry->block_size == 0) {   /* after 76B 0: only a 117B read was measured (M18C, BUGS.md M18) */
+        mon_request_halt(ctx, "WriteToFile (120B) with block size 0 in force (after 76B 0) was not measured on SINTRAN III");
+        return MON_ERROR;
+    }
     uint32_t block_size = entry->block_size ? entry->block_size : DEFAULT_BLOCK_SIZE;
     int32_t block_no_signed = (int32_t)block_no;
     if (block_no_signed < -1) {
