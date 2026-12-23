@@ -1923,6 +1923,18 @@ the mechanism. Building it would need a new host hook: a way for a run library t
 write) use emulated time, which nd100x and sintranx do not have (see above). That is new structure, so it is a
 point for Ronny on plan-page question 24, not built. These rows stay different, and this entry stays open.
 
+2026-12-23 (MON lane high, with lane B and the silent lane): both directions are the same loop. SSY-PSHA-A05,
+SSY-SECO-A05 and BA-SEG1-D04 (lane 2: no break in 300 s and two ESCAPEs; sintranx: USER BREAK AT 22B, 313B, 21B)
+and IR-EDIT-SW-G03, OEC-EDIT-A00 and PLANC-100-B-I01 (lane 2: USER BREAK AT 304B, 37377B, 37246B; sintranx: no
+answer, still running) all loop on sintranx on 34B (back to 13B), 33B (15B), 27B (46B), 323B (304B) (sintranx round
+57 MON-log ends, WSL ~/ts57-work/res-r57-1.json and res-r57-2.json; lane 2 WSL ~/silent-lane/r57re/job09, 13, 18,
+26, 27, 36). Lane B's probes SOD and SOE (323B with a list of addresses of 0 0 0 0 0 1): 0 breaks in 10 ESCAPEs on
+lane 2 (WSL ~/laneB-keep/qsod-e, qsoe-e). Tested and ruled out: that 323B leaves the escape-off bit set (the VENT
+path of the carve): nd-lang probe SOF (the SOD call 200 times, then a plain loop) broke at once at ESCAPE, USER
+BREAK AT 47B, as M2EZL alone (4B) (WSL ~/laneH-keep/SOF-transcript.txt). So the rule stays: ESCAPE is off for the
+whole 323B call on lane 2, nearly the whole loop, and the host's call takes no emulated time. Not built; waits for
+plan-page question 24. NOT VALIDATED: why the three lane-2 breaks of the other direction left the loop.
+
 ## M128 - an ESCAPE typed while escape is off was taken as a break by a later read (fixed 2026-12-12)
 
 SINTRAN III decides break or byte when the ESCAPE is TYPED, from 5IESC at that moment: an ESCAPE typed while 323B
