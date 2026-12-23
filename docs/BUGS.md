@@ -419,8 +419,15 @@ core lane's to plan. Not built.
   stayed at "ND-5000:"; PLANC-100-C on terminal 39, HELP, then ESCAPE gave "USER BREAK AT 2176B" and @, no restart.
   So 15B keeps its terminal (MonNd500Cpu.break_terminal) and an ESCAPE on any other terminal is an ordinary break
   (test_nd100_60B_break_address). This was the sintranx round-56 rows PLANC-100-C and ID-SETLNG-1-B03 ("STACK
-  OVERFLOW AT ..."). NOT measured: another program on the SAME terminal after ND-500-MON-J; which SINTRAN word
-  ties the address to the terminal (S3SM5 reads word 20 of the record at B-11) is NOT VALIDATED.
+  OVERFLOW AT ..."). Which SINTRAN word ties the address to the terminal (S3SM5 reads word 20 of the record at
+  B-11) is NOT VALIDATED.
+- **Another program on the same terminal, after ND-500-MON-J's EXIT, measured and built** (MON lane high
+  2026-12-23, lane 2, WSL ~/laneH-keep/m2-same): ND-500-MON-J, EXIT, PLANC-100-C, HELP, ESCAPE on terminal 1 gave
+  "USER BREAK AT 2176B". The lane-2 debugger at ND-500-MON-J's MON (146256B) read the EXIT's 60B list 374B -> 410B,
+  function word 000016 (16B RELES); its 170B list read back 336B -> 000170, as measured before. The address is
+  SGBRK = DASEG+1, a word of the ND-500 process's data segment (5P-P2-MON60.NPL lines 157, 1899), so 16B now clears
+  it with the process (test_nd100_60B_break_address). NOT measured: an ESCAPE in another program on the same
+  terminal while ND-500-MON-J still holds the process (no 16B), which needs a program started from inside it.
 - **An ESCAPE while the program computes, measured and built** (MON lane low 2026-12-23, nd-lang probe MR15E, WSL
   ~/laneB-keep/qmr15e4): 15B with its first parameter at the code word RST, then a loop with no call and A D T X
   1234 2345 3456 4567; the ESCAPE in the loop restarted the program at RST with A 0 D 6 T 3 X 4, the 15B call's

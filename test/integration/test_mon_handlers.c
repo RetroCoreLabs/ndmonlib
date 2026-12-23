@@ -3017,6 +3017,17 @@ static void test_nd100_60B_break_address(void)
             "ESC on another terminal than the one that made 60B 15B: not restarted (a user break)");
         mon_session()->terminal_no = own;
     }
+    /* After ND-500-MON-J's EXIT, a program on the same terminal is not restarted either (lane 2 2026-12-23, MON lane
+     * high, WSL ~/laneH-keep/m2-same: ND-500-MON-J, EXIT, PLANC-100-C, HELP, ESCAPE gave "USER BREAK AT 2176B"). The
+     * EXIT made 60B 16B (RELES): the debugger at the MON (146256B) read list 374B -> 410B, function word 000016. The
+     * address is SGBRK = DASEG+1, a word of the ND-500 process's data segment (5P-P2-MON60.NPL lines 157, 1899),
+     * so it goes with the process 16B gives back. */
+    check(nd100_n500m_list(&ctx, &c, 016, zero, zero, 0, 0) == MON_SUCCESS && c.skip == 1,
+          "60B 16B after the 15B: the skip");
+    memset(&ctx, 0, sizeof ctx);
+    ctx.escape_b_host = 1;
+    check(mon_nd500_escape_break_stop(&ctx) == 0 && !ctx.halt_requested && !ctx.escape_to_handler,
+          "ESC after 60B 16B gave the ND-500 process back: not restarted (a user break)");
     mon_nd500_forget();
 }
 

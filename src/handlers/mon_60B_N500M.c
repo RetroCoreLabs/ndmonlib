@@ -149,6 +149,12 @@ static MonResult work_60B(MonContext *ctx, MonArgs_60B *a)
         }
         if (cpu->reserved) cpu->released = true;
         cpu->reserved = false;
+        /* The ESC restart address goes with the process: SGBRK = DASEG+1, a word of the ND-500 process's data
+         * segment (5P-P2-MON60.NPL lines 157, 1899). On lane 2, after ND-500-MON-J's EXIT (this 16B, read with the
+         * debugger at its MON) PLANC-100-C on the same terminal answered ESCAPE with "USER BREAK AT 2176B" (MON lane
+         * high 2026-12-23, WSL ~/laneH-keep/m2-same; BUGS.md M190). */
+        cpu->break_addr = 0u;
+        cpu->break_terminal = 0u;
         /* D as loaded: 0 -> 0 and 5 -> 5 (MRVK, M2VKD with D stored alone, lane 2 2026-12-23) */
         a->ValueA = 0u; a->ValueD = a->Area1.c ? a->Area1.c->d : 0u; a->Skip = 1u;
         break;
