@@ -10265,6 +10265,10 @@ static void test_fullfilename_256B_after_241B(void)
     const char *made[][2] = {{"SYSTEM", "FMAC-1408D.PROG"},
                              {"UTILITY", "BACKUP-SERV-I05.PROG"},
                              {"UTILITY", "LINKAGE-LOAD-H02.UTIL"},
+                             {"SYSTEM", "QQAB-ONE.DATA"},
+                             {"UTILITY", "QQAB-TWO.DATA"},
+                             {"SYSTEM", "QQXY.DATA"},
+                             {"UTILITY", "QQXY.DATA"},
                              {NULL, NULL}};
     printf("== 256B FullFileName after 241B NewUser (M2NF) ==\n");
     for (int i = 0; made[i][0]; i++)
@@ -10317,12 +10321,44 @@ static void test_fullfilename_256B_after_241B(void)
     check(call_fullfilename_256B(&ctx, "LINKAGE-LOAD", "") == MON_SUCCESS &&
               memcmp(&mock_mem[0x600], link, strlen(link)) == 0,
           "after 241B: LINKAGE-LOAD in UTILITY (M2NF 7)");
+    /* A name that fits a file of the own user and one of SYSTEM (nd-lang probe M2NG, lane 2 as SYSTEM after 241B
+     * UTILITY, 2026-12-23; the QQ files put on the pack with ndtool): QQAB (UTILITY's QQAB-TWO, SYSTEM's QQAB-ONE) gave
+     * UTILITY's, not 057B; QQXY (the whole name in both) UTILITY's; QQAB-O SYSTEM's; QQAB-T UTILITY's. After 242B
+     * QQAB and QQXY gave SYSTEM's. So SYSTEM is looked in only when the own user has no match. */
+    {
+        static const char *const ng[4][2] = {{"QQAB", "(PACK-ONE:UTILITY)QQAB-TWO:DATA;1'"},
+                                             {"QQXY", "(PACK-ONE:UTILITY)QQXY:DATA;1'"},
+                                             {"QQAB-O", "(PACK-ONE:SYSTEM)QQAB-ONE:DATA;1'"},
+                                             {"QQAB-T", "(PACK-ONE:UTILITY)QQAB-TWO:DATA;1'"}};
+        for (int k = 0; k < 4; k++)
+        {
+            char what[96];
+            const MonResult r = call_fullfilename_256B(&ctx, ng[k][0], "");
+            snprintf(what, sizeof what, "after 241B: %s gives %s (M2NG %d)", ng[k][0], ng[k][1],
+                     k + 2);
+            if (r != MON_SUCCESS || memcmp(&mock_mem[0x600], ng[k][1], strlen(ng[k][1])) != 0)
+                printf("     got %d error %d '%.48s'\n", (int)r, ctx.error_code,
+                       (const char *)&mock_mem[0x600]);
+            check(r == MON_SUCCESS && memcmp(&mock_mem[0x600], ng[k][1], strlen(ng[k][1])) == 0,
+                  what);
+        }
+    }
     check(m2_regs(&ctx, &c100, 0242, 047, 021, 0224, 0254) == MON_SUCCESS && c100.skip == 1 &&
               c100.a == 0 && strcmp(s->user, "SYSTEM") == 0,
           "242B OldUser from the ND-100: skip, A 0, back to SYSTEM (M2NF 10)");
     check(call_fullfilename_256B(&ctx, "BACKUP-SERV", "") == MON_ERROR &&
               ctx.error_code == MON_ERR_NO_SUCH_FILE_NAME,
           "after 242B: BACKUP-SERV 056B again (M2NF 11)");
+    {
+        const char *qa = "(PACK-ONE:SYSTEM)QQAB-ONE:DATA;1'";
+        const char *qx = "(PACK-ONE:SYSTEM)QQXY:DATA;1'";
+        check(call_fullfilename_256B(&ctx, "QQAB", "") == MON_SUCCESS &&
+                  memcmp(&mock_mem[0x600], qa, strlen(qa)) == 0,
+              "after 242B: QQAB gives SYSTEM's QQAB-ONE (M2NG 7)");
+        check(call_fullfilename_256B(&ctx, "QQXY", "") == MON_SUCCESS &&
+                  memcmp(&mock_mem[0x600], qx, strlen(qx)) == 0,
+              "after 242B: QQXY gives SYSTEM's (M2NG 10)");
+    }
     snprintf(s->user, sizeof s->user, "%s", was);
     snprintf(s->old_user, sizeof s->old_user, "%s", old);
     for (int i = 0; made[i][0]; i++)

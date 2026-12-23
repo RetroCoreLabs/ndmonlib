@@ -5086,7 +5086,11 @@ as SYSTEM, BACKUP-SERV (only UTILITY's BACKUP-SERV-I05:PROG) and LINKAGE-LOAD (o
 gave 056B and FMAC-1408D gave (PACK-ONE:SYSTEM)FMAC-1408D:PROG;1. After 241B UTILITY both UTILITY names were found
 there and FMAC-1408D still in SYSTEM; after 242B OldUser BACKUP-SERV gave 056B again. So the own user is the one
 241B made, then SYSTEM. ndmonlib already answered all nine cases this way; test test_fullfilename_256B_after_241B.
-Still not measured: an abbreviation that matches files in both the own user and SYSTEM.
+A name that fits a file of the own user and one of SYSTEM (nd-lang probe M2NG, lane 2, 2026-12-23, as SYSTEM after
+241B UTILITY, the files put with ndtool): QQAB (UTILITY QQAB-TWO:DATA, SYSTEM QQAB-ONE:DATA) gave UTILITY's, not
+057B; QQXY (the whole name in both) UTILITY's; QQAB-O SYSTEM's; after 242B QQAB and QQXY gave SYSTEM's. So SYSTEM is
+looked in only when the own user has no match. ndmonlib gave the same (test_fullfilename_256B_after_241B, passed with
+the code as it was).
 
 ## M27 - 45B GetTypeRing: the own terminal (unit 1) and a file that is not open (fixed 2026-11-30)
 
