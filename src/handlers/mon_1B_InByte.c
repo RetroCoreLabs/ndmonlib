@@ -98,12 +98,8 @@ static int moned_escape(MonContext* ctx, MonSession* s) {
      * when CMDFF 144326B is not 0, and CMDFF was 144450B at GREP's ESCAPE (lane 2, laneB-keep/qcob), set by
      * the S3FS / commoncode code that saves the registers when COBST 144324B is 2 (L07 carve, M187).
      * The print path was taken: input datafield word 42 was 000040B at S3CP 050122B (bit 13 clear).
-     * Bytes typed before the ESCAPE with no handler were not measured: stop by name. */
-    if (s->line_edit.len != 0) {
-        mon_request_halt(ctx, "InByte (1B) device 0: ESCAPE after typed bytes while MONED read, no 300B handler "
-                              "(not measured)");
-        return -1;
-    }
+     * Bytes typed before the ESCAPE (lane 2, GREP: AB then ESCAPE, WSL laneB-keep/qgab): AB stays echoed,
+     * then the same CR LF, line, CR LF; the AB is not used. */
     char line[40];
     snprintf(line, sizeof line, "USER BREAK AT%8oB", (unsigned)MON_L07_ESCOP_SRB_P);
     mon_print_error_line(line);
