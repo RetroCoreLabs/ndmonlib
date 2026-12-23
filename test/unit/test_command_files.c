@@ -2204,6 +2204,13 @@ static void test_user_statistics(void)
                 "UST1: the installer's form <dir>:<user> gives the same");
     expect_text(us, ",:SYSTEM,TERMINAL", MON_COMMAND_DONE, ust_system,
                 "UST1: an empty directory name: the same");
+    /* The UE installer UE-INSTALL-C01 with no UE yet (nd-lang application lane, lane B run queinst1b, WSL
+     * ~/laneB-keep/queinst1b, 2026-12-23): 317B "USER-STATISTICS PACK-ONE:USER-ENVIRONMENT,,," printed the user's
+     * block on the terminal at once, no CR LF before it, and the program went on. */
+    expect_text(us, " PACK-ONE:SYSTEM,,,", MON_COMMAND_DONE, ust_system,
+                "queinst1b: the name and three empty fields: the block on the terminal");
+    check(run(us, " SYSTEM,", why, sizeof why) == MON_COMMAND_NOT_SUPPORTED && out_len == 0,
+          "the name and one empty field: not measured, stops by name");
     expect_text(us, ",SYS,TERMINAL", MON_COMMAND_DONE, ust_system,
                 "UST1: the start of a name: SYS is SYSTEM");
     expect_text(us, ",RONNY,TERMINAL", MON_COMMAND_DONE, ust_ronny, "UST1: RONNY, public NONE");

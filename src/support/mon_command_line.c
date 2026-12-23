@@ -2713,7 +2713,20 @@ static int user_statistics_from_program(const char *params, char *why, size_t wh
     if (*p == '\0')
         return no(why, why_max,
                   "USER-STATISTICS through 70B with no parameters (the questions not measured)");
-    if (cut(p, &f) != 0 || f.n != 2)
+    if (cut(p, &f) != 0)
+        return no(why, why_max,
+                  "USER-STATISTICS through 70B with other than a user name and an output unit: not "
+                  "measured");
+    /* The name and three empty fields, the UE installer UE-INSTALL-C01's "USER-STATISTICS
+     * PACK-ONE:USER-ENVIRONMENT,,," (lane B run queinst1b, 2026-12-23): the block on the terminal at once, as to
+     * TERMINAL. The same shape as LIST-FILES' "NAME,," (list_files_from_program). One or two empty fields were
+     * not measured and stop below. */
+    if (f.n == 4 && f.f[1][0] == '\0' && f.f[2][0] == '\0' && f.f[3][0] == '\0')
+    {
+        f.n = 2;
+        (void)snprintf(f.f[1], sizeof f.f[1], "%s", "TERMINAL");
+    }
+    if (f.n != 2 || f.f[1][0] == '\0')
         return no(why, why_max,
                   "USER-STATISTICS through 70B with other than a user name and an output unit: not "
                   "measured");
