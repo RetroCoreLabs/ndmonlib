@@ -5243,12 +5243,11 @@ static inline void mon_return_nd100_257B(MonContext *ctx, MonNd100 *c, const Mon
         c->skip = 1;                       /* success: P+2 */
         c->t = (uint16_t)a->FileNo;  /* FileNo */
         c->a = (uint16_t)a->AccessCode;  /* AccessCode */
-        c->d = (uint16_t)a->ValueD;      /* ValueD */
+        c->d = (uint16_t)a->ValueD;  /* ValueD */
     } else {
         c->skip = 0;                       /* error: P+1, the code in A */
         c->a = (uint16_t)ctx->error_code;
-        if (ctx->error_code == 0255)
-            c->d = 0u; /* D 0 on these codes, measured */
+        if (ctx->error_code == 0255) c->d = 0u;  /* D 0 on these codes, measured */
     }
 }
 static inline MonResult mon_nd100_257B(MonContext *ctx, MonNd100 *c)
