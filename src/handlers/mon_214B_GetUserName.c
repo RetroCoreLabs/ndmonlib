@@ -81,7 +81,9 @@ MonResult mon_work_214B_GetUserName(MonContext* ctx, MonArgs_214B* a) {
 
     /* Five arguments as a direct call (DEFINE-ENTRY 37000000214B), the name a descriptor of 16 bytes, remote flag 0:
      * the normal return with 1015B in W1 and nothing written, for (0,0) and (0,11B) (nd-lang probe M2U5 on lane 2,
-     * 2026-12-22). What 1015B means was not found. The 21B of the G probes came through MON-CALL-LIB with a 32-byte
+     * 2026-12-22). 1015B is SINTRAN's error number for "ND-500(0) error:  Wrong number of parameters in monitor call"
+ * (its 334B text, measured: metadata/sintran_334b_texts_high.txt); the probe saw no error return because SINTRAN
+ * left it in W1 without one. The 21B of the G probes came through MON-CALL-LIB with a 32-byte
      * name, a form not told apart here, so every other five-argument call still stops. */
     if (!ctx->caller_nd100 && ctx->arg_count == 5u &&
         ctx->read_word(ctx->cpu, ctx->arg_addresses[0]) == 16u &&

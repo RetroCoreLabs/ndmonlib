@@ -4702,6 +4702,15 @@ flag 0, a 64-byte remote-system descriptor: the normal return with W1 1015B, not
 still stops by name), what 1015B means, a remote flag other than 0, and why ADA's direct calls saw bytes that were not
 zero after the apostrophe (ADA's area may be longer than 16 bytes: NOT VALIDATED).
 
+2026-12-23 (MON lane high): 1015B is SINTRAN III's own error number for "ND-500(0) error:  Wrong number of
+parameters in monitor call" - its 334B text, measured on lane 2 (metadata/sintran_334b_texts_high.txt, probes MON3H,
+MON3I, MONH3). So the direct five-argument call is refused as a wrong parameter count, the number left in W1 and no
+error return taken (M2U5 printed N). The handler already gives that; only its comment changed. The ND-500 entry of
+GUSNA crosses the uncarved MFELL/CALLPROC bridge (NDInsight mon-analysis 214B-GetUserName), so where SINTRAN counts
+the parameters is not read. Still open: whether some other count (four) is taken, a remote flag other than 0, the 21B
+through MON-CALL-LIB, and ADA's bytes after the apostrophe. Probe ready: nd-lang tools/image/nd500-probes/M2U7.PLNC
+(four arguments; five with remote flag 1); not run yet.
+
 ## M4 - 21B InUpTo8Bytes: the end of the buffer
 
 Done for the measured cases (probe MC26): up to 8 bytes or through the break character,
