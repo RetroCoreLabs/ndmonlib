@@ -115,6 +115,11 @@ MonResult mon_70B_CallCommand(MonContext* ctx) {
  * with no apostrophe in its 80 bytes was not measured and stops by name. The line is then
  * answered as SINTRAN III answered it from an ND-100 program (mon_command_line_nd100). */
 MonResult mon_work_70B_CallCommand(MonContext* ctx, MonArgs_70B* a) {
+    /* 317B's ND-100 work part comes here too (mon_317B_ExecuteCommand.c: COMSB and UECOM are one body in
+     * SINTRAN III); a stop names the call the program made (lane B: UE-INSTALL-C's call at 76100B is 317B on
+     * lane 2, where the stop had named 70B). */
+    const char *const call =
+        ctx->mon_number == 0317u ? "ExecuteCommand (317B)" : "CallCommand (70B)";
     char line[sizeof a->Command + 1u];
     uint32_t n = 0;
     while (n < a->Command_len && n < sizeof a->Command && (a->Command[n] & 0177u) != 047u) {
@@ -122,8 +127,12 @@ MonResult mon_work_70B_CallCommand(MonContext* ctx, MonArgs_70B* a) {
         n++;
     }
     if (n >= a->Command_len || n >= sizeof a->Command) {
-        mon_request_halt(ctx, "CallCommand (70B) from an ND-100 program: no apostrophe in the "
-                              "first 80 bytes of the text; not measured");
+        static char reason[160];
+        snprintf(reason, sizeof reason,
+                 "%s from an ND-100 program: no apostrophe in the first 80 bytes of the text; "
+                 "not measured",
+                 call);
+        mon_request_halt(ctx, reason);
         return MON_ERROR;
     }
     line[n] = 0;
@@ -137,5 +146,5 @@ MonResult mon_work_70B_CallCommand(MonContext* ctx, MonArgs_70B* a) {
         mon_set_success(ctx);
         return MON_SUCCESS;
     }
-    return mon_command_line_nd100(ctx, line, 1, "CallCommand (70B)");
+    return mon_command_line_nd100(ctx, line, 1, call);
 }

@@ -5217,6 +5217,37 @@ static void test_nd100_50B(void) {
                       strcmp(m70_name, "PMONUQ") == 0,
                   "ND-100 317B a program name: the program starts, the caller ends (MONUT e)");
         }
+        /* A stop from 317B names 317B, not 70B: lane B found UE-INSTALL-C's call at 76100B to be MON 317B on lane 2,
+         * where sintranx's stop named "CallCommand (70B)". 70B's command path is shared (one body in SINTRAN III,
+         * the L07 carve), but the stop names the call the program made. */
+        {
+            char none[100];
+            memset(none, 'A', 90);
+            none[90] = '\0';
+            m50_text(03200, none);
+            memset(&c, 0, sizeof c);
+            c.read_word = m50_read;
+            c.write_word = m50_write;
+            c.skip = -1;
+            c.a = 03200;
+            c.t = 2;
+            memset(&ctx, 0, sizeof ctx);
+            ctx.mon_number = 0317;
+            check(mon_nd100_dispatch(&ctx, &c) == MON_ERROR && ctx.halt_requested &&
+                      strstr(ctx.halt_reason, "ExecuteCommand (317B)") != NULL &&
+                      strstr(ctx.halt_reason, "70B") == NULL,
+                  "ND-100 317B, a stop: the reason names ExecuteCommand (317B), not 70B");
+            memset(&c, 0, sizeof c);
+            c.read_word = m50_read;
+            c.write_word = m50_write;
+            c.skip = -1;
+            c.a = 03200;
+            memset(&ctx, 0, sizeof ctx);
+            ctx.mon_number = 070;
+            check(mon_nd100_dispatch(&ctx, &c) == MON_ERROR && ctx.halt_requested &&
+                      strstr(ctx.halt_reason, "CallCommand (70B)") != NULL,
+                  "ND-100 70B, the same stop: the reason names CallCommand (70B)");
+        }
         mon_set_start_program(NULL);
 
         /* 17B from an ND-100 program (nd-lang probe MONPZ on lane 2): T 1, A the type; the skip;

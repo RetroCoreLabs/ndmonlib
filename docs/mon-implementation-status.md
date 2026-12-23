@@ -89,7 +89,7 @@ Calls with an ND-100 calling form (`src/core/mon_calling_gen.c`) and no registry
 
 | MON | Name | Status | Code lines | Handler | Notes |
 |-----|------|--------|------------|---------|-------|
-| `1B` | InByte (INBT) | In progress | 271 | `mon_1B_InByte` |  |
+| `1B` | InByte (INBT) | In progress | 275 | `mon_1B_InByte` |  |
 | `2B` | OutByte (OUTBT) | In progress | 127 | `mon_2B_OutByte` |  |
 | `3B` | SetEcho (ECHOM) | In progress | 43 | `mon_3B_SetEcho` |  |
 | `5B` | ReadScratchFile (RDISK) | In progress | 14 | `mon_5B_ReadScratchFile` |  |
@@ -123,7 +123,7 @@ Calls with an ND-100 calling form (`src/core/mon_calling_gen.c`) and no registry
 | `65B` | ErrorMessage (QERMS) | In progress | 355 | `mon_65B_ErrorMessage` |  |
 | `66B` | InBufferSpace (ISIZE) | In progress | 40 | `mon_66B_InBufferSpace` |  |
 | `67B` | OutBufferSpace (OSIZE) | In progress | 34 | `mon_67B_OutBufferSpace` |  |
-| `70B` | CallCommand (COMMND) | In progress | 89 | `mon_70B_CallCommand` |  |
+| `70B` | CallCommand (COMMND) | In progress | 95 | `mon_70B_CallCommand` |  |
 | `71B` | DisableEscape (DESCF) | In progress | 21 | `mon_71B_DisableEscape` |  |
 | `72B` | EnableEscape (EESCF) | In progress | 21 | `mon_72B_EnableEscape` |  |
 | `73B` | SetMaxBytes (SMAX) | In progress | 47 | `mon_73B_SetMaxBytes` |  |

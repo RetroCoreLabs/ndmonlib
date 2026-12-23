@@ -158,7 +158,8 @@ MonResult mon_317B_ExecuteCommand(MonContext* ctx) {
  * WHO-IS-ON, a name that is no program, TERMINAL-MODE, CC, CREATE-FILE (twice), DELETE-FILE, a
  * program name (started, the caller did not come back), and T 500B as T 2. The L07 carve has the
  * reason: COMSB (70B) and UECOM (317B) are one body entered with a different mode code (NDInsight
- * mon-analysis/317B-ExecuteCommand). So the line goes to the ND-100 work part of 70B; a stop names 70B. */
+ * mon-analysis/317B-ExecuteCommand). So the line goes to the ND-100 work part of 70B; a stop names 317B (the work part reads
+ * ctx->mon_number). */
 MonResult mon_work_317B_ExecuteCommand(MonContext* ctx, MonArgs_317B* a) {
     MonArgs_70B c;
     memset(&c, 0, sizeof c);
