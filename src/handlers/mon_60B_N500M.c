@@ -139,7 +139,8 @@ static MonResult work_60B(MonContext *ctx, MonArgs_60B *a)
         }
         if (cpu->reserved) cpu->released = true;
         cpu->reserved = false;
-        a->ValueA = 0u; a->ValueD = 0u; a->Skip = 1u;
+        /* D as loaded: 0 -> 0 and 5 -> 5 (MRVK, M2VKD with D stored alone, lane 2 2026-12-23) */
+        a->ValueA = 0u; a->ValueD = a->Area1.c ? a->Area1.c->d : 0u; a->Skip = 1u;
         break;
     case 0u:     /* RRREG */
         if (a->Param1 != 5u) {
@@ -187,7 +188,7 @@ static MonResult work_60B(MonContext *ctx, MonArgs_60B *a)
         word6.addr += 6u;   /* ND-100: a word address */
         const uint8_t v[2] = {(uint8_t)(micro >> 8), (uint8_t)micro};
         mon_area_put(&word6, v, 2u);
-        a->ValueA = 0u; a->ValueD = 0u; a->Skip = 1u;   /* MRVI: skip, A D 0 */
+        a->ValueA = 0u; a->ValueD = a->Area1.c ? a->Area1.c->d : 0u; a->Skip = 1u;   /* MRVI: skip, A 0; D as loaded, 11B -> 11B (MRVH/MRVI rerun with D stored alone, 2026-12-23) */
         break;
     }
     case 025u: {  /* MICST, micro start: SYSTEM-CONFIG's call with address 0 */
@@ -199,7 +200,8 @@ static MonResult work_60B(MonContext *ctx, MonArgs_60B *a)
             mon_request_halt(ctx, "N500M (60B) function 25B with a start address other than 0: not measured");
             return MON_ERROR;
         }
-        a->ValueA = 0u; a->ValueD = 0u; a->Skip = 1u;
+        /* D as loaded: 0 -> 0 and 5 -> 5 (MRVK, M2VKD with D stored alone, lane 2 2026-12-23) */
+        a->ValueA = 0u; a->ValueD = a->Area1.c ? a->Area1.c->d : 0u; a->Skip = 1u;
         break;
     }
     case 0170u: {  /* FGCPUTYPE: READ ND-500 CPU-TYPE AND MIC.VERSION (5P-P2-MON60.NPL) */

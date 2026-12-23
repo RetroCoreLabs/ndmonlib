@@ -2728,7 +2728,7 @@ static int n500_setting_checks(void) {
     ok &= model == 5800 && micro == 11930u;   /* the default: the lane-2 machine */
     /* 23B at cell 0 and 7777B, nine words, as SYSTEM-CONFIG reads: P+2, A D 0, word 6 the microprogram number,
      * no other word written (MRVI: skip, A D 0) */
-    ok &= nd100_n500m_list(&ctx, &c, 023, cs0, nine, 011, 4) == MON_SUCCESS && c.skip == 1 && c.a == 0 && c.d == 0 &&
+    ok &= nd100_n500m_list(&ctx, &c, 023, cs0, nine, 011, 4) == MON_SUCCESS && c.skip == 1 && c.a == 0 && c.d == 011 &&
           c.t == 4 && m50_mem[0346] == 11930u && area_untouched(6);
     ok &= nd100_n500m_list(&ctx, &c, 023, cs7777, nine, 011, 4) == MON_SUCCESS && c.skip == 1 &&
           m50_mem[0346] == 11930u && area_untouched(6);
@@ -2744,6 +2744,8 @@ static int n500_setting_checks(void) {
     ok &= nd100_n500m_list(&ctx, &c, 025, cs0, cs0, 0, 2) == MON_SUCCESS && c.skip == 1 && c.a == 0 && c.d == 0 &&
           area_untouched(99) && m50_mem[0330] == 0;
     ok &= nd100_n500m_list(&ctx, &c, 025, cs1, cs0, 0, 2) == MON_ERROR && ctx.halt_requested;
+    /* 25B with D 5: D 5 back (M2VKD, D stored alone, lane 2 2026-12-23, nd-lang e6b7880c8) */
+    ok &= nd100_n500m_list(&ctx, &c, 025, cs0, cs0, 5, 2) == MON_SUCCESS && c.skip == 1 && c.a == 0 && c.d == 5;
     /* another microprogram number: 23B gives it; 170B was measured only with 11930, so it stops */
     ok &= mon_config_set_nd500_machine(5800, 11931u, why, sizeof why) == 0;
     ok &= nd100_n500m_list(&ctx, &c, 023, cs0, nine, 011, 4) == MON_SUCCESS && m50_mem[0346] == 11931u;
@@ -2773,7 +2775,7 @@ static void test_nd100_60B(void) {
           "60B 15B as the first ND-500 use: CR LF, P+2, A 0, D as loaded (MRVA run 1, MR70)");
     check(nd100_n500m(&ctx, &c, 015, 0) == MON_SUCCESS && c.skip == 1 && c.a == 0 && out_len == 0,
           "60B 15B again: nothing printed, P+2 (MRVC)");
-    check(nd100_n500m(&ctx, &c, 016, 0) == MON_SUCCESS && c.skip == 1 && c.a == 0 && c.d == 0 && out_len == 0,
+    check(nd100_n500m(&ctx, &c, 016, 0) == MON_SUCCESS && c.skip == 1 && c.a == 0 && c.d == 2 && out_len == 0,
           "60B 16B: P+2, A D 0 (MRVA)");
     check(nd100_n500m(&ctx, &c, 016, 0) == MON_SUCCESS && c.skip == 1 && out_len == 0,
           "60B 16B with nothing reserved: P+2 (MRVC)");
