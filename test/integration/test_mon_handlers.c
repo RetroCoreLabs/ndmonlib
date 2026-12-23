@@ -2735,10 +2735,10 @@ static int n500_setting_checks(void) {
     /* another cell, or another count: no word to give, stops by name */
     ok &= nd100_n500m_list(&ctx, &c, 023, cs1, nine, 011, 4) == MON_ERROR && ctx.halt_requested;
     ok &= nd100_n500m_list(&ctx, &c, 023, cs0, eight, 010, 4) == MON_ERROR && ctx.halt_requested;
-    /* 170B: CPU type 0 3 and version 000070B 11930 (MRVJ, MRVK); D back as loaded (lane 2, ND-500-MON-J: in D 7,
-     * out D 7, app-l2 nm1 trace) */
+    /* 170B: CPU type 0 3 and version 000070B 11930 (MRVJ, MRVK); D 7 in, D 0 back, as MRVJ stored it after its MON 60
+     * (lane 2 2026-12-23, WSL ~/laneB-keep/qmrvj; the guest trace's GRET line said D 7 for that same call) */
     ok &= nd100_n500m_list(&ctx, &c, 0170, cs1, cs1, 7, 7) == MON_SUCCESS && c.skip == 1 &&
-          c.a == 0 && c.d == 7 && m50_mem[0320] == 0 && m50_mem[0321] == 3 &&
+          c.a == 0 && c.d == 0 && m50_mem[0320] == 0 && m50_mem[0321] == 3 &&
           m50_mem[0330] == 070 && m50_mem[0331] == 11930u;
     /* 25B at address 0 (SYSTEM-CONFIG's): P+2, A D 0, the area not written (MRVK); another address stops */
     ok &= nd100_n500m_list(&ctx, &c, 025, cs0, cs0, 0, 2) == MON_SUCCESS && c.skip == 1 && c.a == 0 && c.d == 0 &&
