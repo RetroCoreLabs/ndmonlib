@@ -2481,6 +2481,16 @@ Open (kept as before the port, each named):
 - **70B from a program** (`mon_command_line_nd100`) and the MODE reader's `@` (GCOM job path 035575B) are not
   switched to the port.
 - **The line editor** (EDIT 026060B: vectors V2, V3, V7, V8, V40-V44) is the host's, not ndmonlib's.
+- **The first program after a start gets 0 registers, where lane 2 gives the pack's leftovers** (2026-12-23). The
+  block a program starts with (ESCBL, 144330B) is written by the program before it at MON 0 and at an ESCAPE (built:
+  mon_work_0B_ExitFromProgram, mon_nd100_escape_registers, read back by mon_nd100_start_registers). After a boot
+  SINTRAN III has what the pack holds there: on the lane-2 base pack ND5000.IMG, page 2942 word 330B,
+  105151 000024 000001 000000 000124 001027 000044 000201 (P X T A D L S B), read with Python on 2026-12-23. These are
+  exactly the registers XCL001FD started with at 000011B on lane 2 (MON lane low, lane 2 with the debugger). ndmonlib
+  has no pack, so its first program gets the host's 0. Left so on purpose until Ronny answers question 47 on nd-lang's
+  test-system-layout page: (a) leave it at 0, (b) read the block from a pack image.
+  NOT VALIDATED: that the IRW 20 at 014137B is what puts the block's words into level 1's registers before the
+  program's first instruction (no write watch was run on level 1's register block).
 
 ## M98 - OPERATOR, SET-AVAILABLE, SET-UNAVAILABLE, RTON, RTOFF (136B/137B), ABORT of a passive program, SCHEDULE: built as measured; SET-PERIPHERAL-FILE, SINTRAN-SERVICE-PROGRAM open (open, 2026-12-09)
 
