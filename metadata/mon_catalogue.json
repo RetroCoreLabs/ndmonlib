@@ -6169,7 +6169,7 @@
     },
     {
      "id": "M115",
-     "title": "ND-100 forms of 67B, 217B and 325B (2026-12-10): built as measured; other devices, indexes above 377B and 325B in or after a job open (open, 2026-12-10)",
+     "title": "ND-100 forms of 67B, 217B and 325B (2026-12-10): built as measured; other devices, indexes above 377B, 325B in a batch job and after a second job open (open, 2026-12-10; MODE job built 2026-12-23)",
      "state": "open"
     }
    ],
@@ -6461,7 +6461,7 @@
    "bugs": [
     {
      "id": "M197",
-     "title": "70B from an ND-100 program: a text with no apostrophe is its first 103 bytes; 317B and the 103 not explained (open, 2026-12-23)",
+     "title": "70B from an ND-100 program: a text with no apostrophe is its first 103 bytes (317B the same, built); the 103 not explained (open, 2026-12-23)",
      "state": "open"
     },
     {
@@ -14810,7 +14810,7 @@
    "bugs": [
     {
      "id": "M115",
-     "title": "ND-100 forms of 67B, 217B and 325B (2026-12-10): built as measured; other devices, indexes above 377B and 325B in or after a job open (open, 2026-12-10)",
+     "title": "ND-100 forms of 67B, 217B and 325B (2026-12-10): built as measured; other devices, indexes above 377B, 325B in a batch job and after a second job open (open, 2026-12-10; MODE job built 2026-12-23)",
      "state": "open"
     },
     {
@@ -20414,7 +20414,7 @@
    "bugs": [
     {
      "id": "M197",
-     "title": "70B from an ND-100 program: a text with no apostrophe is its first 103 bytes; 317B and the 103 not explained (open, 2026-12-23)",
+     "title": "70B from an ND-100 program: a text with no apostrophe is its first 103 bytes (317B the same, built); the 103 not explained (open, 2026-12-23)",
      "state": "open"
     },
     {
@@ -21190,7 +21190,7 @@
    "bugs": [
     {
      "id": "M115",
-     "title": "ND-100 forms of 67B, 217B and 325B (2026-12-10): built as measured; other devices, indexes above 377B and 325B in or after a job open (open, 2026-12-10)",
+     "title": "ND-100 forms of 67B, 217B and 325B (2026-12-10): built as measured; other devices, indexes above 377B, 325B in a batch job and after a second job open (open, 2026-12-10; MODE job built 2026-12-23)",
      "state": "open"
     }
    ],

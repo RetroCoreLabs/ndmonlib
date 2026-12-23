@@ -2129,7 +2129,7 @@ with Para3 0) for a user other than SYSTEM; user RT (its PASST not read); any ch
 (frame word B+17B not read). TELNET-SERV-B05 of SYSTEM still stops at 12B 0 6 272B (handing out real memory
 pages: the owner's question 4 in nd-lang docs/measurements/test-system-layout-2026-12-13.md).
 
-## M115 - ND-100 forms of 67B, 217B and 325B (2026-12-10): built as measured; other devices, indexes above 377B and 325B in or after a job open (open, 2026-12-10)
+## M115 - ND-100 forms of 67B, 217B and 325B (2026-12-10): built as measured; other devices, indexes above 377B, 325B in a batch job and after a second job open (open, 2026-12-10; MODE job built 2026-12-23)
 
 Measured on lane 2 with nd-lang probe MONLA (SYSTEM on terminal 1, private pack copy), nd-lang
 `docs/measurements/moncall-217b-67b-325b-nd100-2026-12-10.md`. Built in the work parts
@@ -2147,6 +2147,12 @@ Measured on lane 2 with nd-lang probe MONLA (SYSTEM on terminal 1, private pack 
   mask 5 was set; a mask leaves A as loaded. Stop by name: the call inside a MODE or batch job; -1 after
   a MODE or batch job ran in the session; a MODE job started while a mask other than 0 is kept
   (MonSession.batch_echo_mask). What the mask does in a job was not measured. The ND-500 form is not built.
+- 325B in and after a MODE job: measured and built (probe Q325 on lane 2 as SYSTEM, new-planc
+  tools/image/nd100-probes/Q325.MAC and lane2-commands/Q325.cmds, 2026-12-23). At @: -1 0, 5 5, -1 0. Then a
+  MODE job, with that 5 set just before (the job ran): -1 0, 5 5, -1 5. At @ after the job: -1 5, 5 5, -1 5. So a
+  mask set at @ before any job is not read back, a job starts at 0 and keeps what it sets, and @ after it reads the
+  job's mask. Still stop by name: a mask at @ after a job other than the job's, a second job after a job left a
+  mask, 325B in or after a batch job, and what the mask does to the echo.
 
 ## M114 - The @ prompt's line editor (EDIT 026060): the 105th byte, the display form, the echo after CTRL-O, -P, -V, -X, -Z built as measured; lower case kept and the rest below open (open, 2026-12-10)
 

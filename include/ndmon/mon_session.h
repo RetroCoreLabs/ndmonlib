@@ -505,11 +505,13 @@ typedef struct MonSession {
      * 035705B into 144330B). goto_known false: nothing of this session wrote it. */
     bool       goto_known;
     uint16_t   goto_address;
-    /* 325B BatchModeEcho (mon_325B_BatchModeEcho.c, BUGS.md M115): the mask last set outside a job (0:
-     * none), and whether a MODE or batch job has started in this session (mon_mode_begin,
-     * mon_mode_begin_batch); what the mask does in a job was not measured. */
+    /* 325B BatchModeEcho (mon_325B_BatchModeEcho.c, BUGS.md M115): the mask set in the last job (0 at a job's
+     * start; a mask set at @ before any job is not kept, probe Q325), whether a MODE or batch job has started in
+     * this session (mon_mode_begin, mon_mode_begin_batch), and whether the last one was a batch job (its 325B not
+     * measured). What the mask does to the echo was not measured. */
     uint16_t   batch_echo_mask;
     bool       mode_job_started;
+    bool       echo_job_batch;
 
 
     /* The monitor-call log (mon_call_log.h): on while call_log_write is set */

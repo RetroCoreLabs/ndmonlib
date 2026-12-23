@@ -495,9 +495,10 @@ bool mon_mode_question_aborted(void) {
 }
 
 int mon_mode_begin(int input_file, int output_file, char* why, size_t why_max) {
-    if (mon_session()->batch_echo_mask != 0u) {
-        /* 325B BatchModeEcho set echo bits before this job; what they do in it was not measured
-         * (mon_325B_BatchModeEcho.c, BUGS.md M115) */
+    if (mon_session()->mode_job_started && mon_session()->batch_echo_mask != 0u)
+    {
+        /* A job before this one left a 325B BatchModeEcho mask; whether a new job starts it at 0 again was not
+         * measured (the first job did start at 0: probe Q325, mon_325B_BatchModeEcho.c, BUGS.md M115) */
         (void)mon_file_close(input_file);
         if (output_file > 0) (void)mon_file_close(output_file);
         if (why && why_max) snprintf(why, why_max, "a MODE job after BatchModeEcho (325B) set echo bits is not built");
@@ -515,7 +516,9 @@ int mon_mode_begin(int input_file, int output_file, char* why, size_t why_max) {
         return -1;
     }
     mon_mode_set_output(output_file == 0 ? MON_MODE_TERMINAL : output_file);
-    mon_session()->mode_job_started = true;   /* 325B: -1 after a job was not measured */
+    mon_session()->mode_job_started = true; /* 325B: the job's mask starts at 0 (probe Q325) */
+    mon_session()->batch_echo_mask = 0u;
+    mon_session()->echo_job_batch = false;
     return 0;
 }
 
@@ -682,7 +685,8 @@ int mon_mode_termination_next(char *line, size_t max, char *why, size_t why_max)
 int mon_mode_begin_batch(uint8_t* text, size_t len, size_t pos, int input_file, int output_file) {
     MonModeState* m = state();
     if (!m || m->bchfl != 0 || output_file <= 0 || input_file <= 0) return -1;
-    mon_session()->mode_job_started = true;   /* 325B: -1 after a job was not measured */
+    mon_session()->mode_job_started = true; /* 325B in or after a batch job: not measured */
+    mon_session()->echo_job_batch = true;
     /* A batch process has no terminal; TTNO in its job is not measured, so the session's console stands in. */
     m->terminal = mon_file_table_get_console();
     m->b52 = 0;

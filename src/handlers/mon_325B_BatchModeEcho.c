@@ -34,20 +34,37 @@ MonResult mon_325B_BatchModeEcho(MonContext* ctx) {
 MonResult mon_work_325B_BatchModeEcho(MonContext* ctx, MonArgs_325B* a) {
     MonSession* s = mon_session();
     const uint16_t mask = (uint16_t)a->ControlBitmask;
-    if (mon_mode_running()) {
-        mon_request_halt(ctx, "BatchModeEcho (325B) inside a MODE or batch job is not built"); /* BUGS.md M115 */
+    /* Lane 2, probe Q325 as SYSTEM (new-planc tools/image/nd100-probes/Q325.MAC, lane2-commands/Q325.cmds,
+     * 2026-12-23): at @ -1 0, 5 5, -1 0; then a MODE job (with that 5 set just before): -1 0, 5 5, -1 5; at @ after
+     * it: -1 5, 5 5, -1 5. So a mask set at @ before any job is not read back, a job starts at 0 and keeps what it
+     * sets, and @ after the job reads the job's mask. Batch jobs were not measured. */
+    if (s->mode_job_started && s->echo_job_batch)
+    {
+        mon_request_halt(
+            ctx, "BatchModeEcho (325B) in or after a batch job is not measured"); /* BUGS.md M115 */
         return MON_ERROR;
     }
-    if (mask == 0177777u) {
-        if (s->mode_job_started) {
-            mon_request_halt(ctx, "BatchModeEcho (325B) asking for the mask after a MODE or batch job ran is "
-                                  "not built"); /* BUGS.md M115 */
-            return MON_ERROR;
-        }
-        a->OldMask = 0u;   /* MONLA l, n, p */
-    } else {
-        s->batch_echo_mask = mask;
-        a->OldMask = mask;  /* MONLA m, o: A as loaded */
+    if (mon_mode_running())
+    {
+        if (mask != 0177777u)
+            s->batch_echo_mask = mask;
+        a->OldMask = mask == 0177777u ? s->batch_echo_mask : mask; /* Q325 job: 0, 5, 5 */
+    }
+    else if (mask == 0177777u)
+    {
+        a->OldMask =
+            s->mode_job_started ? s->batch_echo_mask : 0u; /* MONLA l, n, p; Q325 after: 5 */
+    }
+    else if (!s->mode_job_started || mask == s->batch_echo_mask)
+    {
+        a->OldMask = mask; /* MONLA m, o and Q325 after: A as loaded; nothing kept before a job */
+    }
+    else
+    {
+        mon_request_halt(
+            ctx, "BatchModeEcho (325B) at @ after a job with a mask other than the job's is not "
+                 "measured"); /* BUGS.md M115 */
+        return MON_ERROR;
     }
     mon_set_success(ctx);
     return MON_SUCCESS;

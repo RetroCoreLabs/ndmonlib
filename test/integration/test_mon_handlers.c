@@ -13832,13 +13832,48 @@ static void test_nd100_217B_67B_325B(void) {
     check(nd100_call4(&ctx, &c, 0325, 0177777, 022, 033, 044) == MON_SUCCESS && c.a == 0,
           "ND-100 325B A -1 after the 5: A 0 (MONLA n)");
     char mwhy[160] = "";
-    check(mon_mode_begin(-1, 0, mwhy, sizeof mwhy) == -1 && strstr(mwhy, "325B") != NULL,
-          "a MODE job after 325B set echo bits: not built, stops by name (M115)");
-    check(nd100_call4(&ctx, &c, 0325, 0, 022, 033, 044) == MON_SUCCESS && c.a == 0 && s->batch_echo_mask == 0,
+    check(nd100_call4(&ctx, &c, 0325, 0, 022, 033, 044) == MON_SUCCESS && c.a == 0,
           "ND-100 325B A 0: A 0 (MONLA o)");
-    s->mode_job_started = true;
-    check(nd100_call4(&ctx, &c, 0325, 0177777, 022, 033, 044) == MON_ERROR && ctx.halt_requested,
-          "ND-100 325B A -1 after a MODE job ran: not built, stops by name (M115)");
+    /* In a MODE job and after it (probe Q325 on lane 2 as SYSTEM, new-planc tools/image/nd100-probes/Q325.MAC and
+     * lane2-commands/Q325.cmds, 2026-12-23). At @ first: -1 0, 5 5, -1 0. Then MODE Q325M,TERMINAL with the 5 set at
+     * @ just before: the job ran, and in it -1 0, 5 5, -1 5. At @ after the job: -1 5, 5 5, -1 5. */
+    check(nd100_call4(&ctx, &c, 0325, 5, 022, 033, 044) == MON_SUCCESS && c.a == 5,
+          "ND-100 325B A 5 at @ (Q325)");
+    make_file("Q325M.MODE", 1);
+    const int qno = mon_file_open("Q325M", "MODE", 1);
+    check(qno >= 0100, "Q325M:MODE opens");
+    if (qno >= 0100 && mon_mode_begin(qno, 0, mwhy, sizeof mwhy) == 0)
+    {
+        check(nd100_call4(&ctx, &c, 0325, 0177777, 022, 033, 044) == MON_SUCCESS && c.skip == 0 &&
+                  c.a == 0,
+              "ND-100 325B A -1 in a MODE job after 5 at @: A 0 (Q325 job 1)");
+        check(nd100_call4(&ctx, &c, 0325, 5, 022, 033, 044) == MON_SUCCESS && c.a == 5,
+              "ND-100 325B A 5 in the job: A 5 (Q325 job 2)");
+        check(nd100_call4(&ctx, &c, 0325, 0177777, 022, 033, 044) == MON_SUCCESS && c.a == 5,
+              "ND-100 325B A -1 in the job after the 5: A 5 (Q325 job 3)");
+        mon_mode_escape();
+    }
+    else
+    {
+        check(false, "a MODE job begins on Q325M:MODE after 325B set 5 at @ (Q325)");
+    }
+    check(nd100_call4(&ctx, &c, 0325, 0177777, 022, 033, 044) == MON_SUCCESS && c.a == 5,
+          "ND-100 325B A -1 at @ after the job: the job's 5 (Q325 after 1)");
+    check(nd100_call4(&ctx, &c, 0325, 5, 022, 033, 044) == MON_SUCCESS && c.a == 5 &&
+              nd100_call4(&ctx, &c, 0325, 0177777, 022, 033, 044) == MON_SUCCESS && c.a == 5,
+          "ND-100 325B A 5 then -1 at @ after the job: 5 and 5 (Q325 after 2, 3)");
+    check(nd100_call4(&ctx, &c, 0325, 3, 022, 033, 044) == MON_ERROR && ctx.halt_requested,
+          "ND-100 325B a mask other than the job's at @ after a job: not measured, stops by name "
+          "(M115)");
+    if (qno >= 0100)
+    {
+        const int q2 = mon_file_open("Q325M", "MODE", 1);
+        check(
+            q2 >= 0100 && mon_mode_begin(q2, 0, mwhy, sizeof mwhy) == -1 &&
+                strstr(mwhy, "325B") != NULL,
+            "a second MODE job with the first job's mask kept: not measured, stops by name (M115)");
+    }
+    s->batch_echo_mask = 0;
     s->mode_job_started = false;
 }
 
