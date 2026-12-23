@@ -6215,5 +6215,13 @@ that comes in while a read waits is stored with the driver holding echo control 
 313B's worker (RP-P2-MONCALLS IBRSIZ) counts BHOLD, but which word 66B's terminal worker reads
 was not carved (in the K05 carve, 003-S3COM 037175B ISIZE only fetches the device and goes on
 through JPL I to a routine not yet read). So nothing is built and no test pins either answer.
-Next: carve ISIZE's worker (L07), then a probe that prints 313B and 66B side by side after the
-wake.
+Carve so far, 2026-12-23 (L07, NDInsight kernel-browser 025-S3IRPIT, nd100-dis on the words):
+ISIZE 044203B calls GET0, then GZTRE (044276B, the device to a datafield in X; error to
+044254B). With X 0 it gives the error. It loads TYPRING (X+3) and:
+- if bit 15 is set and bit 4 is clear: LDT 50, JPL I to 004475B, then out at 044257B;
+- if bit 4 is set: JPL I to XISWT 017622B (resident; it switches to the input datafield's bank)
+  and then JMP I through 044270B, to 121035B. In this file that address holds TAD-looking code
+  (AC1RE/IO2WR), so either the word is an address in another bank or this reading is wrong:
+  NOT VALIDATED.
+Which word gives the count is still not found. Next: read 004475B and the bank 044270B points
+into, then a probe that prints 313B and 66B side by side after the wake.
