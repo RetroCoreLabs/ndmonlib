@@ -1837,6 +1837,36 @@ static MonResult call_m23_221(MonContext* ctx, const char* name, uint32_t start,
 static uint16_t m50_mem[4096];
 static uint16_t m50_read(void* cpu, uint16_t a) { (void)cpu; return m50_mem[a & 07777u]; }
 static void m50_write(void* cpu, uint16_t a, uint16_t v) { (void)cpu; m50_mem[a & 07777u] = v; }
+
+/* 62B after a sequential-write open (access 0) of a file that holds bytes: 0, before anything is written and after
+ * the close (nd-lang probe MOWZ on lane 2, 2026-12-23, ndmonlib BUGS M16): ten bytes written, then access 1 gave 12B
+ * bytes; access 0 gave 0 at once; access 1 and 2 after it gave 0 too. */
+static void test_62B_after_sequential_write_open(void) {
+    printf("== 62B after a sequential-write open (probe MOWZ) ==\n");
+    make_file("MOWZD.DATA", 10);
+    MonContext ctx;
+    MonNd100 c;
+    int fn = mon_file_open_ex("MOWZD", "DATA", 1, 0);
+    check(fn > 0, "MOWZ 02: access 1");
+    memset(&c, 0, sizeof c); c.read_word = m50_read; c.write_word = m50_write; c.skip = -1;
+    c.t = (uint16_t)fn; memset(&ctx, 0, sizeof ctx); ctx.mon_number = 062;
+    check(mon_nd100_dispatch(&ctx, &c) == MON_SUCCESS && c.skip == 1 && c.a == 0 && c.d == 012,
+          "MOWZ 02: 62B 12B bytes");
+    mon_file_close(fn);
+    fn = mon_file_open_ex("MOWZD", "DATA", 0, 0);
+    check(fn > 0, "MOWZ 03: access 0");
+    memset(&c, 0, sizeof c); c.read_word = m50_read; c.write_word = m50_write; c.skip = -1;
+    c.t = (uint16_t)fn; memset(&ctx, 0, sizeof ctx); ctx.mon_number = 062;
+    check(mon_nd100_dispatch(&ctx, &c) == MON_SUCCESS && c.skip == 1 && c.a == 0 && c.d == 0,
+          "MOWZ 03: 62B after the access-0 open, nothing written: 0 bytes");
+    mon_file_close(fn);
+    fn = mon_file_open_ex("MOWZD", "DATA", 1, 0);
+    memset(&c, 0, sizeof c); c.read_word = m50_read; c.write_word = m50_write; c.skip = -1;
+    c.t = (uint16_t)fn; memset(&ctx, 0, sizeof ctx); ctx.mon_number = 062;
+    check(fn > 0 && mon_nd100_dispatch(&ctx, &c) == MON_SUCCESS && c.skip == 1 && c.a == 0 && c.d == 0,
+          "MOWZ 04: access 1 after it: 0 bytes");
+    mon_file_close(fn);
+}
 /* the starter the 70B ND-100 test registers (mon_set_start_program) */
 static int m70_answer;
 static char m70_name[64], m70_args[96];
@@ -14341,6 +14371,7 @@ int main(void) {
     test_open_stop_names_file_and_check();
     test_quoted_create_of_absent_file_succeeds();
     test_outbt_writes_survive_close_truncation();
+    test_62B_after_sequential_write_open();
     test_inbt_past_the_end_reports_003B();
     test_inbt_on_write_open_reports_124B();
     test_outbt_to_device_5();

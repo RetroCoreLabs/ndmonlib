@@ -5601,6 +5601,7 @@
     }
    ],
    "tests": [
+    "test_62B_after_sequential_write_open",
     "test_m18_1B_62B_76B_as_sintran"
    ],
    "variants": null,

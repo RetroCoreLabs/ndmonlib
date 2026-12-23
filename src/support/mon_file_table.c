@@ -5164,7 +5164,10 @@ int mon_file_size(OpenFileEntry* entry, uint32_t* size) {
 
 int mon_file_bytes_in_file(OpenFileEntry* entry, uint32_t* count) {
     *count = 0;
-    if (entry->max_bytes_set) {
+    /* A sequential-write open (access 0) starts the count at 0 and every write raises it (seq_write_length): 62B
+     * gave 0 right after such an open of a file that held ten bytes (nd-lang probe MOWZ on lane 2, 2026-12-23,
+     * BUGS M16), not the host file's length, which the close only cuts later. */
+    if (entry->max_bytes_set || entry->seq_write_length) {
         *count = entry->object_entry.bytes_in_file;
         return 0;
     }

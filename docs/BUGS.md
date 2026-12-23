@@ -4900,7 +4900,17 @@ Still open:
   type word. The probe prints it as T (machine-dependent), so this is not compared.
 - Which numbers between 200000B and 37777777777B give 174B is not measured (only -1).
 
-## M16 - the file program H03: three answers differ from SINTRAN III (open, 2026-11-30)
+## M16 - the file program H03: three answers differ from SINTRAN III (fixed 2026-12-23)
+
+Fixed 2026-12-23. Run again on nd500x (nd-lang `tools/oracle/planc500-oracle.sh`, with a user list that gives GUEST
+pages), H03 printed its stored `H03.out`: FILESIZE 1556 and `0 BLOCKSIZE` with no error were already right. The
+third answer comes from the library's 50B access 0 (`W`), then 62B: ndmonlib gave the host file's length (3024
+bytes), SINTRAN III gives 0. nd-lang probe MOWZ (lane 2, `tools/image/nd100-probes/MOWZ.MAC`): ten bytes written,
+access 1 then 62B gave 12B; access 0 then 62B gave 0 at once; access 1 and 2 after that close gave 0. Now
+`mon_file_bytes_in_file` gives the sequential-write count from the open on. Test:
+`test_62B_after_sequential_write_open`. Not checked against this build: H03 itself, until nd500x carries it.
+
+The first report:
 
 nd-lang `tests/oracle/filelib/H03.PLNC` (OPEN, OUTPUT, FILESIZE, INPUT, BLOCKSIZE, CLOSE of the
 real PLANC-LIB) run under SINTRAN III VSX/500 L on nd100x with its ND-5000 (once, lane-2 run
