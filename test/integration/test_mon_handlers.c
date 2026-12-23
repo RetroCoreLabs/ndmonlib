@@ -13471,6 +13471,9 @@ static void terminal_numbers_nd100(MonSession* s39, MonSession* s48) {
     m50_mem[0110] = 0377; m50_mem[0120] = 0; m50_mem[0130] = 0;
     (void)mt_100(&ctx, &c, 0122, 0, 0100);
     check(!ctx.halt_requested && c.skip == 0 && c.a == 0177777u, "ND-100 122B of 377B input, wait flag 0: A 177777B (MONMG I, M122X)");
+    /* MONMG L (lane 2, 2026-12-23): 123B of 377B input, which nobody holds, A 0 at P+1 */
+    (void)mt_100(&ctx, &c, 0123, 0, 0100);
+    check(!ctx.halt_requested && c.skip == 0 && c.a == 0, "ND-100 123B of 377B input, not reserved: A 0 (MONMG L)");
     m50_mem[0110] = 0310;
     (void)mt_100(&ctx, &c, 0122, 0, 0100);
     /* 310B: A 0 (nd-lang probes M122X, M310A and MONMG, lane 2, 2026-12-23). MONMC's 177777B (2026-12-11) is void: MONMC

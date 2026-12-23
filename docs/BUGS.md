@@ -4634,8 +4634,8 @@ Still open:
   built. 310B gave A 0 in M122X, M310A and MONMG (2026-12-23); MONMC's A 177777B (2026-12-11) is void: MONMC
   assembled with 2 MAC diagnostics (ILL. MNEMONIC IOF, RANGE EXCEEDED; its label IOF is a MAC mnemonic), and
   lane2-commands.sh did not check. MONMG (MONMC with IOF renamed IOP, 0 diagnostics) gave 377B A 177777B with wait
-  flags 0 and 1, and 123B of 377B (not reserved) A 0 where MONMC gave 177777B; what ndmonlib's 123B gives there
-  was not checked. Built: 310B takes the list's path (A 0). Still stopped by name: 276B, 400B and up, the output part with wait flag 0, and a listed number
+  flags 0 and 1, and 123B of 377B (not reserved) A 0 where MONMC gave 177777B; ndmonlib's 123B gives A 0 there too (a
+  part nobody holds, mon_release_device -2; test MONMG L). Built: 310B takes the list's path (A 0). Still stopped by name: 276B, 400B and up, the output part with wait flag 0, and a listed number
   that is busy.
 - Numbers above 1789 (output part) and 1794 (input part): not known, the call stops by name.
   Which number stops SINTRAN III, and why, was not found. Probes MC37 to MC40 (nd-lang
