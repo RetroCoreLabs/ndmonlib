@@ -242,21 +242,25 @@ points to are all read behind page table 2 (test test_page_table_switch_120B: 12
 the ND-100 maps only register- or indirect-based data addresses through the alternative page table is NOT
 VALIDATED here and is not needed for this fix.
 
-## M193 - 60B: D after 23B's P+1 return is not measured (open, 2026-12-23)
+## M193 - 60B: 23B's P+1 return measured and built; 0B's first-use A depends on the pack, not on 15B/16B (open for 0B, 2026-12-23)
 
-- **Why.** Probes MRVA, MRVB, MRVH, MRVI, MRVJ and MRVK stored the registers after MON 60 with STD then STT. STD
-  writes A and D into two words and STT then overwrites D's word with T, so every "D" they printed was A (MON lane
-  low, probe MR70, ndmonlib 8992603). The 257B probes M2QAC and M2QAD had the same flaw and were rerun (f4b79fe).
-- **Measured since, with D stored alone** (MR70; MRVB, MRVH, MRVI, MRVK and M2VKD in one lane-2 boot, MON lane
-  high 2026-12-23, nd-lang tools/image/nd100-probes): D comes back as loaded for 0B (D 2), 15B (6, at the skip and
-  at P+1), 16B (0 and 5), 23B at P+2 (11B), 25B (0 and 5) and 170B (7). Building them is MON lane low's.
-- **Open:** 23B's P+1 return (A 002034B, seen only as the first probe after a boot on 2026-12-18) did not happen
-  in this boot, so its D is not measured.
-- **0B, both branches, D stored alone** (two fresh lane-2 boots, MON lane high 2026-12-23): MRVB alone, the first
-  ND-500 use (the two load lines printed): P+1, A 002324B, D 2 as loaded; MRVA's 15B and 16B, then MRVB: P+1,
-  A 002007B, D 2 as loaded. Both A values as in the 2026-12-14 runs 5 and 1. Not explained: in the five-probe boot
-  (MRVB, MRVH, MRVI, MRVK, M2VKD), MRVB ran first, printed the load lines and gave A 002007B (NOT VALIDATED why).
-- **Seen on the way, for MON lane low (A, not D):** MRVK's 15B, run after MRVI's 16B, gave P+1 with A 002011B.
+- **23B, closed.** Probe MR23 (nd-lang tools/image/nd100-probes, MRVH with D stored alone) as the only probe after a
+  boot (lane 2, MON lane low, WSL ~/laneB-keep/qmr23): 15B skip; 23B at cell 0 and at 7777B both P+1, A 002034B,
+  D 11B T 4 X 4 as loaded, the data area untouched; 16B skip. MRVB then MR23 in one boot (qmr23b): MRVB's 0B printed
+  the load lines, and MR23's 23B then gave the skip with the nine words. So the P+1 is "the ND-500 not started yet
+  since the boot", not "the first program". Built in ndmonlib (the 23B case of mon_60B_N500M.c, test in
+  test_mon_handlers.c).
+- **Why D was open:** probes MRVA, MRVB, MRVH, MRVI, MRVJ and MRVK stored the registers after MON 60 with STD then
+  STT, so every "D" they printed was A (probe MR70, 8992603). D is as loaded for 0B, 15B, 16B, 23B (both returns),
+  25B and 170B, all built.
+- **0B's first-use A, open.** All first uses print the two load lines. MRVB as the only probe on the pack: A 002324B
+  (MON lane high; again MON lane low, WSL ~/laneB-keep/qmrvb-a). MRVB first and MR30 second on the pack, MR30 run
+  after MRVB (qmrvb-b): A 002007B. Also 002007B: MRVB first then MR23 (qmr23b), and the five-probe boot. The
+  second probe runs only after MRVB, so what differs when MRVB runs is the pack (one more file put on SYSTEM before
+  the boot), not a 15B and 16B before it. ndmonlib today gives 002324B at the first use and 002007B after a 15B and
+  a 16B, a rule this measurement does not hold up (MRVA then MRVB also had two files on the pack). What 002324B
+  and 002007B are (a disc or memory address that the pack's file layout moves?) is NOT VALIDATED: the next step is
+  the 0B worker in the L07 carve. Until then the two values stay as measured, each named here.
 
 ## M192 - SINTRAN's last error (RERNU, RERPR, UEFLG) is not kept; 317B prints errors a program asked to keep (open, 2026-12-23)
 
