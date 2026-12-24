@@ -13,7 +13,7 @@
   },
   "with_variants": 4,
   "validated_mismatches": 0,
-  "open_bugs": 84,
+  "open_bugs": 85,
   "cpu": {
    "nd100": {
     "calls_with_form": 127,
@@ -2344,8 +2344,8 @@
    "bugs": [
     {
      "id": "M4",
-     "title": "21B InUpTo8Bytes: the end of the buffer",
-     "state": "not stated"
+     "title": "21B InUpTo8Bytes: the end of the buffer (built as measured 2026-12-24; 8 bytes after a wait and other devices open)",
+     "state": "open"
     }
    ],
    "tests": [

@@ -3369,6 +3369,18 @@ static int prog_there(const char* file, const char* cmd, char* why, size_t why_m
         return 1;
     }
     const int n = mon_file_open(file, "PROG", ACCESS_SEQ_READ);
+    /* An ambiguous or a missing :PROG at the @ prompt (lane 2, the NOTIS lane's run nwp9, as SYSTEM, nd-lang
+     * docs/measurements/notis-lane-2026-12-23.md): DUMP-PROGRAM-REENTRANT and LOAD-REENTRANT-SEGMENT printed CR LF,
+     * AMBIGUOUS FILE NAME, CR LF CR LF, then @. In a MODE job, what the next line does after
+     * it was not measured: that stops by name. NO SUCH FILE NAME was measured for DUMP-PROGRAM-REENTRANT only; a missing
+     * file in LOAD-REENTRANT-SEGMENT still stops by name. */
+    if ((n == -MON_ERR_AMBIGUOUS_FILE_NAME ||
+         (n == -MON_ERR_NO_SUCH_FILE_NAME && strcmp(cmd, "DUMP-PROGRAM-REENTRANT") == 0)) &&
+        !mon_mode_running()) {
+        mon_print_error_text((uint32_t)-n);
+        mon_command_put_text("\r\n");
+        return 1;
+    }
     if (n < FILE_NUMBER_MIN) {
         if (why && why_max) snprintf(why, why_max, "%s of a file whose open answers %d (not measured)", cmd, n);
         return -1;

@@ -1191,6 +1191,39 @@ static void test_inupto8bytes_21B_as_sintran(void) {
     check(call_m8inb(&ctx) == MON_SUCCESS && mock_read_word(NULL, 0x304) == 3u,
           "XY<CR>: NoOfBytes 3, as SINTRAN III gave");
     check(memcmp(&mock_mem[0x600], "XY\r.", 4) == 0, "the CR is the last byte read");
+    /* nd-lang probe M21R (lane 2, LANE2 on terminal 1, SetBreak 1, 2026-12-24, MON lane low; BUGS M4): "AB" typed
+     * ahead with no break: 21B came back at once with NoOfBytes 2. With nothing typed it waited; "C" was typed and
+     * it did not come back in 20 s; after RETURN it came back with the C and the CR, NoOfBytes 2. */
+    mon_clear_console_queue();
+    mon_queue_console_input("AB");
+    check(call_m8inb(&ctx) == MON_SUCCESS && !ctx.wait_requested && mock_read_word(NULL, 0x304) == 2u &&
+              memcmp(&mock_mem[0x600], "AB..", 4) == 0,
+          "AB typed ahead, no break: back at once with 2 bytes (M21R B1)");
+    mon_clear_console_queue();
+    check(call_m8inb(&ctx) == MON_SUCCESS && ctx.wait_requested, "nothing typed: the call waits (M21R B2)");
+    mon_queue_console_input("C");
+    init_ctx(&ctx);
+    ctx.wait_retry = 1;
+    ctx.arg_count = 3;
+    ctx.arg_addresses[0] = 0x300;
+    ctx.arg_addresses[1] = 0x304;
+    ctx.arg_addresses[2] = 0x308;
+    ctx.mon_number = 17u;
+    mock_write_word(NULL, 0x304, 0xFFFFFFF9u);
+    check(mon_dispatch(&ctx) == MON_SUCCESS && ctx.wait_requested && mon_get_console_input_remaining() == 1u &&
+              mock_read_word(NULL, 0x304) == 0xFFFFFFF9u,
+          "woken by C, no break yet: waits again, nothing read (M21R B2)");
+    mon_queue_console_input("\r");
+    init_ctx(&ctx);
+    ctx.wait_retry = 1;
+    ctx.arg_count = 3;
+    ctx.arg_addresses[0] = 0x300;
+    ctx.arg_addresses[1] = 0x304;
+    ctx.arg_addresses[2] = 0x308;
+    ctx.mon_number = 17u;
+    check(mon_dispatch(&ctx) == MON_SUCCESS && !ctx.wait_requested && mock_read_word(NULL, 0x304) == 2u &&
+              memcmp(&mock_mem[0x600], "C\r", 2) == 0,
+          "after RETURN: back with C and the CR, NoOfBytes 2 (M21R B2)");
     mon_terminal_state_reset();
     mon_clear_console_queue();
 }

@@ -8,6 +8,16 @@ VSX/500 L on the nd100x emulator with its ND-5000 (both emulators, no real ND ha
 written up in nd-lang `docs/measurements/moncalls-lane2-2026-11-30.md` and
 `docs/measurements/moncalls-lane2-break-2026-11-30.md`.
 
+## M210 - DUMP-PROGRAM-REENTRANT and LOAD-REENTRANT-SEGMENT with an ambiguous or missing :PROG at the @ prompt (built as measured, 2026-12-24; in a MODE job open)
+
+Found by the NOTIS lane: UE-LOAD's DUMP-PROGRAM-REENTRANT stopped "a file whose open answers -47 (not measured)" where
+the test root held two files for one short name. Lane 2 (the NOTIS lane's run nwp9, typed at @ as SYSTEM, nd-lang
+docs/measurements/notis-lane-2026-12-23.md): DUMP-PROGRAM-REENTRANT NTEST-X (NOTIS)NOTIS-D and LOAD-REENTRANT-SEGMENT
+(NOTIS)NOTIS-D NTSEGX printed CR LF, AMBIGUOUS FILE NAME, CR LF CR LF, then @; DUMP-PROGRAM-REENTRANT NTEST-Y
+(NOTIS)NOSUCHPROG the same with NO SUCH FILE NAME. Built at the @ prompt (test reentrant_ambiguous_and_missing_file, 3
+checks failed first): no segment and no subsystem made. Still stopped by name: the same in a MODE job (what the next
+line does after the message is NOT VALIDATED), and a missing file in LOAD-REENTRANT-SEGMENT (not measured).
+
 ## M209 - 245B GetNameEntry: the name index of an entered device was answered as no device (open, 2026-12-24)
 
 mon_245B_GetNameEntry.c gave 14 words of 0 for every name index 1 to 23B. Lane 2's zeros (nd-lang probes MB9B to
@@ -4883,12 +4893,18 @@ answered as three with the flag kept; five with a 16-byte name descriptor W1 101
 the 21B through MON-CALL-LIB (a 32-byte name, stops by name), a remote user (bit 15 of X from the ND-100, stops by
 name), and ADA's bytes after the apostrophe.
 
-## M4 - 21B InUpTo8Bytes: the end of the buffer
+## M4 - 21B InUpTo8Bytes: the end of the buffer (built as measured 2026-12-24; 8 bytes after a wait and other devices open)
 
 Done for the measured cases (probe MC26): up to 8 bytes or through the break character,
-through the descriptor, NoOfBytes in the second parameter. Not measured: what SINTRAN III does
-when the buffer runs out before 8 bytes and before a break character. Here the call ends with
-the bytes it has. A device other than the own terminal is refused by name.
+through the descriptor, NoOfBytes in the second parameter. A device other than the own terminal is refused by name.
+
+2026-12-24, MON lane low (nd-lang probe M21R, ND-500, lane 2, LANE2 on terminal 1, SetBreak 1, run ~/mlow-m21r): "AB"
+typed ahead with no break character: 21B came back at once with NoOfBytes 2 (101B 102B). Nothing typed: the call
+waited; "C" was typed and it did not come back in 20 s; after RETURN it came back with C and the CR (303B 215B),
+NoOfBytes 2. Built (test_inupto8bytes_21B_as_sintran, 2 checks failed first): a call that finds bytes takes what is
+there; a call that had to wait is woken only by a break character, or (NOT measured) by as many bytes as it takes.
+Not measured: 8 or more bytes typed with no break while the call waits; why the typed-ahead AB came back without the
+parity bit and the C with it.
 
 ## M5 - 503B InputString keeps its own break rule
 

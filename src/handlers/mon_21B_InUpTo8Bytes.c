@@ -19,9 +19,13 @@
  * SINTRAN III gave the bytes with the terminal's even-parity bit in bit 7; this library's
  * console has no parity bit, the same as 1B InByte here.
  *
- * Not measured, so not done: a device other than a terminal (refused by name); and what
- * SINTRAN does when the buffer runs out before 8 bytes and before a break character.
- * Here the call then ends with the bytes it has (BUGS.md M4).
+ * nd-lang probe M21R (lane 2, LANE2 on terminal 1, SetBreak 1, 2026-12-24; BUGS.md M4): "AB" typed ahead with
+ * no break character: back at once, NoOfBytes 2. Nothing typed: the call waited; "C" was typed and it did not come
+ * back in 20 s; after RETURN it came back with C and the CR, NoOfBytes 2. So a call that found bytes takes them,
+ * and a call that had to wait is woken only by a break character (or, NOT measured, 8 bytes: here 8 bytes end
+ * the wait too, as 8 is the most the call takes).
+ *
+ * Not measured, so not done: a device other than a terminal (refused by name).
  */
 
 #include "mon_session.h"
@@ -79,6 +83,21 @@ MonResult mon_21B_InUpTo8Bytes(MonContext* ctx) {
     uint32_t count = ctx->read_word(ctx->cpu, desc);
     uint32_t data_addr = ctx->read_word(ctx->cpu, desc + 4u);
     uint32_t limit = count < 8u ? count : 8u;
+    /* Woken after a wait (M21R B2): back only when a break character, or as many bytes as the call takes, is in
+     * the buffer; else it waits again and reads nothing. */
+    if (ctx->wait_retry) {
+        uint8_t pb[8], pk[8];
+        const size_t have = mon_tin_peek(pb, pk, limit);
+        bool any_break = false;
+        for (size_t i = 0; i < have; i++) {
+            if (pk[i]) any_break = true;
+        }
+        if (!any_break && have < limit) {
+            ctx->wait_requested = 1;
+            ctx->wait_device = device_no;
+            return MON_SUCCESS;
+        }
+    }
 
     uint32_t n = 0;
     while (n < limit) {

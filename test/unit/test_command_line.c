@@ -2462,6 +2462,25 @@ static void dump_program_no_segment_name(void)
     }
 }
 
+/* An ambiguous and a missing :PROG at the @ prompt (lane 2, the NOTIS lane's run nwp9, as SYSTEM, nd-lang
+ * docs/measurements/notis-lane-2026-12-23.md): DUMP-PROGRAM-REENTRANT NTEST-X (NOTIS)NOTIS-D and LOAD-REENTRANT-SEGMENT
+ * (NOTIS)NOTIS-D NTSEGX printed an empty line, AMBIGUOUS FILE NAME, an empty line, then @; DUMP-PROGRAM-REENTRANT
+ * NTEST-Y (NOTIS)NOSUCHPROG the same with NO SUCH FILE NAME. No segment and no subsystem were made. */
+static void reentrant_ambiguous_and_missing_file(void)
+{
+    check(mon_session_set_user(NULL, "SYSTEM") == MON_PASSWORD_OK, "SYSTEM");
+    prog_file("SYSTEM/AMBQ-ONE.PROG", 0, 0177777, 0, 0x5151, 0);
+    prog_file("SYSTEM/AMBQ-TWO.PROG", 0, 0177777, 0, 0x5151, 0);
+    told("DUMP-PROGRAM-REENTRANT NTEST-X (SYSTEM)AMBQ", NULL, NULL, NL "AMBIGUOUS FILE NAME" NL NL);
+    told("LOAD-REENTRANT-SEGMENT (SYSTEM)AMBQ NTSEGX", NULL, NULL, NL "AMBIGUOUS FILE NAME" NL NL);
+    check(mon_segment_number("NTSEGX", 6) == -1, "AMBIGUOUS FILE NAME: no segment NTSEGX");
+    told("DUMP-PROGRAM-REENTRANT NTEST-Y (SYSTEM)NOSUCHPROG", NULL, NULL, NL "NO SUCH FILE NAME" NL NL);
+    bool listed = false;
+    for (size_t i = 0; mon_reentrant_at(i); i++)
+        if (strncmp(mon_reentrant_at(i)->name, "NTEST-", 6) == 0) listed = true;
+    check(!listed, "no subsystem NTEST-X or NTEST-Y in the list");
+}
+
 /* Named reentrant segments, as SINTRAN III VSX/500 L did them on lane 2 (nd-lang
  * docs/measurements/reentrant-segments-2026-12-04.md): as SYSTEM, LOAD-REENTRANT-SEGMENT
  * (SYSTEM)DS-SEG1-D04 DS1D and DS2D, then DUMP-PROGRAM-REENTRANT NOTIS-DS
@@ -4437,6 +4456,7 @@ int main(void)
     command_class();
     segments();
     dump_program_no_segment_name();
+    reentrant_ambiguous_and_missing_file();
     reentrant_other_user();
     dump_reentrant_bpun();
     two_piece_bank();
