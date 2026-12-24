@@ -5591,6 +5591,24 @@ Carve so far (MON lane high, 2026-12-24; read in the NPL, nothing in ndmonlib ch
   after NO SUCH FILE NAME' the ND-500 form gave AS in G33B and AM in G334, while the ND-100 form always gives AM
   (MONH1).
 
+Second carve round (MON lane high, 2026-12-24; NPL and L07 segment bytes read, nothing in ndmonlib changed):
+- What 5RRTWT restarts (MP-P2-N500.NPL 132152B-132225B): it takes the message out of the execution queue, reads the
+  process description from the message word XADPR, marks it restarted by the driver (F5BUFF) and calls RTACT on it.
+  Every ND-500 process description is built with MFUNC = RTBAK (macro PRSDC in s3vs-4.symb). RTBAK
+  (132454B-132504B, "remove ND-100 program from I/O-wait") takes the process's RTRES, the ND-100 program that
+  reserved the process, out of its wait. So the forwarded call is finished by that ND-100 program where it waits.
+- GUESS, NOT VALIDATED: that program waits inside MON 60B, in the ND-500 system monitor code of segment 030-S3SM5
+  (entered through 5NOPAR, FPT2ENTRY 040003B -> 5FP2E 142231B, ND500-SYSTEM-MONITOR/README.md), and that code reads
+  the parameters, runs the call and writes the answer back through ABUF.
+- The "MON dispatch vector table" of re/030-S3SM5-routine-map.md section 2 (word 040060B + MON number) does not hold
+  up as read: no word in any carved segment points at 040060B, the words just before it (040024B-040061B) are flag
+  patterns (140000B, 040000B, 001000B, 000200B), not addresses, and the word for 334B is 0 (as for 50B OpenFile);
+  333B gives 126417B and 335B 126441B. Not used for anything here.
+- Not found: the code that takes the woken ND-100 program from the wait to the forwarded call's work, and so the
+  place where ABUF is filled and NRBYT set for 334B. The next step is to find the wait itself: the instruction after
+  the I/O-wait in the MON 60B path that RTRES sits in (follow 5FP2E 142231B in 030-S3SM5 to its wait), or catch it
+  live on lane 2 with a breakpoint on 5RRTWT and stepping the woken program.
+
 ## M31 - 400B ErrorReturn: the error code is not kept (open)
 
 SINTRAN III VSX/500 L ended the program at 400B and printed nothing (nd-lang probe G400 on lane 2,
