@@ -85,7 +85,11 @@ section 28, commit 8d5ee9f63; not re-run by this lane):
 - Word 0 of a record: COLDE 133025B stores 0; 140721B stores 150000B (how bits 14 and 12 get set is not read);
   TER20 066652B-066662B counts the low 10 bits up and 071356B down again. So the low 10 bits change while the
   machine runs (the pack read 150001B at the probe's moment); what they count is not known.
-- Word 4 (117732B for the floppy) is still not caught: next an unconditioned breakpoint at 133047B.
+- Word 4 (the ND-500 lane, section 29, commit 29c95d9b4, run WSL ~/n500-lane/w4; floppy 00178 entered on
+  FLOPPY-DISC-1 unit 0, DIR INDEX 40): at COLDE 133047B the frame word ,B26 was 177623B and ,B2 0, and the load
+  at 177623B + (,B2 >> 12) gave 117732B, stored at 133056B. 177623B is the word just after the device-name table
+  that starts at 164000B (GNNAM, literal at 133334B). For the main pack ,B26 was 0, so word 4 is not written. Not
+  known: what stores 177623B in ,B26, and what the word at 177623B means.
 So a record the host reads from the disc would not give words 0 and 4: part of the answer is SINTRAN's own running
 state.
 
