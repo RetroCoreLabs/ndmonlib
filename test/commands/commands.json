@@ -13939,7 +13939,7 @@
     "listed": true,
     "mark": "-"
    },
-   "enabled": false,
+   "enabled": true,
    "help_file": {
     "description": "Set a file to be permanently open.",
     "format": "@SET-PERMANENT-OPEN <file name>",

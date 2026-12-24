@@ -10043,6 +10043,42 @@ static void test_callcommand_70B_errors_nd500_M9E(void) {
     snprintf(path, sizeof path, "%s/%s", root, MON_CONFIG_USER_FILE);
     unlink(path);
 }
+/* 70B SET-PERMANENT-OPEN from an ND-500 program: the PLANC linker's SET-DOMAIN gives "SET-PERMANENT-OPEN 101B" on
+ * its open file (the application lane, lane 2, WSL ~/app-keep/spo2: no text, the linker went on). The command's
+ * worker (006-S3FS 124542B) reads one number and calls SETPO, the 236B routine (mon_file_table_set_permanent). A
+ * number that is not open was not measured through 70B: stops by name. */
+static void test_callcommand_70B_set_permanent_open(void) {
+    MonContext ctx;
+    char text[64];
+    printf("== 70B SET-PERMANENT-OPEN from the ND-500 ==\n");
+    make_file("M70PO.DATA", 0);
+    const int fn = mon_file_open_ex("M70PO", "DATA", 0, 0);
+    check(fn > 0, "70B SET-PERMANENT-OPEN: a file open");
+    mon_set_call_command(run_cmd);
+    snprintf(text, sizeof text, "SET-PERMANENT-OPEN %oB'", (unsigned)fn);
+    check(call_70B(&ctx, text) == MON_SUCCESS && !ctx.error_flag && !ctx.halt_requested && out_text[0] == '\0',
+          "SET-PERMANENT-OPEN <open file>B: nothing printed, normal return (spo2)");
+    if (ctx.halt_requested) printf("     %s\n", ctx.halt_reason ? ctx.halt_reason : "-");
+    mon_file_table_close_all_but_scratch(NULL);
+    const OpenFileEntry* e = mon_file_table_get(fn);
+    check(e && e->in_use, "the file is marked: 43B -1 leaves it open");
+    mon_file_table_close_all_for_exit(NULL);
+    const int fn2 = mon_file_open_ex("M70PO", "DATA", 0, 0);
+    snprintf(text, sizeof text, "SET-PER-OP,%oB'", (unsigned)fn2);
+    check(fn2 > 0 && call_70B(&ctx, text) == MON_SUCCESS && !ctx.error_flag && !ctx.halt_requested &&
+              out_text[0] == '\0',
+          "SET-PER-OP,<open file>B (the linker's own text): nothing printed, normal return");
+    if (ctx.halt_requested) printf("     %s\n", ctx.halt_reason ? ctx.halt_reason : "-");
+    mon_file_table_close_all_but_scratch(NULL);
+    e = mon_file_table_get(fn2);
+    check(e && e->in_use, "SET-PER-OP: the file is marked");
+    mon_file_table_close_all_for_exit(NULL);
+    check(call_70B(&ctx, "SET-PERMANENT-OPEN 150B'") == MON_ERROR && ctx.halt_requested,
+          "SET-PERMANENT-OPEN of a number that is not open (not measured): stops by name");
+    check(call_70B(&ctx, "SET-PERMANENT-OPEN'") == MON_ERROR && ctx.halt_requested,
+          "SET-PERMANENT-OPEN with no number (SINTRAN asks; not measured): stops by name");
+    mon_set_call_command(NULL);
+}
 /* M192: 321B function 3 with the word 000004B sets UEFLG bit 2, and SINTRAN's error lister (ERLIS, S3ERRP 060033B)
  * then skips the print (060071B). UE-INSTALL-C01 on lane 2 (lane B run queinst3): with the bit set, "CREATE-FILE
  * UE-INSTALL-C:PROG 0" on a file that was there printed nothing inside the 317B, and function 7 then gave 000076B
@@ -15540,6 +15576,7 @@ int main(void) {
     test_ueflg_bit2_keeps_error_M192();
     test_callcommand_70B_set_file_access_nd500();
     test_callcommand_70B_errors_nd500_M9E();
+    test_callcommand_70B_set_permanent_open();
     test_callcommand_70B_record();
     test_delete_file_70B_54B_as_sintran();
     test_nd100_54B();

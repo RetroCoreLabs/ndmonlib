@@ -109,6 +109,17 @@ pass over a marked file, -2 closes it; the ND-100 calling form from the YAML; nu
 test_236B_set_permanent_open (the close-all check failed with the skip taken out), test_command_line
 set_permanent_open_stops. Open: the ND-500 form (stops by name), other numbers, and 70B SET-PERMANENT-OPEN wired to
 mon_file_table_set_permanent (MON lane low).
+- 2026-12-24 (MON lane low): the command SET-PERMANENT-OPEN built, typed and through 70B from an ND-500 program,
+  both through mon_file_table_set_permanent. Typed, lane 2 (the application lane, SYSTEM on terminal 1, WSL
+  ~/app-keep/spt): an open file (101 after OPEN-FILE): nothing printed, and the end of a program and CLOSE-FILE -1
+  leave it open; a number no file is open under (150, 150B, 66D, 102B): NO FILE OPEN WITH THIS NUMBER; no number:
+  FILE NUMBER (OCT): asked, an empty answer back at @. CLOSE-FILE -1 with the scratch file open now closes all but
+  100B and the marked files (it stopped by name), and CLOSE-FILE -2 closes every file, 100B too (spt). Through 70B:
+  "SET-PERMANENT-OPEN nnnB" and the linker's own "SET-PER-OP,nnnB" on an open file, nothing printed (spo2). Tests:
+  test_command_line (the SET-PERMANENT-OPEN block after LIST-OPEN-FILES TERMINAL) and test_mon_handlers
+  test_callcommand_70B_set_permanent_open, both failing before the code. Still stopped by name (not measured): an
+  open file's number written with B or D when typed, the scratch file 100B, numbers outside 100B-177B; through 70B
+  any form but octal with B, a number not open, and no number.
 
 ## M214 - 323B SegmentOverlay answered P+1 with a step left out when the host had no hook for it (fixed 2026-12-24)
 

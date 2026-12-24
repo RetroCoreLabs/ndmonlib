@@ -1580,6 +1580,31 @@ static int clear_default_directory_from_program(const char* params, char* why, s
     return clear_default_directory(field(&f, 0), why, why_max);
 }
 
+/* SET-PERMANENT-OPEN <file number> through 70B from an ND-500 program (the PLANC linker's SET-DOMAIN: "SET-PERMANENT-OPEN
+ * 101B" on its open file; the application lane, lane 2, WSL ~/app-keep/spo2: nothing printed, the linker went on).
+ * The worker (006-S3FS 124542B) reads one number and calls SETPO, MON 236B's routine (mon_file_table_set_permanent,
+ * BUGS M215). Only an octal number ending in B is taken (the linker's form); a number that is not open, any other
+ * form and a number left out were not measured through 70B and stop by name. */
+static int set_permanent_open_from_program(const char* params, char* why, size_t why_max) {
+    Fields f;
+    memset(&f, 0, sizeof f);
+    if (cut(params ? params : "", &f) != 0 || f.n != 1 || field(&f, 0)[0] == '\0')
+        return no(why, why_max, "SET-PERMANENT-OPEN through 70B with other than one file number: not measured");
+    const char* t = field(&f, 0);
+    const size_t len = strlen(t);
+    unsigned n = 0;
+    if (len < 2u || len > 7u || (t[len - 1] != 'B' && t[len - 1] != 'b'))
+        return no(why, why_max, "SET-PERMANENT-OPEN through 70B with a number not written as octal with B: not measured");
+    for (size_t i = 0; i + 1u < len; i++) {
+        if (t[i] < '0' || t[i] > '7')
+            return no(why, why_max, "SET-PERMANENT-OPEN through 70B with a number not written as octal with B: not measured");
+        n = n * 8u + (unsigned)(t[i] - '0');
+    }
+    if (mon_file_table_set_permanent((int)n) != 0)
+        return no(why, why_max, "SET-PERMANENT-OPEN through 70B of a number no file is open under: not measured");
+    return MON_COMMAND_DONE;   /* nothing printed (spo2) */
+}
+
 static int list_dirs_from_program(const char* params, char* why, size_t why_max) {
     Fields f;
     char dir[FIELD_MAX], out[FIELD_MAX], line[160];
@@ -5017,8 +5042,8 @@ static int connect_file_from_program(const char* params, char* why, size_t why_m
 
 /* CLOSE-FILE n: FILE NUMBER (OCT): asked (also for "CLOSE-FILE " with a blank). An open file: closed,
  * nothing printed; a number not open (101 again, 105): nothing printed; -1: every file closed, nothing
- * printed; X: an empty line and NOT OCTAL NUMBER. -1 with the scratch file 100B open, numbers outside
- * 100B-177B and a second parameter were not measured and stop by name. */
+ * printed; X: an empty line and NOT OCTAL NUMBER; -1 with the scratch file 100B open and -2: below. Numbers
+ * outside 100B-177B and a second parameter were not measured and stop by name. */
 static int run_close_file(const Fields* f, const char* text, char* why, size_t why_max) {
     long n;
     (void)text;
@@ -5026,17 +5051,72 @@ static int run_close_file(const Fields* f, const char* text, char* why, size_t w
     if (!field(f, 0)[0]) return no(why, why_max, "CLOSE-FILE with an empty file number (not measured)");
     if (!octal(field(f, 0), &n)) return refuse(024);   /* NOT OCTAL NUMBER */
     if (n == -1) {
-        if (mon_session()->open_files[0].in_use)
-            return no(why, why_max, "CLOSE-FILE -1 with the scratch file 100B open (not measured)");
+        /* With the scratch file 100B open (the application lane, lane 2, WSL ~/app-keep/spt): 100B and a file
+         * SET-PERMANENT-OPEN marked stay open, nothing printed; the files of a running MODE job stay too
+         * (program-exit-open-files-2026-12-09.md). mon_file_table_close_all_but_scratch is that rule. */
+        if (mon_session()->open_files[0].in_use) {
+            mon_file_table_close_all_but_scratch(NULL);
+            return MON_COMMAND_DONE;
+        }
         for (int i = 0; i < FILE_TABLE_SIZE; i++) {
             if (mon_session()->open_files[i].in_use) (void)mon_file_close(FILE_NUMBER_MIN + i);
         }
+        return MON_COMMAND_DONE;
+    }
+    if (n == -2) {
+        /* spt: every file closed, the scratch file 100B and the marked file too; LIST-OPEN-FILES then lists
+         * nothing. The same close as 43B -2. */
+        mon_file_table_close_all_for_exit(NULL);
         return MON_COMMAND_DONE;
     }
     if (n < 0100 || n > 0177) return no(why, why_max, "CLOSE-FILE of a number outside 100B-177B (not measured)");
     if (mon_session()->open_files[n - FILE_NUMBER_MIN].in_use && mon_file_close((int)n) != 0)
         return no(why, why_max, "CLOSE-FILE: the close failed");
     return MON_COMMAND_DONE;
+}
+
+/* SET-PERMANENT-OPEN n typed at the prompt, as SYSTEM on terminal 1 (the application lane, lane 2, WSL
+ * ~/app-keep/spt). An open file (101 after OPEN-FILE PO1:DATA,RW): nothing printed, back at @, and the file is
+ * marked: the end of a program and CLOSE-FILE -1 leave it open, CLOSE-FILE -2 closes it (mon_file_table_set_permanent,
+ * the routine of MON 236B). A number no file is open under (150, 150B, 66D): NO FILE OPEN WITH THIS NUMBER. No
+ * number: FILE NUMBER (OCT): asked; an empty answer: back at @, nothing printed. Stopped by name, not measured: a
+ * number written with B or D for a file that is open (66D and 102B were typed only after 102 had closed), the
+ * scratch file 100B, a number outside 100B-177B, text that is not a number, and more than one parameter. */
+static int run_set_permanent_open(const Fields* f, const char* text, char* why, size_t why_max) {
+    char num[FIELD_MAX];
+    long n = 0;
+    bool suffix = false;
+    (void)text;
+    if (f->n > 1) return no(why, why_max, "SET-PERMANENT-OPEN with more than one parameter (not measured)");
+    if (!field(f, 0)[0]) return MON_COMMAND_DONE;   /* spt: an empty answer, back at @ */
+    (void)snprintf(num, sizeof num, "%s", field(f, 0));
+    {
+        const size_t len = strlen(num);
+        const char last = len > 1u ? num[len - 1u] : '\0';
+        if (last == 'B' || last == 'D') {
+            num[len - 1u] = '\0';
+            suffix = true;
+            if (last == 'D') {
+                for (const char* q = num; *q; q++) {
+                    if (*q < '0' || *q > '9')
+                        return no(why, why_max, "SET-PERMANENT-OPEN with a number that is not a number (not measured)");
+                }
+                n = strtol(num, NULL, 10);
+            } else if (!octal(num, &n)) {
+                return no(why, why_max, "SET-PERMANENT-OPEN with a number that is not a number (not measured)");
+            }
+        } else if (!octal(num, &n)) {
+            return no(why, why_max, "SET-PERMANENT-OPEN with a number that is not octal (not measured)");
+        }
+    }
+    if (n < 0100 || n > 0177) return no(why, why_max, "SET-PERMANENT-OPEN of a number outside 100B-177B (not measured)");
+    if (!mon_session()->open_files[n - FILE_NUMBER_MIN].in_use) return refuse(0132);   /* NO FILE OPEN WITH THIS NUMBER */
+    if (n == 0100) return no(why, why_max, "SET-PERMANENT-OPEN of the scratch file 100B (not measured)");
+    if (suffix)
+        return no(why, why_max, "SET-PERMANENT-OPEN of an open file with the number written with B or D (not measured)");
+    if (mon_file_table_set_permanent((int)n) != 0)
+        return no(why, why_max, "SET-PERMANENT-OPEN of a file that cannot be marked (a terminal; not measured)");
+    return MON_COMMAND_DONE;   /* spt: nothing printed */
 }
 
 /* DELETE-REENTRANT name: NAME: asked; a name not in the list: "NO SUCH NAME" with no empty line before
@@ -5819,6 +5899,8 @@ static const Row rows[] = {
      {"FILE NAME: ", "FILE NUMBER (OCT): ", "ACCESS MODE (R,W,RW,RX,WX,WA,RC,WC): "}, false, false, NULL,
      JOB_NOT_MEASURED, false},
     {"CLOSE-FILE", PROMPT, NULL, run_close_file, {"FILE NUMBER (OCT): "}, false, false, NULL, JOB_NOT_MEASURED, false},
+    {"SET-PERMANENT-OPEN", PROMPT | MON_DOOR_70B_ND500, set_permanent_open_from_program, run_set_permanent_open,
+     {"FILE NUMBER (OCT): "}, false, false, NULL, JOB_NOT_MEASURED, false},
     {"CLEAR-REENTRANT-SEGMENT", PROMPT, NULL, run_clear_reentrant_segment, {NULL}, false, false, NULL, JOB_NOT_MEASURED,
      false},
     {"DELETE-REENTRANT", PROMPT, NULL, run_delete_reentrant, {"NAME: "}, false, false, NULL, JOB_NOT_MEASURED, false},

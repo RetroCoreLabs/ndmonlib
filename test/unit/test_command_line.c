@@ -3178,6 +3178,33 @@ static void hold_files_batch(void)
     told("CLOSE-FILE -1", NULL, NULL, "");
     told("LIST-OPEN-FILES TERMINAL", NULL, NULL, NL NL);
     {
+        /* SET-PERMANENT-OPEN typed at the prompt, CLOSE-FILE -1 with the scratch file open, CLOSE-FILE -2 (the
+         * application lane, lane 2, SYSTEM on terminal 1, WSL ~/app-keep/spt) */
+        check(mon_open_terminal_scratch_file() == 0100, "SET-PERMANENT-OPEN: the scratch file open as 100B");
+        told("CONNECT-FILE CF1:DATA,101,R", NULL, NULL, "");
+        told("CONNECT-FILE CF2:DATA,102,R", NULL, NULL, "");
+        told("SET-PERMANENT-OPEN 101", NULL, NULL, "");   /* spt: nothing printed */
+        check(mon_file_table_get(0101)->permanent, "SET-PERMANENT-OPEN 101: the file is marked");
+        told("SET-PERMANENT-OPEN 150", NULL, NULL, NL "NO FILE OPEN WITH THIS NUMBER" NL);
+        told("SET-PERMANENT-OPEN 150B", NULL, NULL, NL "NO FILE OPEN WITH THIS NUMBER" NL);
+        told("CLOSE-FILE 102", NULL, NULL, "");   /* spt: 102 was closed (by a program's end) before 66D */
+        told("SET-PERMANENT-OPEN 66D", NULL, NULL, NL "NO FILE OPEN WITH THIS NUMBER" NL);
+        asked("SET-PERMANENT-OPEN", NULL, NULL, "FILE NUMBER (OCT): ");
+        told("SET-PERMANENT-OPEN", "", NULL, "FILE NUMBER (OCT): " NL);   /* an empty answer: back at @ */
+        told("SET-PERMANENT-OPEN 102B", NULL, NULL, NL "NO FILE OPEN WITH THIS NUMBER" NL);
+        stops("SET-PERMANENT-OPEN 101B", NULL);   /* B on an open file: not measured */
+        stops("SET-PERMANENT-OPEN 100", NULL);    /* the scratch file: not measured */
+        told("CONNECT-FILE CF2:DATA,102,R", NULL, NULL, "");
+        told("CLOSE-FILE -1", NULL, NULL, "");    /* spt: 100B and the marked 101B stay */
+        check(mon_session()->open_files[0].in_use && mon_session()->open_files[1].in_use &&
+                  !mon_session()->open_files[2].in_use,
+              "CLOSE-FILE -1 with 100B open: 100B and the marked 101B stay open, 102B closed");
+        told("CLOSE-FILE -2", NULL, NULL, "");    /* spt: everything closed */
+        bool any = false;
+        for (int i = 0; i < FILE_TABLE_SIZE; i++) any = any || mon_session()->open_files[i].in_use;
+        check(!any, "CLOSE-FILE -2: every file closed, the scratch file and the marked file too");
+    }
+    {
         /* DATCL through 70B from an ND-100 program (nd-lang probe MPBJ case 01, lane 2, SYSTEM; the line NEW-SYSTEM
          * gives): the date line " 09.34.24     16 DECEMBER   1988" with no CR LF before or after it, back at P+1 */
         const MonCommandFn fn = mon_command_at_door("DATCL", MON_DOOR_70B_ND100);
