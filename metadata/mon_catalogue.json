@@ -1757,7 +1757,7 @@
    "bugs": [
     {
      "id": "M6",
-     "title": "13B ClearInBuffer: only the own terminal",
+     "title": "13B ClearInBuffer: only the own terminal (MODE job measured 2026-12-24)",
      "state": "not stated"
     }
    ],

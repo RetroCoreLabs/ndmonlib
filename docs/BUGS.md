@@ -4958,7 +4958,7 @@ with 9 before any SetBreak uses the terminal's table as it is, the same table 31
 that one case was not measured on lane 2 by itself (G503K set a table with 4B first). Checked in the code
 2026-12-24: src/handlers/mon_503B_InputString.c has no break rule of its own.
 
-## M6 - 13B ClearInBuffer: only the own terminal
+## M6 - 13B ClearInBuffer: only the own terminal (MODE job measured 2026-12-24)
 
 Done for the own terminal (probe MC26: the typed-ahead bytes are gone). Any other device is
 refused by name; it was not measured.
@@ -4968,6 +4968,13 @@ has no `discard_typeahead` there (commit fb8bfc8). What real SINTRAN III does wi
 a program reads from a MODE file was not measured; the ND Linker calls 13B at start and is
 run from MODE and job files, so reading the script away cannot be right, but the rule is
 not measured.
+
+Measured 2026-12-24 (MON lane low, nd-lang probe tools/image/nd100-probes/M13M.MAC, lane 2, WSL ~/mlow-m13, as
+SYSTEM, `MODE (SYSTEM)M13J:MODE,,` with the lines `@M13M`, `ABC`, `@DATCL`): 13B with T 1 took the normal return,
+and the 1B reads after it got 101B 102B 103B 015B, the next line of the MODE file; the job then went on with DATCL.
+So SINTRAN III keeps the MODE input at 13B, as ndmonlib does. The terminal showed `SA 000101B 000102C 000103
+000015`: a letter of the line came out between the probe's numbers. Which side writes those letters, and when, was not read.
+Still open: 13B of any other device (refused by name), and 13B in a batch job.
 
 ## M7 - 313B and 66B: the bytes waiting on the console in use (fixed 2026-11-30)
 
