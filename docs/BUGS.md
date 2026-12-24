@@ -2337,6 +2337,23 @@ state lasts across calls and programs and is cleared by a log-out (mon_session_l
 2. What is left is the time a call takes with escape off, which needs a hook for a call to use emulated time (plan-page
 question 24, already open), sized from the silent lane's instruction counts. The NSEGB exit needs a lane-2 case where
 it is taken before anything is built for it.
+Why escape stays off, 2026-12-24. The silent lane measured it on lane 2 (PG-BATCH-2-K66, CPU instruction counts at
+every DFLAG write; WSL ~/silent-lane/p22l2/r.PG-BATCH-2-K66.m and .m2). MON lane high read the source.
+- The time escape is off per 323B call: 44 calls, 54,390 to 157,682 instructions, median 58,020.
+- The first 45 sets saved "on" (000000) and each was cleared. Call n90 set escape off and was never cleared.
+  From then on every set saved "off" (020000).
+- n90's path: 071105-071136, the shadow-segment write (WSEGX, 071134), 071633, 071717-071762, 071646, 071701, 010335.
+- In RP-P2-SEGADM.NPL that path is SRESER failing to reserve the swapping resources (BRESERVE gives A < 0).
+  SRESER then calls SRELES (071717-071762), and 071646 sets 5WAIT and 5SWWAIT in the program's status.
+  VENT (071701) moves the saved P back by one (ZPREG-1) and goes to M61RET.
+  So the program waits and runs the same MON 323 again, and it never passes ESPLRE (071043).
+- The second try saves DFLAG with 5IESC already set, so ESPLRE leaves escape off from then on.
+  SINTRAN III does this itself; it is not an ERROR 15 exit and not the 071115 exit.
+- NOT VALIDATED: the source has WSEGX at 071607 going to FELLS, but the trace went through 071633 (SRESER).
+  So the L07 code there differs from this source; the bytes at 071607 are not read.
+For ndmonlib: no 323B call waits for swapping resources there, so this path never runs. Only 323B's time
+remains, as before.
+
 ## M128 - an ESCAPE typed while escape is off was taken as a break by a later read (fixed 2026-12-12)
 
 SINTRAN III decides break or byte when the ESCAPE is TYPED, from 5IESC at that moment: an ESCAPE typed while 323B
