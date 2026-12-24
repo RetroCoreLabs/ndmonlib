@@ -82,7 +82,7 @@
    {
     "octal": "122B",
     "name": "ReserveResource",
-    "score": 24
+    "score": 25
    },
    {
     "octal": "327B",
@@ -9138,7 +9138,7 @@
    },
    "state": "validated",
    "handler_file": "src/handlers/mon_122B_ReserveResource.c",
-   "stop_sites": 10,
+   "stop_sites": 11,
    "forms": {
     "nd100": {
      "has_form": true,
@@ -9303,7 +9303,7 @@
    ],
    "variant_summary": null,
    "validated_problems": [],
-   "complexity": 24
+   "complexity": 25
   },
   {
    "octal": "123B",
@@ -16512,7 +16512,7 @@
    },
    "state": "in progress",
    "handler_file": "src/handlers/mon_244B_GetDirEntry.c",
-   "stop_sites": 2,
+   "stop_sites": 4,
    "forms": {
     "nd100": {
      "has_form": true,
@@ -16583,11 +16583,16 @@
      "date": "2026-12-11",
      "what": null,
      "by": null
+    },
+    {
+     "date": "2026-12-24",
+     "what": null,
+     "by": null
     }
    ],
    "variant_summary": null,
    "validated_problems": [],
-   "complexity": 9
+   "complexity": 11
   },
   {
    "octal": "245B",
