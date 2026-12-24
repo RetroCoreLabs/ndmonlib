@@ -6801,14 +6801,36 @@ gives -1 in A for an invalid one, but cannot be told apart from the RT programs 
 
 ## M42 - 321B functions 1 and 2 from an ND-500 program did nothing (fixed 2026-12-02, parts open)
 
-**2026-12-24, where the worker is, read in the L07 bytes (MON lane high).** The search for function 8's "word it saves
-is 2" starts here. 321B is reached by 15 round-58 programs, the most after 323B and 312B. Read from 044-S3IDPIT.bin:
-MCTAB[321B] = 065453B, MPPTA byte 4 (S3FS, the only segment on page table 4, 26000B-177777B), TMCTA class 30B. The same
-reading gives the known slots 5B 102021B, 124B 037076B, 251B 110050B and 252B 103350B. The L07 SYMBOL-1-LIST names
-065453B UEADM. In 006-S3FS the word there is STA ,B 24, then MIN ,B 26. It is reached by falling through from 065452B
-and is also the target of the jump at 065445B. So UEADM enters part way into a body that other code shares; the code
-before it reads words 26B, 44B and 46B of an entry at X. Where that body tests the function number, and the word that
-must be 2 for function 8, are not found yet. Only where the worker starts is settled. Function 8 stays a stop by name.
+**2026-12-25, function 8 carved in the L07 bytes (MON lane high). This corrects the 2026-12-24 note.** That note
+put the worker in 006-S3FS at 065453B. That was wrong: the code that matches the lane-2 traces is in 003-S3CP. The
+JPL I at S3CP 065643B returns to 065644B, which is the L of the 341B that every traced 321B function 3 and 4 makes
+(~/laneB-keep/querun2/emulator.err line 10491). S3CP 065747B is function 7's body, as carved in M192. In S3FS both
+addresses hold other code. MCTAB[321B] = 065453B, MPPTA byte 4, TMCTA class 30B, as read before; the reading "page
+table 4 = S3FS" was the wrong step. In S3CP:
+- 065453B-065467B: B and L are saved in B-166 and B-167, and the function is the word at X+12 (the caller's A).
+  Below 1 or above 10B gives the error in the constant at 065570B (not read).
+- 065511B-065514B: function 10B (8) jumps straight to 066552B. Otherwise 065600B-065611B is a jump on the function
+  (P + A from 065602B): 1 066455B, 2 066332B, 3 and 4 065641B, 5 066413B, 6 066521B, 7 065747B, 8 066552B.
+- Function 8 at 066552B: it copies 45B words from B onward into the area at the constant 066656B, then loads
+  B from 066657B (144200B) and X from 066656B.
+  - The word at X+11 (the caller's D) not 0 and not 1 gives 025B (066571B-066577B).
+  - B-103 (144075B) not 2 gives 174B (066600B-066605B). This is the measured ND-500 answer W1 174B.
+  - When it is 2: B-103 is set to 0. The file in datafield (B-146) word 26 is closed and the word cleared. The file in
+    word 23 of the entry the datafield's word 12 points to is closed and that word cleared (MON 43B twice,
+    066606B-066620B). Then, while B-52 is not 0, it steps B-52 down by 2 and closes the two files of each pair at
+    B-51 (066621B-066634B). Then MIN B-167 gives the skip return (066644B).
+- Only two places set B-103 to 2, both in S3CP. Each opens a file with MON 50B and stores it in datafield word 26
+  (word 27 = 1). It opens a second file and stores it in word 23 of the word-12 entry (word 24 = 1).
+  - 102640B-102677B: sets B-103 to 2 only when it was 0.
+  - 102747B-103001B: sets it unconditionally.
+  - Function 8 closes exactly these two files. That the two are the command input and output of a MODE job, and that
+    function 8 ends that job, is a GUESS, NOT VALIDATED. That the pairs at B-51 are nested jobs is NOT VALIDATED.
+  - The symbol list names 102754B LOGDI and 102723B EXHEN, both inside this code. Which command it belongs to was not
+    read.
+- Function 8 stays a stop by name. Probe for boot 7, on lane 2 as SYSTEM: an ND-100 program that calls 321B function 8
+  with D 0, typed at @ (expect 174B, P+1), and the same program as a line of a MODE file. Print A, T, the return and
+  what the terminal does after it: whether the MODE file's next lines still run and where output goes. Also D 2 at @,
+  to see whether 025B comes before 174B.
 
 **2026-12-22, a user break and the end after it; functions 3 to 8 from an ND-500 program** (MON lane high). Measured
 on lane 2 as SYSTEM on terminal 1 (nd-lang probes M2WT, M2E0, MOZS, M2CS, MOZP, command file lane2-commands/M2BK.cmds):
