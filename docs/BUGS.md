@@ -263,6 +263,15 @@ D:166352B (words 11B-15B equal), so 245B copies 14 words of SINTRAN's device-nam
 device; where it comes from is not read. The handler keeps stopping by name: the host gives no device-name entry
 (the same interface gap as M207, Question 67).
 
+Where the 14 words come from, 2026-12-24 (MON lane high, byte search of the L07 carve, NDInsight
+tools/sintran-segment-carver/versions/L-VSX-500/segments). The FLOPPY-DISC-1 entry that lane 2 returned is a fixed
+table in segment 101-S3DNAM; 100-S3SDNAM is byte-identical. It starts at word 2352B: the name in 8 words, then 0, 232B,
+400B, 020401B, 030656B, 001146B. FLOPPY-DISC-2 follows with the same words and LDN 001157B. The table is uneven: names
+are followed by their words with no fixed spacing, and SC-...-R disc entries come before it, MAG-TAPE-1 and -2 after.
+So the capacity 232B and the other words are SINTRAN's own data, set when the system was generated. They are not read
+from the floppy image. A host could not give them. What could give them is this table from the system being run, which
+ndmonlib does not have (Question 67). Not built; the stop by name stays.
+
 ## M207 - 244B GetDirEntry: every directory index but 0 is answered as not entered (open, 2026-12-24)
 
 mon_244B_GetDirEntry.c gives 21 zero words and A 1 ("no directory entered") for every index other than 0, and never
