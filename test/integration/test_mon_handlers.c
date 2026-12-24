@@ -9967,6 +9967,41 @@ static void test_callcommand_70B_set_file_access_nd500(void) {
         unlink(p);
     }
 }
+/* 70B CallCommand from an ND-500 program, errors of five commands (nd-lang probe M9E, lane 2, WSL ~/mlow-m9e, BUGS M9):
+ * DELETE-FILE, RENAME-FILE, EXPAND-FILE and SET-FILE-ACCESS of a file that is not there each printed CR LF NO SUCH
+ * FILE NAME CR LF, CREATE-FILE with a too-long type CR LF TOO LONG PARAMETER CR LF; every one took the normal return
+ * (no ROUTINEERROR, ERRCODE 0) and the program went on. (The probe's own report line starts with CR LF, which is the
+ * empty line after each text in its output.) */
+static void test_callcommand_70B_errors_nd500_M9E(void) {
+    static const struct { const char* cmd; const char* text; const char* tag; } cases[] = {
+        {"DELETE-FILE M9ENOFILE:DATA'", "\r\nNO SUCH FILE NAME\r\n", "M9E 1 DELETE-FILE"},
+        {"RENAME-FILE M9ENOFILE:DATA,M9ENEW:DATA'", "\r\nNO SUCH FILE NAME\r\n", "M9E 2 RENAME-FILE"},
+        {"EXPAND-FILE M9ENOFILE:DATA,1'", "\r\nNO SUCH FILE NAME\r\n", "M9E 3 EXPAND-FILE"},
+        {"SET-FILE-ACCESS M9ENOFILE:DATA,R,R,R'", "\r\nNO SUCH FILE NAME\r\n", "M9E 4 SET-FILE-ACCESS"},
+        {"CREATE-FILE M9EA:TOOLONGTYPE,0'", "\r\nTOO LONG PARAMETER\r\n", "M9E 5 CREATE-FILE, type too long"},
+    };
+    MonContext ctx;
+    char path[1024];
+    printf("== 70B CallCommand from the ND-500, five command errors as SINTRAN III (M9E) ==\n");
+    host_path_of(path, sizeof(path), "M9ENOFILE.DATA"); unlink(path);
+    write_user_list("{ \"users\": [\n"
+                    "  { \"name\": \"TESTUSER\", \"directory_index\": 0, \"user_index\": 11,\n"
+                    "    \"ndfs.pages_reserved\": 10, \"ndfs.pages_used\": 0 }\n"
+                    "] }\n");
+    mon_set_call_command(run_cmd);
+    for (size_t i = 0; i < sizeof cases / sizeof cases[0]; i++) {
+        const MonResult r = call_70B(&ctx, cases[i].cmd);
+        check(r == MON_SUCCESS && !ctx.error_flag && !ctx.halt_requested && strcmp(out_text, cases[i].text) == 0,
+              cases[i].tag);
+        if (r != MON_SUCCESS || ctx.halt_requested || ctx.error_flag || strcmp(out_text, cases[i].text) != 0)
+            printf("     r %d halt %d error %d: %s; printed '%s'\n", (int)r, ctx.halt_requested, ctx.error_flag,
+                   ctx.halt_reason ? ctx.halt_reason : "-", out_text);
+    }
+    mon_set_call_command(NULL);
+    host_path_of(path, sizeof(path), "M9EA.TOOLONGTYPE"); unlink(path);
+    snprintf(path, sizeof path, "%s/%s", root, MON_CONFIG_USER_FILE);
+    unlink(path);
+}
 /* M192: 321B function 3 with the word 000004B sets UEFLG bit 2, and SINTRAN's error lister (ERLIS, S3ERRP 060033B)
  * then skips the print (060071B). UE-INSTALL-C01 on lane 2 (lane B run queinst3): with the bit set, "CREATE-FILE
  * UE-INSTALL-C:PROG 0" on a file that was there printed nothing inside the 317B, and function 7 then gave 000076B
@@ -15462,6 +15497,7 @@ int main(void) {
     test_callcommand_70B_create_file_M10();
     test_ueflg_bit2_keeps_error_M192();
     test_callcommand_70B_set_file_access_nd500();
+    test_callcommand_70B_errors_nd500_M9E();
     test_callcommand_70B_record();
     test_delete_file_70B_54B_as_sintran();
     test_nd100_54B();

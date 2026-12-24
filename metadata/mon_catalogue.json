@@ -6576,6 +6576,7 @@
    ],
    "tests": [
     "test_callcommand_70B_create_file_M10",
+    "test_callcommand_70B_errors_nd500_M9E",
     "test_callcommand_70B_record",
     "test_callcommand_70B_set_file_access_nd500",
     "test_delete_file_70B_54B_as_sintran",

@@ -249,6 +249,15 @@ int mon_command_create_file(const char* params, char* why, size_t why_max) {
                                                   "that starts with a character other than A-Z, 0-9 or \"");
     if (*p == ':') {
         p++;
+        size_t tl = 0;
+        while (p[tl] >= 'A' && p[tl] <= 'Z') tl++;
+        /* A type of 11 letters: CR LF TOO LONG PARAMETER CR LF, the normal return (nd-lang probe M9E case 5,
+         * "CREATE-FILE M9EA:TOOLONGTYPE,0", ND-500, lane 2, 2026-12-24); a longer one is over the same limit. 5 to
+         * 10 letters were not measured. */
+        if (tl >= 11u) {
+            mon_print_error_text(MON_ERR_TOO_LONG_PARAMETER);
+            return MON_COMMAND_DONE;
+        }
         while (*p >= 'A' && *p <= 'Z') {
             if (t + 1 >= sizeof type) return not_measured(why, why_max, "a file type this long");
             type[t++] = *p++;

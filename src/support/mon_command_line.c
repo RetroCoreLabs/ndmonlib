@@ -377,6 +377,12 @@ static int run_create_file(const Fields* f, const char* text, char* why, size_t 
 }
 
 /* SINTRAN's text for an answer of the file layer, when the command was seen to print it. */
+/* The door of the program command being carried out: every caller looks the command up with mon_command_at_door
+ * just before it calls the function it gives, so this is the door of that call. A command whose answers were
+ * measured from one kind of program only reads it (RENAME-FILE, EXPAND-FILE: a file not there, from an ND-500
+ * program, probe M9E). */
+static unsigned s_door_now;
+
 static int print_measured(int r, const int* seen, const char* what, char* why, size_t why_max) {
     for (; *seen; seen++) {
         if (*seen == r) return refuse((uint32_t)r);
@@ -1177,10 +1183,30 @@ static int rename_file_from_program(const char *params, char *why, size_t why_ma
         return MON_COMMAND_DONE;
     if (r == MON_FILE_DELETE_STOP)
         return MON_COMMAND_NOT_SUPPORTED;
+    /* From an ND-500 program, the old file not there (nd-lang probe M9E case 2, lane 2, 2026-12-24): CR LF NO SUCH
+     * FILE NAME CR LF, the normal return, the program went on. From an ND-100 program not measured. */
+    if (r == MON_ERR_NO_SUCH_FILE_NAME && !name_refused && s_door_now == MON_DOOR_70B_ND500)
+        return refuse((uint32_t)r);
     (void)snprintf(why, why_max,
                    "RENAME-FILE through 70B answered %d: no error answer was measured through 70B",
                    r);
     return MON_COMMAND_NOT_SUPPORTED;
+}
+
+/* EXPAND-FILE <file name>,<pages> through 70B from an ND-500 program. Measured only for a file that is not there
+ * (nd-lang probe M9E case 3, lane 2, 2026-12-24: "EXPAND-FILE M9ENOFILE:DATA,1" printed CR LF NO SUCH FILE NAME
+ * CR LF, the normal return, the program went on). Expanding a file that is there, and every other form, was not
+ * measured and stops by name. */
+static int expand_file_from_program(const char* params, char* why, size_t why_max) {
+    Fields f;
+    char path[512], ftext[200];
+    memset(&f, 0, sizeof f);
+    if (cut(params ? params : "", &f) != 0 || f.n != 2 || field(&f, 0)[0] == '\0' || field(&f, 1)[0] == '\0' ||
+        strchr(field(&f, 0), ':') == NULL || field(&f, 0)[0] == '"' || field(&f, 0)[0] == '(')
+        return no(why, why_max, "EXPAND-FILE through 70B other than NAME:TYPE,PAGES: not measured");
+    if (mon_file_host_path(field(&f, 0), "DATA", path, sizeof path, ftext, sizeof ftext) == MON_ERR_NO_SUCH_FILE_NAME)
+        return refuse(MON_ERR_NO_SUCH_FILE_NAME);
+    return no(why, why_max, "EXPAND-FILE through 70B of a file that is there: not measured");
 }
 
 static int run_rename_file(const Fields* f, const char* text, char* why, size_t why_max) {
@@ -5648,7 +5674,8 @@ static const Row rows[] = {
     {"SET-FILE-ACCESS", PROMPT | PROGRAMS, set_file_access_from_program, run_set_file_access,
      {"FILE NAME: ", "PUBLIC ACCESS (R,W,A,C,D IN COMBINATIONS OR N): ", "FRIEND ACCESS (R,W,A,C,D IN COMBINATIONS OR N): ",
       "OWN ACCESS (R,W,A,C,D IN COMBINATIONS OR N): "}, true, false, NULL, JOB_NOT_MEASURED, false},
-    {"RENAME-FILE", PROMPT | MON_DOOR_70B_ND100, rename_file_from_program, run_rename_file, {"FILE NAME: ", "NEW FILE NAME AND TYPE: "}, true,
+    {"EXPAND-FILE", MON_DOOR_70B_ND500, expand_file_from_program, NULL, {NULL}, false, false, NULL, JOB_NOT_MEASURED, false},
+    {"RENAME-FILE", PROMPT | PROGRAMS, rename_file_from_program, run_rename_file, {"FILE NAME: ", "NEW FILE NAME AND TYPE: "}, true,
      false, NULL, JOB_NOT_ASKED, false},
     {"LIST-USERS", PROMPT | MON_DOOR_70B_ND100, list_users_from_program, run_list_users, {"USER NAME: ", "OUTPUT FILE: "}, true, false, NULL, JOB_NOT_ASKED, true},
     {"CREATE-USER", PROMPT | MON_DOOR_70B_ND100, create_user_from_program, run_create_user, {"USER NAME: "}, false, false, NULL, JOB_NOT_MEASURED, false},
@@ -5794,6 +5821,7 @@ static const Row* row_of(const char* command) {
 
 MonCommandFn mon_command_at_door(const char* command, unsigned door) {
     const Row* r = row_of(command);
+    s_door_now = door;
     return r && (r->doors & door) ? r->program_fn : NULL;
 }
 

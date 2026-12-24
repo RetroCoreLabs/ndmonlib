@@ -5148,10 +5148,16 @@ Rechecked 2026-12-24 (MON lane low) against the code and the later entries:
 - The manual says the program ends on an error in the command; for FILE ALREADY EXISTS, ILLEGAL CHARACTER IN
   PARAMETER and NOT DECIMAL NUMBER it did not (MC41 to MC44). Measured 2026-12-24 (nd-lang probe
   tools/image/nd500-probes/M9E.PLNC, ND-500 program, lane 2, WSL ~/mlow-m9e): DELETE-FILE, RENAME-FILE, EXPAND-FILE
-  and SET-FILE-ACCESS of a file that is not there each printed CR LF, NO SUCH FILE NAME, CR LF, CR LF, and
-  `CREATE-FILE M9EA:TOOLONGTYPE,0` printed TOO LONG PARAMETER the same way; every one took the normal return
-  (ERRCODE 0) and the program went on to its END. Not yet compared with what ndmonlib does for these five; still
-  open: the errors of other commands.
+  and SET-FILE-ACCESS of a file that is not there each printed CR LF, NO SUCH FILE NAME, CR LF (the empty line after
+  it in the probe's output is the CR LF its own report line starts with), and `CREATE-FILE M9EA:TOOLONGTYPE,0`
+  printed TOO LONG PARAMETER the same way; every one took the normal return (ERRCODE 0) and the program went on to
+  its END. Compared 2026-12-24: DELETE-FILE and SET-FILE-ACCESS already gave this; RENAME-FILE (no ND-500 door),
+  EXPAND-FILE (no row) and CREATE-FILE with an 11-letter type ("not measured") stopped. Fixed: RENAME-FILE has the
+  ND-500 door and prints NO SUCH FILE NAME for an old file not there from an ND-500 program; EXPAND-FILE has an
+  ND-500 row that prints NO SUCH FILE NAME for a file not there and stops by name for one that is there; a type of
+  11 letters or more prints TOO LONG PARAMETER. Test test_callcommand_70B_errors_nd500_M9E (three of five failed
+  first). Still open: RENAME-FILE of a file not there from an ND-100 program, EXPAND-FILE of a file that is there,
+  a type of 5 to 10 letters, and the errors of other commands.
 
 ## M10 - 2B, 22B, 162B: the error answers (fixed 2026-11-30, one part open)
 
