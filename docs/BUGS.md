@@ -4906,15 +4906,17 @@ there; a call that had to wait is woken only by a break character, or (NOT measu
 Not measured: 8 or more bytes typed with no break while the call waits; why the typed-ahead AB came back without the
 parity bit and the C with it.
 
-## M5 - 503B InputString keeps its own break rule
+## M5 - 503B InputString keeps its own break rule (fixed, commit f74abf0)
 
-313B, 21B and `mon_is_break_char` use SINTRAN's break tables BRK0..BRK6 and, before any
-SetBreak, break on every character (measured with 313B, probe MC26). 503B InputString has its
-own copy of the rule: MAC characters (CR, LF, ESC, ctrl-D, apostrophe) when no SetBreak was
-made, `ch < 32` for strategy 1 (BRK1 leaves LF out and has DEL), and the MAC set for
-strategies 2 to 6. How SINTRAN III ends an InputString with no SetBreak was not measured, so it
-is not changed; changing it to "every character" without a measurement could make every
-InputString return one byte.
+Fixed by commit f74abf0: 503B's own rules for strategies 1 and 2 are gone; every 503B read
+uses the break and echo tests every read shares (`mon_break_test`, `mon_echo_test` in
+mon_terminal_state.c), with SINTRAN's tables BRK0..BRK6 carved from segment 044-S3IDPIT. 503B
+sets the terminal's own tables from its BreakStrat and EchoStrat (carve NINST 141360B, nd-lang
+moncall-503b-432b-327b-2026-12-01.md section 11, probe G503K); strategy 9 and up, and a
+negative value other than -1, keep the table the terminal has (commit af52be6). ndmonlib's 503B
+with 9 before any SetBreak uses the terminal's table as it is, the same table 313B and 21B see;
+that one case was not measured on lane 2 by itself (G503K set a table with 4B first). Checked in the code
+2026-12-24: src/handlers/mon_503B_InputString.c has no break rule of its own.
 
 ## M6 - 13B ClearInBuffer: only the own terminal
 
