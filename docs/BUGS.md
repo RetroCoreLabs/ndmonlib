@@ -8,6 +8,27 @@ VSX/500 L on the nd100x emulator with its ND-5000 (both emulators, no real ND ha
 written up in nd-lang `docs/measurements/moncalls-lane2-2026-11-30.md` and
 `docs/measurements/moncalls-lane2-break-2026-11-30.md`.
 
+## M213 - 50B of a file in an entered disc image: the open is refused because the file has no host device and inode (open, 2026-12-24)
+
+The NOTIS lane's ID install on sintranx (run ~/notis-lane/sx/sid2, call #80):
+`(211093A00-EN-01D:FLOPPY-USER)IN-DS-ID-EN-A00:INIT` on the entered floppy stops with "the host does not say which
+file ndfs:0/FLOPPY-USER/IN-DS-ID-EN-A00.INIT is (device and inode)"; lane 2 opened it (skip, A 102B, run
+~/notis-lane/l2/nida5). The look-up is right; the stop is share_key in mon_file_table.c, which on POSIX calls stat()
+on the host path to find out whether the file is open already, and a file inside a disc image is served only through
+the host's file entry (mon_hf_open), so stat() fails (read by the core lane in 643069f, checked here in the code).
+The host's stat entry (MonHostStat) gives no identity. The plan, not built yet: key a file the host serves but the
+local stat() cannot see by its path, as the Windows branch does for every file (a file in an NDFS image has one path);
+it needs a test through a host that serves such a file, which is not written yet.
+
+## M212 - 50B of "(:)NAME" stopped by name (fixed 2026-12-24)
+
+The NOTIS lane's RG install on sintranx (run ~/notis-lane/sx/srg2, call #839): `(:)INST-RG-100-C:PROG` stopped with
+"a directory or user part of this length in (DIR:USER)". Lane 2 (run ~/notis-lane/l2/nrg1): P+1 with A 56B, NO SUCH
+FILE NAME, and the install went on. "(:)" is the logged-in user's own directory (mon_path.c, L07 carve SEPOB); the
+(DIR:USER) look-up of M205 now leaves it to the path. Test test_50B_colon_own_directory (2 checks failed first): a
+name not there gives NO SUCH FILE NAME; a file there is opened (that half from the carve and the 70B DELETE-FILE
+(:)NAME measurement of lane B, not measured for 50B itself).
+
 ## M211 - USER BREAK AT    2176B in MONED's line read: one CR LF too many before the @ on sintranx (fixed 2026-12-24)
 
 Silent lane row P2-1 (nd-lang docs/measurements/silent-rows-2026-12-23.md): ESCAPE in GREP's and FONTLOAD's line read

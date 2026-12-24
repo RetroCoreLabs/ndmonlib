@@ -1874,6 +1874,20 @@ static void m50_write(void* cpu, uint16_t a, uint16_t v) { (void)cpu; m50_mem[a 
 /* 76B size 0, and 1B on a file opened for random read (nd-lang probe M18C on lane 2, 2026-12-23, ndmonlib BUGS M18):
  * 76B 20B words then 117B block 1 read word 20B; 76B 0 took the skip return, and 117B block 1 then read word 0, so
  * size 0 is in force (every block starts at byte 0). 1B on the file opened with access 3: P+1 with 124B, twice. */
+/* 50B of "(:)NAME" (the NOTIS lane, RG install, lane 2 run ~/notis-lane/l2/nrg1, call at 103325B):
+ * (:)INST-RG-100-C:PROG, not there, gave P+1 with A 56B (NO SUCH FILE NAME) and the install went on. "(:)" is the
+ * logged-in user's own directory (mon_path.c, L07 carve SEPOB). A file that is there is opened, as by its plain name
+ * (the same rule 70B DELETE-FILE (:)NAME follows, lane B). */
+static void test_50B_colon_own_directory(void) {
+    printf("== 50B (:)NAME ==\n");
+    check(mon_file_open_ex("(:)M50NOSUCH", "PROG", 0, 0) == -MON_ERR_NO_SUCH_FILE_NAME,
+          "50B (:)M50NOSUCH:PROG, not there: NO SUCH FILE NAME (lane 2, RG install)");
+    make_file("M50COL.DATA", 16);
+    const int fn = mon_file_open_ex("(:)M50COL", "DATA", 0, 0);
+    check(fn > 0, "50B (:)M50COL:DATA: the own file opened");
+    if (fn > 0) mon_file_close(fn);
+}
+
 static void test_m18c_76B_size_0_1B_access_3(void) {
     printf("== 76B size 0, 1B on access 3 (probe M18C) ==\n");
     make_file("M18CD.DATA", 128);
@@ -15407,6 +15421,7 @@ int main(void) {
     test_inbufferstate_313B_slots();
     test_clearinbuffer_13B_empties();
     test_clearinbuffer_13B_keeps_a_script();
+    test_50B_colon_own_directory();
     test_in8andflag_310B_nd100();
     test_own_terminal_number_310B_313B();
     test_nd100_242B();

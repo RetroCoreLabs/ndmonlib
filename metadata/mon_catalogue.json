@@ -72,7 +72,7 @@
    {
     "octal": "50B",
     "name": "OpenFile",
-    "score": 26
+    "score": 28
    },
    {
     "octal": "60B",
@@ -4507,6 +4507,16 @@
    },
    "bugs": [
     {
+     "id": "M213",
+     "title": "50B of a file in an entered disc image: the open is refused because the file has no host device and inode (open, 2026-12-24)",
+     "state": "open"
+    },
+    {
+     "id": "M212",
+     "title": "50B of \"(:)NAME\" stopped by name (fixed 2026-12-24)",
+     "state": "fixed"
+    },
+    {
      "id": "M205",
      "title": "50B with (DIR:USER) on an entered floppy, directory and user whole or short: built as measured (closed, 2026-12-24)",
      "state": "fixed"
@@ -4528,6 +4538,7 @@
     }
    ],
    "tests": [
+    "test_50B_colon_own_directory",
     "test_m23_50B_221B_as_sintran",
     "test_nd100_50B",
     "test_nd100_50B_block_full",
@@ -4639,7 +4650,7 @@
    ],
    "variant_summary": null,
    "validated_problems": [],
-   "complexity": 26
+   "complexity": 28
   },
   {
    "octal": "51B",

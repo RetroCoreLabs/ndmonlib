@@ -2295,7 +2295,11 @@ static int file_open(const char* filename, const char* filetype, uint8_t access_
         const size_t elen = mon_strlen_sintran(effective_filename);
         const char* close = memchr(effective_filename, ')', elen);
         const char* colon = close ? memchr(effective_filename, ':', (size_t)(close - effective_filename)) : NULL;
-        if (!quoted_create && !is_scratch && elen > 0u && effective_filename[0] == '(' && colon) {
+        /* "(:)NAME" (no directory, no user) is the logged-in user's own directory: the path below takes it
+         * (mon_path.c, L07 carve SEPOB). Lane 2, the NOTIS lane's RG install (run ~/notis-lane/l2/nrg1):
+         * (:)INST-RG-100-C:PROG, not there, gave 56B NO SUCH FILE NAME. */
+        const bool own_dir = colon && colon == effective_filename + 1 && close == colon + 1;
+        if (!quoted_create && !is_scratch && elen > 0u && effective_filename[0] == '(' && colon && !own_dir) {
             SintranFileName fn;
             char owhy[200];
             memset(&fn, 0, sizeof fn);
