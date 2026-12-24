@@ -4605,6 +4605,20 @@ bit, which a driver sets when it wants to restart a program that is not waiting 
 Not read: which terminal-input path sets 5REP for a 1B that found no byte under No Wait (MonSession.tmout_arm in
 ndmonlib), and what bit 13B of STATUS is. Not built: the carve does not answer the open cases above until that
 path is read, so nothing changes in the handler.
+Read further, 2026-12-24 (MON lane high):
+- Bit 13B of STATUS is 5ABS (SYMBOL-1-LIST: 5ABS=13B), the "absolute time" flag, so TMOUT makes the wait relative to
+  now. NDInsight SINTRAN/OS/02-QUEUE-STRUCTURES-DETAILED.md agrees in decimal (bit 11). Other names also have the value
+  13B (5PGU, 5MQCU and more), but they belong to other words; this one is from the RT description's STATUS.
+- In the NPL sources, 5REP is set on an ND-100 program in one place only: MP-P2-TERM-DRIV.NPL 060133B (CHPAIRFREE, the
+  output ring buffer of a terminal pair). RP-P2-TAD.NPL 116762B only tests it, and the other places (CC-P2-N500,
+  RP-P2-N500, MP-P2-N500) set 55REP, the ND-500 bit. So the terminal INPUT path does not set 5REP. A 1B that finds no
+  byte under No Wait therefore does not give RestartReason -1, which agrees with lane 2's 1 (MONTO).
+- A byte typed in No Wait mode (MP-P2-TERM-DRIV.NPL 055037B) goes into the buffer and then to BFULL, which restarts the
+  program with "IORESTART" through CXRTACT (055147B). Not read: how the restarted 267B comes back with A = 1, because
+  RTACT is resident code (013552B) and no source for it is in the NPL folder. Also not read: in an ND-100-only system,
+  which of the two BFULL branches (the 8N500 one with PNW5ST, or BYP1) is in the L07 bytes.
+These open cases go to a lane-2 run (boot 4): MONTO again, with a write watch on the probe's RT description word 1
+(STATUS) and its saved A (ZAREG), logging P and the new value for each write.
 
 ## M67 - 343B CONFG on the ND-100: writes, live counts and array elements open (open, 2026-12-05, 2026-12-11)
 
