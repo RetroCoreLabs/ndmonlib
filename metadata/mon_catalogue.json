@@ -13,7 +13,7 @@
   },
   "with_variants": 4,
   "validated_mismatches": 0,
-  "open_bugs": 85,
+  "open_bugs": 86,
   "cpu": {
    "nd100": {
     "calls_with_form": 127,
@@ -15973,7 +15973,7 @@
    },
    "state": "stub",
    "handler_file": "src/handlers/mon_236B_SetPermanentOpen.c",
-   "stop_sites": 0,
+   "stop_sites": 1,
    "forms": {
     "nd100": {
      "has_form": false,
@@ -16006,13 +16006,25 @@
     "ndmonlib": [],
     "shell_mode_only": null
    },
-   "bugs": [],
+   "bugs": [
+    {
+     "id": "M215",
+     "title": "236B SetPermanentOpen answered error -1 to every call (open, 2026-12-24)",
+     "state": "open"
+    }
+   ],
    "tests": [],
    "variants": null,
-   "changes": [],
+   "changes": [
+    {
+     "date": "2026-12-24",
+     "what": null,
+     "by": null
+    }
+   ],
    "variant_summary": null,
    "validated_problems": [],
-   "complexity": 1
+   "complexity": 3
   },
   {
    "octal": "237B",

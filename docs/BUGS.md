@@ -19,6 +19,20 @@ fits is listed; a user whose values are not known still stops by name before any
 test_command_files (nust1: RON, RONNY and RONNY-DS; they failed first). Not rerun here: the NOTIS DS install on
 sintranx.
 
+## M215 - 236B SetPermanentOpen answered error -1 to every call (open, 2026-12-24)
+
+mon_236B_SetPermanentOpen.c was the generated stub: from an ND-500 program it answered error -1 to every call, an
+answer SINTRAN III never gives (from an ND-100 program 236B has no calling form and stopped by name already). It now
+stops by name. It blocks the PLANC linker's SET-DOMAIN, which runs 70B SET-PERMANENT-OPEN 101B (the application
+lane; on lane 2 SET-DOMAIN printed no error and no file 101B was left after EXIT, WSL ~/app-keep/spo2).
+Read in the L07 carve (NDInsight re/mon-analysis/236B-SetPermanentOpen): SETPO 072465B walks the open-file table,
+tests bit 14 of entry word 7 (error 133B if 0) and sets bit 15 of it, the permanent mark (072575B-072577B); errors
+132B and 133B for a number out of range or not open. SET-PERMANENT-OPEN's worker (006-S3FS 124542B) reads one number
+and calls SETPO (MON lane low). Open: where close-all (43B -1) and a program's end test bit 15 (not read), a lane-2
+probe (open a file, 236B, 43B -1, the file still open; program end), then a mark in the open-file entry
+(mon_file_table) built test-first, and 70B SET-PERMANENT-OPEN wired to it. Test: test_command_line
+set_permanent_open_stops failed before.
+
 ## M214 - 323B SegmentOverlay answered P+1 with a step left out when the host had no hook for it (fixed 2026-12-24)
 
 Three steps of SPLRE were skipped without a word when the host gave no hook for them, and the call still gave P+1:

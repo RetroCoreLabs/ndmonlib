@@ -100,3 +100,9 @@ extraction:
   version: '1.0'
   validated: false
   ocr_corrected: false
+changes:
+  - date: '2026-12-24'
+    field: emulation
+    old: 'the generated stub: error -1 to every call from an ND-500 program'
+    new: 'stops by name until the permanent mark is built (BUGS M215)'
+    why: 'an answer SINTRAN III never gives; the PLANC linker''s SET-DOMAIN runs SET-PERMANENT-OPEN'
