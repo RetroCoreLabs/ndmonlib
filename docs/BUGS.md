@@ -5074,8 +5074,13 @@ Rechecked 2026-12-24 (MON lane low) against the code and the later entries:
   M197, M204); a command not built still stops by name and is recorded by `mon_command_record`.
 - CREATE-FILE: a `(USER)` prefix and a quoted name are taken now (mon_command.c, the UE installer's form and probe
   MC42); the rest of the forms is under the entries above.
-- Still open: the manual says the program ends on an error in the command; for FILE ALREADY EXISTS, ILLEGAL
-  CHARACTER IN PARAMETER and NOT DECIMAL NUMBER it did not (MC41 to MC44). The other errors were not measured.
+- The manual says the program ends on an error in the command; for FILE ALREADY EXISTS, ILLEGAL CHARACTER IN
+  PARAMETER and NOT DECIMAL NUMBER it did not (MC41 to MC44). Measured 2026-12-24 (nd-lang probe
+  tools/image/nd500-probes/M9E.PLNC, ND-500 program, lane 2, WSL ~/mlow-m9e): DELETE-FILE, RENAME-FILE, EXPAND-FILE
+  and SET-FILE-ACCESS of a file that is not there each printed CR LF, NO SUCH FILE NAME, CR LF, CR LF, and
+  `CREATE-FILE M9EA:TOOLONGTYPE,0` printed TOO LONG PARAMETER the same way; every one took the normal return
+  (ERRCODE 0) and the program went on to its END. Not yet compared with what ndmonlib does for these five; still
+  open: the errors of other commands.
 
 ## M10 - 2B, 22B, 162B: the error answers (fixed 2026-11-30, one part open)
 
