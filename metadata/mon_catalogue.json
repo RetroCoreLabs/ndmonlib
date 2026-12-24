@@ -4136,6 +4136,11 @@
    },
    "bugs": [
     {
+     "id": "M222",
+     "title": "44B GetUserEntry with a user name that starts with \":\" stops by name; the carve reads \":SYSTEM\" as \"SYSTEM\" (open, 2026-12-24)",
+     "state": "open"
+    },
+    {
      "id": "M81",
      "title": "44B GetUserEntry and the enter count: built as measured, five cases not measured (open, 2026-12-07)",
      "state": "open"
@@ -4172,7 +4177,7 @@
    ],
    "variant_summary": null,
    "validated_problems": [],
-   "complexity": 8
+   "complexity": 9
   },
   {
    "octal": "45B",
