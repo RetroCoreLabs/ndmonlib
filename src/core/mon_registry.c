@@ -1425,7 +1425,7 @@ void mon_register_all_handlers(void) {
         "disk, bit3=WORM, bits0-2=max subunits), 24-25=transfer routine address, 26-27=semaphore "
         "LDN.",                /* Parameter details */
         mon_245B_GetNameEntry, /* Handler */
-        MON_STATUS_VALIDATED, /* Status: every name index INST-BASY-I05 uses measured on lane 2 (MB9B..MB9E, M2NE) */
+        MON_STATUS_IN_PROGRESS, /* Status: every name index INST-BASY-I05 uses measured on lane 2 (MB9B..MB9E, M2NE); an entered device's entry open (BUGS M209) */
         2                     /* Param count */
     );
     mon_register_ex(

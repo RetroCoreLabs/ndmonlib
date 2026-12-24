@@ -8,6 +8,20 @@ VSX/500 L on the nd100x emulator with its ND-5000 (both emulators, no real ND ha
 written up in nd-lang `docs/measurements/moncalls-lane2-2026-11-30.md` and
 `docs/measurements/moncalls-lane2-break-2026-11-30.md`.
 
+## M209 - 245B GetNameEntry: the name index of an entered device was answered as no device (open, 2026-12-24)
+
+mon_245B_GetNameEntry.c gave 14 words of 0 for every name index 1 to 23B. Lane 2's zeros (nd-lang probes MB9B to
+MB9E, M2NE) were measured with only the main pack entered. Since 243B gives an entered device its name index
+(FLOPPY-DISC-1 1 with the floppy entered first, probes MONFK, MONFK2), UE-INSTALL-C calls 245B with T 1 after
+entering 210518C03-SW-01D on sintranx (~/app-keep/ue-m2, call #186) and got zeros. Now an index the host gives to an
+entered device (MonDirectoryInfo.name_index) stops by name; an index no device has keeps the zeros. Test lines in
+test_nd100_243B_entered_floppy: name index 1 failed before the change (1 check), name index 2 passed before and
+after. Open: FLOPPY-DISC-1's (and DISC-SCSI-1's) name entry on lane 2 (name, capacity, sector size, flags, transfer
+routine, semaphore), and whether the host can give the words it needs (the capacity of a floppy image, the device's
+transfer routine and LDN are SINTRAN's own). Until measured, UE-INSTALL-C stops at 244B first (M207) and would stop
+here next. The plan page's stop #3 (245B name index 23B, INST-BASY-I05) is already closed: MB9E gave zeros for 23B
+(round 28) and the handler answers it.
+
 ## M207 - 244B GetDirEntry: every directory index but 0 is answered as not entered (open, 2026-12-24)
 
 mon_244B_GetDirEntry.c gives 21 zero words and A 1 ("no directory entered") for every index other than 0, and never

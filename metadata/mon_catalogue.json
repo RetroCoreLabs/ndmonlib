@@ -6,14 +6,14 @@
   "registered": 244,
   "not_started": 25,
   "state": {
-   "validated": 34,
-   "in progress": 108,
+   "validated": 33,
+   "in progress": 109,
    "stub": 102,
    "not started": 25
   },
   "with_variants": 4,
   "validated_mismatches": 0,
-  "open_bugs": 83,
+  "open_bugs": 84,
   "cpu": {
    "nd100": {
     "calls_with_form": 127,
@@ -16619,12 +16619,12 @@
    "yaml": "metadata/calls/245B_GetNameEntry.yaml",
    "registry": {
     "registered": true,
-    "status": "VALIDATED",
+    "status": "IN_PROGRESS",
     "handler": "mon_245B_GetNameEntry"
    },
-   "state": "validated",
+   "state": "in progress",
    "handler_file": "src/handlers/mon_245B_GetNameEntry.c",
-   "stop_sites": 3,
+   "stop_sites": 5,
    "forms": {
     "nd100": {
      "has_form": true,
@@ -16668,6 +16668,11 @@
    },
    "bugs": [
     {
+     "id": "M209",
+     "title": "245B GetNameEntry: the name index of an entered device was answered as no device (open, 2026-12-24)",
+     "state": "open"
+    },
+    {
      "id": "M153",
      "title": "245B GetNameEntry: the empty entries, the indexes past the table and the main pack's entry built (closed, 2026-12-19)",
      "state": "fixed"
@@ -16692,11 +16697,16 @@
      "date": "2026-12-22",
      "what": null,
      "by": null
+    },
+    {
+     "date": "2026-12-24",
+     "what": null,
+     "by": null
     }
    ],
    "variant_summary": null,
    "validated_problems": [],
-   "complexity": 8
+   "complexity": 11
   },
   {
    "octal": "246B",

@@ -12490,6 +12490,30 @@ static void test_nd100_243B_entered_floppy(void)
         check(r244 == MON_SUCCESS && !ctx.halt_requested && c.skip == 1 && c.a == 1 && zeros,
               "ND-100 244B T 051B, nothing entered there: skip, A 1, zeros (APPGB)");
     }
+    /* 245B for the name index of an entered device (BUGS M209): 243B gives FLOPPY-DISC-1 name index 1 here
+     * (MONFJ), and lane 2's 1 to 23B zeros (MB9B to MB9E, M2NE) were measured with nothing but the main pack
+     * entered. FLOPPY-DISC-1's entry was not measured: it stops by name, never the zeros of an unused index. Name
+     * index 2, given to no device here, keeps the zeros. */
+    {
+        static const uint16_t nidx[2] = {1, 2};
+        for (int k = 0; k < 2; k++) {
+            int zeros = 1;
+            for (int w = 0; w < 14; w++) m50_mem[0200 + w] = 052525;
+            memset(&c, 0, sizeof c);
+            c.read_word = m50_read; c.write_word = m50_write; c.skip = -1;
+            c.a = 011; c.d = 022; c.t = nidx[k]; c.x = 0200;
+            memset(&ctx, 0, sizeof ctx);
+            ctx.mon_number = 0245;
+            const MonResult r245 = mon_nd100_dispatch(&ctx, &c);
+            for (int w = 0; w < 14; w++) if (m50_mem[0200 + w] != 0) zeros = 0;
+            if (k == 0)
+                check(r245 == MON_ERROR && ctx.halt_requested && m50_mem[0200] == 052525,
+                      "ND-100 245B name index 1, FLOPPY-DISC-1 entered: stops by name, buffer not written (M209)");
+            else
+                check(r245 == MON_SUCCESS && !ctx.halt_requested && c.skip == 1 && zeros,
+                      "ND-100 245B name index 2, no device given it: skip, 14 words of 0 (MB9B)");
+        }
+    }
     mon_host_services_set(&old);
 }
 

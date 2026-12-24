@@ -48,10 +48,30 @@ static const uint16_t gnaen_past_table[] = { 024u, 030u, 034u, 036u, 037u, 040u,
 
 /* The ND-100 work part: T the name index, X the buffer; skip with the entry, P+1 with 174B. */
 MonResult mon_work_245B_GetNameEntry(MonContext* ctx, MonArgs_245B* a) {
-    static char why[200]; /* mon_request_halt keeps the pointer */
+    static char why[320]; /* mon_request_halt keeps the pointer */
     const uint16_t index = (uint16_t)a->NameIndex;
     if (index >= 1u && index <= 023u)
-    { /* MB9B, MB9C, MB9D, MB9E: skip, 14 words of 0 */
+    {
+        /* A device the host has given this name index (243B's A: FLOPPY-DISC-1 1 when a floppy was entered first,
+         * MONFK). Lane 2's zeros below were measured with only the main pack entered; an entered device's entry
+         * was not measured, so stop by name rather than answer "no device" (BUGS M209). */
+        const int listed = mon_hf_dir_count();
+        for (int i = 0; i < listed; i++) {
+            MonDirectoryInfo d;
+            if (mon_hf_dir_entry(i, &d) == 0 && !d.is_main && d.has_name_index && d.name_index == (int)index) {
+                snprintf(why, sizeof why,
+                         "GetNameEntry (245B) name index %oB, device %s (entered as %s): the name entry of an "
+                         "entered device was not measured on SINTRAN III", /* BUGS M209 */
+                         (unsigned)index, d.device, d.name);
+                mon_request_halt(ctx, why);
+                return MON_ERROR;
+            }
+        }
+        if (listed < 0) {
+            mon_request_halt(ctx, "GetNameEntry (245B): the host gives no list of entered directories"); /* M209 */
+            return MON_ERROR;
+        }
+        /* MB9B, MB9C, MB9D, MB9E: skip, 14 words of 0 */
         memset(a->NameTableEntry, 0, sizeof a->NameTableEntry);
         a->NameTableEntry_len = sizeof a->NameTableEntry;
         return MON_SUCCESS;
