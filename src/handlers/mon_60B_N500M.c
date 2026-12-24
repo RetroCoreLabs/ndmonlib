@@ -359,6 +359,7 @@ static MonResult work_60B(MonContext *ctx, MonArgs_60B *a)
         cpu->domain[n] = '\0';
         cpu->placed = false;
         cpu->have_start = false;
+        cpu->named = true;
         cpu->running = false;
         cpu->standard = false;
         MonStandardDomain sd;
@@ -413,6 +414,32 @@ static MonResult work_60B(MonContext *ctx, MonArgs_60B *a)
      * segment that the bridge logs. sintranx runs no ND-500 swapper: the host places the domain from its name at
      * the first 10B (the Q42 design), as for 160B below. What the swapper does with the words is not carved. */
     case 06u:
+        /* ND (ADA-COMMON)ADA-COMPILER-A00, the file form of the start (lane 2, MON lane low 2026-12-24, list address
+         * trace and dumps; nd-lang docs/measurements/nd500-registers-2026-12-23.md has the list addresses): no 130B
+         * comes, the calls are 55B, 6B, 6B, 56B, 10B. Its P1 is "(PACK-ONE:ADA-COMMON)ADA-COMPILER-A00'", so when no
+         * 130B has named the domain since the last place, the first 6B's P1 is the domain (up to the apostrophe). */
+        if (!cpu->named) {
+            uint8_t name6[sizeof cpu->domain];
+            mon_area_get(&a->Area1, name6, sizeof name6);
+            size_t n6 = 0;
+            while (n6 + 1u < sizeof name6 && name6[n6] != '\'' && name6[n6] != 0u)
+                n6++;
+            if (n6 == 0u || n6 + 1u >= sizeof name6 || name6[n6] != '\'') {
+                mon_request_halt(ctx, "N500M (60B) function 6B with no 130B before it: its P1 is no name ending in "
+                                      "an apostrophe (not measured)");
+                return MON_ERROR;
+            }
+            memcpy(cpu->domain, name6, n6);
+            cpu->domain[n6] = '\0';
+            cpu->named = true;
+            cpu->placed = false;
+            cpu->have_start = false;
+            cpu->running = false;
+            cpu->standard = false;
+        }
+        /* the answer is that of 160B (lane B q60b6, the comment above) */
+        a->ValueA = 0u; a->ValueD = a->Area1.c ? a->Area1.c->d : 0u; a->Skip = 1u;
+        break;
     case 0160u:   /* place a segment: two calls; neither area changed */
         /* The segment words 160B is given (at 053432B: 000101 000000 040000 000002 166276 ...) are not used: the
          * domain is placed by the host from its name at the first 10B (the Q42 design, nd-lang plan page). What
@@ -461,6 +488,7 @@ static MonResult work_60B(MonContext *ctx, MonArgs_60B *a)
                 return MON_ERROR;
             }
             cpu->placed = true;
+            cpu->named = false;   /* the next place is named again, by 130B or a 6B */
         }
         /* Lane 2 wrote P (004000 000004) and PS (046110 000012) there and left the zero words zero; lane B's earlier
          * read (WSL ~/laneB-keep/q10b) gave the whole 53 registers. That the count in the list (77B) does not cut

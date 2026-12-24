@@ -8,6 +8,28 @@ VSX/500 L on the nd100x emulator with its ND-5000 (both emulators, no real ND ha
 written up in nd-lang `docs/measurements/moncalls-lane2-2026-11-30.md` and
 `docs/measurements/moncalls-lane2-break-2026-11-30.md`.
 
+## M203 - 60B: the file form of an ND-500 start (ND (USER)NAME) has no 130B; the 6B names the domain (built); the host's place of it open (open, 2026-12-24)
+
+Found by the application lane's Ada run on sintranx (`ND (ADA-COMMON)ADA-COMPILER-A00`, ~/app-keep/ada-m3): ndmonlib
+stopped at 10B with "function 10B before 130B and 56B named the domain and its start: not measured".
+
+Measured on lane 2 (MON lane low 2026-12-24, a copy of the application lane's adahi-run.img, user ADA-TEST,
+`ND100X_GUEST_MON_TRACE=1`, dumps at the 7th and 8th MON 60 with `ND100X_GUEST_MON_DUMP`): the same command started the
+compiler ("ADA :"). ND-500-MON-J made 16 60B calls, by list address 272 322 365 365 374 272, 001231B four times, 326
+(10B) 317 304 463 (12B) 304 301. The dump at the 7th call had code 55B at list 001231B, the dump at the 8th code 6B with
+P1 "(PACK-ONE:ADA-COMMON)ADA-COMPILER-A00'". The four 001231B calls had D 040300B, 11B, 11B, 77B, the same as the
+sintranx MON log's 55B, 6B, 6B and 56B (~/app-ue/logs-bas72-cmp-ada/ND-500-MON-J-20261224-120827-T36-1.LOG), so they are
+55B, 6B, 6B, 56B (the 9th and 10th call not dumped: by their D and list, NOT VALIDATED by a dump). No 130B in the file
+form: ndmonlib's rule that 130B names the domain was wrong for it.
+
+Built (test_nd100_60B_domain_file_form, 3 checks failed first): when no 130B has named the domain since the last place,
+the first 6B's P1 up to the apostrophe is the domain; 56B gives the start; 10B asks the host to place
+"(PACK-ONE:ADA-COMMON)ADA-COMPILER-A00". A 6B with no 130B whose P1 has no apostrophe stops by name.
+
+Open, NOT VALIDATED: what sintranx's host (subsys/nd500/nd500_domain.c, stage) does with this name. Its code takes a
+name with a directory as a :DOM file only; whether (ADA-COMMON)ADA-COMPILER-A00:DOM exists in the test root, and so
+whether the Ada run now gets past 10B, is not checked. The next Ada run on sintranx with this commit says.
+
 ## M200 - 60B 161B, DEFINE-STANDARD-DOMAIN of a :DOM file: built as measured; record words 4-5 not decoded (open, 2026-12-23)
 
 Measured on lane 2 by the ND-500 lane (nd-lang `docs/measurements/nd500-registers-2026-12-23.md` section 20, nd-lang

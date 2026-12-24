@@ -13,7 +13,7 @@
   },
   "with_variants": 4,
   "validated_mismatches": 0,
-  "open_bugs": 82,
+  "open_bugs": 83,
   "cpu": {
    "nd100": {
     "calls_with_form": 127,
@@ -77,7 +77,7 @@
    {
     "octal": "60B",
     "name": "N500M",
-    "score": 24
+    "score": 25
    },
    {
     "octal": "122B",
@@ -1272,6 +1272,11 @@
    },
    "bugs": [
     {
+     "id": "M203",
+     "title": "60B: the file form of an ND-500 start (ND (USER)NAME) has no 130B; the 6B names the domain (built); the host's place of it open (open, 2026-12-24)",
+     "state": "open"
+    },
+    {
      "id": "M150",
      "title": "6B WriteScratchFile: the ND-100 form built for blocks up to 177776B; block 177777B and the ND-500 form open (open, 2026-12-14)",
      "state": "open"
@@ -1298,7 +1303,7 @@
    ],
    "variant_summary": null,
    "validated_problems": [],
-   "complexity": 8
+   "complexity": 9
   },
   {
    "octal": "7B",
@@ -5328,6 +5333,11 @@
    },
    "bugs": [
     {
+     "id": "M203",
+     "title": "60B: the file form of an ND-500 start (ND (USER)NAME) has no 130B; the 6B names the domain (built); the host's place of it open (open, 2026-12-24)",
+     "state": "open"
+    },
+    {
      "id": "M200",
      "title": "60B 161B, DEFINE-STANDARD-DOMAIN of a :DOM file: built as measured; record words 4-5 not decoded (open, 2026-12-23)",
      "state": "open"
@@ -5378,6 +5388,7 @@
     "test_nd100_60B_break_address",
     "test_nd100_60B_define_standard_domain",
     "test_nd100_60B_define_standard_domain_dom",
+    "test_nd100_60B_domain_file_form",
     "test_nd100_60B_domain_nca06",
     "test_nd100_60B_standard_domain"
    ],
@@ -5431,7 +5442,7 @@
    ],
    "variant_summary": null,
    "validated_problems": [],
-   "complexity": 24
+   "complexity": 25
   },
   {
    "octal": "61B",
@@ -9808,13 +9819,19 @@
     "ndmonlib": [],
     "shell_mode_only": null
    },
-   "bugs": [],
+   "bugs": [
+    {
+     "id": "M203",
+     "title": "60B: the file form of an ND-500 start (ND (USER)NAME) has no 130B; the 6B names the domain (built); the host's place of it open (open, 2026-12-24)",
+     "state": "open"
+    }
+   ],
    "tests": [],
    "variants": null,
    "changes": [],
    "variant_summary": null,
    "validated_problems": [],
-   "complexity": 2
+   "complexity": 3
   },
   {
    "octal": "131B",

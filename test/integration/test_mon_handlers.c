@@ -3462,6 +3462,42 @@ static void test_nd100_60B_define_standard_domain(void)
     mon_nd500_forget();
 }
 
+/* ND (ADA-COMMON)ADA-COMPILER-A00, the file form of the start, on lane 2 (MON lane low 2026-12-24, copy of the
+ * application lane's adahi-run.img, user ADA-TEST, ND100X_GUEST_MON_TRACE and a dump at the 7th and 8th MON 60): the
+ * 16 calls of ND-500-MON-J by list address were 272 322 365 365 374 272, then 001231B four times (55B, 6B, 6B, 56B by
+ * their D 040300 11 11 77, the same as sintranx's MON log; the dumps showed 55B at the 7th and 6B at the 8th, P1
+ * "(PACK-ONE:ADA-COMMON)ADA-COMPILER-A00'"), then 326 (10B) 317 304 463 (12B) 304 301. No 130B: the domain is named by
+ * the 6B's P1, and its start by 56B (004000 037551). */
+static void test_nd100_60B_domain_file_form(void) {
+    MonContext ctx; MonNd100 c;
+    printf("== 60B N500M, ND (ADA-COMMON)ADA-COMPILER-A00: no 130B, the 6B names the domain ==\n");
+    mon_nd500_forget();
+    memset(&d60, 0, sizeof d60);
+    memset(m50_mem, 0, sizeof m50_mem);
+    MonHostServices hs;
+    memset(&hs, 0, sizeof hs);
+    hs.nd500_domain = &d60_host;
+    mon_host_services_set(&hs);
+    check(n500_raw(&ctx, &c, 055, 0500, 0, 0, 040300) == MON_SUCCESS && c.skip == 1 && c.a == 0,
+          "60B 55B with no 130B before: P+2, A 0");
+    const char* nm = "(PACK-ONE:ADA-COMMON)ADA-COMPILER-A00'";
+    for (unsigned i = 0; nm[2 * i] != '\0'; i++)
+        m50_mem[0700 + i] = (uint16_t)(((uint8_t)nm[2 * i] << 8) | (uint8_t)nm[2 * i + 1]);
+    for (int k = 0; k < 2; k++)
+        check(n500_raw(&ctx, &c, 06, 0700, 0720, 0, 011) == MON_SUCCESS && c.skip == 1 && c.a == 0 && c.d == 011 &&
+                  strcmp(mon_nd500_cpu(0)->domain, "(PACK-ONE:ADA-COMMON)ADA-COMPILER-A00") == 0,
+              "60B 6B with no 130B before: P+2, A 0; its P1 names the domain (lane 2, the file form)");
+    m50_mem[0600] = 004000; m50_mem[0601] = 037551;
+    check(n500_raw(&ctx, &c, 056, 0600, 0, 077, 077) == MON_SUCCESS && c.skip == 1 && mon_nd500_cpu(0)->have_start,
+          "60B 56B: the start kept");
+    check(n500_raw(&ctx, &c, 010, 01000, 0, 077, 077) == MON_SUCCESS && !ctx.halt_requested && c.skip == 1 &&
+              d60.places == 1 && !d60.std_given &&
+              strcmp(d60.name, "(PACK-ONE:ADA-COMMON)ADA-COMPILER-A00") == 0 && d60.start == 0x08003F69u,
+          "60B 10B after 55B 6B 6B 56B: the host is asked to place (PACK-ONE:ADA-COMMON)ADA-COMPILER-A00 at its start");
+    mon_host_services_set(NULL);
+    mon_nd500_forget();
+}
+
 static void test_nd100_60B_domain_nca06(void) {
     MonContext ctx; MonNd100 c;
     printf("== 60B N500M, ND NC-A06: place, registers, RUNN through the domain host ==\n");
@@ -12131,7 +12167,15 @@ static int fj_dir_entry(void *ctx, int i, MonDirectoryInfo *out)
         static const char *const dv[] = {"DISC-SCSI-1", "FLOPPY-DISC-1", "FLOPPY-DISC-1"};
         static const int ix[] = {2, 40, 41};
         static const int un[] = {0, 1, 0};
+        /* MONFK: floppies entered first (A 1), then DISC-SCSI-1 (A 2); MONFK2: DISC-SCSI-1 first (A 1, DIR INDEX 1)
+         * then the floppy (A 2) */
+        static const int ni_fk[] = {2, 1, 1};
+        static const int ni_fk2[] = {1, 2, 2};
         snprintf(out->name, sizeof out->name, "%s", nm[i - 1]);
+        out->has_name_index = true;
+        out->name_index = fk_list == 2 ? ni_fk2[i - 1] : ni_fk[i - 1];
+        if (fk_list == 2 && i == 1)
+            out->index = 1;
         snprintf(out->device, sizeof out->device, "%s", dv[i - 1]);
         out->index = ix[i - 1];
         out->unit = un[i - 1];
@@ -12150,6 +12194,9 @@ static int fj_dir_entry(void *ctx, int i, MonDirectoryInfo *out)
         snprintf(out->device, sizeof out->device, "%s",
                  fj_dev2 ? "FLOPPY-DISC-2" : "FLOPPY-DISC-1");
         out->index = 40;
+        /* MONFJ: the floppy the only device entered, A 1; fj_dev2: a host that gives no name index */
+        out->has_name_index = !fj_dev2;
+        out->name_index = 1;
     }
     return 0;
 }
@@ -12192,7 +12239,7 @@ static void test_nd100_243B_entered_floppy(void)
     fj_dev2 = 1;
     m50_text(0100, "210518C03-SW'");
     check(nd100_x(&ctx, &c, 0243, 0100) == MON_ERROR && ctx.halt_requested,
-          "ND-100 243B for a directory on a device not measured (FLOPPY-DISC-2): stops by name");
+          "ND-100 243B for a directory whose name index the host does not give: stops by name");
     fj_dev2 = 0;
     fk_list = 1;
     m50_text(0100, "210518C03-SW-01D'");
@@ -12202,13 +12249,16 @@ static void test_nd100_243B_entered_floppy(void)
     check(nd100_x(&ctx, &c, 0243, 0100) == MON_SUCCESS && !ctx.halt_requested && c.skip == 1 &&
               c.a == 1 && c.t == 050 && c.d == 022 && c.x == 0100,
           "ND-100 243B floppy unit 1 at DIR INDEX 40: skip, A 1, T 050B (MONFK e)");
-    /* MONFK b gave A 2, T 2 for SCSI-PACK; whether A follows the device, the order or the directory index is not known
-     * from one run, so it stops by name */
     m50_text(0100, "SCSI-PACK'");
-    check(
-        nd100_x(&ctx, &c, 0243, 0100) == MON_ERROR && ctx.halt_requested &&
-            strstr(ctx.halt_reason, "DISC-SCSI-1") != NULL,
-        "ND-100 243B SCSI-PACK: stops by name, the device named (MONFK b, A 2 in one order only)");
+    check(nd100_x(&ctx, &c, 0243, 0100) == MON_SUCCESS && c.skip == 1 && c.a == 2 && c.t == 2,
+          "ND-100 243B SCSI-PACK, entered after the floppies: skip, A 2, T 2 (MONFK b)");
+    fk_list = 2;
+    m50_text(0100, "SCSI-PACK'");
+    check(nd100_x(&ctx, &c, 0243, 0100) == MON_SUCCESS && c.skip == 1 && c.a == 1 && c.t == 1,
+          "ND-100 243B SCSI-PACK, entered first: skip, A 1, T 1 (MONFK2 b)");
+    m50_text(0100, "210518C03-SW-01D'");
+    check(nd100_x(&ctx, &c, 0243, 0100) == MON_SUCCESS && c.skip == 1 && c.a == 2 && c.t == 050,
+          "ND-100 243B the floppy, entered after DISC-SCSI-1: skip, A 2, T 050B (MONFK2 d)");
     fk_list = 0;
     mon_host_services_set(&old);
 }
@@ -15119,6 +15169,7 @@ int main(void) {
     test_nd100_60B();
     test_nd100_60B_break_address();
     test_nd100_60B_domain_nca06();
+    test_nd100_60B_domain_file_form();
     test_nd100_60B_standard_domain();
     test_nd100_60B_define_standard_domain();
     test_nd100_60B_define_standard_domain_dom();
