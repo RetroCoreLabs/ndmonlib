@@ -34,9 +34,19 @@ tools/sintran-segment-carver/versions/L-VSX-500/segments/044-S3IDPIT.bin (load b
 (5B 102021B RDISK, 124B 037076B PRSRV, 144B 026354B MAGTP, 200B 0). MCTAB[216B] = 104410B DWOBJ, [251B] = 110050B
 COPAG, [252B] = 103350B BCLOS, [272B] = 110472B DELPG, the FILSYS-SYMBOLS names in 006-S3FS. BCLOS is the first entry
 of the close routine that 43B (MCTAB[43B] = 103355B, CLOFI) and 236B (MCTAB[236B] = 103353B, SPERM, which calls SETPO
-072465B) also enter; BCLOS clears status bit SSM and sets SSK, then goes to the same body at 103357B. DELPG loads
-error numbers 132B, 125B and 133B on its early exits (110507B, 110511B, 110516B, 110522B); which case gives which is
-not read yet.
+072465B) also enter; BCLOS clears status bit SSM and sets SSK, then goes to the same body at 103357B. DELPG's early exits,
+read in 006-S3FS (all go to the exit through 110614B with the error number in A):
+- 110501B calls LOGPH (010376B, the file number to its open-file entry); X := D, the entry address. When it is 0:
+  132B (NO FILE OPEN WITH THIS NUMBER) if LOGPH gave A = 0, 125B (NOT OPEN FOR RANDOM WRITE) if not (110504B-110511B).
+  What LOGPH's A stands for is not read;
+- entry word 3 bit 14 clear: 133B (NOT MASS STORAGE FILE, 110513B-110516B);
+- entry word 3 bit 15 set: 125B (110520B-110522B);
+- two calls through 110616B read the first and the last page double words (X = list words 2 and 0, 110524B-110537B);
+  their error goes out unchanged;
+- entry word 5 equal to 6: 174B (ILLEGAL PARAMETER, 110540B-110546B); what 6 stands for is not read;
+- last page minus first page negative (32 bits, 110570B-110604B): 174B.
+The texts are ndmonlib's error table (mon_error_text.c). Which bits of the entry ndmonlib keeps for these, and what
+lane 2 answers, is for the probe run.
 ## M218 - 323B reads ClearFlag (the sixth word of the list) and never uses it (open, 2026-12-24)
 
 SPLRE's OVFI step (RP-P2-SEGADM.NPL 071210B, L07 carve 071210B-071226B: LDA ,B 25; JAZ) runs when the sixth
