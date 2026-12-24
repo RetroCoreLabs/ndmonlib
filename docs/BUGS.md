@@ -8,6 +8,17 @@ VSX/500 L on the nd100x emulator with its ND-5000 (both emulators, no real ND ha
 written up in nd-lang `docs/measurements/moncalls-lane2-2026-11-30.md` and
 `docs/measurements/moncalls-lane2-break-2026-11-30.md`.
 
+## M216 - USER-STATISTICS with the start of more than one user name stopped as not measured (fixed 2026-12-24)
+
+USER-STATISTICS (317B and 70B) refused a name that is the start of more than one user name. The NOTIS lane measured
+it on lane 2 (run ~/notis-lane/l2/nust1, wp1w-ds.img with NOTIS user 10 and NOTIS-DS user 11): NOTIS and NOT each
+printed both blocks in user-index order, the normal one-user block each, nothing between them and no error;
+NOTIS-DS printed only its own; to a temporary file the same text with even parity, nothing on the terminal. The L07
+carve (USEST 145376B) is one loop over the user entries with a print for each user that fits. Fixed: every user that
+fits is listed; a user whose values are not known still stops by name before anything is printed. Tests in
+test_command_files (nust1: RON, RONNY and RONNY-DS; they failed first). Not rerun here: the NOTIS DS install on
+sintranx.
+
 ## M214 - 323B SegmentOverlay answered P+1 with a step left out when the host had no hook for it (fixed 2026-12-24)
 
 Three steps of SPLRE were skipped without a word when the host gave no hook for them, and the call still gave P+1:

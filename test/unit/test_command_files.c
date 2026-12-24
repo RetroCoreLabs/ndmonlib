@@ -2467,7 +2467,12 @@ static void test_user_statistics(void)
           " \"ndfs.pages_reserved\": 0, \"ndfs.pages_used\": 0, \"ndfs.default_file_access\": 1271 "
           "},\n"
           " { \"name\": \"SCRATCH\", \"directory_index\": 0, \"user_index\": 4 },\n"
-          " { \"name\": \"LANE2\", \"directory_index\": 0, \"user_index\": 8 }\n"
+          " { \"name\": \"LANE2\", \"directory_index\": 0, \"user_index\": 8 },\n"
+          " { \"name\": \"RONNY-DS\", \"directory_index\": 0, \"user_index\": 9, "
+          "\"ndfs.enter_count\": 0,"
+          " \"ndfs.user_date_created\": 3261546971, \"ndfs.last_entered\": 2602606045,"
+          " \"ndfs.pages_reserved\": 500, \"ndfs.pages_used\": 5, \"ndfs.default_file_access\": "
+          "1023 }\n"
           "] }\n",
           f);
     fclose(f);
@@ -2492,7 +2497,8 @@ static void test_user_statistics(void)
           "the name and one empty field: not measured, stops by name");
     expect_text(us, ",SYS,TERMINAL", MON_COMMAND_DONE, ust_system,
                 "UST1: the start of a name: SYS is SYSTEM");
-    expect_text(us, ",RONNY,TERMINAL", MON_COMMAND_DONE, ust_ronny, "UST1: RONNY, public NONE");
+    /* UST1: RONNY, public NONE - RONNY is also the start of RONNY-DS here, so its block is checked in the nust1
+     * part below, followed by RONNY-DS's. */
     expect_text(us, ",FLOPPY-USER,TERMINAL", MON_COMMAND_DONE, ust_floppy,
                 "UST1: never entered (last entered 0): no LAST DATE ENTERED line");
     expect_text(us, ",NOBODY,TERMINAL", MON_COMMAND_DONE, "",
@@ -2501,8 +2507,28 @@ static void test_user_statistics(void)
           "a user whose entry values are not known: stops by name, no number made up");
     expect_text(us, ",OTHER:SYSTEM,TERMINAL", MON_COMMAND_DONE, "",
                 "UST2: a directory name no directory has: nothing printed (one directory entered)");
+    /* The start of more than one name (the NOTIS lane, lane 2, wp1w-ds.img with NOTIS user 10 and NOTIS-DS user 11,
+     * run ~/notis-lane/l2/nust1): NOTIS and NOT each printed both blocks in user-index order, the normal block each,
+     * nothing between them; NOTIS-DS only its own. Here RONNY (7) and RONNY-DS (9). S fits SYSTEM and SCRATCH, and
+     * SCRATCH's values are not known, so that stops by name before printing. */
+    {
+        char both[1024], ds[512];
+        (void)snprintf(ds, sizeof ds, "%s", ust_ronny);
+        char* at = strstr(ds, "USER 7 : PACK-ONE:RONNY\r\n");
+        if (at) {
+            char rest[512];
+            (void)snprintf(rest, sizeof rest, "%s", at + strlen("USER 7 : PACK-ONE:RONNY\r\n"));
+            (void)snprintf(at, sizeof ds - (size_t)(at - ds), "USER 9 : PACK-ONE:RONNY-DS\r\n%s", rest);
+        }
+        (void)snprintf(both, sizeof both, "%s%s", ust_ronny, ds);
+        expect_text(us, ",RON,TERMINAL", MON_COMMAND_DONE, both,
+                    "nust1: the start of two names: both blocks, in user-index order");
+        expect_text(us, ",RONNY,TERMINAL", MON_COMMAND_DONE, both,
+                    "nust1: a whole name that is also the start of another: both blocks (NOTIS gave NOTIS and NOTIS-DS)");
+        expect_text(us, ",RONNY-DS,TERMINAL", MON_COMMAND_DONE, ds, "nust1: the longer name: only its block");
+    }
     check(run(us, ",S,TERMINAL", why, sizeof why) == MON_COMMAND_NOT_SUPPORTED && out_len == 0,
-          "the start of more than one name: not measured, stops by name");
+          "S: SYSTEM and SCRATCH, SCRATCH's values not known: stops by name before printing");
     check(run(us, "", why, sizeof why) == MON_COMMAND_NOT_SUPPORTED && out_len == 0,
           "no parameters (lane 2 asks USER NAME:; the answers not measured): stops by name");
     /* the output file: not there NO SUCH FILE NAME; there: nothing printed, the text in it with even parity */

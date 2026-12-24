@@ -2874,15 +2874,12 @@ static int user_statistics_from_program(const char *params, char *why, size_t wh
     if (colon)
         who = colon + 1;
     (void)snprintf(dirname, sizeof dirname, "%s", d.name);
-    /* the users that fit, in user-index order (0 to 255) */
+    /* the users that fit, in user-index order (0 to 255), the normal block each, nothing between them: a name that
+     * is the start of more than one user name lists them all (the NOTIS lane, lane 2 run ~/notis-lane/l2/nust1 on
+     * wp1w-ds.img: NOTIS and NOT each gave USER 10 NOTIS then USER 11 NOTIS-DS; NOTIS-DS only its own; to a
+     * temporary file the same text with even parity; the L07 carve USEST 145376B is one loop over the user
+     * entries). A user whose values are not known stops by name before anything is printed or written. */
     const size_t wl = strlen(who);
-    unsigned fits = 0;
-    for (size_t i = 0; mon_config_get_user_at(i, name, sizeof name) == 1; i++)
-        if (strncmp(name, who, wl) == 0)
-            fits++;
-    if (wl > 0u && fits > 1u)
-        return no(why, why_max,
-                  "USER-STATISTICS with the start of more than one user name: not measured");
     for (unsigned idx = 0; idx < 256u; idx++)
     {
         for (size_t i = 0; mon_config_get_user_at(i, name, sizeof name) == 1; i++)
