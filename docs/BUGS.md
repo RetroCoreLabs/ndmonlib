@@ -5062,21 +5062,20 @@ Still open:
   file (bit 15 5IOBT: GUESS, NOT VALIDATED, that it follows the access), and the ND-500 form (1015B for five
   parameters).
 
-## M9 - 70B CallCommand: only CREATE-FILE (2026-11-30)
+## M9 - 70B CallCommand: only CREATE-FILE (2026-11-30; overtaken, one part open)
 
-70B runs a SINTRAN command through the runner the frontend registers (`mon_set_call_command`);
-nd500x and the nd-lang host runtime both run `mon_command_run` (`mon_command.c`), which carries
-out CREATE-FILE in the forms SINTRAN III was measured with (nd-lang probes MC41 to MC44,
-`docs/measurements/moncalls-m10-2026-11-30.md`). Open:
+Rechecked 2026-12-24 (MON lane low) against the code and the later entries:
 
-- Every other command stops the program by name. An unknown command under SINTRAN III took the
-  error return with 174B and printed nothing (MC43); the library does not copy that, because it
-  cannot tell an unknown command from a known one it does not have.
-- CREATE-FILE: only the spellings CREATE-FILE and CRE-FI, upper case names and types, no
-  `(USER)`, exactly two parameters. A contiguous file's page count is not kept (a host file has
-  no pages; SINTRAN III's file holds 0 bytes either way).
-- The manual says the program terminates on an error in the command; for FILE ALREADY EXISTS,
-  ILLEGAL CHARACTER IN PARAMETER and NOT DECIMAL NUMBER it did not. Other errors not measured.
+- "Every other command stops the program by name": no longer so. 70B goes through the SINTRAN III command list
+  (`metadata/sintran_commands.txt`, `mon_command.c`); from an ND-500 program a name that fits none, or more than
+  one, of the 29 commands it may give takes the error return 174B and prints nothing
+  (src/handlers/mon_70B_CallCommand.c, measured in nd-lang tests/moncall M70; fixed under M22). Many commands are
+  carried out since, each under its own entry (for example M93, M120, M136, M140, M145, M154, M155, M175, M177,
+  M197, M204); a command not built still stops by name and is recorded by `mon_command_record`.
+- CREATE-FILE: a `(USER)` prefix and a quoted name are taken now (mon_command.c, the UE installer's form and probe
+  MC42); the rest of the forms is under the entries above.
+- Still open: the manual says the program ends on an error in the command; for FILE ALREADY EXISTS, ILLEGAL
+  CHARACTER IN PARAMETER and NOT DECIMAL NUMBER it did not (MC41 to MC44). The other errors were not measured.
 
 ## M10 - 2B, 22B, 162B: the error answers (fixed 2026-11-30, one part open)
 
