@@ -2126,6 +2126,34 @@ static void test_ueflg_bit2_refusals(void)
     mon_session()->ue_flags = 0u;
 }
 
+/* UE-RUN-C03 (lane 2, WSL ~/laneB-keep/querun2/emulator.err near line 10495): with UEFLG bit 2 set, 317B
+ * "CONNECT-FILE (USER-ENVIRONMENT)NEW-MENU-SW:NDPF  90D R" on a missing file of another user printed nothing and
+ * came back at P+1; inside it SINTRAN went through ERLIS (261B at 060070B, before the bit-2 test at 060071B). The
+ * same command without the bit (typed at @, ~/laneB-keep/qcfue; through 70B, MPBJ 05) printed NO SUCH FILE NAME.
+ * Here another user's missing file stands in for it: (RONNY)QQNOSUCH:NDPF, number 90D. */
+static void test_ueflg_bit2_connect_file_M192(void)
+{
+    MonContext ctx;
+    printf("== UEFLG bit 2: 317B CONNECT-FILE of another user's missing file prints nothing (UE-RUN-C03) ==\n");
+    for (int bit = 0; bit < 2; bit++)
+    {
+        mon_session()->ue_flags = bit ? 04u : 0u;
+        memset(&ctx, 0, sizeof ctx);
+        out_len = 0;
+        out[0] = '\0';
+        mon_file_table_set_console(&console);
+        const MonResult r = mon_command_line_nd100(&ctx, "CONNECT-FILE (RONNY)QQNOSUCH:NDPF  90D R", 1,
+                                                   "ExecuteCommand (317B)");
+        mon_file_table_set_console(NULL);
+        const bool ok = bit ? out[0] == '\0' : strstr(out, "NO SUCH FILE NAME") != NULL;
+        if (!ok || r != MON_SUCCESS || ctx.halt_requested)
+            printf("     got %d '%s' %s\n", (int)r, out, ctx.halt_reason ? ctx.halt_reason : "");
+        check(r == MON_SUCCESS && !ctx.halt_requested && ok,
+              bit ? "bit 2 set: nothing printed, P+1" : "bit 2 clear: NO SUCH FILE NAME");
+    }
+    mon_session()->ue_flags = 0u;
+}
+
 /* The FILE numbers LIST-FILES prints, measured on lane 2 (sintranx
  * src/docs/measurements-command-class-and-case.md section 4, user LANE2 with one start file
  * A:SYMB; here user NUMB): a new file gets the lowest free number of the user at its create (0
@@ -3138,6 +3166,7 @@ int main(void) {
     test_start_registers();
     test_prompt_ambiguous();
     test_ueflg_bit2_refusals();
+    test_ueflg_bit2_connect_file_M192();
     test_capitals();
     test_directory_statistics();
     test_ds_friend_and_directory_doors();

@@ -1042,6 +1042,17 @@ core lane's to plan. Not built.
   prints nothing and returns P+1 with the registers unchanged; inside it SINTRAN gives a 261B at P 060070B (ERLIS, the
   word before the UEFLG bit-2 test at 060071B), A 000014B D 016377B T 1 X 142045B, back at P+1 with A 000240B. The same
   command typed at @ prints NO SUCH FILE NAME (~/laneB-keep/qcfue). sintranx prints NO SUCH FILE NAME from the 317B.
+  Carve and test 2026-12-24: the S3ERRP bytes at 060064B-060073B are STA ,B -200; SAT 1; SAA 14; MON 261; JMP 1;
+  LDA I 147 (UEFLG); BSKP ZRO 20 DA. So the trace's A 000014B and T 1 are ERLIS's own constants, not the error code,
+  and the 261B sits on the way to the bit-2 test that skips the print. The trace's 321B function 3 just before (line
+  10490, X 132037B) does not show the word it read, so that the word had bit 2 is read from the silence, NOT VALIDATED.
+  ndmonlib already answers this case as lane 2 did: run_connect_file refuses through mon_print_error_text, which keeps
+  the code and skips the print with MonSession.ue_flags bit 2. Test test_ueflg_bit2_connect_file_M192
+  (test_command_files, another user's missing file through 317B): NO SUCH FILE NAME without the bit, nothing and P+1
+  with it. So if sintranx still prints NO SUCH FILE NAME here, ue_flags had no bit 2 at that 317B; which round showed
+  it, and with which ndmonlib pin, was not found, so the sintranx line above is NOT VALIDATED for today's pin. Probe
+  queued with MON lane low (boot 5 or 6): UE-RUN-C03 on lane 2 with a memory read of the word at X at the 321B
+  function 3 entry before the 317B, and of the three words 321B function 7 writes after it.
 - **Not built.**
 
 ## M190 - ESCAPE after 60B 15B set the ESC restart address: SINTRAN restarts the program, not built (open, 2026-12-23)
