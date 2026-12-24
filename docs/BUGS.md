@@ -37,19 +37,26 @@ fits is listed; a user whose values are not known still stops by name before any
 test_command_files (nust1: RON, RONNY and RONNY-DS; they failed first). Not rerun here: the NOTIS DS install on
 sintranx.
 
-## M215 - 236B SetPermanentOpen answered error -1 to every call (open, 2026-12-24)
+## M215 - 236B SetPermanentOpen answered error -1 to every call (ND-100 form built as measured, 2026-12-24; ND-500 form open)
 
 mon_236B_SetPermanentOpen.c was the generated stub: from an ND-500 program it answered error -1 to every call, an
-answer SINTRAN III never gives (from an ND-100 program 236B has no calling form and stopped by name already). It now
-stops by name. It blocks the PLANC linker's SET-DOMAIN, which runs 70B SET-PERMANENT-OPEN 101B (the application
-lane; on lane 2 SET-DOMAIN printed no error and no file 101B was left after EXIT, WSL ~/app-keep/spo2).
-Read in the L07 carve (NDInsight re/mon-analysis/236B-SetPermanentOpen): SETPO 072465B walks the open-file table,
-tests bit 14 of entry word 7 (error 133B if 0) and sets bit 15 of it, the permanent mark (072575B-072577B); errors
-132B and 133B for a number out of range or not open. SET-PERMANENT-OPEN's worker (006-S3FS 124542B) reads one number
-and calls SETPO (MON lane low). Open: where close-all (43B -1) and a program's end test bit 15 (not read), a lane-2
-probe (open a file, 236B, 43B -1, the file still open; program end), then a mark in the open-file entry
-(mon_file_table) built test-first, and 70B SET-PERMANENT-OPEN wired to it. Test: test_command_line
-set_permanent_open_stops failed before.
+answer SINTRAN III never gives (from an ND-100 program 236B had no calling form and stopped by name). It blocks the
+PLANC linker's SET-DOMAIN, which runs 70B SET-PERMANENT-OPEN 101B (the application lane; on lane 2 SET-DOMAIN printed
+no error and no file 101B was left after EXIT, WSL ~/app-keep/spo2).
+Read in the L07 carve (NDInsight re/mon-analysis/236B-SetPermanentOpen and segments-ref/006-S3FS): SETPO 072465B
+walks the open-file table, tests bit 14 of entry word 7 and sets bit 15 of it, the permanent mark (072575B-072577B);
+FCLOS (067612B) runs FCL1 over every file for -1 and -2, and FCL1 (070003B-070011B) passes over an entry with bit 15
+set when the argument is -1. SET-PERMANENT-OPEN's worker (006-S3FS 124542B) reads one number and calls SETPO (MON
+lane low).
+Lane 2, ND-100 (probes MHPOA and MHPOB, WSL ~/mh2-l2/po-run; MHP-A and MHP-B made with CREATE-FILE, opened with access
+0 as 101B and 102B): 236B on 101B skipped, A D T X as loaded, and again; 236B on 77B (no file) and on 1 (the terminal)
+skipped. After 43B -1 a MON 2 byte to 101B skipped and to 102B gave 123B; in the next program on the terminal the
+same. Built (2026-12-24): OpenFileEntry.permanent, mon_file_table_set_permanent, close-all -1 and the program's end
+pass over a marked file, -2 closes it; the ND-100 calling form from the YAML; numbers other than an open file, 1 and
+77B stop by name (not measured; the carve's errors 132B and 133B were not reached). Tests: test_mon_handlers
+test_236B_set_permanent_open (the close-all check failed with the skip taken out), test_command_line
+set_permanent_open_stops. Open: the ND-500 form (stops by name), other numbers, and 70B SET-PERMANENT-OPEN wired to
+mon_file_table_set_permanent (MON lane low).
 
 ## M214 - 323B SegmentOverlay answered P+1 with a step left out when the host had no hook for it (fixed 2026-12-24)
 
@@ -2189,6 +2196,13 @@ BREAK AT 47B, as M2EZL alone (4B) (WSL ~/laneH-keep/SOF-transcript.txt). So the 
 whole 323B call on lane 2, nearly the whole loop, and the host's call takes no emulated time. Not built; waits for
 plan-page question 24. NOT VALIDATED: why the three lane-2 breaks of the other direction left the loop.
 
+2026-12-24, the silent lane on lane 2 (PG-BATCH-2 repeating 34B 33B 27B 323B, P2-2; WSL
+~/silent-lane/p22l2/r.PG-BATCH-2-K66.pt2/dap.txt; not re-run by MON lane high): DFLAG of the terminal (146033B, physical
+01334033B) is written with 5IESC set at P=071077B (level 1, 201 times in 60 s) and cleared by common code at P=004532B
+called from 071055B (45 times); an ESC during the loop was taken as a plain byte (007064B-007067B). So on lane 2 323B
+holds escape off across part of each loop, and sintranx (escape off only while the host call runs) breaks the loop
+with ESCAPE in 9 of 15 runs where lane 2 does not. How long escape stays off per call, and why there are more sets
+than clears, is not measured.
 ## M128 - an ESCAPE typed while escape is off was taken as a break by a later read (fixed 2026-12-12)
 
 SINTRAN III decides break or byte when the ESCAPE is TYPED, from 5IESC at that moment: an ESCAPE typed while 323B
@@ -5844,6 +5858,12 @@ bit 14 of description word 4 cleared, bit 15 of RT word 1 cleared (100007B to 00
 132707B. A breakpoint at 001072B (RTRES's word 12B, GUESS, NOT VALIDATED as a saved P) never fired. Still not
 found: the code that fills ABUF and sets NRBYT; next a write watch on NRBYT (+13B) of the message whose XADPR
 (+144B) is 115552B.
+2026-12-24, the ND-500 lane, sections 31b and 31c (commit 372d9e03b; not re-run by MON lane high): the message is
+found from process record 115552B word 7 (001430B) in message bank 050B; its word 144B is 115552B. The buffer, message
+words 140B-141B (050B/022000B), held the probe's 334B output "88. 8.17'" and then zeros. A physical write watch on it
+fired after a MOVEW at 001210B on level 1 with B = the saved B of RTRES (RT description 023337B), so the woken RT
+program writes the buffer itself (its copy routine at 001163B-001212B, name not known). Not found: where the 64-byte
+count is set (message word 13B read 0, then 177777B, never 334B).
 ## M31 - 400B ErrorReturn: the error code is not kept (open)
 
 SINTRAN III VSX/500 L ended the program at 400B and printed nothing (nd-lang probe G400 on lane 2,

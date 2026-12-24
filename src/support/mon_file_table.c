@@ -359,6 +359,13 @@ void mon_file_table_close_all_but_scratch(MonContext* ctx) {
     close_all_files(ctx, true);
 }
 
+int mon_file_table_set_permanent(int file_number) {
+    OpenFileEntry* e = mon_file_table_get(file_number);
+    if (!e || !e->in_use || e->is_terminal) return 1;   /* mon_file_table_get gives a slot, open or not */
+    e->permanent = true;
+    return 0;
+}
+
 void mon_file_table_mark_job_file(int file_number) {
     OpenFileEntry* e = mon_file_table_get(file_number);
     if (e && e->in_use) e->job_file = true;   /* mon_file_table_get gives a slot, open or not */
@@ -404,6 +411,10 @@ static void close_all_files(MonContext* ctx, bool keep_scratch) {
         /* A MODE job's input and output files are the command processor's: a program's end and
          * close-all -1 left them open on lane 2 (OpenFileEntry.job_file). */
         if (keep_scratch && entry->job_file) continue;
+        /* A file 236B set permanently open: close-all -1 and the program's end leave it open, -2 closes it
+         * (FCL1 070003B-070011B: bit 15 of entry word 7 set and the argument -1, the file is passed over; lane 2,
+         * probes MHPOA and MHPOB, BUGS M215). */
+        if (keep_scratch && entry->permanent) continue;
 
         /* Segment-mapped output (e.g. a linker :DOM / CAT scratch) is written
          * back to its host file and released - same as a single 43B CLOSE. */

@@ -1874,6 +1874,47 @@ static void m50_write(void* cpu, uint16_t a, uint16_t v) { (void)cpu; m50_mem[a 
 /* 76B size 0, and 1B on a file opened for random read (nd-lang probe M18C on lane 2, 2026-12-23, ndmonlib BUGS M18):
  * 76B 20B words then 117B block 1 read word 20B; 76B 0 took the skip return, and 117B block 1 then read word 0, so
  * size 0 is in force (every block starts at byte 0). 1B on the file opened with access 3: P+1 with 124B, twice. */
+/* 236B SetPermanentOpen from an ND-100 program, measured on lane 2 (probes MHPOA and MHPOB, ndmonlib BUGS M215): an
+ * open file is marked and the call skips; 43B -1 and the program's end leave it open and close a file not marked;
+ * 77B (no file) and 1 (the terminal) skip with nothing done; -2 closes the marked file too (FCL1 070003B). */
+static void test_236B_set_permanent_open(void) {
+    printf("== 236B SetPermanentOpen, ND-100 form (M215) ==\n");
+    make_file("MHP-A.DATA", 0);   /* made with CREATE-FILE before the probe on lane 2 */
+    make_file("MHP-B.DATA", 0);
+    const int fa = mon_file_open_ex("MHP-A", "DATA", 0, 0);
+    const int fb = mon_file_open_ex("MHP-B", "DATA", 0, 0);
+    check(fa > 0 && fb > 0, "236B: two files open (MHPOA cases a and f)");
+    MonContext ctx;
+    MonArgs_236B a;
+    memset(&ctx, 0, sizeof ctx);
+    a.FileNumber = fa;
+    check(mon_work_236B_SetPermanentOpen(&ctx, &a) == MON_SUCCESS && !ctx.halt_requested,
+          "236B on an open file: success (MHPOA case b)");
+    memset(&ctx, 0, sizeof ctx);
+    check(mon_work_236B_SetPermanentOpen(&ctx, &a) == MON_SUCCESS && !ctx.halt_requested,
+          "236B on it again: success (case c)");
+    memset(&ctx, 0, sizeof ctx);
+    a.FileNumber = 077;
+    check(mon_work_236B_SetPermanentOpen(&ctx, &a) == MON_SUCCESS && !ctx.halt_requested,
+          "236B 77B, no file: success, nothing done (case d)");
+    memset(&ctx, 0, sizeof ctx);
+    a.FileNumber = 1;
+    check(mon_work_236B_SetPermanentOpen(&ctx, &a) == MON_SUCCESS && !ctx.halt_requested,
+          "236B 1, the terminal: success, nothing done (case e)");
+    memset(&ctx, 0, sizeof ctx);
+    a.FileNumber = 0400;
+    (void)mon_work_236B_SetPermanentOpen(&ctx, &a);
+    check(ctx.halt_requested, "236B 400B, not measured: stops by name");
+    mon_file_table_close_all_but_scratch(NULL);
+    const OpenFileEntry* ea = mon_file_table_get(fa);
+    const OpenFileEntry* eb = mon_file_table_get(fb);
+    check(ea && ea->in_use && eb && !eb->in_use,
+          "43B -1 / program end: the marked file stays open, the other is closed (cases g h i, j k)");
+    mon_file_table_close_all_for_exit(NULL);
+    ea = mon_file_table_get(fa);
+    check(ea && !ea->in_use, "43B -2: the marked file is closed too (FCL1 070003B: only -1 skips it)");
+}
+
 /* 50B of "(:)NAME" (the NOTIS lane, RG install, lane 2 run ~/notis-lane/l2/nrg1, call at 103325B):
  * (:)INST-RG-100-C:PROG, not there, gave P+1 with A 56B (NO SUCH FILE NAME) and the install went on. "(:)" is the
  * logged-in user's own directory (mon_path.c, L07 carve SEPOB). A file that is there is opened, as by its plain name
@@ -15467,6 +15508,7 @@ int main(void) {
     test_clearinbuffer_13B_empties();
     test_clearinbuffer_13B_keeps_a_script();
     test_50B_colon_own_directory();
+    test_236B_set_permanent_open();
     test_in8andflag_310B_nd100();
     test_own_terminal_number_310B_313B();
     test_nd100_242B();

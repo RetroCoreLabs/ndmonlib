@@ -14,8 +14,8 @@ Status is taken from the authoritative registration table in `src/core/mon_regis
 | Status | Count | Share |
 |--------|-------|-------|
 | Validated | 33 | 13.5% |
-| In progress | 109 | 44.7% |
-| Stub | 102 | 41.8% |
+| In progress | 110 | 45.1% |
+| Stub | 101 | 41.4% |
 | **Total** | **244** | 100% |
 
 Status values:
@@ -81,7 +81,7 @@ Calls with an ND-100 calling form (`src/core/mon_calling_gen.c`) and no registry
 | `503B` | InputString (DVINST) | Validated | 320 | `mon_503B_InputString` |  |
 | `504B` | OutputString (DVOUTS) | Validated | 159 | `mon_504B_OutputString` |  |
 
-## In progress - 109
+## In progress - 110
 
 | MON | Name | Status | Code lines | Handler | Notes |
 |-----|------|--------|------------|---------|-------|
@@ -158,6 +158,7 @@ Calls with an ND-100 calling form (`src/core/mon_calling_gen.c`) and no registry
 | `227B` | SetEscLocalChars (MSDAE) | In progress | 25 | `mon_227B_SetEscLocalChars` |  |
 | `232B` | RenameFile (MRNFI) | In progress | 58 | `mon_232B_RenameFile` |  |
 | `233B` | SetTemporaryFile (STEFI) | In progress | 46 | `mon_233B_SetTemporaryFile` |  |
+| `236B` | SetPermanentOpen (SPERD) | In progress | 23 | `mon_236B_SetPermanentOpen` |  |
 | `237B` | SetFileAccess (SFACC) | In progress | 93 | `mon_237B_SetFileAccess` |  |
 | `241B` | NewUser (SUSCN) | In progress | 92 | `mon_241B_NewUser` |  |
 | `243B` | GetDirNameIndex (FDINA) | In progress | 85 | `mon_243B_GetDirNameIndex` |  |
@@ -195,7 +196,7 @@ Calls with an ND-100 calling form (`src/core/mon_calling_gen.c`) and no registry
 | `512B` | XMSGCallA (A5XMSG) | In progress | 6 | `mon_512B_XMSGCallA` |  |
 | `513B` | XMSGCallB (B5XMSG) | In progress | 6 | `mon_513B_XMSGCallB` |  |
 
-## Stub - 102
+## Stub - 101
 
 | MON | Name | Status | Code lines | Handler | Notes |
 |-----|------|--------|------------|---------|-------|
@@ -252,7 +253,6 @@ Calls with an ND-100 calling form (`src/core/mon_calling_gen.c`) and no registry
 | `231B` | ExpandFile (EXPFI) | Stub | 7 | `mon_231B_ExpandFile` |  |
 | `234B` | SetPeripheralName (SPEFI) | Stub | 7 | `mon_234B_SetPeripheralName` |  |
 | `235B` | ScratchOpen (SCROP) | Stub | 8 | `mon_235B_ScratchOpen` |  |
-| `236B` | SetPermanentOpen (SPERD) | Stub | 5 | `mon_236B_SetPermanentOpen` |  |
 | `240B` | AppendSpooling (APSPE) | Stub | 9 | `mon_240B_AppendSpooling` |  |
 | `246B` | ReserveDir (REDIR) | Stub | 6 | `mon_246B_ReserveDir` |  |
 | `247B` | ReleaseDir (RLDIR) | Stub | 6 | `mon_247B_ReleaseDir` |  |

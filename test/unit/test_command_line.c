@@ -2026,18 +2026,22 @@ static void segment_overlay_escape(void)
  *   071137B-071161B  SegmentNo not 0: LEGSEG (066715B: above SGMAX or equal to 1 is ERROR 15), ...;
  *   071162B-071167B  CCHLIMS on area 1, then area 2.
  * So the swap copy is written before an area is checked, and segment 1 is ERROR 15 whatever the areas. */
-/* 236B SetPermanentOpen: the generated stub answered error -1 for every call, an answer SINTRAN III never gave;
- * now it stops by name until the permanent mark is built (BUGS M215). */
+/* 236B SetPermanentOpen. The generated stub answered error -1 for every call, an answer SINTRAN III never gave; from
+ * an ND-500 program it stops by name (not measured). From an ND-100 program, measured on lane 2 (probes MHPOA and
+ * MHPOB, BUGS M215): an open file is marked, the call skips, and 43B -1 and the program's end leave it open while a
+ * file not marked is closed; 77B (no file) and 1 (the terminal) skip with nothing done. The ND-100 part is in
+ * test_mon_handlers.c (test_236B_set_permanent_open). */
 extern MonResult mon_236B_SetPermanentOpen(MonContext* ctx);
 static void set_permanent_open_stops(void)
 {
-    printf("== 236B SetPermanentOpen stops by name (M215) ==\n");
+    printf("== 236B SetPermanentOpen (M215) ==\n");
     MonContext ctx;
     memset(&ctx, 0, sizeof ctx);
     ctx.mon_number = 0236;
     (void)mon_236B_SetPermanentOpen(&ctx);
     check(ctx.halt_requested && ctx.halt_reason != NULL && strstr(ctx.halt_reason, "236B") != NULL,
           "236B from an ND-500 program: stops by name, not error -1 (M215)");
+
 }
 
 static void segment_overlay_order(void)

@@ -4587,6 +4587,43 @@ static inline MonResult mon_nd100_233B(MonContext *ctx, MonNd100 *c)
     return r;
 }
 
+/* ---- MON 236B SetPermanentOpen (metadata/calls/236B_SetPermanentOpen.yaml) ---------------------------------------- */
+typedef struct MonArgs_236B {
+    uint32_t FileNumber;
+} MonArgs_236B;
+MonResult mon_work_236B_SetPermanentOpen(MonContext *ctx, MonArgs_236B *a);
+
+static inline int mon_fetch_nd100_236B(MonNd100 *c, MonArgs_236B *a)
+{
+    a->FileNumber = c->t;
+    return 0;
+}
+static inline void mon_return_nd100_236B(MonContext *ctx, MonNd100 *c, const MonArgs_236B *a, MonResult r)
+{
+    (void)a;
+    if (r == MON_SUCCESS) {
+        c->skip = 1;                       /* success: P+2 */
+    } else {
+        c->skip = 0;                       /* error: P+1, the code in A */
+        c->a = (uint16_t)ctx->error_code;
+    }
+}
+static inline MonResult mon_nd100_236B(MonContext *ctx, MonNd100 *c)
+{
+    MonArgs_236B a;
+    a.FileNumber = 0;
+    const int e = mon_fetch_nd100_236B(c, &a);
+    if (e != 0) {
+        mon_set_error(ctx, e);
+        mon_return_nd100_236B(ctx, c, &a, MON_ERROR);
+        return MON_ERROR;
+    }
+    const MonResult r = mon_work_236B_SetPermanentOpen(ctx, &a);
+    if (ctx->wait_requested) return r;   /* not committed: made again after the wait */
+    mon_return_nd100_236B(ctx, c, &a, r);
+    return r;
+}
+
 /* ---- MON 237B SetFileAccess (metadata/calls/237B_SetFileAccess.yaml) ------------------------------------------- */
 typedef struct MonArgs_237B {
     uint8_t  FileName[64];

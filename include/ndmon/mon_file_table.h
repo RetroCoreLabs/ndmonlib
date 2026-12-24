@@ -185,6 +185,10 @@ typedef struct {
     bool parity_decide_at_close;  /* A new file (made by this open, or empty when opened for
                                    * writing): at close it is flagged when every byte has even
                                    * parity, else left raw (mon_file_table.c close_host_file). */
+    bool permanent;               /* Set permanently open by 236B (SETPO 072465B sets bit 15 of the file entry's
+                                   * word 7): close-all -1 and the program's end leave it open, -2 and a close
+                                   * of its own number close it (FCL1 070003B-070011B in the L07 carve; lane 2,
+                                   * probes MHPOA and MHPOB, BUGS M215). Cleared with the slot. */
     bool job_file;                /* The input or output file of a MODE job (RIFIL / ROFIL, or one a
                                    * job level saved): opened by the command processor, not by a
                                    * program. A program's end and close-all -1 leave it open; MODE
@@ -228,6 +232,10 @@ void mon_file_table_mark_job_file(int file_number);
  * file 100B left open, the CPU halted with reason, ctx->program_ended set. MON 0B, MON 400B and a
  * program started by 70B from another one end this way. */
 void mon_end_program(struct MonContext* ctx, const char* reason);
+
+/* 236B SetPermanentOpen: mark the open file file_number permanently open (OpenFileEntry.permanent). 0: marked;
+ * 1: no file of the program is open under that number (nothing done). */
+int mon_file_table_set_permanent(int file_number);
 
 /* TERMINAL opened with 50B (file number 1, mon_file_open_ex) is closed: 43B on 1, -1 or -2,
  * and every close-all. */

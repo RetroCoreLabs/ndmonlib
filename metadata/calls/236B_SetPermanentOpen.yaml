@@ -100,9 +100,27 @@ extraction:
   version: '1.0'
   validated: false
   ocr_corrected: false
+calling:
+  nd100:
+    available: true
+    params:
+      - {name: FileNumber, loc: reg, regs: [T], kind: int16, source: {doc: manual, example: mac, note: 'LDT FILNO; MON 236'}}
+    result: []
+    return:
+      form: skip_on_ok
+      error_reg: A
+      source: {doc: manual, example: mac, note: 'JMP ERROR straight after MON 236'}
+    measured:
+      - what: 'T 101B (MHP-A:DATA opened with access 0): skip, A D T X as loaded; again: skip. T 77B (no file open) and T 1 (the terminal): skip, A D T X as loaded. Then 43B with T -1 (skip): a MON 2 byte to 101B skipped (still open), to 102B (opened after 101B, not set permanent) P+1 with A 123B (closed). After MON 0, the next program on the terminal: MON 2 to 101B skipped, to 102B gave 123B.'
+        evidence: 'probes MHPOA and MHPOB (MON lane high), SINTRAN III VSX/500 L on nd100x (lane 2), user SYSTEM, files made with CREATE-FILE first, 2026-12-24, ndmonlib docs/BUGS.md M215 (WSL ~/mh2-l2/po-run)'
 changes:
   - date: '2026-12-24'
     field: emulation
     old: 'the generated stub: error -1 to every call from an ND-500 program'
     new: 'stops by name until the permanent mark is built (BUGS M215)'
     why: 'an answer SINTRAN III never gives; the PLANC linker''s SET-DOMAIN runs SET-PERMANENT-OPEN'
+  - date: '2026-12-24'
+    field: calling
+    old: (none)
+    new: 'the ND-100 form: T the file number, skip on success, the error in A (manual MAC example); measured with probes MHPOA and MHPOB'
+    why: 'the PLANC linker''s SET-DOMAIN runs SET-PERMANENT-OPEN (BUGS M215)'

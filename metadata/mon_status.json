@@ -5,8 +5,8 @@
   "total": 244,
   "counts": {
     "VALIDATED": 33,
-    "IN_PROGRESS": 109,
-    "NOT_IMPLEMENTED": 102
+    "IN_PROGRESS": 110,
+    "NOT_IMPLEMENTED": 101
   },
   "mismatch_count": 0,
   "handlers": [
@@ -2418,12 +2418,12 @@
       "decimal": 158,
       "short_name": "SPERD",
       "long_name": "SetPermanentOpen",
-      "status": "NOT_IMPLEMENTED",
-      "registry_status": "NOT_IMPLEMENTED",
+      "status": "IN_PROGRESS",
+      "registry_status": "IN_PROGRESS",
       "param_count": null,
       "handler": "mon_236B_SetPermanentOpen",
       "source_file": "src/handlers/mon_236B_SetPermanentOpen.c",
-      "loc": 5,
+      "loc": 23,
       "has_stub_marker": false,
       "is_stub_body": false,
       "has_evidence": true,

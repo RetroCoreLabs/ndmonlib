@@ -7,8 +7,8 @@
   "not_started": 25,
   "state": {
    "validated": 33,
-   "in progress": 109,
-   "stub": 102,
+   "in progress": 110,
+   "stub": 101,
    "not started": 25
   },
   "with_variants": 4,
@@ -16,8 +16,8 @@
   "open_bugs": 86,
   "cpu": {
    "nd100": {
-    "calls_with_form": 127,
-    "calls_running": 124,
+    "calls_with_form": 128,
+    "calls_running": 125,
     "variant_rows": 59,
     "built": 54,
     "stops": 5,
@@ -26,7 +26,7 @@
    },
    "nd500": {
     "calls_with_form": 244,
-    "calls_running": 142,
+    "calls_running": 143,
     "variant_rows": 13,
     "built": 10,
     "stops": 3,
@@ -35,7 +35,7 @@
    },
    "snx": {
     "calls_with_form": 244,
-    "calls_running": 142,
+    "calls_running": 143,
     "variant_rows": 13,
     "built": 10,
     "stops": 3,
@@ -15969,17 +15969,22 @@
    "yaml": "metadata/calls/236B_SetPermanentOpen.yaml",
    "registry": {
     "registered": true,
-    "status": "NOT_IMPLEMENTED",
+    "status": "IN_PROGRESS",
     "handler": "mon_236B_SetPermanentOpen"
    },
-   "state": "stub",
+   "state": "in progress",
    "handler_file": "src/handlers/mon_236B_SetPermanentOpen.c",
-   "stop_sites": 1,
+   "stop_sites": 2,
    "forms": {
     "nd100": {
-     "has_form": false,
-     "available": null,
-     "measured": [],
+     "has_form": true,
+     "available": true,
+     "measured": [
+      {
+       "what": "T 101B (MHP-A:DATA opened with access 0): skip, A D T X as loaded; again: skip. T 77B (no file open) and T 1 (the terminal): skip, A D T X as loaded. Then 43B with T -1 (skip): a MON 2 byte to 101B skipped (still open), to 102B (opened after 101B, not set permanent) P+1 with A 123B (closed). After MON 0, the next program on the terminal: MON 2 to 101B skipped, to 102B gave 123B.",
+       "evidence": "probes MHPOA and MHPOB (MON lane high), SINTRAN III VSX/500 L on nd100x (lane 2), user SYSTEM, files made with CREATE-FILE first, 2026-12-24, ndmonlib docs/BUGS.md M215 (WSL ~/mh2-l2/po-run)"
+      }
+     ],
      "note": null
     },
     "nd500": {
@@ -15990,7 +15995,7 @@
     },
     "snx": "follows ND-500: the .snx door (sintranx src/subsys/snx/snx.c step_call) sends a registered call through ndmonlib's ND-500 path and refuses a number with no registry entry"
    },
-   "no_nd100_form": true,
+   "no_nd100_form": false,
    "limits": {
     "manual": {
      "nd100": true,
@@ -16010,13 +16015,20 @@
    "bugs": [
     {
      "id": "M215",
-     "title": "236B SetPermanentOpen answered error -1 to every call (open, 2026-12-24)",
+     "title": "236B SetPermanentOpen answered error -1 to every call (ND-100 form built as measured, 2026-12-24; ND-500 form open)",
      "state": "open"
     }
    ],
-   "tests": [],
+   "tests": [
+    "test_236B_set_permanent_open"
+   ],
    "variants": null,
    "changes": [
+    {
+     "date": "2026-12-24",
+     "what": null,
+     "by": null
+    },
     {
      "date": "2026-12-24",
      "what": null,
@@ -16025,7 +16037,7 @@
    ],
    "variant_summary": null,
    "validated_problems": [],
-   "complexity": 3
+   "complexity": 5
   },
   {
    "octal": "237B",

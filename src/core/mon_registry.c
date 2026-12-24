@@ -1329,7 +1329,7 @@ void mon_register_all_handlers(void) {
         "Sets a file permanently open. The file is not closed by CloseFile with -1 as file number. You have t",  /* Description */
         "[I] FileNumber (INTEGER): File number returned from earlier open.",  /* Parameter details */
         mon_236B_SetPermanentOpen,  /* Handler */
-        MON_STATUS_NOT_IMPLEMENTED,    /* Status */
+        MON_STATUS_IN_PROGRESS,    /* Status: ND-100 form built as measured; the ND-500 form open (BUGS M215) */
         1             /* Param count */
     );
     mon_register_ex(
