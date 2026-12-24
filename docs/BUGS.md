@@ -8,6 +8,19 @@ VSX/500 L on the nd100x emulator with its ND-5000 (both emulators, no real ND ha
 written up in nd-lang `docs/measurements/moncalls-lane2-2026-11-30.md` and
 `docs/measurements/moncalls-lane2-break-2026-11-30.md`.
 
+## M218 - 323B reads ClearFlag (the sixth word of the list) and never uses it (open, 2026-12-24)
+
+SPLRE's OVFI step (RP-P2-SEGADM.NPL 071210B, L07 carve 071210B-071226B: LDA ,B 25; JAZ) runs when the sixth
+parameter is not 0: it writes the background segment number (CBSGNO) into every word of the program's page-owner
+table entry (POT, 200B words from CPOTADDR), before the new areas are set up. ndmonlib's generated fetch reads
+ClearFlag (mon_calling_gen.h) and mon_323B_SegmentOverlay.c never looks at it, so a 323B with it set does the same as
+one without. Both values are in measured cases (probe MONSY case 5 with 0; the reentrant subsystems' first call and
+PLANC-100's (0, 0, 100B, 104B, 23B, 1) with 1), but no probe compared the two on the same pages, so what clearing the
+entry changes for the program (GUESS, NOT VALIDATED: a page the program has its own copy of is no longer kept when
+its segment comes back) is not known. Not stopped by name, because PLANC-100 and the subsystems give 1 on every run.
+Needed: a lane-2 probe, MONSY case 5 again with ClearFlag 1 (a write into a page under segment A, segment B over
+other pages, A again over the same pages), then the rule built from it with a test that fails first.
+
 ## M217 - CREATE-FRIEND, SET-FRIEND-ACCESS and CLEAR-DEFAULT-DIRECTORY had no door for an ND-100 program (fixed 2026-12-24, parts open)
 
 The NOTIS DS install (DS-XCOM, 317B texts 24, 25 and 36; nd-lang docs/measurements/notis-lane-calls-2026-12-24/
@@ -2203,6 +2216,32 @@ called from 071055B (45 times); an ESC during the loop was taken as a plain byte
 holds escape off across part of each loop, and sintranx (escape off only while the host call runs) breaks the loop
 with ESCAPE in 9 of 15 runs where lane 2 does not. How long escape stays off per call, and why there are more sets
 than clears, is not measured.
+2026-12-24, MON lane high, the exits of SPLRE read in the L07 carve (NDInsight tools/sintran-segment-carver/versions/
+L-VSX-500/re/segments-ref/025-S3IRPIT, base 032000B) against RP-P2-SEGADM.NPL 070665B-071515B; the addresses and the
+instructions agree word by word in this part. SPLRE has four ways out:
+- the normal end, 071515B GO FAR ESPLRE: escape on again only when it was on at entry (071043B-071055B), then
+  RETSTUPR (071056B, through 071065B to RETST 010331B);
+- 071111B-071115B, IF A*5SEGSIZE+SEGSTART><NSEGB GO RETSTUPR ("SOMETHING WRONG, RETURN"): the caller's background
+  segment (RTREF.SEGM2+1) is not the one in NSEGB. Back to the program with nothing done and escape left off. ndmonlib
+  has no NSEGB and does not make this test; when it can be true for a background program is NOT VALIDATED;
+- CR15ERRD 071040B (D0; GO R15ERRD 066753B, which calls 9ERRA 012201B and goes on to RETXI 010325B), reached from
+  071143B (LEGSEG's answer without 5SREEP: not a demand segment), 071150B (ring not 0), 071161B (page table not 1 or 2)
+  and from CCHLIMS 071036B (an area past page 200B): ERROR 15, the program stopped (probe MONSO: (201B, 0) gave ERROR
+  15 and the program ended). ndmonlib stops by name on these (mon_323B_SegmentOverlay.c);
+- LEGSEG's own errors (ERRIL to R15ERRD, ERROR 16): the program stopped too; lane 2 left escape off after ERROR 16
+  (M184).
+So the three CR15ERRD exits all end the program; none of them can leave a loop of 323B calls running with escape off.
+The one way back to a running program that skips ESPLRE is 071115B, and probe SOF (above) showed 200 normal calls leave
+the bit clear.
+GUESS, NOT VALIDATED, for the silent lane's 201 sets and 45 clears: the one write at level 14 (P=061243B, at the
+ESCAPE) sets 5IESC itself; every later SPLRE then saves "off" and ESPLRE writes nothing. Needed: the time of that
+write against the point where the sets and clears stop alternating.
+Build plan (nothing built): ndmonlib already keeps the state SINTRAN keeps (mon_work_323B_SegmentOverlay: the old
+state saved, escape off for the call, on again only after a normal end when it was on; left off after a stop). The
+state lasts across calls and programs and is cleared by a log-out (mon_session_logout, CPRLOGOUT 072177B), as on lane
+2. What is left is the time a call takes with escape off, which needs a hook for a call to use emulated time (plan-page
+question 24, already open), sized from the silent lane's instruction counts. The NSEGB exit needs a lane-2 case where
+it is taken before anything is built for it.
 ## M128 - an ESCAPE typed while escape is off was taken as a break by a later read (fixed 2026-12-12)
 
 SINTRAN III decides break or byte when the ESCAPE is TYPED, from 5IESC at that moment: an ESCAPE typed while 323B
