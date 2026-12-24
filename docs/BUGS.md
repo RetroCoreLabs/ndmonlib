@@ -2419,7 +2419,7 @@ Build plan (nothing built): ndmonlib already keeps the state SINTRAN keeps (mon_
 state saved, escape off for the call, on again only after a normal end when it was on; left off after a stop). The
 state lasts across calls and programs and is cleared by a log-out (mon_session_logout, CPRLOGOUT 072177B), as on lane
 2. What is left is the time a call takes with escape off, which needs a hook for a call to use emulated time (plan-page
-question 24, already open), sized from the silent lane's instruction counts. The NSEGB exit needs a lane-2 case where
+question 43, already open), sized from the silent lane's instruction counts. The NSEGB exit needs a lane-2 case where
 it is taken before anything is built for it.
 Why escape stays off, 2026-12-24. The silent lane measured it on lane 2 (PG-BATCH-2-K66, CPU instruction counts at
 every DFLAG write; WSL ~/silent-lane/p22l2/r.PG-BATCH-2-K66.m and .m2). MON lane high read the source.
@@ -2449,7 +2449,7 @@ The contract for sintranx, as measured:
 1. Each 323B call saves DFLAG, sets escape off, and on a normal end puts back what it saved. ndmonlib does this now.
 2. Escape stays off for as long as the call runs on the machine (median 58,020 instructions). An ESCAPE that comes in
    then is taken as a plain byte. sintranx runs the call at once, so the window is nearly nothing. This needs the
-   call to use emulated time: plan question 24, still open. It does not fit in the handler alone.
+   call to use emulated time: plan question 43, still open. It does not fit in the handler alone.
 3. When SRESER cannot reserve the swapping resources, the program waits (5WAIT, 5SWWAIT) and runs MON 323 again. The
    second try saves "off", so escape stays off until log-out. ndmonlib could keep that "off" state (it already keeps
    DFLAG across calls). But what makes the reservation fail is another holder of the swapping resources, and sintranx
