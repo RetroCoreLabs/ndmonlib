@@ -17415,7 +17415,7 @@
    },
    "state": "validated",
    "handler_file": "src/handlers/mon_256B_FullFileName.c",
-   "stop_sites": 4,
+   "stop_sites": 8,
    "forms": {
     "nd100": {
      "has_form": true,
@@ -17476,7 +17476,8 @@
    "tests": [
     "test_fullfilename_256B_abbreviation",
     "test_fullfilename_256B_after_241B",
-    "test_nd100_256B"
+    "test_nd100_256B",
+    "test_nd100_256B_entered_floppy"
    ],
    "variants": null,
    "changes": [
@@ -17498,7 +17499,7 @@
    ],
    "variant_summary": null,
    "validated_problems": [],
-   "complexity": 12
+   "complexity": 16
   },
   {
    "octal": "257B",

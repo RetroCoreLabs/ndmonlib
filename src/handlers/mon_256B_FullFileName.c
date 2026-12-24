@@ -174,34 +174,89 @@ MonResult mon_work_256B_FullFileName(MonContext* ctx, MonArgs_256B* a) {
         mon_set_error(ctx, MON_ERR_AMBIGUOUS_FILE_NAME);
         return MON_ERROR;
     }
-    /* A directory part, (DIR:USER): the directory must be PACK-ONE, the one directory the root
-     * holds (mon_file_directory_entry, mon_file_table.h): any other gave 026B DIRECTORY NOT
-     * ENTERED ((NODIR:SYSTEM)SINTRAN:DATA, and TEXT-SYS-IN's (211100005C--0:FLOPPY-USER)UNIQUE--,
-     * probe MONFG a and b). A user not in the user list after a directory gave 046B NO SUCH USER
-     * NAME ((PACK-ONE:NOUSER)X:DATA, MONFG c), not the 047B of (NOUSER)X:DATA. */
+    /* A directory part, (DIR:USER): the directory is looked up among the entered directories, whole name or short
+     * (mon_directory_find, as GDIRI), and the user among that directory's users (mon_name_owner). The answer carries
+     * the directory's whole name and the user's. Lane 2 as SYSTEM:
+     * - one directory: (NODIR:SYSTEM)SINTRAN:DATA and TEXT-SYS-IN's (211100005C--0:FLOPPY-USER)UNIQUE-- 026B with no
+     *   floppy entered (probe MONFG a and b); (PACK-ONE:NOUSER)X:DATA 046B, not the 047B of (NOUSER)X:DATA (MONFG c);
+     * - floppies 210691C02-EN-01D and 211093A00-EN-01D entered (probe MONFN, the NOTIS lane, 2026-12-24):
+     *   (210691:FLOPPY-USER)DS-INSTALL, (210691:F)DS-INSTALL and the whole name all gave
+     *   (210691C02-EN-01D:FLOPPY-USER)DS-INSTALL-C:XCOM;1; (211093:f)in- with type init
+     *   (211093A00-EN-01D:FLOPPY-USER)IN-DS-ID-EN-A00:INIT;1; (PACK:SYSTEM)SINTRAN:DATA (PACK-ONE:SYSTEM)...; (21:...)
+     *   027B, (999:...) 026B, (210691:NOUSER) 046B, NOSUCH 056B, DS- with several fits 057B, the buffer untouched.
+     * A short user name that fits two users on a floppy (045B) was not measured and stops by name. */
+    char dir_full[sizeof(((MonDirectoryInfo *)0)->name)] =
+        "PACK-ONE"; /* the directory as the answer gives it */
     if (abbrev_name[0] == '(') {
         const char* close = strchr(abbrev_name, ')');
         const char* colon = strchr(abbrev_name, ':');
         if (close && colon && colon < close) {
-            char dir[SINTRAN_MAX_NAME + 1], du[SINTRAN_MAX_USER + 1], first[SINTRAN_MAX_USER + 1];
+            SintranFileName fn;
+            MonDirectoryInfo d;
+            char owhy[200];
+            memset(&fn, 0, sizeof fn);
             size_t dl = (size_t)(colon - abbrev_name - 1), ul = (size_t)(close - colon - 1);
-            if (dl >= sizeof dir || ul >= sizeof du) {
+            if (dl >= sizeof fn.dir || ul >= sizeof fn.user)
+            {
                 snprintf(reason, sizeof reason, "FullFileName (256B) '%.40s': a directory or user name this long (not measured)", abbrev_name);
                 mon_request_halt(ctx, reason);
                 return MON_ERROR;
             }
-            for (size_t i = 0; i < dl; i++) dir[i] = (char)toupper((unsigned char)abbrev_name[1 + i]);
-            dir[dl] = '\0';
-            for (size_t i = 0; i < ul; i++) du[i] = (char)toupper((unsigned char)colon[1 + i]);
-            du[ul] = '\0';
-            if (strcmp(dir, "PACK-ONE") != 0) {
-                mon_set_error(ctx, 026);   /* DIRECTORY NOT ENTERED */
+            for (size_t i = 0; i < dl; i++)
+                fn.dir[i] = (char)toupper((unsigned char)abbrev_name[1 + i]);
+            for (size_t i = 0; i < ul; i++)
+                fn.user[i] = (char)toupper((unsigned char)colon[1 + i]);
+            /* the directory's whole name, for the answer */
+            const int dr = mon_directory_find(fn.dir, &d);
+            if (dr == 026 || dr == 027)
+            {
+                mon_set_error(ctx,
+                              (uint32_t)dr); /* DIRECTORY NOT ENTERED, or a short name for two */
                 return MON_ERROR;
             }
-            if (du[0] && mon_config_get_user_at(0, first, sizeof first) && !mon_config_get_user_index(du, NULL, NULL)) {
-                mon_set_error(ctx, 046);   /* NO SUCH USER NAME */
+            if (dr != 0)
+            {
+                mon_request_halt(
+                    ctx, "FullFileName (256B): the host gives no list of entered directories");
                 return MON_ERROR;
             }
+            int r = 0;
+            char first[SINTRAN_MAX_USER + 1];
+            /* with no user list the name's folder decides below, as for a name with no directory */
+            if (fn.user[0] && mon_config_get_user_at(0, first, sizeof first))
+                r = mon_name_owner(&fn, owhy, sizeof owhy);
+            if (r == 046)
+            {
+                mon_set_error(ctx, 046); /* NO SUCH USER NAME */
+                return MON_ERROR;
+            }
+            if (r != 0)
+            {
+                snprintf(
+                    reason, sizeof reason, "FullFileName (256B) '%.40s': %.160s", abbrev_name,
+                    r == 045
+                        ? "a short user name that fits two users of the directory (not measured)"
+                        : owhy);
+                mon_request_halt(ctx, reason);
+                return MON_ERROR;
+            }
+            if (strlen(d.name) >= sizeof dir_full)
+            {
+                mon_request_halt(ctx, "FullFileName (256B): an entered directory name this long");
+                return MON_ERROR;
+            }
+            snprintf(dir_full, sizeof dir_full, "%s", d.name);
+            /* The name again with the whole directory and user, so the parse and the host path below use them */
+            char again[SINTRAN_MAX_PATH];
+            if ((size_t)snprintf(again, sizeof again, "(%s:%s)%s", d.name, fn.user, close + 1) >=
+                    sizeof again ||
+                strlen(again) >= sizeof abbrev_name)
+            {
+                mon_request_halt(
+                    ctx, "FullFileName (256B): the name with its whole directory does not fit");
+                return MON_ERROR;
+            }
+            memcpy(abbrev_name, again, strlen(again) + 1u); /* fits: checked above */
         }
     }
     /* The name checked part by part as the file layer does (mon_check_sintran_name): '#' gives
@@ -251,10 +306,18 @@ MonResult mon_work_256B_FullFileName(MonContext* ctx, MonArgs_256B* a) {
 
     /* Resolve to a host path and check whether the file exists. Rebuild the
      * (USER)NAME form for the translator so its user handling applies. */
-    char sintran_for_xlate[96];
-    if (user[0]) {
+    char sintran_for_xlate[160];
+    if (user[0] && strcmp(dir_full, "PACK-ONE") != 0)
+    {
+        /* an entered directory with a folder of its own: the translator takes it from the list (mon_path) */
+        snprintf(sintran_for_xlate, sizeof(sintran_for_xlate), "(%s:%s)%s", dir_full, user, name);
+    }
+    else if (user[0])
+    {
         snprintf(sintran_for_xlate, sizeof(sintran_for_xlate), "(%s)%s", user, name);
-    } else {
+    }
+    else
+    {
         snprintf(sintran_for_xlate, sizeof(sintran_for_xlate), "%s", name);
     }
     char host_path[SINTRAN_MAX_PATH];
@@ -415,9 +478,9 @@ MonResult mon_work_256B_FullFileName(MonContext* ctx, MonArgs_256B* a) {
 
     char base_name[128];
     if (use_type) {
-        snprintf(base_name, sizeof(base_name), "(PACK-ONE:%s)%s:%s", owner, name, use_type);
+        snprintf(base_name, sizeof(base_name), "(%s:%s)%s:%s", dir_full, owner, name, use_type);
     } else {
-        snprintf(base_name, sizeof(base_name), "(PACK-ONE:%s)%s", owner, name);
+        snprintf(base_name, sizeof(base_name), "(%s:%s)%s", dir_full, owner, name);
     }
     char full_name[160];
     if (strchr(base_name, ';')) {

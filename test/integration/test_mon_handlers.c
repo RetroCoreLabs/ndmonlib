@@ -12138,6 +12138,156 @@ static void test_nd100_256B(void) {
     unlink(hp);
 }
 
+/* 256B with entered floppy directories (nd-lang probe MONFN on lane 2 as SYSTEM, the NOTIS lane, 2026-12-24, run
+ * prbfn1): FLOPPY-DISC-1 unit 0 210691C02-EN-01D holding (FLOPPY-USER)DS-INSTALL-C:XCOM, unit 1 211093A00-EN-01D
+ * holding (FLOPPY-USER)IN-DS-ID-EN-A00:INIT. The directory and the user are matched whole or short, and the answer
+ * carries the directory's whole name: (PACK:SYSTEM) is written back as (PACK-ONE:SYSTEM). */
+static char fn_floppy[2][240];
+static int fn_dir_count(void *ctx)
+{
+    (void)ctx;
+    return 3;
+}
+static int fn_dir_entry(void *ctx, int i, MonDirectoryInfo *out)
+{
+    (void)ctx;
+    if (i < 0 || i > 2)
+        return -1;
+    memset(out, 0, sizeof *out);
+    if (i == 0)
+    {
+        snprintf(out->name, sizeof out->name, "%s", "PACK-ONE");
+        snprintf(out->device, sizeof out->device, "%s", "DISC-75MB-1");
+        out->is_main = out->is_default = true;
+        return 0;
+    }
+    snprintf(out->name, sizeof out->name, "%s", i == 1 ? "210691C02-EN-01D" : "211093A00-EN-01D");
+    snprintf(out->device, sizeof out->device, "%s", "FLOPPY-DISC-1");
+    snprintf(out->host_root, sizeof out->host_root, "%s", fn_floppy[i - 1]);
+    out->index = 39 + i;
+    out->unit = i - 1;
+    return 0;
+}
+static void fn_put(const char *folder, const char *file)
+{
+    char path[1200];
+    snprintf(path, sizeof path, "%s/FLOPPY-USER", folder);
+    mkdir(folder, 0755);
+    mkdir(path, 0755);
+    snprintf(path, sizeof path, "%s/FLOPPY-USER/%s", folder, file);
+    FILE *f = fopen(path, "wb");
+    if (f)
+        fclose(f);
+}
+static void fn_remove(const char *folder, const char *file)
+{
+    char path[1200];
+    snprintf(path, sizeof path, "%s/FLOPPY-USER/%s", folder, file);
+    unlink(path);
+}
+static void test_nd100_256B_entered_floppy(void)
+{
+    MonContext ctx;
+    MonNd100 c;
+    char hp[1024];
+    static MonDirectoryHost fake;
+    printf("== 256B FullFileName with entered floppies (nd-lang MONFN) ==\n");
+    MonSession *console = mon_session();
+    const bool console_in = console->logged_in;
+    console->logged_in = true;
+    write_user_list("{ \"users\": [\n"
+                    "  { \"name\": \"SYSTEM\", \"directory_index\": 0, \"user_index\": 0 },\n"
+                    "  { \"name\": \"TESTUSER\", \"directory_index\": 0, \"user_index\": 11 }\n"
+                    "] }\n");
+    mon_config_set_current_user("SYSTEM");
+    snprintf(fn_floppy[0], sizeof fn_floppy[0], "%.200s/fn-floppy-0", root);
+    snprintf(fn_floppy[1], sizeof fn_floppy[1], "%.200s/fn-floppy-1", root);
+    fn_put(fn_floppy[0], "DS-INSTALL-C.XCOM");
+    fn_put(fn_floppy[0], "DS-X1.PROG");
+    fn_put(fn_floppy[0], "DS-X2.PROG");
+    fn_put(fn_floppy[1], "IN-DS-ID-EN-A00.INIT");
+    fn_put(fn_floppy[1], "UE-RENAME-A01.PROG");
+    fn_put(fn_floppy[0], "UE-RENAME-A01.PROG");
+    snprintf(hp, sizeof hp, "%s/SYSTEM", root);
+    mkdir(hp, 0755);
+    snprintf(hp, sizeof hp, "%s/SYSTEM/SINTRAN.DATA", root);
+    FILE *f = fopen(hp, "wb");
+    if (f)
+        fclose(f);
+    const MonHostServices old = *mon_host_services();
+    MonHostServices h = old;
+    fake = *mon_host_files_builtin();
+    fake.dir_count = fn_dir_count;
+    fake.dir_entry = fn_dir_entry;
+    h.directories = &fake;
+    mon_host_services_set(&h);
+    memset(m50_mem, 0, sizeof m50_mem);
+    m50_text(0200, "XCOM'");
+    m50_text(0210, "DATA'");
+    m50_text(0220, "init'");
+    m50_text(0230, "PROG'");
+    static const char *const ds[] = {"(210691:FLOPPY-USER)DS-INSTALL'",
+                                     "(210691C02-EN-01D:FLOPPY-USER)DS-INSTALL-C:XCOM'",
+                                     "(210691:F)DS-INSTALL'"};
+    for (unsigned i = 0; i < 3u; i++)
+    {
+        m50_text(0100, ds[i]);
+        const MonResult r = nd100_256B(&ctx, &c, 0100, 0200);
+        if (c.skip != 1)
+            printf("  %s: skip %d A %o%s%s\n", ds[i], c.skip, (unsigned)c.a,
+                   ctx.halt_requested ? ", stopped: " : "",
+                   ctx.halt_requested ? ctx.halt_reason : "");
+        check(r == MON_SUCCESS && !ctx.halt_requested && c.skip == 1 && c.a == 01000 &&
+                  c.d == 022 && c.t == 0200 && c.x == 0100 &&
+                  m50_has(01000, "(210691C02-EN-01D:FLOPPY-USER)DS-INSTALL-C:XCOM;1'", 0377),
+              "ND-100 256B a floppy's file, directory, user and name whole or short: the whole "
+              "name (MONFN a b c)");
+    }
+    m50_text(0100, "(210691:FLOPPY-USER)NOSUCH'");
+    check(nd100_256B(&ctx, &c, 0100, 0200) == MON_ERROR && !ctx.halt_requested && c.skip == 0 &&
+              c.a == 056 && m50_mem[01000] == 0177777u,
+          "ND-100 256B no such file on the floppy: 056B, the buffer untouched (MONFN d)");
+    m50_text(0100, "(210691:NOUSER)DS-INSTALL'");
+    check(nd100_256B(&ctx, &c, 0100, 0200) == MON_ERROR && !ctx.halt_requested && c.skip == 0 &&
+              c.a == 046 && m50_mem[01000] == 0177777u,
+          "ND-100 256B no such user on the floppy: 046B (MONFN e)");
+    m50_text(0100, "(PACK:SYSTEM)SINTRAN:DATA'");
+    check(nd100_256B(&ctx, &c, 0100, 0210) == MON_SUCCESS && c.skip == 1 &&
+              m50_has(01000, "(PACK-ONE:SYSTEM)SINTRAN:DATA;1'", 0377),
+          "ND-100 256B (PACK:SYSTEM): written back as PACK-ONE (MONFN f)");
+    m50_text(0100, "(211093:f)in-'");
+    check(nd100_256B(&ctx, &c, 0100, 0220) == MON_SUCCESS && c.skip == 1 &&
+              m50_has(01000, "(211093A00-EN-01D:FLOPPY-USER)IN-DS-ID-EN-A00:INIT;1'", 0377),
+          "ND-100 256B (211093:f)in- type init: the whole name, the type in capitals (MONFN g)");
+    m50_text(0100, "(21:FLOPPY-USER)UE-RENAME-A01:PROG'");
+    check(nd100_256B(&ctx, &c, 0100, 0230) == MON_ERROR && !ctx.halt_requested && c.a == 027,
+          "ND-100 256B a directory name that fits two floppies: 027B (MONFN h)");
+    m50_text(0100, "(999:FLOPPY-USER)DS-INSTALL'");
+    check(nd100_256B(&ctx, &c, 0100, 0200) == MON_ERROR && !ctx.halt_requested && c.a == 026,
+          "ND-100 256B no such directory: 026B (MONFN i)");
+    m50_text(0100, "(210691:FLOPPY-USER)DS-'");
+    check(nd100_256B(&ctx, &c, 0100, 0230) == MON_ERROR && !ctx.halt_requested && c.a == 057,
+          "ND-100 256B a name that fits several files on the floppy: 057B (MONFN j)");
+    mon_host_services_set(&old);
+    fn_remove(fn_floppy[0], "DS-INSTALL-C.XCOM");
+    fn_remove(fn_floppy[0], "DS-X1.PROG");
+    fn_remove(fn_floppy[0], "DS-X2.PROG");
+    fn_remove(fn_floppy[0], "UE-RENAME-A01.PROG");
+    fn_remove(fn_floppy[1], "IN-DS-ID-EN-A00.INIT");
+    fn_remove(fn_floppy[1], "UE-RENAME-A01.PROG");
+    for (unsigned i = 0; i < 2u; i++)
+    {
+        snprintf(hp, sizeof hp, "%s/FLOPPY-USER", fn_floppy[i]);
+        rmdir(hp);
+        rmdir(fn_floppy[i]);
+    }
+    snprintf(hp, sizeof hp, "%s/SYSTEM/SINTRAN.DATA", root);
+    unlink(hp);
+    console->logged_in = console_in;
+    snprintf(hp, sizeof hp, "%s/%s", root, MON_CONFIG_USER_FILE);
+    unlink(hp);
+}
+
 /* 243B GetDirNameIndex and 213B GetDirUserIndexes from an ND-100 program: X the name; the skip
  * return with the results in A and T (243B) or T (213B), or P+1 with the error in A and D T X as
  * loaded (nd-lang probe MONFH on lane 2, as SYSTEM;
@@ -15141,6 +15291,7 @@ int main(void) {
     test_nd100_m17_36B_307B_output();
     test_user_param_logout();
     test_nd100_256B();
+    test_nd100_256B_entered_floppy();
     test_nd100_243B_213B();
     test_nd100_243B_entered_floppy();
     test_221B_pages_as_sintran();
