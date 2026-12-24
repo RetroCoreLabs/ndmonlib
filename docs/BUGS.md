@@ -152,6 +152,27 @@ The P+3 return cannot be given today (read 2026-12-24, MON lane high): MonNd100.
 for P+2 and nothing else, and nd100x applies it as one step (src/ndmon/nd100x_ndmon.c, `if (c.skip == 1) gPC++`). So 251B's
 normal return needs a change to the interface between ndmonlib and nd100x. That is Ronny's to decide (plan question), and
 251B stays a stop by name until then. 252B and 272B return at P+1 or P+2, which the interface has.
+Lane 2, MON lane low's boot 3, 2026-12-24: probe CPDLA (new-planc tools/image/nd100-probes/CPDLA.MAC) as SYSTEM on
+terminal 1. Raw output in WSL ~/mlow-b3/run/session.log, read by MON lane high. Each line is the case, the return, then
+A D T X at the return:
+- 01 50B "ZQSRC":DATA new, access 2: skip, 101B 3777B 2 100B; then 120B blocks 0-13B with no failing write.
+  02 50B "ZQDST":DATA new, access 2: skip, 102B 3777B 2 105B.
+- 03-06 251B, T 101B (source), A 102B (destination), D -1, X the address of a double word holding page 0, 1, 2 and
+  then 3: all four came back on P+2 with A 3, D -1, T 0, X 3. By the carve above, P+2 is an error on the source and
+  A 3 is "page past the end", with T X the double word ,B 16. Here that is 0,3, the source's page count. Page 0 to 2 were
+  not past the end, so why those three got the same answer is NOT VALIDATED. Two possible reasons, neither read: the
+  source was opened with access 2 (write), not for read, or D -1 as the buffer. No P+3 return was seen.
+- 07 272B, T 102B, A and X the address of one double word holding 1: skip, A 0, D 1, T 102B, X 76B.
+- 10 252B, T 102B, A 0: skip, A 0, D 1, T 102B, X 76B. 11 252B, T 101B, A 1: skip, A 1, D 1, T 101B, X 76B. LIST-OPEN-FILES
+  afterwards shows only 100B (the scratch file), so both 252B calls closed their file. A comes back as it went in (0 and 1).
+  Whether D 1 and X 76B are values from before the call is NOT VALIDATED: CPDLA does not print them before the call.
+- FILE-STATISTICS: ZQSRC 3 pages, 6144 bytes, OPENED 1 TIME; ZQDST 2 pages, 0 bytes, OPENED 1 TIME. Both have public R,
+  friend RWA, own RWAD.
+  The pages of ZQDST were not dumped. So what 272B removed, and why a file with no copy holds 2 pages, are not
+  measured.
+Enough for 252B's return (skip, A unchanged, the file closed), but not for what it writes to the file. It is not built
+from this alone. Needed next (boot 4 or 5): CPDLA again with the source opened for read, D a real buffer address, D and X
+printed before each call, and ZQDST's pages read back after 251B and again after 272B.
 ## M218 - 323B reads ClearFlag (the sixth word of the list) and never uses it (open, 2026-12-24)
 
 SPLRE's OVFI step (RP-P2-SEGADM.NPL 071210B, L07 carve 071210B-071226B: LDA ,B 25; JAZ) runs when the sixth
