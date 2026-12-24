@@ -6378,8 +6378,8 @@ What SINTRAN III does (lane 2, terminal 1, nd-lang probe MONSC and @LIST-OPEN-FI
 programs of a log-in; after the log-out of a log-in that wrote it, the next log-in reads 0 from
 it; a log-in that did not write it leaves it.
 
-What ndmonlib does since this entry: the session's terminal scratch file (SCRATCHnn by terminal
-number) is opened as 100B as it is, closed at a program's end, never deleted; mon_session_logout
+What ndmonlib does since this entry: the session's terminal scratch file (SCRATCHnn by its background
+program's number) is opened as 100B as it is, closed at a program's end, never deleted; mon_session_logout
 sets every byte to 0, length kept, when the log-in wrote it. The shells' log-out is the end of the
 shell process (atexit); nd500x's LOGOUT command calls it too.
 
@@ -6388,8 +6388,13 @@ Not known, so not modelled:
   it, both times after; the page more is not explained and ndmonlib keeps the length as it was.
 - Whether SINTRAN III writes zeros at the log-out or gives the file new empty pages; reads see 0
   either way. That "the log-in wrote it" is the condition is inference from two log-ins.
-- The name for a terminal other than 1 (SCRATCHnn by terminal number is inference from the names
-  on the pack, SCRATCH01..SCRATCH09).
+- Settled 2026-12-24, no longer open: the name. The number is the background program's, not the
+  terminal's: terminals get BAKnn in the order they log in (the first other than the console
+  BAK02 and SCRATCH02; lane 2 runs c and e1, nd-lang `docs/measurements/log-in-out-2026-12-02.md`),
+  and a batch process n gets SCRATCH(34 + n) (`docs/measurements/execution-info-kinds-lane2-2026-12-19.md`).
+  ndmonlib already names it so (`mon_session_set_terminal`, `mon_batch.c`; tests in
+  `test_sessions.c` and `test_batch.c`). Still not measured: whether a terminal keeps its BAKnn
+  after its log-out or the lowest free one is taken.
 - A program that closes 100B itself (43B 100B): the file is closed and kept; what SINTRAN III
   does then was not measured.
 
