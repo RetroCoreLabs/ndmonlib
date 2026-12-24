@@ -182,6 +182,35 @@ static void read_stream(void)
           "the built-in: a plain open, its error text");
 }
 
+/* ---- the same host file, for a file only the host's entry has (BUGS.md M213): a file inside an entered disc
+ * image (sintranx: ndfs:<n>/USER/NAME.TYPE) has no local device and inode; it is known by its path ---- */
+static int image_stat(void* ctx, const char* path, MonHostStat* out)
+{
+    (void)ctx;
+    memset(out, 0, sizeof *out);
+    if (strcmp(path, "ndfs:0/FLOPPY-USER/IN-DS-ID-EN-A00.INIT") == 0 || strcmp(path, "ndfs:0/FLOPPY-USER/OTHER.DATA") == 0) {
+        out->exists = true;
+        out->is_plain = true;
+        out->size = 512u;
+    }
+    return 0;
+}
+
+static void same_image_file(void)
+{
+    static const MonDirectoryHost host = {NULL, image_stat};
+    MonHostServices h = {0};
+    h.directories = &host;
+    mon_host_services_set(&h);
+    check(mon_file_same_host_file("ndfs:0/FLOPPY-USER/IN-DS-ID-EN-A00.INIT", "ndfs:0/FLOPPY-USER/IN-DS-ID-EN-A00.INIT") == 1,
+          "a file in a disc image: two opens of the same path are the same file");
+    check(mon_file_same_host_file("ndfs:0/FLOPPY-USER/IN-DS-ID-EN-A00.INIT", "ndfs:0/FLOPPY-USER/OTHER.DATA") == 0,
+          "two files of the same image: not the same file");
+    check(mon_file_same_host_file("ndfs:0/FLOPPY-USER/NOT-THERE.DATA", "ndfs:0/FLOPPY-USER/NOT-THERE.DATA") == -1,
+          "a path neither the local system nor the host has: cannot tell");
+    mon_host_services_set(NULL);
+}
+
 int main(void)
 {
     static const MonDirectoryHost fake = {NULL,          fake_stat,   fake_list,  fake_make_dir,
@@ -190,6 +219,7 @@ int main(void)
     char path[256];
 
     check(mon_host_files() == mon_host_files_builtin(), "no table: the built-in host folders");
+    same_image_file();
 
     mon_config_set_sintran_root(ROOT);
     mon_config_set_current_user("GUEST");

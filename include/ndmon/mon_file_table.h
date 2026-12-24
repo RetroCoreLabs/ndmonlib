@@ -523,6 +523,12 @@ void mon_file_domain_loaded(const struct MonDomainInfo* info);
  * entry's word 0 bit 0 above), else 0. */
 int mon_file_held_by_nd500(const char* host_path);
 
+/* Whether two host paths name the same host file, as an open's sharing check sees it: 1 the same, 0 not, -1 the
+ * host cannot say which file one of them is. POSIX: by device and inode; a file only the host's file entry serves
+ * (a file inside an entered disc image), which the local stat() cannot see but the host's stat says is there, by
+ * its path, as the Windows build keys every file (BUGS.md M213). */
+int mon_file_same_host_file(const char* a, const char* b);
+
 /* The file a program name typed at the @ prompt (or after RECOVER) names: path of the file to
  * load. 056B NO SUCH FILE NAME, 057B AMBIGUOUS FILE NAME, 021B for a bad character. With no
  * type: :PROG, then (a sintranx addition, owner 2026-12-04, not SINTRAN III's behaviour) :SNX in

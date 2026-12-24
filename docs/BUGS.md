@@ -20,7 +20,7 @@ loop is the programs' own: lane 2 repeats the same four calls with the same regi
 ~/silent-lane/p22l2/r.PG-BATCH-2-K66.t/run/emulator.err), so P2-2 is not a 323B fault. Tests: test_command_line
 segment_overlay, 3 checks failed before; test_mon_handlers' 323B helper now gives a swap-write hook.
 
-## M213 - 50B of a file in an entered disc image: the open is refused because the file has no host device and inode (open, 2026-12-24)
+## M213 - 50B of a file in an entered disc image: the open is refused because the file has no host device and inode (fixed 2026-12-24)
 
 The NOTIS lane's ID install on sintranx (run ~/notis-lane/sx/sid2, call #80):
 `(211093A00-EN-01D:FLOPPY-USER)IN-DS-ID-EN-A00:INIT` on the entered floppy stops with "the host does not say which
@@ -28,9 +28,12 @@ file ndfs:0/FLOPPY-USER/IN-DS-ID-EN-A00.INIT is (device and inode)"; lane 2 open
 ~/notis-lane/l2/nida5). The look-up is right; the stop is share_key in mon_file_table.c, which on POSIX calls stat()
 on the host path to find out whether the file is open already, and a file inside a disc image is served only through
 the host's file entry (mon_hf_open), so stat() fails (read by the core lane in 643069f, checked here in the code).
-The host's stat entry (MonHostStat) gives no identity. The plan, not built yet: key a file the host serves but the
-local stat() cannot see by its path, as the Windows branch does for every file (a file in an NDFS image has one path);
-it needs a test through a host that serves such a file, which is not written yet.
+The host's stat entry (MonHostStat) gives no identity. Fixed: a file the local stat() cannot see but the host's stat
+says is there is keyed by its path, as the Windows build keys every file (a file in an NDFS image has one path, its
+directory entry); a path key matches only the same path, never a device-and-inode key. The check is
+mon_file_same_host_file (mon_file_table.h); test same_image_file in test_host_files (two opens of the same ndfs: path
+are one file, two files of one image are not, a path neither side has cannot be told; it did not link before). Not
+rerun here: the NOTIS lane's ID install on sintranx.
 
 ## M212 - 50B of "(:)NAME" stopped by name (fixed 2026-12-24)
 

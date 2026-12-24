@@ -4508,8 +4508,8 @@
    "bugs": [
     {
      "id": "M213",
-     "title": "50B of a file in an entered disc image: the open is refused because the file has no host device and inode (open, 2026-12-24)",
-     "state": "open"
+     "title": "50B of a file in an entered disc image: the open is refused because the file has no host device and inode (fixed 2026-12-24)",
+     "state": "fixed"
     },
     {
      "id": "M212",

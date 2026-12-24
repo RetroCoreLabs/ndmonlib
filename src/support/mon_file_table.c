@@ -116,6 +116,10 @@ static bool share_same(const MonOpenFile* s, const MonOpenFile* want) {
 #ifdef _WIN32
     return _stricmp(s->path, want->path) == 0;
 #else
+    /* A file keyed by its path (share_key: one only the host's file entry serves) is the same only as a file of
+     * the same path; a path key never matches a device-and-inode key. */
+    if (s->path[0] != '\0' || want->path[0] != '\0')
+        return s->path[0] != '\0' && want->path[0] != '\0' && strcmp(s->path, want->path) == 0;
     return s->dev == want->dev && s->ino == want->ino;
 #endif
 }
@@ -136,11 +140,29 @@ static int share_key(const char* host_path, MonHostFile* fp, MonOpenFile* want) 
     return _fullpath(want->path, host_path, sizeof want->path) != NULL;
 #else
     struct stat st;
-    if (stat(host_path, &st) != 0) return 0;
-    want->dev = (uint64_t)st.st_dev;
-    want->ino = (uint64_t)st.st_ino;
-    return 1;
+    if (stat(host_path, &st) == 0) {
+        want->dev = (uint64_t)st.st_dev;
+        want->ino = (uint64_t)st.st_ino;
+        return 1;
+    }
+    /* A file only the host's file entry serves (a file inside an entered disc image, sintranx "ndfs:<n>/USER/
+     * NAME.TYPE"): the local stat() cannot see it and the host gives no device or inode (MonHostStat), so it is
+     * known by its path, as the Windows build above knows every file. A file in an NDFS image has one path: its
+     * directory entry (user, name, type) (BUGS.md M213; the NOTIS lane's ID install, lane 2 opened the floppy's
+     * IN-DS-ID-EN-A00:INIT). */
+    MonHostStat hs;
+    if (mon_hf_stat(host_path, &hs) == 0 && hs.exists && strlen(host_path) < sizeof want->path) {
+        snprintf(want->path, sizeof want->path, "%s", host_path);
+        return 1;
+    }
+    return 0;
 #endif
+}
+
+int mon_file_same_host_file(const char* a, const char* b) {
+    MonOpenFile ka, kb;
+    if (!share_key(a, NULL, &ka) || !share_key(b, NULL, &kb)) return -1;
+    return share_same(&ka, &kb) ? 1 : 0;
 }
 
 static MonOpenFile* share_find(const MonOpenFile* want) {
