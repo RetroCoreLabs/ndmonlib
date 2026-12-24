@@ -295,6 +295,15 @@ int mon_command_create_file(const char* params, char* why, size_t why_max) {
         k = 1;
         p++;
     }
+    /* An empty page count and two empty parameters after it: "CREATE-FILE RG-DUMMY:DATA,,," (NOTIS RG-C02 text 25,
+     * and the ID install's first CREATE-FILE). From an ND-100 program through 70B on lane 2 (new-planc probe RGT,
+     * MON lane low boot 2): nothing printed, the file made with 0 pages. A text in those parameters is not built. */
+    if (k == 0 && p[0] == ',' && p[1] == ',' && p[2] == '\0')
+    {
+        strcpy(pages, "0");
+        k = 1;
+        p += 2;
+    }
     /* NUMBER OF PAGES: answered empty: 0 pages (MSLW 02, mlu) */
     if (asked && k == 0 && *p == '\0')
     {

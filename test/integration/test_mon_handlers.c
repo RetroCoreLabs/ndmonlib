@@ -10250,6 +10250,17 @@ static void test_callcommand_70B_create_file_M10(void) {
               out_text[0] == '\0' && access(path, F_OK) == 0,
           "70B CREATE-FILE M2CFB:DATA,,: made, nothing printed (lane 2, m2-cf)");
     unlink(path);
+    /* Two empty parameters after the page count, as NOTIS RG-C02 text 25 gives it through 317B: "CREATE-FILE
+     * RG-DUMMY:DATA,,,". From an ND-100 program on lane 2 (new-planc probe RGT, MON lane low boot 2, WSL
+     * ~/mlow-b2/run): back at P+1, nothing printed, RG-DUMMY:DATA made with 0 pages. */
+    host_path_of(path, sizeof(path), "QZRG.DATA");
+    unlink(path);
+    out_len = 0;
+    out_text[0] = '\0';
+    check(call_70B(&ctx, "CREATE-FILE QZRG:DATA,,,'") == MON_SUCCESS && !ctx.error_flag && !ctx.halt_requested &&
+              out_text[0] == '\0' && access(path, F_OK) == 0,
+          "70B CREATE-FILE QZRG:DATA,,,: made, nothing printed (lane 2, RGT text 25)");
+    unlink(path);
     host_path_of(path, sizeof(path), "M41B.DATA"); unlink(path);
     /* the 3 pages are charged to the owner, as 221B does (the same file-layer routine) */
     write_user_list("{ \"users\": [\n"
