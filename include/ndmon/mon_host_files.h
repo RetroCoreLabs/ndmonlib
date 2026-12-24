@@ -139,6 +139,10 @@ int  mon_hf_stat(const char* path, MonHostStat* out);
 bool mon_hf_exists(const char* path); /* false also when the host cannot tell */
 int  mon_hf_list(const char* dir, MonHostListFn fn, void* user);
 int  mon_hf_make_dir(const char* path);
+/* The folder a file is about to be made in, made when it is not there (0 also when there is none to make).
+ * Called where a file is made: mon_hf_open with w or a, mon_hf_rename, mon_file_create_private. Making a host
+ * path (mon_translate_path) makes no folder (BUGS.md M206). */
+int  mon_hf_make_parent_dir(const char* path);
 int  mon_hf_remove_dir(const char* path);
 int  mon_hf_remove(const char* path);
 int  mon_hf_rename(const char* from, const char* to);

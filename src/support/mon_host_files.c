@@ -270,6 +270,8 @@ int mon_hf_rename(const char* from, const char* to)
 {
     const MonDirectoryHost* h = mon_host_files();
     if (!from || !to) return -1;
+    if (mon_hf_make_parent_dir(to) != 0)   /* the new name's folder, as a new file's */
+        mon_log(MON_LOG_WARN, "host rename to '%s': its folder could not be made", to);
     return h->rename ? h->rename(h->ctx, from, to) : missing("rename", from);
 }
 
@@ -357,10 +359,32 @@ int mon_directory_find(const char* name, MonDirectoryInfo* out)
     return 0;
 }
 
+/* The folder of a file about to be made: made here, where a file is made, and nowhere a name is only looked up
+ * (BUGS.md M206; mon_translate_path made it on every call up to 2026-12-24). 0 when there is none to make. */
+int mon_hf_make_parent_dir(const char* path)
+{
+    char dir[SINTRAN_MAX_PATH];
+    const size_t n = path ? strlen(path) : 0u;
+    if (n == 0u || n >= sizeof dir) return 0;
+    memcpy(dir, path, n + 1u);
+    char* sep = strrchr(dir, '/');
+#ifdef _WIN32
+    char* sep2 = strrchr(dir, '\\');
+    if (sep2 > sep) sep = sep2;
+#endif
+    if (!sep || sep == dir) return 0;
+    *sep = '\0';
+    if (mon_hf_exists(dir)) return 0;
+    return mon_ensure_directory(dir);
+}
+
 int mon_hf_open(const char* path, const char* mode, MonHostFile** out)
 {
     const MonDirectoryHost* h = mon_host_files();
     *out = NULL;
+    /* w and a make the file when it is not there; its folder with it */
+    if (path && mode && (mode[0] == 'w' || mode[0] == 'a') && mon_hf_make_parent_dir(path) != 0)
+        mon_log(MON_LOG_WARN, "host open of '%s': its folder could not be made", path);
     return h->open ? h->open(h->ctx, path, mode, out) : missing("open", path);
 }
 

@@ -8,6 +8,20 @@ VSX/500 L on the nd100x emulator with its ND-5000 (both emulators, no real ND ha
 written up in nd-lang `docs/measurements/moncalls-lane2-2026-11-30.md` and
 `docs/measurements/moncalls-lane2-break-2026-11-30.md`.
 
+## M206 - Making a host path made the user's folder: a look-up made folders (closed, 2026-12-24)
+
+mon_translate_path made the folder of the file's user on every call, also for a look-up of a file that is not
+there. A look-up of a short user (the NOTIS installer's `(211093:F)IN-`, M205) so made a folder F on the floppy,
+which then fitted the short user F exactly; any look-up of a name for a user with no files left an empty folder.
+
+Built (tests failed first: test_directories, test_host_files, test_private_file): making the path makes nothing. The
+folder is made where a file is made: mon_hf_open with w or a, mon_hf_rename to a new name, and
+mon_file_create_private, through the new mon_hf_make_parent_dir (so through the host's own make_dir entry).
+test_host_files had pinned the old side effect ("the user's folder is made by the host" after a look-up); it now
+checks that a look-up makes none and that a rename makes the folder through the host. The scratch-file open and
+the dump folder already made their own folders. Not checked: callers in nd100x, nd500x and sintranx that write
+outside these ndmonlib routes and counted on the folder being there (none found in ndmonlib itself).
+
 ## M205 - 50B with (DIR:USER) on an entered floppy, directory and user whole or short: built as measured (closed, 2026-12-24)
 
 Found by the NOTIS lane: IN-DS-ID-EN-A00 opens `(211093:F)IN-` with default type INIT, and sintranx answered 073B NO

@@ -1064,6 +1064,11 @@ int mon_file_create_private(const char* user, const char* name, const char* type
         snprintf(why, why_max, "the name does not fit a host path");
         return MON_FILE_CREATE_STOP;
     }
+    /* the user's folder is made here, with the file: making the path made it up to 2026-12-24 (BUGS.md M206) */
+    if (mon_hf_make_parent_dir(path) != 0) {
+        snprintf(why, why_max, "the folder of user %s could not be made", user);
+        return MON_FILE_CREATE_STOP;
+    }
     host = host_create_private(path);
     int oir = 0;
     if (host != 0) {

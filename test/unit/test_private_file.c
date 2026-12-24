@@ -76,7 +76,7 @@ int main(void)
     FILE *f = fopen(path, "wb");
     if (f)
     {
-        fputs("{\"users\": [{\"name\": \"RONNY\", \"directory_index\": 0, \"user_index\": 1}]}", f);
+        fputs("{\"users\": [{\"name\": \"RONNY\", \"directory_index\": 0, \"user_index\": 1}, {\"name\": \"NEWBIE\", \"directory_index\": 0, \"user_index\": 2}]}", f);
         fclose(f);
     }
     mon_init();
@@ -88,6 +88,12 @@ int main(void)
     check(mon_file_create_private("RONNY", "SECRET-001", "DUMP", path, sizeof path, why, sizeof why) ==
               MON_FILE_CREATE_EXISTS,
           "a second one of the name is not made");
+    {
+        /* a user with no folder yet: the folder is made with the file (BUGS.md M206) */
+        char p2[600];
+        check(mon_file_create_private("NEWBIE", "SECRET-002", "DUMP", p2, sizeof p2, why, sizeof why) == 0,
+              "a user with no folder yet: the file and its folder are made");
+    }
     f = fopen(path, "r+b");
     char got[4] = "";
     check(f && fwrite("abc", 1, 3, f) == 3 && fseek(f, 0, SEEK_SET) == 0 && fread(got, 1, 3, f) == 3 &&

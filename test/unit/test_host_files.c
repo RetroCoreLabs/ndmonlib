@@ -201,7 +201,11 @@ int main(void)
     check(mon_translate_path_lookup("PROG", "DATA", path, sizeof path) == 0, "lookup works");
     check(same_path(path, ROOT "/SYSTEM/PROG.DATA"), "the SYSTEM file the host has is found");
     check(s_stats >= 2, "own and SYSTEM asked of the host");
-    check(made(ROOT "/GUEST"), "the user's folder is made by the host");
+    /* A look-up makes no folder (BUGS.md M206; up to 2026-12-24 it made the user's folder). A folder is still
+     * made through the host's entry, when a file is renamed (or made) into it. */
+    check(!made(ROOT "/GUEST"), "a look-up makes no folder");
+    (void)mon_hf_rename(ROOT "/SYSTEM/PROG.DATA", ROOT "/NEWUSER/PROG.DATA"); /* the fake refuses the rename itself */
+    check(made(ROOT "/NEWUSER"), "a rename into a folder not there: the folder is made by the host");
 
     check(mon_directory_has_entries(ROOT "/GUEST") == 1, "a folder with a file: from the host's list");
     check(mon_directory_has_entries(ROOT "/NOBODY") == 0, "no such folder: no entries");

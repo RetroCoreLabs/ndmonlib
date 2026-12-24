@@ -344,22 +344,9 @@ int mon_translate_path(const char* sintran_name, const char* sintran_type,
     mon_log(MON_LOG_DEBUG, "Path translation: '%s' + '%s' -> '%s'",
             sintran_name, sintran_type ? sintran_type : "", host_path);
 
-    /* Ensure parent directory exists */
-    char dir_path[SINTRAN_MAX_PATH];
-    strncpy(dir_path, host_path, sizeof(dir_path) - 1);
-    dir_path[sizeof(dir_path) - 1] = '\0';
-
-    /* Find last path separator */
-    char* last_sep = strrchr(dir_path, PATH_SEP);
-#ifdef _WIN32
-    char* last_sep2 = strrchr(dir_path, '/');
-    if (last_sep2 > last_sep) last_sep = last_sep2;
-#endif
-    if (last_sep) {
-        *last_sep = '\0';
-        mon_ensure_directory(dir_path);
-    }
-
+    /* No folder is made here: making the path is a look-up (BUGS.md M206). Up to 2026-12-24 the user's folder was
+     * made on every call, so looking up "(211093:F)IN-" made a folder F on the floppy, which then fitted the short
+     * user F exactly. A folder is made when a file is made in it (mon_hf_open with w or a, mon_hf_rename). */
     return 0;
 }
 
