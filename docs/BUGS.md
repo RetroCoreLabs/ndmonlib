@@ -8,6 +8,27 @@ VSX/500 L on the nd100x emulator with its ND-5000 (both emulators, no real ND ha
 written up in nd-lang `docs/measurements/moncalls-lane2-2026-11-30.md` and
 `docs/measurements/moncalls-lane2-break-2026-11-30.md`.
 
+## M219 - 216B, 251B, 252B and 272B have no ND-100 form; the NOTIS ID install makes all four (open, 2026-12-24)
+
+Lane 2's call list for the NOTIS ID install after today's stop point (nd-lang bbd92f9fe,
+docs/measurements/notis-lane-calls-2026-12-24/id-program-calls.txt) holds 7 SetObjectEntry (216B), 19 CopyPage (251B),
+14 BackupClose (252B) and 12 DeletePage (272B). ndmonlib has no ND-100 calling form for any of them
+(mon_calling_gen.h), so sintranx stops by name at the first (mon_nd100_no_form). The registers at the call agree with
+the manual's MAC examples (the YAMLs' examples):
+- 216B: A 122171B (the buffer), D 121747B (the remote id, used only with X bit 15), T 0 and 12B (directory index in
+  the left byte, user index in the right), X 160B-163B (object index);
+- 251B: T 105B (source file), A 106B (destination file), D 0 and 200B (the buffer), X 075723B (the double word with
+  the page);
+- 252B: T 105B and 106B (file number), A 0 (the flag);
+- 272B: T 106B (file number), A and X both 075704B (the first and the last page: the same double word).
+Not buildable from this list: it has no return for any of them, nor for other calls that wait (50B: 167 calls, 7
+returns; 317B: 44 calls, 3 returns; 241B and 242B: 75 calls, none), so how they return, what is in the registers after,
+and the two error returns of 251B are not measured. The carves (NDInsight re/mon-analysis/216B-SetObjectEntry,
+251B-CopyPage, 252B-BackupClose, 272B-DeletePage) hold the workers (DWOBJ 104410B, COPAG 110050B, BCLOS 103350B, DELPG
+110472B in 006-S3FS); the link from the call to each worker is not carved. Needed: a lane-2 run of ID that records
+the return of each of these (ND100X_GUEST_MON_DUMP of one call per run, or a probe per call), and what the files look
+like after (dates, version, pages), then the forms built test-first.
+
 ## M218 - 323B reads ClearFlag (the sixth word of the list) and never uses it (open, 2026-12-24)
 
 SPLRE's OVFI step (RP-P2-SEGADM.NPL 071210B, L07 carve 071210B-071226B: LDA ,B 25; JAZ) runs when the sixth
