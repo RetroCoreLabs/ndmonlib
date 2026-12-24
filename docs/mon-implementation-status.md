@@ -85,7 +85,7 @@ Calls with an ND-100 calling form (`src/core/mon_calling_gen.c`) and no registry
 
 | MON | Name | Status | Code lines | Handler | Notes |
 |-----|------|--------|------------|---------|-------|
-| `1B` | InByte (INBT) | In progress | 280 | `mon_1B_InByte` |  |
+| `1B` | InByte (INBT) | In progress | 281 | `mon_1B_InByte` |  |
 | `2B` | OutByte (OUTBT) | In progress | 127 | `mon_2B_OutByte` |  |
 | `3B` | SetEcho (ECHOM) | In progress | 43 | `mon_3B_SetEcho` |  |
 | `5B` | ReadScratchFile (RDISK) | In progress | 14 | `mon_5B_ReadScratchFile` |  |
@@ -178,7 +178,7 @@ Calls with an ND-100 calling form (`src/core/mon_calling_gen.c`) and no registry
 | `315B` | LAMUFunction (MLAMU) | In progress | 102 | `mon_315B_LAMUFunction` |  |
 | `317B` | ExecuteCommand (UECOM) | In progress | 108 | `mon_317B_ExecuteCommand` |  |
 | `321B` | UEAdministrator (UEADM) | In progress | 422 | `mon_321B_UEAdministrator` |  |
-| `323B` | SegmentOverlay (SPLRE) | In progress | 328 | `mon_323B_SegmentOverlay` |  |
+| `323B` | SegmentOverlay (SPLRE) | In progress | 339 | `mon_323B_SegmentOverlay` |  |
 | `325B` | BatchModeEcho (MBECH) | In progress | 77 | `mon_325B_BatchModeEcho` |  |
 | `327B` | FileSystemFunction (FSMTY) | In progress | 209 | `mon_327B_FileSystemFunction` |  |
 | `330B` | TerminalStatus (TERST) | In progress | 33 | `mon_330B_TerminalStatus` |  |

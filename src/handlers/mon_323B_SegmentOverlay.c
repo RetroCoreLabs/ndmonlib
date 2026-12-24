@@ -131,7 +131,9 @@ static int overlay(MonContext* ctx, unsigned segno, const MonArgs_323B* a, bool 
     uint16_t* words = NULL;
     const MonSegment* s = NULL;
     char reason[160];
-    if (!ctx->nd100_segment_in_memory || !ctx->nd100_pit_write) {
+    /* nd100_pit_read too: the loop below reads each area page's entry for the program's own copy (WPM); without it
+     * that test was left out and the call still gave P+1 (BUGS M214) */
+    if (!ctx->nd100_segment_in_memory || !ctx->nd100_pit_write || !ctx->nd100_pit_read) {
         snprintf(why, why_max, "323B SegmentOverlay: reentrant segment %o; this host has no ND-100 page "
                                "tables for monitor calls", segno); /* BUGS.md M45 */
         return -1;
@@ -167,8 +169,15 @@ static int overlay(MonContext* ctx, unsigned segno, const MonArgs_323B* a, bool 
         {
             /* over no segment only: over another one, undo() has given these pages back (MONSO9) */
             const bool over_none = mon_session_rt(mon_session())->w[MON_RT_RSEGM] == 0u;
-            if (over_none && mon_program()->swap_written && !keep_own && ctx->nd100_page_back)
+            if (over_none && mon_program()->swap_written && !keep_own)
             {
+                if (!ctx->nd100_page_back)
+                {
+                    /* the page comes back from the swap copy (M2SP); a host that cannot do it stops (BUGS M214) */
+                    snprintf(why, why_max, "323B SegmentOverlay: page %o goes back from the swap copy; this host "
+                                           "cannot give a page back", p);
+                    return -1;
+                }
                 if (ctx->nd100_page_back(ctx->cpu, pit_of(p), entry_of(p), reason, sizeof reason) !=
                     0)
                 {
@@ -333,8 +342,14 @@ static MonResult spl_work(MonContext* ctx, MonArgs_323B* a) {
     /* The order of SPLRE's steps in the L07 carve (NDInsight versions/L-VSX-500/segments/025-S3IRPIT.bin, base
      * 032000B; nd-lang docs/measurements/323b-carve-2026-12-18.md): the swap copy (071130B-071136B), then the
      * segment number (071137B-071161B), then the two areas (CCHLIMS, 071162B-071167B). */
-    if (seg == 0u && rt->w[MON_RT_RSEGM] == 0u && !prog->subsystem_whole && ctx->nd100_swap_write) {
+    if (seg == 0u && rt->w[MON_RT_RSEGM] == 0u && !prog->subsystem_whole) {
         /* SegmentNo 0 and RSEGM 0: SPLRE writes the program's swap copy back (WSEGX, 071134B), before any check */
+        if (!ctx->nd100_swap_write) {
+            /* a host with no swap-write hook got P+1 here with nothing written (BUGS M214) */
+            mon_request_halt(ctx, "323B SegmentOverlay: SegmentNo 0 writes the program's swap copy; this host "
+                                  "cannot write it");
+            return MON_ERROR;
+        }
         if (ctx->nd100_swap_write(ctx->cpu, why, sizeof why) != 0) {
             mon_request_halt(ctx, why);
             return MON_ERROR;

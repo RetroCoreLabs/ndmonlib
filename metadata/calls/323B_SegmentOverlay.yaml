@@ -229,3 +229,8 @@ changes:
     old: 'an area above page 200B was checked first; SegmentNo 0 with RSEGM 0 wrote the swap copy only when both areas were good; SegmentNo 1 stopped by name (no such segment)'
     new: 'the steps in SPLRE''s order: SegmentNo 0 with RSEGM 0 writes the swap copy first (WSEGX 071134B), then the segment number is checked (SegmentNo 1: ERROR 15, LEGSEG 066715B-066722B), then the two areas (CCHLIMS 071162B-071167B). ESCAPE is off from 071075B on and is turned on again only at the normal end, as before.'
     why: 'Disassembly of SPLRE (025-S3IRPIT 071066B-071522B, base 032000B) and LEGSEG in the L07 carve, nd-lang docs/measurements/323b-carve-2026-12-18.md. Test test_command_line segment_overlay_order: 2 checks failed before.'
+  - date: '2026-12-24'
+    field: emulation
+    old: 'a host with no swap-write, page-back or page-table-read hook got P+1 with that step left out'
+    new: 'such a host stops by name (BUGS M214); nd100x gives all three hooks, so its answers are unchanged'
+    why: 'checking 323B for silent answers (the silent lane''s P2-2); tests in test_command_line failed before'

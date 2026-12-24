@@ -2699,6 +2699,14 @@ static void test_page_table_switch_120B(void)
     check(!mon_program()->alternative_page_table, "a new program: the normal page table");
 }
 
+/* SegmentNo 0 with RSEGM 0 writes the program's swap copy (WSEGX 071134B): a host hook that counts it */
+static unsigned splre_swap_writes;
+static int splre_swap_write(void* cpu, char* why, size_t why_max) {
+    (void)cpu; (void)why; (void)why_max;
+    splre_swap_writes++;
+    return 0;
+}
+
 static MonResult nd100_splre(MonContext* ctx, MonNd100* c, const uint16_t w[6]) {
     memset(c, 0, sizeof *c);
     c->read_word = m50_read; c->write_word = m50_write; c->skip = -1;
@@ -2710,6 +2718,7 @@ static MonResult nd100_splre(MonContext* ctx, MonNd100* c, const uint16_t w[6]) 
     c->a = 0100; c->d = 01111; c->t = 02222; c->x = 03333;
     memset(ctx, 0, sizeof *ctx);
     ctx->mon_number = 0323;
+    ctx->nd100_swap_write = splre_swap_write;
     return mon_nd100_dispatch(ctx, c);
 }
 
@@ -2898,6 +2907,7 @@ static void test_nd100_323B(void) {
     c.a = 0100;
     memset(&ctx, 0, sizeof ctx);
     ctx.mon_number = 0323;
+    ctx.nd100_swap_write = splre_swap_write;
     check(mon_nd100_dispatch(&ctx, &c) == MON_ERROR && ctx.halt_reason != NULL &&
               strstr(ctx.halt_reason, "ERROR 15") != NULL,
           "ND-100 323B: the list is read through read_list_word (the alternative page table)");

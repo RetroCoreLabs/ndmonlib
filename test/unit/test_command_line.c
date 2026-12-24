@@ -1967,8 +1967,8 @@ static MonResult overlay_call(int hooks, unsigned seg, unsigned f1, unsigned n1,
         ctx.nd100_segment_in_memory = fake_in_memory;
         ctx.nd100_pit_write = fake_pit_write;
         ctx.nd100_swap_write = fake_swap_write;
-        ctx.nd100_page_back = fake_page_back;
-        ctx.nd100_pit_read = fake_pit_read;
+        ctx.nd100_page_back = hooks == 3 ? NULL : fake_page_back;
+        ctx.nd100_pit_read = hooks == 4 ? NULL : fake_pit_read;
         ctx.nd100_page_unwritten = hooks == 2 ? NULL : fake_page_unwritten;
     }
     MonArgs_323B a;
@@ -2061,6 +2061,27 @@ static void segment_overlay(void)
     prog->swap_written = false;
     memset(s_pit, 0, sizeof s_pit);
     check(overlay_call(0, 0132, 0, 070, 0100, 0) == MON_ERROR, "323B with a segment on a host without page tables stops");
+    /* A host without one of the hooks a step needs: the call stops by name, it does not answer P+1 with the step left
+     * out (BUGS M214). SegmentNo 0 with RSEGM 0 writes the swap copy (WSEGX 071134B); with no swap-write hook it was
+     * P+1 with nothing written. */
+    rt->w[MON_RT_RSEGM] = 0;
+    check(overlay_call(0, 0, 0, 077, 0101, 5) == MON_ERROR,
+          "323B SegmentNo 0, RSEGM 0, a host with no swap-write hook: stops by name (M214)");
+    /* an area page past the segment's pages goes back from the swap copy (M2SP); with no page-back hook it was left */
+    rt->w[MON_RT_RSEGM] = 0;
+    prog->swap_written = true;
+    memset(s_pit, 0, sizeof s_pit);
+    check(overlay_call(3, 0132, 0, 071, 0100, 0) == MON_ERROR,
+          "323B: an area page to give back from the swap copy, a host with no page-back hook: stops by name (M214)");
+    /* the program's own copy of a page is read in the page table (WPM); with no page-table read it was not looked at */
+    rt->w[MON_RT_RSEGM] = 0;
+    prog->swap_written = false;
+    memset(s_pit, 0, sizeof s_pit);
+    check(overlay_call(4, 0132, 0, 070, 0100, 0) == MON_ERROR,
+          "323B with a segment, a host with no page-table read: stops by name (M214)");
+    rt->w[MON_RT_RSEGM] = 0;
+    prog->swap_written = false;
+    memset(s_pit, 0, sizeof s_pit);
     /* nd-lang probe MONST run as the file PMONST (docs/measurements/reentrant-subsystem-start-2026-12-09.md
      * section 6): its one-page segment over pages 0-77B left 140000B and 100000B reading what they read before. */
     check(overlay_call(1, 0132, 0, 071, 0100, 0) == MON_SUCCESS && pit_only(1, 0, 070, 0200),

@@ -8,6 +8,18 @@ VSX/500 L on the nd100x emulator with its ND-5000 (both emulators, no real ND ha
 written up in nd-lang `docs/measurements/moncalls-lane2-2026-11-30.md` and
 `docs/measurements/moncalls-lane2-break-2026-11-30.md`.
 
+## M214 - 323B SegmentOverlay answered P+1 with a step left out when the host had no hook for it (fixed 2026-12-24)
+
+Three steps of SPLRE were skipped without a word when the host gave no hook for them, and the call still gave P+1:
+SegmentNo 0 with RSEGM 0 wrote no swap copy with no nd100_swap_write (WSEGX 071134B); an area page past the
+segment's pages was not given back from the swap copy with no nd100_page_back (nd-lang probe M2SP); and with no
+nd100_pit_read the test for the program's own copy of a page (WPM) was left out. nd100x's MON-call host gives all
+three, so no measured run went through these paths; a host without them now stops by name. Found while checking
+323B for the silent lane's P2-2 (PG-BATCH-2 and four more programs repeating 34B 33B 27B 323B on sintranx); that
+loop is the programs' own: lane 2 repeats the same four calls with the same registers (silent lane, WSL
+~/silent-lane/p22l2/r.PG-BATCH-2-K66.t/run/emulator.err), so P2-2 is not a 323B fault. Tests: test_command_line
+segment_overlay, 3 checks failed before; test_mon_handlers' 323B helper now gives a swap-write hook.
+
 ## M213 - 50B of a file in an entered disc image: the open is refused because the file has no host device and inode (open, 2026-12-24)
 
 The NOTIS lane's ID install on sintranx (run ~/notis-lane/sx/sid2, call #80):
@@ -62,11 +74,21 @@ MB9E, M2NE) were measured with only the main pack entered. Since 243B gives an e
 entering 210518C03-SW-01D on sintranx (~/app-keep/ue-m2, call #186) and got zeros. Now an index the host gives to an
 entered device (MonDirectoryInfo.name_index) stops by name; an index no device has keeps the zeros. Test lines in
 test_nd100_243B_entered_floppy: name index 1 failed before the change (1 check), name index 2 passed before and
-after. Open: FLOPPY-DISC-1's (and DISC-SCSI-1's) name entry on lane 2 (name, capacity, sector size, flags, transfer
-routine, semaphore), and whether the host can give the words it needs (the capacity of a floppy image, the device's
+after. Open: DISC-SCSI-1's name entry on lane 2, and whether the host can give the words it needs (the capacity of a floppy image, the device's
 transfer routine and LDN are SINTRAN's own). Until measured, UE-INSTALL-C stops at 244B first (M207) and would stop
 here next. The plan page's stop #3 (245B name index 23B, INST-BASY-I05) is already closed: MB9E gave zeros for 23B
 (round 28) and the handler answers it.
+
+2026-12-24, MON lane high, lane 2 (probe MHNE, WSL ~/mh2-l2/ne-run, floppy ND-disk-00178 entered on FLOPPY-DISC-1
+unit 0, DIR INDEX 40; buffer 052525B, A 11B D 22B): name index 1 gave the skip and FLOPPY-DISC-1' (words 0-7
+043114 047520 050131 026504 044523 041455 030447 000000), word 8 000000, capacity 000232B, sector size 000400B,
+flags 020401B (bit 13 single user, bit 8 floppy, subunits 1), transfer routine 030656B, semaphore LDN 001146B;
+words 14 and 15 not written. These are words 0 to 15B of the device-name entry the ND-500 lane read live at
+D:166352B (words 11B-15B equal), so 245B copies 14 words of SINTRAN's device-name table (GNAEN 107217B GNAMA, T
+16B). Name index 0 gave the pack's words as MB9B; 2, 3 and 4 gave 14 words of 0. A D T X as loaded. The capacity
+232B (154 pages) is not the floppy image's size (1310720 bytes, 640 pages), so it is SINTRAN's own word for the
+device; where it comes from is not read. The handler keeps stopping by name: the host gives no device-name entry
+(the same interface gap as M207, Question 67).
 
 ## M207 - 244B GetDirEntry: every directory index but 0 is answered as not entered (open, 2026-12-24)
 
@@ -5760,6 +5782,16 @@ the callers read. No length is passed:
   array's 128 is taken by the package but not handed on.
 So the 64 is fixed on the ND-100 side, in SINTRAN's forwarded-call path, and is still not found there.
 
+
+2026-12-24, the ND-500 lane on lane 2 (new-planc docs/measurements/nd500-registers-2026-12-23.md section 31, commit
+b6692072a; runs WSL ~/n500-lane/g3b and ~/n500-lane/g4; not re-run by MON lane high): RTBAK is at 132665B in L07
+(SYMBOL-2-LIST; the NPL listing has 132454B), in 017-S3SMPIT's code on level 12, code from 132666B. A breakpoint
+there fired on level 12 for each forwarded call with X = process description 115552B (words 053622 023337 115552 2
+046204 0 132665 001430: RTRES 023337B, MFUNC = RTBAK). Stepped: RT word 13B was 0, so the path at 132676B: IOF,
+bit 14 of description word 4 cleared, bit 15 of RT word 1 cleared (100007B to 000007B), then the queue code at
+132707B. A breakpoint at 001072B (RTRES's word 12B, GUESS, NOT VALIDATED as a saved P) never fired. Still not
+found: the code that fills ABUF and sets NRBYT; next a write watch on NRBYT (+13B) of the message whose XADPR
+(+144B) is 115552B.
 ## M31 - 400B ErrorReturn: the error code is not kept (open)
 
 SINTRAN III VSX/500 L ended the program at 400B and printed nothing (nd-lang probe G400 on lane 2,
