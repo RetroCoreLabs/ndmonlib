@@ -232,7 +232,8 @@ offsets below are relative to the two areas the code works on: ,B 124 (the file'
   either branch is not read.
 - Errors, each to the error exit 104764B:
   - 070B NOT DIRECTORY ACCESS (104501B, 104507B, 104613B);
-  - 247B OBJECT ENTRY NOT USED, when bit 15 of the entry's word 26 is set (104625B-104631B);
+  - 247B OBJECT ENTRY NOT USED, when bit 15 of the entry's word 26 is clear (104625B-104631B: BSKP ZRO 170 skips the
+    jump past the error when the bit is 0);
   - 105B FILE ALREADY OPEN, when the entry's word 50 is not 0 (104632B-104635B);
   - 056B NO SUCH FILE NAME, when the name in the caller's words is not the entry's name (104766B). Two loops
     (104645B-104663B and 104673B-104711B) compare the two areas byte by byte up to an apostrophe (047B). So 216B cannot
@@ -246,6 +247,25 @@ offsets below are relative to the two areas the code works on: ,B 124 (the file'
 - Not built. Probe queued for boot 7: in the ID install on lane 2, read the 32 words at A before each 216B, and the
   file's object entry with 215B (GetObjectEntry) before and after the call. That shows which fields of the entry each
   copied offset is. Also a probe that changes a name in the words, which by the carve gives 056B.
+Offsets mapped onto the object entry, 2026-12-25 (MON lane high). ,B 133 is B + 62B (104532B-104534B, the constant
+062B at 104575B), where the caller's 40B words are copied (SAT 40, 104536B). ,B 125 is ,B 133 - 26B (104622B-104624B, the
+constant 026B at 104772B). The entry's own area at ,B 124 is used with the same offsets. So DWOBJ offset n is word
+n - 26B of the 64-byte entry. With NDInsight SINTRAN/Filesystem/on-disk-format/object-entry.md (its byte offsets checked
+on a real pack):
+- 26 is word 0, bytes 0-1, the header. Bit 15 is "in use", so 247B is given for an entry not in use. Bits 13 and 12 are
+  the ones the call may change; what they mean is in that page's section 4.1 (not read here).
+- 27 and 37 are where the two name loops start (byte offsets 2 x 27B and 2 x 37B, 104636B-104642B and 104664B-104670B),
+  words 1 and 11B. These are the name (bytes 2-17) and the type (bytes 18-21). Both must equal the file's own, or 056B.
+- 43 is word 15B, bytes 26-27, the access bits.
+- 45 is word 17B, bytes 30-31, which that page calls the device number (INFERRED there).
+- 50 is word 22B, bytes 36-37, current_open_count. It must be 0, or 105B FILE ALREADY OPEN. This fits measured 215B
+  (MPEG: word 18 is 1 while the file is open).
+- 23, 7 words to 51, are words 23B-31B, bytes 38-51: total_open_count and the three dates, created, last read and last
+  write.
+- 62, a double word, is words 34B-35B, bytes 56-59, the byte count minus 1.
+So 216B changes the access bits, the device word, the open count, the dates, the byte count and two header bits. It
+keeps the name, type, versions, file-type flags, reserving user, owner, page count and file pointer. This mapping is
+read from the code and the on-disk page; the boot-7 probe M2SOE checks it word by word.
 Enough for 252B's return (skip, A unchanged, the file closed), but not for what it writes to the file. It is not built
 from this alone. Needed next (boot 4 or 5): CPDLA again with the source opened for read, D a real buffer address, D and X
 printed before each call, and ZQDST's pages read back after 251B and again after 272B.
