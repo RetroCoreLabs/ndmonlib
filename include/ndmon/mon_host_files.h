@@ -80,9 +80,10 @@ typedef struct MonDirectoryInfo {
      * FLOPPY-DISC-1, DISC-SCSI-1 ...), not for the unit. Measured on lane 2 (nd-lang probes MONFK and MONFK2, the
      * ND-500 lane, 2026-12-24): the main pack's device 0, then 1, 2 ... in the order the device names were first
      * entered (floppies first: FLOPPY-DISC-1 1, DISC-SCSI-1 2; DISC-SCSI-1 first: DISC-SCSI-1 1, FLOPPY-DISC-1 2);
-     * both floppy units share one. Not measured: whether a refused ENTER-DIRECTORY of a new device name takes a
-     * number, and whether a restart starts the order again. has_name_index false: the host gives none, and 243B
-     * stops by name. */
+     * both floppy units share one. A refused ENTER-DIRECTORY takes its number too (probe run r1: FLOPPY-DISC-1 unit 1
+     * with DEVICE ERROR first, so FLOPPY-DISC-1 became 1 and DISC-SCSI-1 2), and a cold start counts again from 1
+     * (runs ra and rb on one pack: the order of entering decided both times). has_name_index false: the host gives
+     * none, and 243B stops by name. */
     bool has_name_index;
     int  name_index;
 } MonDirectoryInfo;
