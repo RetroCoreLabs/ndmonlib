@@ -8,6 +8,22 @@ VSX/500 L on the nd100x emulator with its ND-5000 (both emulators, no real ND ha
 written up in nd-lang `docs/measurements/moncalls-lane2-2026-11-30.md` and
 `docs/measurements/moncalls-lane2-break-2026-11-30.md`.
 
+## M220 - RT-LOADER DUMP-SEGFILE-BITMAP is not built; the NOTIS DS batch job ends there (open, 2026-12-24)
+
+sintranx S126: the NOTIS DS install's batch job gives DUMP-SEGFILE-BITMAP to RT-LOADER, which on sintranx is this
+library's loader (`src/support/mon_rt_loader.c`). The name is in its command list but the command is not carried
+out: it stops by name ("RT-LOADER: the command DUMP-SEGFILE-BITMAP is not built"), and the job ends early.
+What the manual says (ND-60.051.08, SINTRAN III Real Time Loader, page 32; read by the core lane, NOT measured):
+it asks SEGMENT FILE NO.: and OUTPUT FILE:, prints the segment file's page bit map as rows of eight octal words,
+each row led by its word offset in octal (0, 200, 400 ...), one bit a page (1 used, 0 free), and ends with three
+lines: NUMBER OF PAGES IN SEGMENT FILE:, FREE PAGES ON SEGMENT FILE: and NUMBER OF CONTINUOUS FREE PAGES:. With no
+segment file number it dumps all four segment files.
+Not known, so not built: where RT-LOADER reads the bit map from (the instruction lane is carving the RT-LOADER
+program; its source is not in NDInsight's NPL tree), the exact bytes and spacing it prints, and how the bit map
+maps to this library's segment file model (which pages ndmonlib counts as used). Needed: that carve, and a lane-2
+run of DUMP-SEGFILE-BITMAP (no number, 0, and the NOTIS DS job's own form) with the printed text read back byte for
+byte. Until then it stops by name.
+
 ## M219 - 216B, 251B, 252B and 272B have no ND-100 form; the NOTIS ID install makes all four (open, 2026-12-24)
 
 Lane 2's call list for the NOTIS ID install after today's stop point (nd-lang bbd92f9fe,
