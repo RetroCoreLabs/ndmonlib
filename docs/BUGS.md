@@ -5627,6 +5627,18 @@ no lane-2 run, Windows commit was 131.9 GB of 143.7 GB, above the 125 GB limit):
   uniform shift of ND500-HANDLERS-OVERLAY.md holds, NOT VALIDATED for this address) and stepping the woken program
   is the faster way once a machine may run.
 
+Fourth round (MON lane high, 2026-12-24): the guess above that the 64 bytes are set by the ND-500 side is WRONG for
+the callers read. No length is passed:
+- The manual's ND-500 form (334B_GetErrorMessage.yaml assembly_500) is `CALLG GetErrorMessage, 2, ErrorNo, Buffer`:
+  two arguments, no length.
+- G33B (nd-lang tools/image/nd500-probes/G33B.PLNC) calls MONITOR_CALL(334B, v0, bf) with bf BYTES (0:127). That goes
+  through ND's Monitor Call Package (#MON_P of MON-CALL-LIB-A00, its tables dumped byte for byte in nd-lang
+  src/planc/runtime/planc_monp.c): the shape byte for 334B (table at data 57CH, row 330B, fifth byte) is 16H = shape
+  22, "SA, then slot 1 hands on the address of the data itself", and the way byte (table at 73CH) is 20H = way 2, a
+  CALLG with the two parameters in order. So SINTRAN gets the address of ErrorNo and the address of bf(0); the
+  array's 128 is taken by the package but not handed on.
+So the 64 is fixed on the ND-100 side, in SINTRAN's forwarded-call path, and is still not found there.
+
 ## M31 - 400B ErrorReturn: the error code is not kept (open)
 
 SINTRAN III VSX/500 L ended the program at 400B and printed nothing (nd-lang probe G400 on lane 2,
