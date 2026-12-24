@@ -2003,6 +2003,43 @@ static void test_capitals(void) {
             expect_text(lf, " ()abcdef,,", MON_COMMAND_DONE, "FILE 0 : (PACK-ONE:LANE2)ABCDEF:DATA;1\r\n",
                         "70B LIST-FILES ()ABCDEF,, (M70LF case 04)");
             expect_text(lf, " ()nosuchqx,,", MON_COMMAND_DONE, "", "70B LIST-FILES ()NOSUCHQX,, prints nothing (M70LF case 02)");
+            /* To an output file from an ND-100 program (nd-lang probe M70L, lane 2, SYSTEM, MON lane low 2026-12-24):
+             * 'LIST-FILES,DES-FIL:DESC,DESCRIPTION-FILE:DESC' came back at P+1 with A D T X as loaded and the file held
+             * only the listing line, with even parity, as at the @ prompt. */
+            {
+                char got[256];
+                file("LANE2", "LFQO.DESC", "old bytes that the listing replaces");
+                expect_text(lf, "abcdef,lfqo:desc", MON_COMMAND_DONE, "", "70B (ND-100) LIST-FILES ABCDEF,LFQO:DESC (M70L)");
+                content("LANE2", "LFQO.DESC", got, sizeof got);
+                for (size_t k = 0; got[k]; k++) got[k] = (char)(got[k] & 0177);
+                check(strcmp(got, "FILE 0 : (PACK-ONE:LANE2)ABCDEF:DATA;1\r\n") == 0,
+                      "70B (ND-100) LIST-FILES to a file: the file holds the listing line only");
+            }
+        }
+    }
+    /* LIST-FILES through 70B from an ND-500 program (nd-lang probe nd500-probes/M70LG.PLNC on lane 2, user LANE2,
+     * MON lane low 2026-12-24; the line ND LINKAGE-LOADER H02 gives at SET-DOMAIN). Every case came back with no
+     * error: to the terminal with no file fitting, nothing; to DESCRIPTION-FILE:DESC while LANE2 had none and
+     * (SYSTEM)DESCRIPTION-FILE:DESC was there, CR LF NOT WRITE ACCESS CR LF (as the @ prompt's (SYSTEM)OUT9:DATA);
+     * after CREATE-FILE, to the file: it held "FILE 1 : (PACK-ONE:LANE2)DESCRIPTION-FILE:DESC;1" CR LF with even
+     * parity; to the terminal, that line. */
+    {
+        const MonCommandFn l5 = mon_command_at_door("LIST-FILES", MON_DOOR_70B_ND500);
+        check(l5 != NULL, "LIST-FILES may be given by an ND-500 program (M70LG)");
+        if (l5) {
+            char got[256];
+            expect_text(l5, "nosuchqx:desc,terminal", MON_COMMAND_DONE, "", "70B (ND-500) LIST-FILES to the terminal, no file fits");
+            file("SYSTEM", "LFQS.DESC", "x");
+            expect_text(l5, "abcdef,lfqs:desc", MON_COMMAND_DONE, "\r\nNOT WRITE ACCESS\r\n",
+                        "70B (ND-500) LIST-FILES to SYSTEM's file the user has none of: NOT WRITE ACCESS (M70LG case 2)");
+            file("LANE2", "LFQP.DESC", "");
+            expect_text(l5, "abcdef,lfqp:desc", MON_COMMAND_DONE, "", "70B (ND-500) LIST-FILES to the user's file (M70LG case 3)");
+            content("LANE2", "LFQP.DESC", got, sizeof got);
+            for (size_t k = 0; got[k]; k++) got[k] = (char)(got[k] & 0177);
+            check(strcmp(got, "FILE 0 : (PACK-ONE:LANE2)ABCDEF:DATA;1\r\n") == 0,
+                  "70B (ND-500) LIST-FILES to a file: the file holds the listing line only");
+            expect_text(l5, "abcdef,terminal", MON_COMMAND_DONE, "FILE 0 : (PACK-ONE:LANE2)ABCDEF:DATA;1\r\n",
+                        "70B (ND-500) LIST-FILES to the terminal (M70LG case 4)");
         }
     }
     expect_text(mon_command_copy_file, "lowc:symb,abcdef:data", MON_COMMAND_DONE,

@@ -52,7 +52,7 @@
    {
     "octal": "70B",
     "name": "CallCommand",
-    "score": 63
+    "score": 64
    },
    {
     "octal": "1B",
@@ -6488,6 +6488,11 @@
    },
    "bugs": [
     {
+     "id": "M204",
+     "title": "70B LIST-FILES to an output file, from an ND-100 and an ND-500 program: built as measured (closed, 2026-12-24)",
+     "state": "fixed"
+    },
+    {
      "id": "M197",
      "title": "70B from an ND-100 program: a text with no apostrophe is its first 103 bytes (317B the same, built); the 103 not explained (open, 2026-12-23)",
      "state": "open"
@@ -6791,7 +6796,7 @@
    ],
    "variant_summary": null,
    "validated_problems": [],
-   "complexity": 63
+   "complexity": 64
   },
   {
    "octal": "71B",

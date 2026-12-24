@@ -8,6 +8,24 @@ VSX/500 L on the nd100x emulator with its ND-5000 (both emulators, no real ND ha
 written up in nd-lang `docs/measurements/moncalls-lane2-2026-11-30.md` and
 `docs/measurements/moncalls-lane2-break-2026-11-30.md`.
 
+## M204 - 70B LIST-FILES to an output file, from an ND-100 and an ND-500 program: built as measured (closed, 2026-12-24)
+
+Found by the application lane: ND LINKAGE-LOADER H02 at SET-DOMAIN "HELLO-N" gives 70B
+'LIST-FILES,DES-FIL:DESC,DESCRIPTION-FILE:DESC' from the ND-500, and sintranx stopped at mon_70B_CallCommand.c:105
+("the command LIST-FILES is not built here": LIST-FILES was open to ND-100 programs only, and only to TERMINAL).
+
+Measured on lane 2 (MON lane low 2026-12-24):
+- nd-lang probe M70L (ND-100, SYSTEM, a copy of the application lane's PLANC run pack): back at P+1, A D T X as
+  loaded; (SYSTEM)DESCRIPTION-FILE:DESC then held only "FILE 52 : (PACK-ONE:SYSTEM)DESCRIPTION-FILE:DESC;1" CR LF,
+  even parity (52 bytes; it had been the 22528-byte binary file).
+- nd-lang probe nd500-probes/M70LG.PLNC (ND-500, LANE2), all with no error return: to TERMINAL with no file
+  fitting, nothing; to DESCRIPTION-FILE:DESC while LANE2 had none and (SYSTEM)DESCRIPTION-FILE:DESC was on the pack,
+  CR LF NOT WRITE ACCESS CR LF; after CREATE-FILE, the file held "FILE 1 : (PACK-ONE:LANE2)DESCRIPTION-FILE:DESC;1"
+  CR LF; to TERMINAL, that line.
+
+Built: LIST-FILES is open to both programs' 70B, and an output file is written as at the @ prompt (run_list_files,
+output_write). Tests in test_command_files.c (3 checks failed first).
+
 ## M203 - 60B: the file form of an ND-500 start (ND (USER)NAME) has no 130B; the 6B names the domain (built); the host's place of it open (open, 2026-12-24)
 
 Found by the application lane's Ada run on sintranx (`ND (ADA-COMMON)ADA-COMPILER-A00`, ~/app-keep/ada-m3): ndmonlib

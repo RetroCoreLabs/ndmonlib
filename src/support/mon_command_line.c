@@ -1351,7 +1351,7 @@ static int file_statistics_from_program(const char *params, char *why, size_t wh
  * (mon_command_line_nd100). The same routine as at the @ prompt. Without an output file, "LIST-FILES MOY" and
  * "LIST-FILES MOY," (probes MOYL, MOYN), SINTRAN III did not come back until a key was typed and the program's
  * output before it did not show; what it asks there was not seen, so that stops by name. An output file other
- * than the terminal was not measured from a program. */
+ * than the terminal is written as at the @ prompt (probes M70L and M70LG, below). */
 static int list_files_from_program(const char* params, char* why, size_t why_max) {
     Fields f;
     char caps[FIELD_MAX * 3];
@@ -1379,8 +1379,11 @@ static int list_files_from_program(const char* params, char* why, size_t why_max
     if (f.n != 2 || f.f[1][0] == '\0')
         return no(why, why_max, "LIST-FILES from an ND-100 program without an output file (SINTRAN III waits for the "
                                 "terminal): not measured");
-    if (!output_is_terminal(f.f[1]))
-        return no(why, why_max, "LIST-FILES from an ND-100 program to an output file other than TERMINAL: not measured");
+    /* To an output file: as at the @ prompt (run_list_files, output_write). Measured from an ND-100 program to an
+     * existing file (nd-lang probe M70L, lane 2, SYSTEM, 2026-12-24: the file held the listing line only, with even
+     * parity) and from an ND-500 program (nd-lang probe nd500-probes/M70LG.PLNC, user LANE2: to the user's file the
+     * same; to (SYSTEM)DESCRIPTION-FILE:DESC the user had none of, NOT WRITE ACCESS and no error return), the line
+     * LINKAGE-LOAD-H02 gives at SET-DOMAIN. This routine is both programs' door (PROGRAMS in the list). */
     return run_list_files(&f, NULL, why, why_max);
 }
 
@@ -5626,7 +5629,7 @@ static const Row rows[] = {
      NULL, JOB_NOT_MEASURED, false},
     /* CC takes the line as it stands, any number of words of any length (CC lines of the lane-2 MODE files) */
     {"CC", PROMPT | MON_DOOR_70B_ND100, cc_from_program, run_cc, {NULL}, false, true, NULL, JOB_NOT_MEASURED, false},
-    {"LIST-FILES", PROMPT | MON_DOOR_70B_ND100, list_files_from_program, run_list_files, {"FILE NAME: ", "OUTPUT FILE: "}, true, false, NULL, JOB_NOT_ASKED,
+    {"LIST-FILES", PROMPT | PROGRAMS, list_files_from_program, run_list_files, {"FILE NAME: ", "OUTPUT FILE: "}, true, false, NULL, JOB_NOT_ASKED,
      true},
     {"FILE-STATISTICS", PROMPT | MON_DOOR_70B_ND100, file_statistics_from_program, run_file_statistics,
      {"FILE NAME: ", "OUTPUT FILE: "}, true, false, NULL, JOB_NOT_ASKED, true},
