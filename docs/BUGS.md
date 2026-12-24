@@ -5609,6 +5609,24 @@ Second carve round (MON lane high, 2026-12-24; NPL and L07 segment bytes read, n
   the I/O-wait in the MON 60B path that RTRES sits in (follow 5FP2E 142231B in 030-S3SM5 to its wait), or catch it
   live on lane 2 with a breakpoint on 5RRTWT and stepping the woken program.
 
+Third carve round (MON lane high, 2026-12-24; 030-S3SM5 listing re/030-S3SM5.dis read; nothing in ndmonlib changed;
+no lane-2 run, Windows commit was 131.9 GB of 143.7 GB, above the 125 GB limit):
+- 5FP2E 142231B-142322B fills its frame (,B -57 ... ,B -73; ,B -67 from the word at ,X 7 of the descriptor,
+  ,B -65 the double word at ,X 140) and dispatches on the subfunction with SAT 15B, SAT 16B and SAT -3 to the
+  pointer words 142354B-142360B. It does not wait itself.
+- PROGS 146451B (FUNCS 012, start ND-500 program) writes into the block at ,B -67: words 7-10 a double word from a
+  computed address, words 11-12 the double word ,B -65, word 13 the constant 1, word 14 ,B 13; then calls through
+  the pointer words 146647B (063026B) and 146650B (104236B). Which of these waits for the ND-500's answer is not
+  read; 063026B saves L and goes on through more pointer words (063056B, 063112B ...).
+- A search of the whole listing for a byte count of 64 found none tied to 334B: every STA ,X 13 (31 places) takes
+  its value from a constant 1, 2, 4 or from a frame word, and the SAA 100B places (063534B, 073302B, 073607B,
+  107414B, 107534B) are MOVEW lengths or a store to word 17. So the 64 bytes may not be set in 030-S3SM5 at all
+  (GUESS, NOT VALIDATED: they could be set by the ND-500 side, from the 334B parameter description).
+- Still open: the whole forwarded-call path. The static path through 030-S3SM5 has no symbols and goes through
+  pointer words at every step; the lane-2 breakpoint on 5RRTWT (MP-P2-N500.NPL 132152B, +200B in L07 if the
+  uniform shift of ND500-HANDLERS-OVERLAY.md holds, NOT VALIDATED for this address) and stepping the woken program
+  is the faster way once a machine may run.
+
 ## M31 - 400B ErrorReturn: the error code is not kept (open)
 
 SINTRAN III VSX/500 L ended the program at 400B and printed nothing (nd-lang probe G400 on lane 2,
