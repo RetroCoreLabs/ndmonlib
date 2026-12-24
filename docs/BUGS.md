@@ -319,8 +319,21 @@ words, name index 0 to 23B, one after the other from 127510B. The get path (1072
 SUCPB into the caller's buffer. The resident image (resident/SINTRAN-DATA_commoncode.dis) holds 0 at 127510B and 127526B,
 so the array is filled while the system runs. It is not the S3DNAM table as stored: there the entries are 14 words plus
 3 more (FLOPPY-DISC-1 at word 2352B, FLOPPY-DISC-2 at 2373B), not 14 apart. Not read: which code fills 127510B, from
-what, and in which address space COPYB reads it. GUESS, NOT VALIDATED: it copies the 14 words of each generated device
-from S3DNAM, since lane 2's index 1 gave exactly the FLOPPY-DISC-1 words.
+what, and in which address space COPYB reads it.
+Read further, 2026-12-24 (MON lane high), and it does not settle:
+- S3DNAM loads at 164000B (NDInsight .../L-VSX-500/segment-facts.json, segment 101, confidence high). The ND-500 lane's
+  live entry at 166352B is 164000B + 2352B, so the device-name entries are S3DNAM's stored words, in place.
+- 127510B-130140B lies in S3FS's own range (26000B-177777B, 53 pages). 006-S3FS.bin's words there are not name entries;
+  they read as instructions. So the 006-S3FS.bin image was not the place to look.
+- The only other code with the same base, limit and 14-word step is PNAMT (050231B, 006-S3FS). It reads or writes one
+  or two words (,B 0 the word offset) of entry T. Its callers are not read.
+- The 127510B and 130140B words also turn up in 030-S3SM5 (XGFDE), 070-S3SSM and 044-S3IDPIT. Those look like data
+  words inside code, and are not read further.
+So the carve contradicts the measurement: GNAMA's address for index 1 is 127526B, but lane 2 got the words that sit at
+166352B. Either COPYB (resident 001224B, which works on page numbers, A and X shifted right 12B) maps 127526B to S3DNAM
+through another page table, or the array at 127510B holds a copy. Neither is read. Removing the GUESS needs a lane-2
+measurement: on a running L07, read 127526B-127543B in the file system's address space and 166352B-166367B, and compare
+them. This is lane-2 work; nothing is built.
 
 ## M207 - 244B GetDirEntry: every directory index but 0 is answered as not entered (open, 2026-12-24)
 
