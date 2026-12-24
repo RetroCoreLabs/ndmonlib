@@ -29,6 +29,14 @@ and the two error returns of 251B are not measured. The carves (NDInsight re/mon
 the return of each of these (ND100X_GUEST_MON_DUMP of one call per run, or a probe per call), and what the files look
 like after (dates, version, pages), then the forms built test-first.
 
+The link from the call to the worker, 2026-12-24 (MON lane high): MCTAB at 005620B, byte-read from NDInsight
+tools/sintran-segment-carver/versions/L-VSX-500/segments/044-S3IDPIT.bin (load base 4000B), after checking known slots
+(5B 102021B RDISK, 124B 037076B PRSRV, 144B 026354B MAGTP, 200B 0). MCTAB[216B] = 104410B DWOBJ, [251B] = 110050B
+COPAG, [252B] = 103350B BCLOS, [272B] = 110472B DELPG, the FILSYS-SYMBOLS names in 006-S3FS. BCLOS is the first entry
+of the close routine that 43B (MCTAB[43B] = 103355B, CLOFI) and 236B (MCTAB[236B] = 103353B, SPERM, which calls SETPO
+072465B) also enter; BCLOS clears status bit SSM and sets SSK, then goes to the same body at 103357B. DELPG loads
+error numbers 132B, 125B and 133B on its early exits (110507B, 110511B, 110516B, 110522B); which case gives which is
+not read yet.
 ## M218 - 323B reads ClearFlag (the sixth word of the list) and never uses it (open, 2026-12-24)
 
 SPLRE's OVFI step (RP-P2-SEGADM.NPL 071210B, L07 carve 071210B-071226B: LDA ,B 25; JAZ) runs when the sixth
