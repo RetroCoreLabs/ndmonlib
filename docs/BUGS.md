@@ -61,6 +61,19 @@ copies 21 of the record's 30B words; A comes from GNFLA 050323B (3 when two devi
 index * 2 + 2500B; word 4 from a pointer not yet read (117732B for the floppy, 0 for SCSI). Not yet checked in the
 carve by this lane.
 
+The ND-500 lane, stepped live on lane 2 (WSL ~/n500-lane/rk; new-planc docs/measurements/nd500-registers-2026-12-23.md
+section 28, commit 8d5ee9f63; not re-run by this lane):
+- A is read from word 13B of the device-name entry (GNFLA 050323B: record word 2 AND 377B gives the name entry,
+  GNAMT with X 13B). Read at GDIEN 107267B: pack 002001B A 1, SCSI 002021B A 1, floppy 020401B A 3. A is 3 when
+  bits 10 (002000B) and 6 (000100B) are both 0, else 1. What the two bits mean: not known.
+- Bit 8 (000400B) of that word is set only for the floppy; COLDE tests it to start the directory index at 40.
+- Word 0 of a record: COLDE 133025B stores 0; 140721B stores 150000B (how bits 14 and 12 get set is not read);
+  TER20 066652B-066662B counts the low 10 bits up and 071356B down again. So the low 10 bits change while the
+  machine runs (the pack read 150001B at the probe's moment); what they count is not known.
+- Word 4 (117732B for the floppy) is still not caught: next an unconditioned breakpoint at 133047B.
+So a record the host reads from the disc would not give words 0 and 4: part of the answer is SINTRAN's own running
+state.
+
 ## M206 - Making a host path made the user's folder: a look-up made folders (closed, 2026-12-24)
 
 mon_translate_path made the folder of the file's user on every call, also for a look-up of a file that is not
