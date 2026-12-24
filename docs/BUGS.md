@@ -6501,8 +6501,16 @@ Not known, so not modelled:
   either way. That "the log-in wrote it" is the condition is inference from two log-ins.
 - The name for a terminal other than 1 (SCRATCHnn by terminal number is inference from the names
   on the pack, SCRATCH01..SCRATCH09).
-- A program that closes 100B itself (43B 100B): the file is closed and kept; what SINTRAN III
-  does then was not measured.
+- A program that closes 100B itself (43B 100B), measured 2026-12-24 (MON lane low's boot 1, nd-lang
+  tools/image/lane2-commands/MLB1.cmds, probe MSCL; transcript in WSL ~/mlow-b1/run): 43B gave the skip
+  return, 62B on 100B then 132B, and 100B stayed closed for the rest of the log-in (the next program got
+  132B, RT-LOADER answered "NO SCRATCH FILE OPENED WITH FILE NO. 100" and left). A new log-in opened it
+  again. ndmonlib does the same since this note (MonSession.scratch_closed_by_program, set by 43B on the
+  terminal's scratch file, cleared at the log-out; mon_ensure_scratch_file opens nothing while it is set).
+- Opened once per log-in, not per program: FILE-STATISTICS of SCRATCH01 gave OPENED 145, 146, 147, 148
+  TIMES, one more at each log-in and the same across the programs of one log-in. ndmonlib closes it at
+  each program's end and opens it again at the next one's start; only the open count can tell, and it is
+  not kept the same way (not built).
 
 ## M43 - 27B GetRTDescr: the words of the RT description the core does not keep are left as they were (open)
 

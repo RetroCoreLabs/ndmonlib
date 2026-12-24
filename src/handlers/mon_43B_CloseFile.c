@@ -22,6 +22,7 @@
 #include "mon_log.h"
 #include "mon_errors.h"
 #include "mon_file_table.h"
+#include "mon_session.h"
 #include "mon_calling_gen.h"
 
 /* The ND-500 entry the registry calls: the generated fetch (one CALLG argument; none is 157B),
@@ -98,6 +99,15 @@ MonResult mon_work_43B_CloseFile(MonContext* ctx, MonArgs_43B* a) {
                 ctx->release_file_segment(ctx->cpu, 0xFF /* CED */, seg);
             }
         }
+    }
+
+    /* The terminal's scratch file closed by the program itself stays closed for the rest of the log-in:
+     * on lane 2 (MON lane low's boot 1, probe MSCL) 43B on 100B gave the skip return, 62B on 100B then 132B,
+     * the next program of the log-in 132B too, and RT-LOADER "NO SCRATCH FILE OPENED WITH FILE NO. 100";
+     * the next log-in had it open again (mon_ensure_scratch_file, BUGS.md M44). */
+    {
+        const OpenFileEntry* scr = mon_file_table_get(file_number);
+        if (scr && scr->in_use && scr->is_terminal_scratch) mon_session()->scratch_closed_by_program = true;
     }
 
     /* Close file via file table API */

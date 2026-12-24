@@ -4895,6 +4895,9 @@ int mon_ensure_scratch_file(void) {
      * the scratch file too, so a front end calls this before each program. Opens it only when
      * the configuration asks for it (mon_config_get_auto_scratch_64) and it is not open. */
     if (!mon_config_get_auto_scratch_64()) return -1;
+    /* Closed by a program of this log-in with 43B: not opened again until the next log-in (lane 2, probe
+     * MSCL then MONSC and RT-LOADER in one log-in; BUGS.md M44). */
+    if (mon_session()->scratch_closed_by_program) return -1;
     OpenFileEntry* scr = mon_file_table_get(64 /* file 100B */);
     if (scr && scr->in_use) return 64;
     return mon_open_terminal_scratch_file();
@@ -4945,6 +4948,9 @@ static void release_session(void);
 void mon_session_logout(void) {
     release_session();
     mon_session()->old_user[0] = '\0';
+    /* A new log-in opens the terminal's scratch file again, also after a program of this one closed it
+     * (lane 2: FILE-STATISTICS of SCRATCH01 OPENED one time more at each log-in; probe MSCL). */
+    mon_session()->scratch_closed_by_program = false;
     /* DISABLE-ESCAPE-FUNCTION does not last past a log-out: on lane 2 ESCAPE was off for the programs
      * after it, and on again after LOGOUT and a new log-in, also when SYSTEM on another terminal had
      * turned it off (nd-lang docs/measurements/escape-function-2026-12-10.md section 3). It is the

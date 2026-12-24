@@ -2211,6 +2211,37 @@ static void test_ensure_scratch(void) {
     mon_file_table_init();
 }
 
+/* A program that closes the terminal's scratch file itself (43B with 100B): lane 2, MON lane low's boot 1
+ * (nd-lang tools/image/lane2-commands/MLB1.cmds, probe MSCL; transcript kept in WSL ~/mlow-b1/run):
+ * 43B on 100B gave the skip return, then 62B on 100B gave 132B NO FILE OPEN WITH THIS NUMBER, and
+ * @LIST-OPEN-FILES after the program listed no file. It stayed closed for the rest of that log-in: the
+ * next program (MONSC) got 132B on 100B, and RT-LOADER answered "NO SCRATCH FILE OPENED WITH FILE NO. 100".
+ * A new log-in opens it again (FILE-STATISTICS of SCRATCH01: OPENED 145, 146, 147, 148 TIMES, one more at
+ * each log-in, the same across the programs of one log-in). */
+static void test_scratch_closed_by_program_stays_closed(void) {
+    MonContext ctx;
+    printf("== a program closes 100B with 43B: closed for the rest of the log-in ==\n");
+    int keep = mon_config_get_auto_scratch_64();
+    mon_config_set_auto_scratch_64(1);
+    mon_file_table_reset();
+    check(mon_ensure_scratch_file() == 0100, "100B opened before the program");
+    memset(&ctx, 0, sizeof ctx);
+    MonArgs_43B a;
+    memset(&a, 0, sizeof a);
+    a.FileNumber = 0100;
+    check(mon_work_43B_CloseFile(&ctx, &a) == MON_SUCCESS, "43B on 100B: the normal return");
+    check(mon_file_table_get(0100) == NULL || !mon_file_table_get(0100)->in_use, "100B is closed");
+    mon_file_table_close_all_for_exit(NULL);   /* MON 0B: the program ends */
+    check(mon_ensure_scratch_file() == -1, "the next program of the log-in: 100B not opened again (MSCL, then MONSC 132B)");
+    check(mon_file_table_get(0100) == NULL || !mon_file_table_get(0100)->in_use, "100B still closed");
+    mon_session_logout();
+    check(mon_ensure_scratch_file() == 0100, "the next log-in: 100B opened again");
+    mon_file_table_close_all_for_exit(NULL);
+    check(mon_ensure_scratch_file() == 0100, "and for each program of that log-in");
+    mon_config_set_auto_scratch_64(keep);
+    mon_file_table_reset();
+}
+
 /* 27B GetRTDescr from an ND-100 program (nd-lang probe MONRA on lane 2; PLANC-100-A-I01 and
  * -B-I01, nd-lang docs/measurements/nd100-compilers-shell-2026-11-30.md section 16): A the list
  * (address of RTProgram, the buffer); back at P+1, A the connected devices. The core keeps RSEGM
@@ -10189,6 +10220,43 @@ static void test_callcommand_70B_create_file_M10(void) {
         snprintf(p, sizeof p, "%s/%s", root, MON_CONFIG_USER_FILE);
         unlink(p);
     }
+    /* M221: from an ND-100 program, "CREATE-FILE (owner)NAME:TYPE,," into a user whose public access has no D, the
+     * caller no friend: lane 2 printed NOT DIRECTORY ACCESS (SYSTEM into a new ADA-COMMON, typed and the Ada
+     * installer's text; MON lane low's boot 1, WSL ~/mlow-b1/run/transcript.txt). sintranx made the file from
+     * INSTALL-ADA-A00 through 317B (~/app-keep/ada-inst3-m5, call #1796), while typed it was refused. */
+    {
+        MonContext c70; MonNd100 r70;
+        char qdir[1024], qfile[1100];
+        write_user_list("{ \"users\": [\n"
+                        "  { \"name\": \"TESTUSER\", \"directory_index\": 0, \"user_index\": 11,\n"
+                        "    \"ndfs.pages_reserved\": 10, \"ndfs.pages_used\": 0 },\n"
+                        "  { \"name\": \"QZADA\", \"directory_index\": 0, \"user_index\": 12,\n"
+                        "    \"ndfs.pages_reserved\": 10, \"ndfs.pages_used\": 0, \"ndfs.default_file_access\": 1023 },\n"
+                        "  { \"name\": \"SYSTEM\", \"directory_index\": 0, \"user_index\": 0,\n"
+                        "    \"ndfs.pages_reserved\": 10, \"ndfs.pages_used\": 0 }\n"
+                        "] }\n");
+        char was[sizeof mon_session()->user];
+        snprintf(was, sizeof was, "%s", mon_session()->user);
+        snprintf(mon_session()->user, sizeof mon_session()->user, "%s", "SYSTEM");
+        snprintf(qdir, sizeof qdir, "%s/QZADA", root);
+        mkdir(qdir, 0700);
+        snprintf(qfile, sizeof qfile, "%s/QZI.PROG", qdir);
+        unlink(qfile);
+        out_len = 0; out_text[0] = '\0';
+        mon_file_table_set_console(&capture_console);
+        MonResult rq = nd100_70B_at(&c70, &r70, "CREATE-FILE (QZADA)QZI:PROG,,'", 0);
+        mon_file_table_set_console(NULL);
+        check(rq == MON_SUCCESS && !c70.halt_requested && r70.skip == 0 &&
+                  strcmp(out_text, "\r\nNOT DIRECTORY ACCESS\r\n") == 0 && access(qfile, F_OK) != 0,
+              "70B from an ND-100 program, CREATE-FILE (QZADA)QZI:PROG,, as SYSTEM with no D for it: NOT "
+              "DIRECTORY ACCESS, no file (M221)");
+        snprintf(mon_session()->user, sizeof mon_session()->user, "%s", was);
+        unlink(qfile);
+        rmdir(qdir);
+        char p2[1024];
+        snprintf(p2, sizeof p2, "%s/%s", root, MON_CONFIG_USER_FILE);
+        unlink(p2);
+    }
     /* M22: a '-' in the name (nd-lang tests/moncall M70 case 01) */
     host_path_of(path, sizeof(path), "M70-A.DATA"); unlink(path);
     check(call_70B(&ctx, "CREATE-FILE M70-A:DATA,0'") == MON_SUCCESS && !ctx.halt_requested &&
@@ -15666,6 +15734,7 @@ int main(void) {
     test_nd500_12B_then_device0();
     test_stdio_give_back_readahead();
     test_ensure_scratch();
+    test_scratch_closed_by_program_stays_closed();
     test_outnumber_35B_as_sintran();
     test_outnumber_35B_nd100();
     test_334B_nd100_above_377B();

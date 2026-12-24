@@ -313,6 +313,9 @@ typedef struct MonSession {
      * keeps it (mon_open_terminal_scratch_file). Set by mon_session_set_terminal. */
     char          scratch_file[32];
     bool          scratch_written;     /* a program of this log-in wrote it (mon_session_logout) */
+    /* A program of this log-in closed it itself (43B with its number): it is not opened again before the
+     * next programs of the log-in, only at the next log-in (mon_ensure_scratch_file; lane 2, probe MSCL). */
+    bool          scratch_closed_by_program;
 
     /* Open files (mon_file_table.c) */
     OpenFileEntry open_files[FILE_TABLE_SIZE];
