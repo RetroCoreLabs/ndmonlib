@@ -2439,6 +2439,22 @@ For ndmonlib: no 323B call waits for swapping resources there, so this path neve
 remains, as before.
 The bits at 071646 (L07 symbol lists): BSET ONE 170 sets bit 17B, 5WAIT (17B); BSET ONE 100 sets bit 10B, 5SWWAIT. The
 symbol list gives 071607 WSEGX, 071633 SRESER and 071717 SRELES, as in the source.
+Checked against the write log, 2026-12-24 (MON lane high; WSL ~/silent-lane/p22l2/r.PG-BATCH-2-K66.pt2/dap.txt, a
+write watch on the terminal's DFLAG word, physical 1334033B). There were 247 writes in about 14 s. 201 set bit 13 (5IESC,
+escape off) at P=071077B on level 1, and 45 cleared it at P=004532B on level 1, called from 071055B. One more set came
+from level 14 (P=061243B). The sets and clears take turns at first; after the last clear, every set has no clear. So the
+log agrees with the instruction-count run: escape is off during each call until one call goes the waiting way, then
+off for good. The instruction counts (44 calls, median 58,020) are the silent lane's (.m and .m2 runs), not this log.
+The contract for sintranx, as measured:
+1. Each 323B call saves DFLAG, sets escape off, and on a normal end puts back what it saved. ndmonlib does this now.
+2. Escape stays off for as long as the call runs on the machine (median 58,020 instructions). An ESCAPE that comes in
+   then is taken as a plain byte. sintranx runs the call at once, so the window is nearly nothing. This needs the
+   call to use emulated time: plan question 24, still open. It does not fit in the handler alone.
+3. When SRESER cannot reserve the swapping resources, the program waits (5WAIT, 5SWWAIT) and runs MON 323 again. The
+   second try saves "off", so escape stays off until log-out. ndmonlib could keep that "off" state (it already keeps
+   DFLAG across calls). But what makes the reservation fail is another holder of the swapping resources, and sintranx
+   has no such holder and no way to tell ndmonlib "busy". So this needs a new host interface: a question for the core
+   lane, not built. NOT VALIDATED: what held the resources on lane 2 at call n90; the log does not show it.
 
 ## M128 - an ESCAPE typed while escape is off was taken as a break by a later read (fixed 2026-12-12)
 
