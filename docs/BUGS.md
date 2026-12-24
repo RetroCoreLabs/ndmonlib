@@ -8,6 +8,24 @@ VSX/500 L on the nd100x emulator with its ND-5000 (both emulators, no real ND ha
 written up in nd-lang `docs/measurements/moncalls-lane2-2026-11-30.md` and
 `docs/measurements/moncalls-lane2-break-2026-11-30.md`.
 
+## M221 - LIST-FILES through 317B stops by name; COPY-FILE onto another user's file with write access is being measured (open, 2026-12-24)
+
+Two 317B stops from the application lane on sintranx (WSL ~/m5-sxpin, md5 35aa78d5). Neither has been run on lane 2.
+
+LIST-FILES: in CONVERT-DOM-A03 (an ND-500 program, run as DOMAIN-USER), "@LIST-FILES LINKAGE-LOAD-H02,," typed
+at its CONV: prompt (call #242) stops with "the command LIST-FILES is not built through 317B" (mon_command.c, the
+317B door: only commands with a measured 317B form are carried out). That is the right answer until LIST-FILES
+through 317B is measured: its output, the return (normal or skip) and A afterwards. The line was typed by hand,
+not part of a real job, so it stays a named stop. Evidence: WSL ~/app-keep/cvd3-m5.
+
+COPY-FILE: INSTALL-ADA-A00 as SYSTEM, after "Checking ADA-COMMON is correctly set up", gives through 317B
+"COPY-FILE (ADA-COMMON)ADA-INST-DD-A00:PROG (10745A00-XX-01D:FLOPPY-USER)ADA-INST" (P=054713). The installer
+made the destination file before the copy. copy_destination in mon_file_table.c stops: "COPY-FILE to another
+user's file that is there, with write access (not measured)". The case without write access is measured (NOT
+WRITE ACCESS). This blocks the Ada install on sintranx. MON lane low measures it in its boot 1: at @ and through 317B
+with a probe made from new-planc tools/image/nd100-probes/CFADA.MAC, then the file read back. It gets built from that.
+Evidence: WSL ~/app-keep/ada-inst3-m5 (run.txt, log line 10291).
+
 ## M220 - RT-LOADER DUMP-SEGFILE-BITMAP is not built; the NOTIS DS batch job ends there (open, 2026-12-24)
 
 sintranx S126: the NOTIS DS install's batch job gives DUMP-SEGFILE-BITMAP to RT-LOADER, which on sintranx is this
