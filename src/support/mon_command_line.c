@@ -1585,9 +1585,38 @@ static int clear_default_directory_from_program(const char* params, char* why, s
  * The worker (006-S3FS 124542B) reads one number and calls SETPO, MON 236B's routine (mon_file_table_set_permanent,
  * BUGS M215). Only an octal number ending in B is taken (the linker's form); a number that is not open, any other
  * form and a number left out were not measured through 70B and stop by name. */
+/* From an ND-100 program (70B or 317B, one body): NOTIS-ID's "SET-PERMANENT-OPE 102," (MON lane low's boot 2, probe
+ * NIDPO, as SYSTEM): on the open 102 nothing printed and the file marked; with 102 not open CR LF, NO FILE OPEN WITH
+ * THIS NUMBER, CR LF; both back at P+1 with A D T X as loaded. Only that form is taken: a plain octal number (no B),
+ * then the empty field of the comma at the end. Any other form from an ND-100 program stops by name. */
+static int set_permanent_open_from_nd100(const Fields* f, char* why, size_t why_max) {
+    const char* t = field(f, 0);
+    const size_t len = strlen(t);
+    unsigned n = 0;
+    if (f->n != 2 || field(f, 1)[0] != '\0' || len < 1u || len > 6u)
+        return no(why, why_max, "SET-PERMANENT-OPEN through 70B from an ND-100 program in a form other than "
+                  "\"n,\" (not measured)");
+    for (size_t i = 0; i < len; i++) {
+        if (t[i] < '0' || t[i] > '7')
+            return no(why, why_max, "SET-PERMANENT-OPEN through 70B from an ND-100 program with a number not "
+                      "written as plain octal (not measured)");
+        n = n * 8u + (unsigned)(t[i] - '0');
+    }
+    if (n < 0100u || n > 0177u)
+        return no(why, why_max, "SET-PERMANENT-OPEN through 70B from an ND-100 program of a number outside "
+                  "100B-177B (not measured)");
+    if (mon_file_table_set_permanent((int)n) != 0) return refuse(0132);   /* NO FILE OPEN WITH THIS NUMBER */
+    return MON_COMMAND_DONE;   /* nothing printed (NIDPO 01) */
+}
+
 static int set_permanent_open_from_program(const char* params, char* why, size_t why_max) {
     Fields f;
     memset(&f, 0, sizeof f);
+    if (s_door_now == MON_DOOR_70B_ND100) {
+        if (cut(params ? params : "", &f) != 0)
+            return no(why, why_max, "SET-PERMANENT-OPEN through 70B from an ND-100 program: the text not cut");
+        return set_permanent_open_from_nd100(&f, why, why_max);
+    }
     if (cut(params ? params : "", &f) != 0 || f.n != 1 || field(&f, 0)[0] == '\0')
         return no(why, why_max, "SET-PERMANENT-OPEN through 70B with other than one file number: not measured");
     const char* t = field(&f, 0);
@@ -1603,6 +1632,36 @@ static int set_permanent_open_from_program(const char* params, char* why, size_t
     if (mon_file_table_set_permanent((int)n) != 0)
         return no(why, why_max, "SET-PERMANENT-OPEN through 70B of a number no file is open under: not measured");
     return MON_COMMAND_DONE;   /* nothing printed (spo2) */
+}
+
+/* CLOSE-FILE n from an ND-100 program (70B or 317B): NOTIS-ID's "CLOSE-FILE 102" (MON lane low's boot 2, probe
+ * NIDPO, as SYSTEM): 102 open and marked by SET-PERMANENT-OPE closed, nothing printed; 102 not open, nothing printed
+ * (also in boot 1); both back at P+1 with A D T X as loaded. Only a plain octal number 100B-177B is taken; -1, -2,
+ * a number with B or D, and other forms stop by name. */
+static int close_file_from_program(const char* params, char* why, size_t why_max) {
+    Fields f;
+    memset(&f, 0, sizeof f);
+    if (cut(params ? params : "", &f) != 0 || f.n != 1)
+        return no(why, why_max, "CLOSE-FILE through 70B from an ND-100 program with other than one number (not "
+                  "measured)");
+    const char* t = field(&f, 0);
+    const size_t len = strlen(t);
+    unsigned n = 0;
+    if (len < 1u || len > 6u)
+        return no(why, why_max, "CLOSE-FILE through 70B from an ND-100 program with an empty or long number (not "
+                  "measured)");
+    for (size_t i = 0; i < len; i++) {
+        if (t[i] < '0' || t[i] > '7')
+            return no(why, why_max, "CLOSE-FILE through 70B from an ND-100 program with a number not written as "
+                      "plain octal (not measured)");
+        n = n * 8u + (unsigned)(t[i] - '0');
+    }
+    if (n < 0100u || n > 0177u)
+        return no(why, why_max, "CLOSE-FILE through 70B from an ND-100 program of a number outside 100B-177B (not "
+                  "measured)");
+    if (mon_session()->open_files[n - FILE_NUMBER_MIN].in_use && mon_file_close((int)n) != 0)
+        return no(why, why_max, "CLOSE-FILE through 70B from an ND-100 program: the close failed");
+    return MON_COMMAND_DONE;   /* nothing printed, open or not (NIDPO 02 and 04) */
 }
 
 static int list_dirs_from_program(const char* params, char* why, size_t why_max) {
@@ -5898,8 +5957,8 @@ static const Row rows[] = {
     {"CONNECT-FILE", PROMPT | MON_DOOR_70B_ND100, connect_file_from_program, run_connect_file,
      {"FILE NAME: ", "FILE NUMBER (OCT): ", "ACCESS MODE (R,W,RW,RX,WX,WA,RC,WC): "}, false, false, NULL,
      JOB_NOT_MEASURED, false},
-    {"CLOSE-FILE", PROMPT, NULL, run_close_file, {"FILE NUMBER (OCT): "}, false, false, NULL, JOB_NOT_MEASURED, false},
-    {"SET-PERMANENT-OPEN", PROMPT | MON_DOOR_70B_ND500, set_permanent_open_from_program, run_set_permanent_open,
+    {"CLOSE-FILE", PROMPT | MON_DOOR_70B_ND100, close_file_from_program, run_close_file, {"FILE NUMBER (OCT): "}, false, false, NULL, JOB_NOT_MEASURED, false},
+    {"SET-PERMANENT-OPEN", PROMPT | MON_DOOR_70B_ND500 | MON_DOOR_70B_ND100, set_permanent_open_from_program, run_set_permanent_open,
      {"FILE NUMBER (OCT): "}, false, false, NULL, JOB_NOT_MEASURED, false},
     {"CLEAR-REENTRANT-SEGMENT", PROMPT, NULL, run_clear_reentrant_segment, {NULL}, false, false, NULL, JOB_NOT_MEASURED,
      false},

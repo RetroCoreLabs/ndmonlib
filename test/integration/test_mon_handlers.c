@@ -8645,19 +8645,65 @@ static void test_nd100_70B_release_directory_asks(void)
  * "SET-PERMANENT-OPE 102," and "CLOSE-FILE 102" through 70B from an ND-100 program. The short name is SINTRAN's own
  * COMAB match (SET-PERMANENT-OPEN); what either command does from an ND-100 program (its text, its return) was not
  * measured, so neither row has the ND-100 door and both stop by name. */
+/* NOTIS-ID's 70B/317B texts "SET-PERMANENT-OPE 102," and "CLOSE-FILE 102" from an ND-100 program: lane 2, MON lane
+ * low's boot 2 (nd-lang probe NIDPO, tools/image/lane2-commands/MLB2.cmds; transcript in WSL ~/mlow-b2/run), as
+ * SYSTEM, 101 and 102 opened at @: case 1 SET-PERMANENT-OPE 102, on the open 102 and case 2 CLOSE-FILE 102 on it
+ * (marked) printed nothing; case 3 SET-PERMANENT-OPE 102, (102 now closed) printed CR LF, NO FILE OPEN WITH THIS
+ * NUMBER, CR LF; case 4 CLOSE-FILE 102 (closed) nothing. Each back at P+1 with A D T X as loaded (317B and 70B are
+ * one body, mon_nd100_317B). Boot 1 gave cases 3 and 4's answers with 102 never opened. */
 static void test_nd100_70B_notis_id_files(void) {
     MonContext ctx;
     MonNd100 c;
-    printf("== 70B SET-PERMANENT-OPE 102, and CLOSE-FILE 102 from an ND-100 program (NOTIS-ID; not measured) ==\n");
+    char text[64];
+    printf("== 70B SET-PERMANENT-OPE n, and CLOSE-FILE n from an ND-100 program (NIDPO, lane 2) ==\n");
     mon_file_table_set_console(&in503_console);
     in503_text = "";
     in503_pos = 0;
-    MonResult r = nd100_70B_at(&ctx, &c, "SET-PERMANENT-OPE 102,'", 0);
+    make_file("NIDPO1.DATA", 0);
+    make_file("NIDPO2.DATA", 0);
+    const int f1 = mon_file_open_ex("NIDPO1", "DATA", 0, 0);
+    const int f2 = mon_file_open_ex("NIDPO2", "DATA", 0, 0);
+    check(f1 >= 0100 && f2 >= 0100 && f2 <= 0177, "NIDPO: two files open");
+    out_len = 0; out_text[0] = '\0';
+    snprintf(text, sizeof text, "SET-PERMANENT-OPE %o,'", (unsigned)f2);
+    MonResult r = nd100_70B_at(&ctx, &c, text, 0);
     if (ctx.halt_requested) printf("     %s\n", ctx.halt_reason ? ctx.halt_reason : "-");
-    check(r == MON_ERROR && ctx.halt_requested, "SET-PERMANENT-OPE 102, from an ND-100 program: stops by name");
-    r = nd100_70B_at(&ctx, &c, "CLOSE-FILE 102'", 0);
+    const OpenFileEntry* e = mon_file_table_get(f2);
+    check(r == MON_SUCCESS && !ctx.halt_requested && c.skip == 0 && c.a == 03200 && c.d == 1 && c.t == 2 &&
+              c.x == 3 && out_len == 0 && e && e->in_use && e->permanent,
+          "NIDPO 01: SET-PERMANENT-OPE n, on an open file: nothing printed, P+1, A D T X as loaded, the file marked");
+    out_len = 0; out_text[0] = '\0';
+    snprintf(text, sizeof text, "CLOSE-FILE %o'", (unsigned)f2);
+    r = nd100_70B_at(&ctx, &c, text, 0);
     if (ctx.halt_requested) printf("     %s\n", ctx.halt_reason ? ctx.halt_reason : "-");
-    check(r == MON_ERROR && ctx.halt_requested, "CLOSE-FILE 102 from an ND-100 program: stops by name");
+    e = mon_file_table_get(f2);
+    check(r == MON_SUCCESS && !ctx.halt_requested && c.skip == 0 && c.a == 03200 && out_len == 0 && !(e && e->in_use),
+          "NIDPO 02: CLOSE-FILE n of the marked file: closed, nothing printed, P+1");
+    out_len = 0; out_text[0] = '\0';
+    snprintf(text, sizeof text, "SET-PERMANENT-OPE %o,'", (unsigned)f2);
+    r = nd100_70B_at(&ctx, &c, text, 0);
+    check(r == MON_SUCCESS && !ctx.halt_requested && c.skip == 0 && c.a == 03200 && c.d == 1 && c.t == 2 &&
+              c.x == 3 && strcmp(out_text, "\r\nNO FILE OPEN WITH THIS NUMBER\r\n") == 0,
+          "NIDPO 03: SET-PERMANENT-OPE n, with n not open: CR LF NO FILE OPEN WITH THIS NUMBER CR LF, P+1");
+    out_len = 0; out_text[0] = '\0';
+    snprintf(text, sizeof text, "CLOSE-FILE %o'", (unsigned)f2);
+    r = nd100_70B_at(&ctx, &c, text, 0);
+    check(r == MON_SUCCESS && !ctx.halt_requested && c.skip == 0 && c.a == 03200 && out_len == 0,
+          "NIDPO 04: CLOSE-FILE n with n not open: nothing printed, P+1");
+    /* not measured from an ND-100 program: stop by name */
+    snprintf(text, sizeof text, "SET-PERMANENT-OPE %oB,'", (unsigned)f1);
+    check(nd100_70B_at(&ctx, &c, text, 0) == MON_ERROR && ctx.halt_requested,
+          "SET-PERMANENT-OPE nB, from an ND-100 program (not measured): stops by name");
+    snprintf(text, sizeof text, "SET-PERMANENT-OPE %o'", (unsigned)f1);
+    check(nd100_70B_at(&ctx, &c, text, 0) == MON_ERROR && ctx.halt_requested,
+          "SET-PERMANENT-OPE n with no comma from an ND-100 program (not measured): stops by name");
+    snprintf(text, sizeof text, "CLOSE-FILE %oB'", (unsigned)f1);
+    check(nd100_70B_at(&ctx, &c, text, 0) == MON_ERROR && ctx.halt_requested,
+          "CLOSE-FILE nB from an ND-100 program (not measured): stops by name");
+    check(nd100_70B_at(&ctx, &c, "CLOSE-FILE -1'", 0) == MON_ERROR && ctx.halt_requested,
+          "CLOSE-FILE -1 from an ND-100 program (not measured): stops by name");
+    mon_file_table_close_all_for_exit(NULL);
+    mon_file_table_set_console(NULL);
 }
 
 /* Round 31: two 70B command lines of installation programs and 67B of the own terminal by its number (nd-lang

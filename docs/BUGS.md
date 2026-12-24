@@ -198,6 +198,13 @@ mon_file_table_set_permanent (MON lane low).
   test_callcommand_70B_set_permanent_open, both failing before the code. Still stopped by name (not measured): an
   open file's number written with B or D when typed, the scratch file 100B, numbers outside 100B-177B; through 70B
   any form but octal with B, a number not open, and no number.
+- 2026-12-24 (MON lane low): NOTIS-ID's 70B/317B texts from an ND-100 program built, as lane 2 answered them in MON
+  lane low's boot 2 (probe NIDPO, nd-lang tools/image/lane2-commands/MLB2.cmds; transcript in WSL ~/mlow-b2/run; 317B
+  and 70B are one body): "SET-PERMANENT-OPE 102," on the open 102 printed nothing and marked it; "CLOSE-FILE 102" on
+  the marked 102 printed nothing and closed it; then, 102 not open, SET-PERMANENT-OPE gave CR LF NO FILE OPEN WITH
+  THIS NUMBER CR LF and CLOSE-FILE nothing. Each back at P+1, A D T X as loaded. Taken from an ND-100 program: only a
+  plain octal number 100B-177B (SET-PERMANENT-OPEN followed by the empty field of its comma). Every other form from
+  an ND-100 program stops by name. Test: test_mon_handlers test_nd100_70B_notis_id_files (failed before the code).
 
 ## M214 - 323B SegmentOverlay answered P+1 with a step left out when the host had no hook for it (fixed 2026-12-24)
 
