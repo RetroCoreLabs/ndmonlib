@@ -1841,6 +1841,22 @@ program's registers (nd100x trace, core lane).
   "ZZQ,R:SYMB", "ZZQ:SY,MB", "ZZQ,"; application lane, NOTIS-BG-SW-B02 printed NO SUCH FILE NAME on sintranx and
   ILLEGAL CHARACTER IN PARAMETER on lane 2). Test test_mon_handlers MR50C: 3 checks failed before. Open: a comma
   through 220B DirectOpen (stops by name) and in a name read from the terminal (X 0).
+- **Carve, 2026-12-25 (MON lane high).** 220B and 50B are two entries of one routine. MCTAB in 044-S3IDPIT.bin gives
+  220B 103026B and 50B 103034B, both on page table 4, class 12B. In 006-S3FS these are DOPEN and OPFIL of the
+  FILSYS-SYMBOLS list, next to SCROP 103031B and OLDOP 103037B. Each entry only sets the status bits SSM and SSK and
+  jumps to 103041B:
+  - DOPEN sets SSM and SSK;
+  - SCROP sets SSM and clears SSK;
+  - OPFIL clears both;
+  - OLDOP clears SSM and sets SSK.
+  The shared body turns the bits into a mode in ,B 147 (103046B-103063B): DOPEN -1, SCROP 2, OLDOP 1, OPFIL 0. The mode
+  is tested again at 103074B (only mode 1, OLDOP, branches there) and at 103203B-103211B (not read). So the name goes
+  through the same body for both calls. This fits the 0-byte names, which gave 021B through 220B and 50B alike (M2ZN).
+  Whether the later mode tests send a name with a comma another way for 220B is NOT VALIDATED, so the comma through
+  220B still stops by name.
+  Probe queued for MON lane low (boot 7): MR50C's three names ("ZZQ,R:SYMB", "ZZQ:SY,MB", "ZZQ,") through 220B
+  DirectOpen as SYSTEM, A D T and the return printed. If they give 021B at P+1 as through 50B, 220B takes the same
+  answer.
 
 ## M155 - 70B DELETE-USERS-FILES as SYSTEM: NAME:TYPE and a line with no manual check built; TERMINAL-STATUS partly built (open, 2026-12-14)
 
