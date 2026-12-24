@@ -8,7 +8,7 @@ VSX/500 L on the nd100x emulator with its ND-5000 (both emulators, no real ND ha
 written up in nd-lang `docs/measurements/moncalls-lane2-2026-11-30.md` and
 `docs/measurements/moncalls-lane2-break-2026-11-30.md`.
 
-## M221 - LIST-FILES through 317B stops by name; COPY-FILE onto another user's file with write access is being measured (open, 2026-12-24)
+## M221 - LIST-FILES through 317B stops by name; COPY-FILE onto another user's file with write access measured at @, the 317B return open (open, 2026-12-24)
 
 Two 317B stops from the application lane on sintranx (WSL ~/m5-sxpin, md5 35aa78d5). Neither has been run on lane 2.
 
@@ -46,6 +46,21 @@ both of boot 1's cases as lane 2 did, from an ND-100 program (test_mon_handlers.
 COPY-FILE onto a file that is not there (the name in quotes, then NO SUCH FILE NAME). The open case is still the original
 one: COPY-FILE by SYSTEM onto another user's file that is there and open to it. The application lane measures it on lane 2:
 create and SET-FILE-ACCESS as ADA-COMMON, then COPY-FILE as SYSTEM.
+Measured at @ on lane 2 by the application lane, 2026-12-24 (copy of ND5000.IMG md5 7fa5fbba; WSL ~/app-keep/l2cf,
+transcript.txt lines 54-125, checked by MON lane high):
+- As SYSTEM: CREATE-USER ADA-COMMON, GIVE-USER-SPACE ADA-COMMON,1000. As ADA-COMMON: CREATE-FILE
+  ADA-INST-DD-A00:PROG,, and SET-FILE-ACCESS ADA-INST-DD-A00:PROG,RWACD,RWACD,RWACD (the installer's #1796 and #1815).
+- As SYSTEM: "COPY-FILE (ADA-COMMON)ADA-INST-DD-A00:PROG (SYSTEM)ADASRC:PROG" printed no message, at @.
+- FILE-STATISTICS after it: still (PACK-ONE:ADA-COMMON)ADA-INST-DD-A00:PROG;1, INDEXED FILE, public, friend and own
+  access READ, WRITE, APPEND, COMMON, DIRECTORY (the access set before the copy is kept), OPENED 1 TIME, 108 PAGES,
+  219856 BYTES.
+- The file read off the pack with ndtool: 219856 bytes, md5 62d9d691a9e272735c0ed9586f57cd8e, the same bytes as
+  ADASRC:PROG.
+So SYSTEM may copy onto another user's file that is there and open to it; the destination keeps its owner, its name
+and its access, and gets the source's bytes. Still not measured: the same copy through 317B, that is the return
+(P+1 or skip) and A, D, T, X afterwards. Boot 1's CFADG gave those only for the failing case. copy_destination keeps
+the stop until a 317B run of this case is measured. It is a boot-4 or boot-5 item for MON lane low: CFADG's steps
+on this set-up.
 
 ## M220 - RT-LOADER DUMP-SEGFILE-BITMAP is not built; the NOTIS DS batch job ends there (open, 2026-12-24)
 
