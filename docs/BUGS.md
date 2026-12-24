@@ -5163,6 +5163,23 @@ STRINGDATA; the handlers read a [length:4][address:4] descriptor or the text its
 ND-100 forms of these 19 calls has been run under SINTRAN III except 43B and 50B (MONP5) and
 143B (MONP1).
 
+Rechecked call by call 2026-12-24 (MON lane low), against the handlers and the measurements since:
+
+| Call | Now |
+|---|---|
+| 3B SetEcho | settled: the generated ND-500 entry takes three arguments as the manual's example (fewer give 157B); the ND-100 form measured, back at P+1 with the registers as they were (nd-lang tests/moncall/golden/nd100/M3.out) |
+| 71B DisableEscape, 72B EnableEscape | settled: one argument, fewer give 157B (no more device 1 for 0 arguments); the ND-100 forms measured for devices 1, 0, 777B, 100B, 177777B, back at P+1 (golden M71.out, M72.out) |
+| 44B GetUserEntry | settled for the ND-100: built and measured (probes MONUS and UE44, lane 2; the handler's header) |
+| 151B GetRTAddress | settled for the ND-100: built and measured (probes MONMC and RTA151, lane 2), back at P+1 every time; the ND-500 form still stops by name, not measured |
+| 66B InBufferSpace | still open: an ND-500 caller with a second argument also gets the count written there. No measurement of a two-argument 66B exists, so it is left as it is and named here |
+| 221B CreateFile, 330B TerminalStatus | above 200B, not rechecked in this round |
+
+The ND-100 skip question: the ND-100 forms of 3B, 32B, 70B, 71B and 72B are measured now (golden files of the same
+names, probe MONQM for 32B); 100B's ND-100 form (start an RT program) is still not built or measured. The ND-500
+string parameters of 32B, 50B and 70B are read as the PLANC-500 probes pass them (a [length:4][address:4]
+descriptor, else the text); a raw STRINGDATA operand other than what the Monitor Call Package hands over was not
+measured.
+
 ## M13 - 2B to device 0 printed the byte (fixed 2026-11-30)
 
 SINTRAN III: 2B with device 0 takes the byte, prints nothing and returns normally (ND-100:
