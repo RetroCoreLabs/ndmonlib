@@ -72,7 +72,7 @@
    {
     "octal": "50B",
     "name": "OpenFile",
-    "score": 25
+    "score": 26
    },
    {
     "octal": "60B",
@@ -4507,6 +4507,11 @@
    },
    "bugs": [
     {
+     "id": "M205",
+     "title": "50B with (DIR:USER) on an entered floppy, directory and user whole or short: built as measured (closed, 2026-12-24)",
+     "state": "fixed"
+    },
+    {
      "id": "M156",
      "title": "220B DirectOpen and 50B OpenFile: 0 bytes in a name from an ND-100 program, built; one case open (open, 2026-12-22)",
      "state": "open"
@@ -4634,7 +4639,7 @@
    ],
    "variant_summary": null,
    "validated_problems": [],
-   "complexity": 25
+   "complexity": 26
   },
   {
    "octal": "51B",

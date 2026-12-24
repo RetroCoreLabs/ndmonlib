@@ -12268,6 +12268,42 @@ static void test_nd100_256B_entered_floppy(void)
     m50_text(0100, "(210691:FLOPPY-USER)DS-'");
     check(nd100_256B(&ctx, &c, 0100, 0230) == MON_ERROR && !ctx.halt_requested && c.a == 057,
           "ND-100 256B a name that fits several files on the floppy: 057B (MONFN j)");
+    /* 50B OpenFile on the same names, the IN-DS-ID-EN-A00 installer's form (nd-lang probe MONFN, the NOTIS lane, lane 2
+     * as SYSTEM, run prbfn1): X the name, A the default type, D 4, T 3. Each name that fits one file opened it (the
+     * skip return, A the file number: 101B for each, as each was closed with 43B T 177777B before the next; why lane 2
+     * gave 101B and not 100B, the first number, was not followed, so only "a file number" is checked here); a
+     * directory part that fits both floppies gave 027B, one that fits no directory 026B, P+1. sintranx answered
+     * (211093:F)IN- with 073B (round of 2026-12-24, MON log #80). */
+    {
+        static const struct { const char* name; uint16_t type_at; uint16_t want_a; int skip; const char* what; } o50[] = {
+            {"(210691:FLOPPY-USER)DS-INSTALL'", 0240, 0101, 1, "the directory short"},
+            {"(210691:F)DS-INSTALL'", 0240, 0101, 1, "the directory and the user short"},
+            {"(211093:f)in-'", 0220, 0101, 1, "the installer's name (sintranx gave 073B)"},
+            {"(21:FLOPPY-USER)UE-RENAME-A01:PROG'", 0230, 027, 0, "a directory part that fits two floppies: 027B"},
+            {"(999:FLOPPY-USER)DS-INSTALL'", 0240, 026, 0, "no such directory: 026B"},
+        };
+        m50_text(0240, "XCOM'");
+        for (unsigned i = 0; i < sizeof o50 / sizeof o50[0]; i++) {
+            char what[200];
+            m50_text(0100, o50[i].name);
+            memset(&c, 0, sizeof c);
+            c.read_word = m50_read; c.write_word = m50_write; c.skip = -1;
+            c.x = 0100; c.a = o50[i].type_at; c.d = 4; c.t = 3;
+            memset(&ctx, 0, sizeof ctx);
+            ctx.mon_number = 050;
+            const MonResult r = mon_nd100_dispatch(&ctx, &c);
+            const bool a_ok = o50[i].skip ? (c.a >= 0100u && c.a < 0200u) : c.a == o50[i].want_a;
+            if (c.skip != o50[i].skip || !a_ok)
+                printf("  50B %s: skip %d A %o%s%s\n", o50[i].name, c.skip, (unsigned)c.a,
+                       ctx.halt_requested ? ", stopped: " : "", ctx.halt_requested ? ctx.halt_reason : "");
+            snprintf(what, sizeof what, "ND-100 50B on an entered floppy, %s (MONFN)", o50[i].what);
+            check((o50[i].skip ? r == MON_SUCCESS : r == MON_ERROR) && !ctx.halt_requested &&
+                      c.skip == o50[i].skip && a_ok && c.d == 4 && c.t == 3 && c.x == 0100,
+                  what);
+            if (c.skip == 1)
+                (void)mon_file_close(c.a);
+        }
+    }
     mon_host_services_set(&old);
     fn_remove(fn_floppy[0], "DS-INSTALL-C.XCOM");
     fn_remove(fn_floppy[0], "DS-X1.PROG");

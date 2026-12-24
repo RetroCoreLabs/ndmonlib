@@ -302,6 +302,13 @@ MonResult mon_work_50B_OpenFile(MonContext* ctx, MonArgs_50B* a) {
                     mon_set_error(ctx, 026);
                     break;
                 }
+                /* a short directory name that fits two entered directories: 027B at P+1
+                 * ((21:FLOPPY-USER)UE-RENAME-A01:PROG with 210691C02-EN-01D and 211093A00-EN-01D entered, nd-lang
+                 * probe MONFN on lane 2, the NOTIS lane, 2026-12-24); measured from an ND-100 program, access 3 */
+                if (mon_translate_path_directory_error() == 027 && ctx->caller_nd100) {
+                    mon_set_error(ctx, 027);
+                    break;
+                }
                 char text[2900];
                 snprintf(text, sizeof text, "OpenFile (50B): %s; what SINTRAN III answers was not measured",
                          mon_file_open_why()[0] ? mon_file_open_why() : "the name gives no host path (no reason kept)");

@@ -8,6 +8,24 @@ VSX/500 L on the nd100x emulator with its ND-5000 (both emulators, no real ND ha
 written up in nd-lang `docs/measurements/moncalls-lane2-2026-11-30.md` and
 `docs/measurements/moncalls-lane2-break-2026-11-30.md`.
 
+## M205 - 50B with (DIR:USER) on an entered floppy, directory and user whole or short: built as measured (closed, 2026-12-24)
+
+Found by the NOTIS lane: IN-DS-ID-EN-A00 opens `(211093:F)IN-` with default type INIT, and sintranx answered 073B NO
+SPACE IN DEFAULT DIRECTORIES; lane 2 opened the floppy's file. The open checked the user part (FLOPPY-USER, F) against
+the main directory's users (047B, then the no-pages rule's 073B) instead of the entered directory's users. A second
+defect stood behind it: mon_translate_path makes the user's folder, so a short user once looked up made a folder of
+that short name, which was then its exact fit.
+
+Measured on lane 2 (nd-lang probe MONFN, the NOTIS lane, run ~/notis-lane/l2/prbfn1, SYSTEM, floppies
+210691C02-EN-01D and 211093A00-EN-01D entered): (210691:FLOPPY-USER)DS-INSTALL, (210691:F)DS-INSTALL and
+(211093:f)in- opened (skip, A the file number, D T X kept); (21:FLOPPY-USER)UE-RENAME-A01:PROG 027B and
+(999:FLOPPY-USER)DS-INSTALL 026B at P+1.
+
+Built (test_nd100_256B_entered_floppy, 4 of 5 50B checks failed first): the open finds the directory and the user with
+mon_name_owner, before the host path is made, and opens the name with the whole directory and user; 50B gives 027B
+from an ND-100 program. Open, not measured and stopped by name: a user the directory does not have (046B) and a short
+user that fits two (045B) at an open; the file number lane 2 gave (101B, not the first number 100B) was not followed.
+
 ## M204 - 70B LIST-FILES to an output file, from an ND-100 and an ND-500 program: built as measured (closed, 2026-12-24)
 
 Found by the application lane: ND LINKAGE-LOADER H02 at SET-DOMAIN "HELLO-N" gives 70B

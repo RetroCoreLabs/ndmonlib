@@ -2276,6 +2276,59 @@ static int file_open(const char* filename, const char* filetype, uint8_t access_
         return -102;
     }
 
+    /* "(DIR:USER)NAME" with an entered directory: the directory and the user are found whole or short among that
+     * directory's users (mon_name_owner, as 256B and DELETE-FILE find them), not in the main directory's user list.
+     * Lane 2 as SYSTEM with floppies 210691C02-EN-01D and 211093A00-EN-01D entered (nd-lang probe MONFN, the NOTIS
+     * lane, run prbfn1, 2026-12-24): (210691:FLOPPY-USER)DS-INSTALL, (210691:F)DS-INSTALL and (211093:f)in- opened
+     * the floppy's file. The name is looked up again with the whole directory and user. A user the directory does
+     * not have (046B) and a short user that fits two of its users (045B) were not measured for an open and stop by
+     * name. A name in quotes (a new file) and a scratch name are left as before. This comes before the path is
+     * made: mon_translate_path makes the user's folder, and a folder of the short name would then be its exact fit. */
+    char whole_dir_name[200];
+    bool dir_named = false;
+    {
+        const size_t elen = mon_strlen_sintran(effective_filename);
+        const char* close = memchr(effective_filename, ')', elen);
+        const char* colon = close ? memchr(effective_filename, ':', (size_t)(close - effective_filename)) : NULL;
+        if (!quoted_create && !is_scratch && elen > 0u && effective_filename[0] == '(' && colon) {
+            SintranFileName fn;
+            char owhy[200];
+            memset(&fn, 0, sizeof fn);
+            const size_t dl = (size_t)(colon - effective_filename - 1), ul = (size_t)(close - colon - 1);
+            if (dl == 0u || dl >= sizeof fn.dir || ul >= sizeof fn.user) {
+                snprintf(s_open_why, sizeof s_open_why, "a directory or user part of this length in (DIR:USER)");
+                return MON_OPEN_NAME_REFUSED;
+            }
+            for (size_t i = 0; i < dl; i++) fn.dir[i] = (char)toupper((unsigned char)effective_filename[1 + i]);
+            for (size_t i = 0; i < ul; i++) fn.user[i] = (char)toupper((unsigned char)colon[1 + i]);
+            const int ro = mon_name_owner(&fn, owhy, sizeof owhy);
+            /* a directory not entered (026B) or a short name for two (027B): the path below gives them, as before */
+            if (ro == 026 || ro == 027) {
+                fn.dir[0] = '\0';
+            } else if (ro != 0) {
+                snprintf(s_open_why, sizeof s_open_why, "the name's (DIR:USER) part: %s",
+                         ro == 046 ? "the directory has no such user (046B; not measured for an open)"
+                         : ro == 045 ? "the short user fits two users of the directory (045B; not measured for an open)"
+                         : owhy);
+                return MON_OPEN_NAME_REFUSED;
+            }
+            if (ro == 0) {
+                const size_t rest = elen - (size_t)(close + 1 - effective_filename);
+                const int w = fn.dir[0] ? snprintf(whole_dir_name, sizeof whole_dir_name, "(%s:%s)%.*s", fn.dir, fn.user,
+                                                   (int)rest, close + 1)
+                                        : snprintf(whole_dir_name, sizeof whole_dir_name, "(%s)%.*s", fn.user,
+                                                   (int)rest, close + 1);
+                if (w < 0 || (size_t)w >= sizeof whole_dir_name) {
+                    snprintf(s_open_why, sizeof s_open_why, "a file name this long with the whole directory and user");
+                    return MON_OPEN_NAME_REFUSED;
+                }
+                effective_filename = whole_dir_name;
+                snprintf(parsed_user, sizeof parsed_user, "%s", fn.user);
+                dir_named = fn.dir[0] != '\0';
+            }
+        }
+    }
+
     /* Translate SINTRAN path to host path. For a LOOKUP (opening an existing
      * file) apply the verified GFILI own-directory-then-(SYSTEM) fallback; for a
      * CREATE (quoted name or scratch ":TYPE") stay in the own/named directory so
@@ -2307,7 +2360,8 @@ static int file_open(const char* filename, const char* filetype, uint8_t access_
      * several users was not measured for an open and stops by name; a user part with a directory
      * in it (DIR:USER) is left to the lookup as before. */
     char whole_user_name[160];
-    if (!quoted_create && !is_scratch && parsed_user[0] != '\0' && strchr(parsed_user, ':') == NULL) {
+    if (!quoted_create && !is_scratch && !dir_named && parsed_user[0] != '\0' &&
+        strchr(parsed_user, ':') == NULL) {
         char who[sizeof parsed_user];
         char user_why[160];
         const int um = mon_user_match_shortened(parsed_user, strlen(parsed_user), who, sizeof who,
