@@ -8,6 +8,29 @@ VSX/500 L on the nd100x emulator with its ND-5000 (both emulators, no real ND ha
 written up in nd-lang `docs/measurements/moncalls-lane2-2026-11-30.md` and
 `docs/measurements/moncalls-lane2-break-2026-11-30.md`.
 
+## M223 - 213B GetDirUserIndexes with an entered floppy directory before the colon gives 026B (open, 2026-12-25)
+
+- **What happens.** BACKUP-SYSTEM-B's COPY (application lane, m7 sintranx md5 51259a3e, WSL
+  ~/app-keep/bks-m7/BACKUP-SYSTEM-B-20261225-000229-T36-1.LOG #708, line 2856) asks 213B for
+  "211093A00-EN-01D:FLOPPY-USER'" after ENTER-DIRECTORY ,FLOPPY-DISC-1,0 of that floppy. ndmonlib takes only PACK-ONE
+  before a colon and gives 026B DIRECTORY NOT ENTERED for any other name (mon_213B_GetDirUserIndexes.c, measured only
+  as NODIR:RONNY in MONFH). The program prints DIRECTORY NOT ENTERED and stops.
+- **Lane 2** (NOTIS lane, NOTIS ID's first BACKUP-SYSTEM COPY with floppy 211093A--01D entered, WSL
+  ~/notis-lane/l2/nida5/emulator.err): 213B from P 056455B took the skip with T 024000B at lines 98574, 98744, 102356
+  and 102526 (with T 0 at 98406), and gave P+1 A 046B at 98572 and 102354 just before a skip with the same registers.
+  024000B is directory index 050B (40, the floppy's index in M202's LIST-DIRECTORIES-ENTERED) in the left byte and user
+  index 0 in the right byte. The names at X were not traced, so which name gave which answer, and what 046B was given
+  for, is NOT VALIDATED.
+- **The carve.** MCTAB[213B] in 044-S3IDPIT.bin is 105012B, page table 4, class 12B (the same table as 243B 106734B
+  and 244B 107111B). In 003-S3CP 105012B is an EXIT, so the worker is in another segment on that page table; not found
+  yet.
+- **Not built.** Probe queued for MON lane low's boot 7: as SYSTEM, ENTER-DIRECTORY 211093A00-EN-01D,FLOPPY-DISC-1,0
+  (floppy ~/notis-lane/fl/ds-a00-1/img), then 213B with "211093A00-EN-01D:FLOPPY-USER'", the short name
+  "211093A00-EN:FLOPPY-USER'", "211093A00-EN-01D:QQNOUSER'" and "211093A00-EN-01D:SYSTEM'", the registers after each;
+  or a debugger break at P 056455B in a lane-2 NOTIS ID run, reading the name at X on each hit. Until then the case
+  answers 026B as now. If the floppy's user index comes from the floppy's own user file, ndmonlib needs that from the
+  host's entered-directory record (mon_directory_find gives the index today, the users of a floppy are NOT VALIDATED).
+
 ## M222 - 44B GetUserEntry with a user name that starts with ":" stops by name; the carve reads ":SYSTEM" as "SYSTEM" (open, 2026-12-24)
 
 The NOTIS ID install (IN-DS-ID-EN-A00 on sintranx, NOTIS lane, WSL

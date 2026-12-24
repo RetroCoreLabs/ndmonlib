@@ -5,7 +5,7 @@
 > python3 tools/generate_mon_status.py
 > ```
 
-Generated: 2026-12-24
+Generated: 2026-12-25
 
 Status is taken from the authoritative registration table in `src/core/mon_registry.c` (the status the dispatcher acts on at runtime), cross-checked against each handler's C source.
 
@@ -13,9 +13,9 @@ Status is taken from the authoritative registration table in `src/core/mon_regis
 
 | Status | Count | Share |
 |--------|-------|-------|
-| Validated | 33 | 13.5% |
-| In progress | 110 | 45.1% |
-| Stub | 101 | 41.4% |
+| Validated | 32 | 13.1% |
+| In progress | 112 | 45.9% |
+| Stub | 100 | 41.0% |
 | **Total** | **244** | 100% |
 
 Status values:
@@ -43,7 +43,7 @@ Calls with an ND-100 calling form (`src/core/mon_calling_gen.c`) and no registry
 | `331B` | DiskMirroring | `src/handlers/mon_331B_DiskMirroring.c` |
 | `342B` | UELAMUFunction | `src/handlers/mon_342B_UELAMUFunction.c` |
 
-## Validated - 33
+## Validated - 32
 
 | MON | Name | Status | Code lines | Handler | Notes |
 |-----|------|--------|------------|---------|-------|
@@ -60,7 +60,6 @@ Calls with an ND-100 calling form (`src/core/mon_calling_gen.c`) and no registry
 | `122B` | ReserveResource (RESRV) | Validated | 241 | `mon_122B_ReserveResource` |  |
 | `143B` | ExecutionInfo (RSIO) | Validated | 50 | `mon_143B_ExecutionInfo` |  |
 | `206B` | TerminationHandling (EDTRM) | Validated | 49 | `mon_206B_TerminationHandling` |  |
-| `213B` | GetDirUserIndexes (MUIDI) | Validated | 66 | `mon_213B_GetDirUserIndexes` |  |
 | `230B` | GetEscLocalChars (MGDAE) | Validated | 31 | `mon_230B_GetEscLocalChars` |  |
 | `242B` | OldUser (RUSCN) | Validated | 24 | `mon_242B_OldUser` |  |
 | `255B` | PIOCFunction (PIOCM) | Validated | 25 | `mon_255B_PIOCFunction` |  |
@@ -81,7 +80,7 @@ Calls with an ND-100 calling form (`src/core/mon_calling_gen.c`) and no registry
 | `503B` | InputString (DVINST) | Validated | 320 | `mon_503B_InputString` |  |
 | `504B` | OutputString (DVOUTS) | Validated | 159 | `mon_504B_OutputString` |  |
 
-## In progress - 110
+## In progress - 112
 
 | MON | Name | Status | Code lines | Handler | Notes |
 |-----|------|--------|------------|---------|-------|
@@ -106,7 +105,7 @@ Calls with an ND-100 calling form (`src/core/mon_calling_gen.c`) and no registry
 | `36B` | NoWaitSwitch (NOWT) | In progress | 38 | `mon_36B_NoWaitSwitch` |  |
 | `41B` | ReadObjectEntry (ROBJE) | In progress | 89 | `mon_41B_ReadObjectEntry` |  |
 | `42B` | OpenFromBuffer (-) | In progress | 42 | `mon_42B_OpenFromBuffer` |  |
-| `43B` | CloseFile (CLOSE) | In progress | 59 | `mon_43B_CloseFile` |  |
+| `43B` | CloseFile (CLOSE) | In progress | 64 | `mon_43B_CloseFile` |  |
 | `44B` | GetUserEntry (RUSER) | In progress | 61 | `mon_44B_GetUserEntry` |  |
 | `50B` | OpenFile (OPEN) | In progress | 229 | `mon_50B_OpenFile` |  |
 | `52B` | TerminalMode (TERMO) | In progress | 52 | `mon_52B_TerminalMode` |  |
@@ -135,6 +134,7 @@ Calls with an ND-100 calling form (`src/core/mon_calling_gen.c`) and no registry
 | `123B` | ReleaseResource (RELES) | In progress | 62 | `mon_123B_ReleaseResource` |  |
 | `124B` | ForceReserve (PRSRV) | In progress | 69 | `mon_124B_ForceReserve` |  |
 | `125B` | ForceRelease (PRLRS) | In progress | 35 | `mon_125B_ForceRelease` |  |
+| `133B` | ExitFromSegment (MEXIT) | In progress | 24 | `mon_133B_ExitFromSegment` | stale 'AUTO-GENERATED STUB' header comment (handler is implemented; comment can be removed) |
 | `134B` | ExitRTProgram (RTEXT) | In progress | 22 | `mon_134B_ExitRTProgram` |  |
 | `135B` | WaitForRestart (RTWT) | In progress | 41 | `mon_135B_WaitForRestart` |  |
 | `136B` | EnableRTStart (RTON) | In progress | 18 | `mon_136B_EnableRTStart` |  |
@@ -150,6 +150,7 @@ Calls with an ND-100 calling form (`src/core/mon_calling_gen.c`) and no registry
 | `200B` | XMSGFunction (XMSG) | In progress | 939 | `mon_200B_XMSGFunction` |  |
 | `201B` | HDLCfunction (MHDLC) | In progress | 34 | `mon_201B_HDLCfunction` | stale 'AUTO-GENERATED STUB' header comment (handler is implemented; comment can be removed) |
 | `212B` | ReentrantSegment (SREEN) | In progress | 15 | `mon_212B_ReentrantSegment` |  |
+| `213B` | GetDirUserIndexes (MUIDI) | In progress | 66 | `mon_213B_GetDirUserIndexes` |  |
 | `214B` | GetUserName (GUSNA) | In progress | 81 | `mon_214B_GetUserName` |  |
 | `215B` | GetObjectEntry (DROBJ) | In progress | 29 | `mon_215B_GetObjectEntry` |  |
 | `217B` | GetAllFileIndexes (GUIOI) | In progress | 63 | `mon_217B_GetAllFileIndexes` |  |
@@ -196,7 +197,7 @@ Calls with an ND-100 calling form (`src/core/mon_calling_gen.c`) and no registry
 | `512B` | XMSGCallA (A5XMSG) | In progress | 6 | `mon_512B_XMSGCallA` |  |
 | `513B` | XMSGCallB (B5XMSG) | In progress | 6 | `mon_513B_XMSGCallB` |  |
 
-## Stub - 101
+## Stub - 100
 
 | MON | Name | Status | Code lines | Handler | Notes |
 |-----|------|--------|------------|---------|-------|
@@ -227,7 +228,6 @@ Calls with an ND-100 calling form (`src/core/mon_calling_gen.c`) and no registry
 | `130B` | ExactInterval (DINTV) | Stub | 7 | `mon_130B_ExactInterval` |  |
 | `131B` | DataTransfer (ABSTR) | Stub | 10 | `mon_131B_DataTransfer` |  |
 | `132B` | JumpToSegment (MCALL) | Stub | 7 | `mon_132B_JumpToSegment` |  |
-| `133B` | ExitFromSegment (MEXIT) | Stub | 6 | `mon_133B_ExitFromSegment` |  |
 | `141B` | DeviceControl (IOSET) | Stub | 9 | `mon_141B_DeviceControl` |  |
 | `146B` | PrivInstruction (IPRIV) | Stub | 6 | `mon_146B_PrivInstruction` |  |
 | `147B` | CAMACFunction (CAMAC) | Stub | 10 | `mon_147B_CAMACFunction` |  |

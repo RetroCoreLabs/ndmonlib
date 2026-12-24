@@ -1137,7 +1137,8 @@ void mon_register_all_handlers(void) {
         "'A-HANSEN'.\\n[O] DirIndex (INTEGER): Directory index.\\n[O] UserIndex (INTEGER): User "
         "index.",                   /* Parameter details */
         mon_213B_GetDirUserIndexes, /* Handler */
-        MON_STATUS_VALIDATED, /* Status: PACK-ONE:USER, USER and the not-found forms measured on lane 2 (MONFH) */
+        MON_STATUS_IN_PROGRESS, /* Status: PACK-ONE:USER, USER and the not-found forms measured on lane 2 (MONFH);
+                                   an entered floppy directory before the colon is open (BUGS M223) */
         3                     /* Param count */
     );
     mon_register_ex(

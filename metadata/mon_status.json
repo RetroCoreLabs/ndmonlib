@@ -1,12 +1,12 @@
 {
-  "generated": "2026-12-24",
+  "generated": "2026-12-25",
   "generator": "tools/generate_mon_status.py",
   "source_of_truth": "src/core/mon_registry.c registration status",
   "total": 244,
   "counts": {
-    "VALIDATED": 33,
-    "IN_PROGRESS": 110,
-    "NOT_IMPLEMENTED": 101
+    "VALIDATED": 32,
+    "IN_PROGRESS": 112,
+    "NOT_IMPLEMENTED": 100
   },
   "mismatch_count": 0,
   "handlers": [
@@ -619,7 +619,7 @@
       "param_count": null,
       "handler": "mon_43B_CloseFile",
       "source_file": "src/handlers/mon_43B_CloseFile.c",
-      "loc": 59,
+      "loc": 64,
       "has_stub_marker": false,
       "is_stub_body": false,
       "has_evidence": false,
@@ -1515,16 +1515,18 @@
       "decimal": 91,
       "short_name": "MEXIT",
       "long_name": "ExitFromSegment",
-      "status": "NOT_IMPLEMENTED",
-      "registry_status": "NOT_IMPLEMENTED",
+      "status": "IN_PROGRESS",
+      "registry_status": "IN_PROGRESS",
       "param_count": null,
       "handler": "mon_133B_ExitFromSegment",
       "source_file": "src/handlers/mon_133B_ExitFromSegment.c",
-      "loc": 6,
+      "loc": 24,
       "has_stub_marker": true,
-      "is_stub_body": true,
+      "is_stub_body": false,
       "has_evidence": false,
-      "notes": [],
+      "notes": [
+        "stale 'AUTO-GENERATED STUB' header comment (handler is implemented; comment can be removed)"
+      ],
       "description": "Exchanges one or both current segments. Commonly used to return after the monitor call JumpToSegment"
     },
     {
@@ -2163,8 +2165,8 @@
       "decimal": 139,
       "short_name": "MUIDI",
       "long_name": "GetDirUserIndexes",
-      "status": "VALIDATED",
-      "registry_status": "VALIDATED",
+      "status": "IN_PROGRESS",
+      "registry_status": "IN_PROGRESS",
       "param_count": null,
       "handler": "mon_213B_GetDirUserIndexes",
       "source_file": "src/handlers/mon_213B_GetDirUserIndexes.c",

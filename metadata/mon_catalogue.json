@@ -6,14 +6,14 @@
   "registered": 244,
   "not_started": 25,
   "state": {
-   "validated": 33,
-   "in progress": 111,
+   "validated": 32,
+   "in progress": 112,
    "stub": 100,
    "not started": 25
   },
   "with_variants": 4,
   "validated_mismatches": 0,
-  "open_bugs": 90,
+  "open_bugs": 91,
   "cpu": {
    "nd100": {
     "calls_with_form": 129,
@@ -14361,10 +14361,10 @@
    "yaml": "metadata/calls/213B_GetDirUserIndexes.yaml",
    "registry": {
     "registered": true,
-    "status": "VALIDATED",
+    "status": "IN_PROGRESS",
     "handler": "mon_213B_GetDirUserIndexes"
    },
-   "state": "validated",
+   "state": "in progress",
    "handler_file": "src/handlers/mon_213B_GetDirUserIndexes.c",
    "stop_sites": 5,
    "forms": {
@@ -14404,7 +14404,13 @@
     "ndmonlib": [],
     "shell_mode_only": null
    },
-   "bugs": [],
+   "bugs": [
+    {
+     "id": "M223",
+     "title": "213B GetDirUserIndexes with an entered floppy directory before the colon gives 026B (open, 2026-12-25)",
+     "state": "open"
+    }
+   ],
    "tests": [
     "test_nd100_243B_213B"
    ],
@@ -14418,7 +14424,7 @@
    ],
    "variant_summary": null,
    "validated_problems": [],
-   "complexity": 9
+   "complexity": 10
   },
   {
    "octal": "214B",
