@@ -311,6 +311,16 @@ are followed by their words with no fixed spacing, and SC-...-R disc entries com
 So the capacity 232B and the other words are SINTRAN's own data, set when the system was generated. They are not read
 from the floppy image. A host could not give them. What could give them is this table from the system being run, which
 ndmonlib does not have (Question 67). Not built; the stop by name stays.
+How 245B picks the entry, carved 2026-12-24 (MON lane high; L07 006-S3FS, NDInsight .../L-VSX-500/re/file-system-s3fs/
+routines/107114-GNAEN/GNAEN.ASM and segments-ref/006-S3FS/006-S3FS.asm). GNAEN calls GNAMA (030235B) at 107217B. GNAMA
+works out X = T * 16B + 127510B (MPY and ADD of the words at 030243B = 16B and 030244B = 127510B). 107220B-107225B set
+T = 16B (14 words) and refuse with A = 174B when X is past 130140B (the word at 107247B). So there are 20 entries of 14
+words, name index 0 to 23B, one after the other from 127510B. The get path (107250B-107261B) copies them with COPYB and
+SUCPB into the caller's buffer. The resident image (resident/SINTRAN-DATA_commoncode.dis) holds 0 at 127510B and 127526B,
+so the array is filled while the system runs. It is not the S3DNAM table as stored: there the entries are 14 words plus
+3 more (FLOPPY-DISC-1 at word 2352B, FLOPPY-DISC-2 at 2373B), not 14 apart. Not read: which code fills 127510B, from
+what, and in which address space COPYB reads it. GUESS, NOT VALIDATED: it copies the 14 words of each generated device
+from S3DNAM, since lane 2's index 1 gave exactly the FLOPPY-DISC-1 words.
 
 ## M207 - 244B GetDirEntry: every directory index but 0 is answered as not entered (open, 2026-12-24)
 
