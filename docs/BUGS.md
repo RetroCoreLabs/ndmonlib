@@ -4587,6 +4587,24 @@ after 90 s. ndmonlib gave the same (`test_mon_handlers`, passed with the code as
 an hour (the manual's word). Still open: a 267B right after the early
 end with no byte read, a byte read after the miss with no 267B between, and a 267B after an armed one that
 ran its time.
+The ND-100 worker carved, 2026-12-24 (MON lane high). MCTAB[267B] (044-S3IDPIT 005620B + 267B) = 040713B; MPPTA
+gives page table 10, so the image is 025-S3IRPIT (NDInsight .../L-VSX-500/re/segments-ref/025-S3IRPIT). The names are
+from SYMBOLS/L07/SYMBOL-1-LIST: TMOUT=040713, GET2=000370, CLCON=041235, ATIME=004136, RTREF=004007, FTIMQ=011144,
+TTIMQ=011100, RETRT=010323, DTIME=4, ZAREG=12B, 5TMOU=12B, 5REP=16B.
+- 040713-040716: GET2 fetches the two parameters (,B 20 the count, ,B 21 the unit), and CLCON turns them into basic
+  time units.
+- 040717-040723: adds ATIME and stores the end time in the RT description's DTIME (RTREF ,X 4).
+- 040724: FTIMQ takes the program out of the time queue.
+- 040725-040730: in STATUS (,X 1), clears bit 13B and sets 5TMOU (bit 12B). 5REP is left as it is.
+- 040731: if 5REP (bit 16B) is set, it puts A = -1 into the saved A (ZAREG, ,B 12) and goes to RETRT at once, with
+  no wait. Otherwise TTIMQ puts the program into the time queue, and then RETRT.
+So RestartReason -1 is "5REP was already set when 267B started": the call does not wait. 5REP is SINTRAN's repeat
+bit, which a driver sets when it wants to restart a program that is not waiting yet (MP-P2-TERM-DRIV.NPL 060133B,
+"TO AVOID TIMING HOLE"). It is cleared where a program is started again (MP-P2-1.NPL 051110B, BZERO 5WAIT BZERO
+5REP). The ND-500 form, M5TMOUT (MP-P2-N500.NPL 140363B), does the same with 55REP, and clears it.
+Not read: which terminal-input path sets 5REP for a 1B that found no byte under No Wait (MonSession.tmout_arm in
+ndmonlib), and what bit 13B of STATUS is. Not built: the carve does not answer the open cases above until that
+path is read, so nothing changes in the handler.
 
 ## M67 - 343B CONFG on the ND-100: writes, live counts and array elements open (open, 2026-12-05, 2026-12-11)
 
