@@ -133,6 +133,10 @@ GUESS, NOT VALIDATED: the 12 untraced 251B calls came back on P+3, which the tra
 P+2). Also NOT VALIDATED: the A, D, T and X values on the P+3 return, and what the copy does to the destination file.
 216B, 252B and 272B are stubs with no work part (mon_set_error -1). So the forms need a probe run that shows what
 each call does to a file, not only how it returns.
+The P+3 return cannot be given today (read 2026-12-24, MON lane high): MonNd100.skip (include/ndmon/mon_calling.h) is 1
+for P+2 and nothing else, and nd100x applies it as one step (src/ndmon/nd100x_ndmon.c, `if (c.skip == 1) gPC++`). So 251B's
+normal return needs a change to the interface between ndmonlib and nd100x. That is Ronny's to decide (plan question), and
+251B stays a stop by name until then. 252B and 272B return at P+1 or P+2, which the interface has.
 ## M218 - 323B reads ClearFlag (the sixth word of the list) and never uses it (open, 2026-12-24)
 
 SPLRE's OVFI step (RP-P2-SEGADM.NPL 071210B, L07 carve 071210B-071226B: LDA ,B 25; JAZ) runs when the sixth
