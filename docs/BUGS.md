@@ -81,6 +81,17 @@ read in 006-S3FS (all go to the exit through 110614B with the error number in A)
 - last page minus first page negative (32 bits, 110570B-110604B): 174B.
 The texts are ndmonlib's error table (mon_error_text.c). Which bits of the entry ndmonlib keeps for these, and what
 lane 2 answers, is for the probe run.
+The returns, lane 2, 2026-12-24 (MON lane high): the NOTIS ID install run again with ND100X_GUEST_MON_TRACE=1 (WSL
+~/mh8-id/emulator.err, kept; the disk after the run in ~/mh8-id/ND5000.IMG). Every return traced is the skip return:
+- 216B: 7 calls, 7 returns; A, D, T and X come back as they went in;
+- 251B: 19 calls, 7 returns traced; each gives A = 3, T = 0 and X = D + 4 or D + 3 (D 0: X 30B; D 300B: X 304B
+  once, 303B after). The 12 untraced ones are each followed straight away by 272B; why the trace drops them is not
+  read. What A = 3 means is not read (in ndmonlib's table 3 is END OF FILE: NOT VALIDATED for 251B);
+- 252B: 14 calls, 14 returns; A = 0, the rest unchanged;
+- 272B: 12 calls, 12 returns; A = 0, D = 0, T and X unchanged.
+The order per file: 251B (D 0), then 251B with D 100B, 200B, 300B each followed by 272B (D 77B, 177B, 277B), then
+252B, 216B (X one higher each file), 252B. Still to read: COPAG's code for A and X after the call, and the files on
+the disk after the install. No form is built yet.
 ## M218 - 323B reads ClearFlag (the sixth word of the list) and never uses it (open, 2026-12-24)
 
 SPLRE's OVFI step (RP-P2-SEGADM.NPL 071210B, L07 carve 071210B-071226B: LDA ,B 25; JAZ) runs when the sixth
