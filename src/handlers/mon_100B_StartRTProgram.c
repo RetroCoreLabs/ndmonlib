@@ -13,14 +13,40 @@
  * (SINTRAN III VSX/500 L under nd100x with its ND-5000; PLANC-500 through #MON_P,
  * nd-lang probe MC31, docs/measurements/moncalls-m8-2026-11-30.md), 100B(0) run by a
  * terminal user took the error return with error 1013B (523, ILLEGAL MONITOR CALL
- * NUMBER - ND-60.136.04A ND-500 Loader Monitor, its error table). This library serves
- * ND-500 programs only so far; the ND-100 call, which starts an RT program, is not
- * implemented (there are no RT programs here) and needs its own handling when the
- * ND-100 binding comes (nd-lang docs/plan-monitor-calls.md, M5).
+ * NUMBER - ND-60.136.04A ND-500 Loader Monitor, its error table).
+ *
+ * From an ND-100 background program (not an RT program), measured on lane 2 (nd-lang probe RTLA, LANE2 and SYSTEM
+ * at the @ prompt, docs/measurements/moncall-220b-54b-rt-2026-12-12.md section 2): 100B of an RT description
+ * (MONDB's, from 151B) printed "ERROR 00 AT 24; ILLEGAL MONITOR CALL" and "100", the error device logged the
+ * runtime-system lines, and the program ended; MONDB stayed PASSIVE. So a background program cannot start an RT
+ * program with it. 100B from an RT program, and of an address that is no RT description, were not measured and
+ * stop by name (ndmonlib docs/BUGS.md M12).
  */
 
 #include "mon.h"
 #include "mon_errors.h"
+#include "mon_calling_gen.h"
+#include "mon_illegal_call.h"
+#include "mon_rt.h"
+#include "mon_session.h"
+
+/* The ND-100 work part (the generated entry mon_nd100_100B: A the address of the list of the one parameter's
+ * address). */
+MonResult mon_work_100B_StartRTProgram(MonContext* ctx, MonArgs_100B* a) {
+    if (mon_session()->rt_program != NULL) {
+        mon_request_halt(ctx, "StartRTProgram (100B) from an RT program: not measured");
+        return MON_ERROR;
+    }
+    if (mon_rt_by_address((unsigned)a->RTProgram) == NULL) {
+        mon_request_halt(ctx, "StartRTProgram (100B) of an address that is no RT description, from a program that "
+                              "is not an RT program: not measured");
+        return MON_ERROR;
+    }
+    mon_nd100_illegal_monitor_call(ctx, 0100u,
+                                   "StartRTProgram (100B) from a background program: ILLEGAL MONITOR CALL, the "
+                                   "program ends");
+    return MON_SUCCESS;
+}
 
 MonResult mon_100B_StartRTProgram(MonContext* ctx) {
     MON_LOG_IN_WORD(ctx, 0, "RTProgram");

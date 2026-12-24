@@ -315,14 +315,25 @@ static void test_no_form(void)
     check(run_nd100(&ctx, &c, 0111) == MON_ERROR && ctx.halt_requested && ctx.halt_reason
               && strstr(ctx.halt_reason, "111B") != NULL,
           "ND-100 111B (no calling block) stops by name");
-    /* 100B has a calling.nd100 block and no work part: the screen says the call is not built from
+    /* A call with a calling.nd100 block and no work part: the screen says the call is not built from
      * an ND-100 program (the log names the missing work part), not a missing block
-     * (sintranx BUGS S44: 214B was stopped as having no block) */
-    nd100_init(&c); c.a = 7;
-    check(run_nd100(&ctx, &c, 0100) == MON_ERROR && ctx.halt_requested && ctx.halt_reason
-              && strstr(ctx.halt_reason, "MON 100B from an ND-100 program is not built") != NULL,
-          "ND-100 100B (a block, no work part) stops by name");
-    check(c.a == 7 && c.skip == -1, "and leaves the registers and the return alone");
+     * (sintranx BUGS S44: 214B was stopped as having no block). 100B was the example until its work part
+     * came (BUGS M12, probe RTLA); the call is now looked up in the generated table, and with none left in
+     * that state the check says so. */
+    unsigned waiting = 0;
+    for (unsigned n = 1; n < MON_ND100_CALLS && waiting == 0; n++)
+        if (mon_nd100_form_waiting[n]) waiting = n;
+    if (waiting != 0) {
+        char want[64];
+        snprintf(want, sizeof want, "MON %oB from an ND-100 program is not built", waiting);
+        nd100_init(&c); c.a = 7;
+        check(run_nd100(&ctx, &c, waiting) == MON_ERROR && ctx.halt_requested && ctx.halt_reason
+                  && strstr(ctx.halt_reason, want) != NULL,
+              "ND-100 call with a block and no work part stops by name");
+        check(c.a == 7 && c.skip == -1, "and leaves the registers and the return alone");
+    } else {
+        printf("     no call has a block without a work part now (the generator lists none)\n");
+    }
     check(run_nd100(&ctx, &c, 0400) == MON_ERROR && ctx.halt_requested,
           "a number above 377B stops by name (the MON instruction holds 8 bits)");
 }
@@ -4267,6 +4278,28 @@ static void test_105B_124B(void)
     check(run_nd100(&ctx, &c, 0105) != MON_SUCCESS && ctx.halt_requested && !ctx.program_ended,
           "105B of an address that is no RT description from a background program stops by name "
           "(not measured)");
+    /* 100B StartRTProgram from a background program, nd-lang probe RTLA on lane 2 (LANE2 and SYSTEM at the @ prompt,
+     * docs/measurements/moncall-220b-54b-rt-2026-12-12.md section 2): 100B of MONDB's RT description (from 151B)
+     * printed ERROR 00 AT 24; ILLEGAL MONITOR CALL and 100, the error device the runtime-system lines, the program
+     * ended; MONDB stayed PASSIVE. */
+    nd100_list(0300, stop_regsa, 1);
+    nd100_init(&c);
+    c.a = 0300;
+    check(run_nd100(&ctx, &c, 0100) == MON_SUCCESS && ctx.program_ended && !regsa->running,
+          "RTLA: 100B of an RT description from a background program: ILLEGAL MONITOR CALL, the program ends, the "
+          "RT program not started");
+    nd100_list(0300, no_rt, 1);
+    nd100_init(&c);
+    c.a = 0300;
+    check(run_nd100(&ctx, &c, 0100) != MON_SUCCESS && ctx.halt_requested && !ctx.program_ended,
+          "100B of an address that is no RT description from a background program stops by name (not measured)");
+    ses->rt_program = self;
+    nd100_list(0300, stop_regsa, 1);
+    nd100_init(&c);
+    c.a = 0300;
+    check(run_nd100(&ctx, &c, 0100) != MON_SUCCESS && ctx.halt_requested && !ctx.program_ended,
+          "100B from an RT program stops by name (not measured)");
+    ses->rt_program = NULL;
     /* nd-lang probe RTSA on lane 2 (SYSTEM, docs/measurements/core-round32-2026-12-14.md): 105B with
      * RTProgram 0 from a background program ends it with ERROR 00 ILLEGAL MONITOR CALL; the call of
      * UE-PSERVER-C03 at 146251B. User LANE2 (not SYSTEM, probe MOTHU row j, lane2-commands OTH1,

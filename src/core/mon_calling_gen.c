@@ -48,6 +48,7 @@ MonNd100Entry const mon_nd100_calls[MON_ND100_CALLS] = {
     [074] = mon_nd100_74B,
     [075] = mon_nd100_75B,
     [076] = mon_nd100_76B,
+    [0100] = mon_nd100_100B,
     [0104] = mon_nd100_104B,
     [0105] = mon_nd100_105B,
     [0113] = mon_nd100_113B,
@@ -154,6 +155,7 @@ MonNd500Entry const mon_nd500_calls[MON_ND500_CALLS] = {
     [072] = mon_nd500_72B,
     [073] = mon_nd500_73B,
     [076] = mon_nd500_76B,
+    [0100] = mon_nd500_100B,
     [0104] = mon_nd500_104B,
     [0113] = mon_nd500_113B,
     [0114] = mon_nd500_114B,
@@ -219,6 +221,7 @@ const char *const mon_nd100_call_names[MON_ND100_CALLS] = {
     [074] = "SetStartByte",
     [075] = "GetStartByte",
     [076] = "SetBlockSize",
+    [0100] = "StartRTProgram",
     [0104] = "SuspendProgram",
     [0105] = "StopRTProgram",
     [0113] = "GetCurrentTime",
@@ -302,5 +305,4 @@ const char *const mon_nd100_call_names[MON_ND100_CALLS] = {
 };
 
 const unsigned char mon_nd100_form_waiting[MON_ND100_CALLS] = {
-    [0100] = 1,
 };

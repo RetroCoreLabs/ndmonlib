@@ -5363,11 +5363,15 @@ Rechecked call by call 2026-12-24 (MON lane low), against the handlers and the m
 | 71B DisableEscape, 72B EnableEscape | settled: one argument, fewer give 157B (no more device 1 for 0 arguments); the ND-100 forms measured for devices 1, 0, 777B, 100B, 177777B, back at P+1 (golden M71.out, M72.out) |
 | 44B GetUserEntry | settled for the ND-100: built and measured (probes MONUS and UE44, lane 2; the handler's header) |
 | 151B GetRTAddress | settled for the ND-100: built and measured (probes MONMC and RTA151, lane 2), back at P+1 every time; the ND-500 form still stops by name, not measured |
-| 66B InBufferSpace | still open: an ND-500 caller with a second argument also gets the count written there. No measurement of a two-argument 66B exists, so it is left as it is and named here |
+| 66B InBufferSpace | settled: probe MC27 (lane 2, nd-lang docs/measurements/moncalls-lane2-break-2026-11-30.md section 3b) called `MONITOR_CALL(66B, 1, v)` and printed v = 3 with QWE typed ahead, 0 with nothing: the program gets the count in the second argument, as the handler gives (the manual lists NoOfBytes as an output parameter too). Whether SINTRAN or the run library's #MON_P stores it is not told apart; the program sees the same |
 | 221B CreateFile, 330B TerminalStatus | above 200B, not rechecked in this round |
 
 The ND-100 skip question: the ND-100 forms of 3B, 32B, 70B, 71B and 72B are measured now (golden files of the same
-names, probe MONQM for 32B); 100B's ND-100 form (start an RT program) is still not built or measured. The ND-500
+names, probe MONQM for 32B); 100B's ND-100 form is settled for a background program (2026-12-24): nd-lang probe RTLA on lane 2 (LANE2 and SYSTEM,
+docs/measurements/moncall-220b-54b-rt-2026-12-12.md section 2), 100B of an RT description printed ERROR 00
+ILLEGAL MONITOR CALL and 100, and the program ended; built (mon_work_100B_StartRTProgram, test RTLA in test_calling;
+it failed first). 100B from an RT program, and of an address that is no RT description, stop by name (not
+measured). The ND-500
 string parameters of 32B, 50B and 70B are read as the PLANC-500 probes pass them (a [length:4][address:4]
 descriptor, else the text); a raw STRINGDATA operand other than what the Monitor Call Package hands over was not
 measured.
