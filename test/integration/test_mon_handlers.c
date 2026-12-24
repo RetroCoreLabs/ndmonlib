@@ -4163,6 +4163,32 @@ static void test_nd100_batch4(void) {
     check(nd100_end_call(&ctx, &c, 0212, 0300, 0264, 054) == MON_SUCCESS && ctx.program_ended && ctx.halt_requested &&
               strcmp(out_text, "\r\n  ERROR 00 AT     54; ILLEGAL MONITOR CALL\r\n    212\r\n\r\n") == 0,
           "ND-100 212B segment 5: ERROR 00 AT 54; ILLEGAL MONITOR CALL / 212, the program ends (MONGD)");
+    /* 133B ExitFromSegment from a background program of SYSTEM on terminal 1, L the return address: T 0, 177777B
+     * and 001002B (seg2 in the high byte, seg1 in the low byte) all ended the program with ERROR 00 AT 4; ILLEGAL
+     * MONITOR CALL / 133 (nd-lang probes M133A, M133B, M133C, MON lane low boot 3, WSL ~/mlow-b3/run). Another user
+     * was not measured and stops by name. */
+    {
+        char had_user[sizeof mon_session()->user];
+        snprintf(had_user, sizeof had_user, "%s", mon_session()->user);
+        snprintf(mon_session()->user, sizeof mon_session()->user, "%s", "SYSTEM");
+        static const uint16_t segs[] = {0u, 0177777u, 001002u};
+        for (size_t i = 0; i < sizeof segs / sizeof segs[0]; i++) {
+            check(nd100_end_call(&ctx, &c, 0133, 0, segs[i], 04) == MON_SUCCESS && ctx.program_ended &&
+                      ctx.halt_requested &&
+                      strcmp(out_text, "\r\n  ERROR 00 AT      4; ILLEGAL MONITOR CALL\r\n    133\r\n\r\n") == 0,
+                  "ND-100 133B: ERROR 00 AT 4; ILLEGAL MONITOR CALL / 133, the program ends (M133A-C)");
+        }
+        {
+            char rep[512];
+            check(mon_error_report_take(rep, sizeof rep) > 0u && strstr(rep, "Monitor call number...133B\r\n") != NULL,
+                  "ND-100 133B: the error device's report names 133B");
+        }
+        snprintf(mon_session()->user, sizeof mon_session()->user, "%s", "LANE2");
+        check(nd100_end_call(&ctx, &c, 0133, 0, 0, 04) != MON_SUCCESS && ctx.halt_requested && !ctx.program_ended &&
+                  out_text[0] == '\0',
+              "ND-100 133B from another user than SYSTEM: not measured, stops by name, nothing printed");
+        snprintf(mon_session()->user, sizeof mon_session()->user, "%s", had_user);
+    }
     /* 124B ForceReserve from a background program (not an RT program), A the list of the addresses of 601B, 0, 0:
      * the program ends with ERROR 00 AT 12; ILLEGAL MONITOR CALL / 124 (nd-lang probe MPAQ, round 24) */
     memset(m50_mem, 0, sizeof m50_mem);
