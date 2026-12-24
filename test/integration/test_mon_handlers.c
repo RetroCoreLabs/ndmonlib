@@ -10296,6 +10296,25 @@ static void test_callcommand_70B_create_file_M10(void) {
         snprintf(line, sizeof line, "COPY-FILE \"MLXN:SYMB\" %78sKLMNOPQRST", "");
         memset(m50_mem, 0, sizeof m50_mem);
         m50_text(03200, line);
+        /* Then the installer's COPY-FILE onto that file, which is not there: lane 2 printed the name in quotes and NO
+         * SUCH FILE NAME, typed and through 317B (probe CFADG, P+1 A 17B; boot 1). */
+        {
+            char src[1100];
+            snprintf(src, sizeof src, "%s/SYSTEM", root);
+            mkdir(src, 0700);
+            snprintf(src, sizeof src, "%s/SYSTEM/QZSRC.PROG", root);
+            FILE* sf = fopen(src, "wb"); if (sf) { fputs("x", sf); fclose(sf); }
+            out_len = 0; out_text[0] = '\0';
+            mon_file_table_set_console(&capture_console);
+            rq = nd100_70B_at(&c70, &r70, "COPY-FILE (QZADA)QZI:PROG (SYSTEM)QZSRC:PROG'", 0);
+            mon_file_table_set_console(NULL);
+            check(rq == MON_SUCCESS && !c70.halt_requested && r70.skip == 0 &&
+                      strcmp(out_text, "\r\n\"(QZADA)QZI:PROG\"\r\nNO SUCH FILE NAME\r\n") == 0 &&
+                      access(qfile, F_OK) != 0,
+                  "70B from an ND-100 program, COPY-FILE onto (QZADA)QZI:PROG, not there: the name in quotes, NO SUCH "
+                  "FILE NAME (M221)");
+            unlink(src);
+        }
         memset(&r70, 0, sizeof r70);
         r70.read_word = m50_read;
         r70.write_word = m50_write;
