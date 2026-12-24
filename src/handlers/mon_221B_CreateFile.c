@@ -46,14 +46,21 @@ MonResult mon_221B_CreateFile(MonContext* ctx) {
         return MON_ERROR;
     }
 
+    /* 1 or 2 arguments: what SINTRAN III takes for a start address or page count left out was never measured (every
+     * lane-2 case of nd-lang tests/moncall M221 passed all 3); the 0 and 1 filled in here before were not from SINTRAN.
+     * BUGS M12. */
+    if (ctx->arg_count < 3) {
+        mon_request_halt(ctx, "CreateFile (221B) from an ND-500 program with fewer than 3 arguments: not measured");
+        return MON_ERROR;
+    }
+
     /* Read filename string from descriptor [Length:4][Pointer:4]
      * High-level languages (FORTRAN/Pascal) pass string descriptors */
     char filename[65];
     mon_read_descriptor_string(ctx, 0, filename, 65);
 
-    /* Optional parameters */
-    uint32_t start_address = (ctx->arg_count > 1) ? mon_read_param_word(ctx, 1) : 0;
-    uint32_t num_pages = (ctx->arg_count > 2) ? mon_read_param_word(ctx, 2) : 1;
+    uint32_t start_address = mon_read_param_word(ctx, 1);
+    uint32_t num_pages = mon_read_param_word(ctx, 2);
 
     return create_file(ctx, filename, start_address, num_pages);
 }

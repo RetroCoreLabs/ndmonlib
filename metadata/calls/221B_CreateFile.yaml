@@ -308,7 +308,7 @@ calling:
       - what: "0, 0 made M221-A:DATA, normal return; again 076B; 0, 4 and a type in the name: normal return; -1 pages 067B, 7777777B pages 075B; a name in quotes 021B (no file made). Each made file holds 0 bytes."
         evidence: "nd-lang tests/moncall/golden/nd500/M221.out, SINTRAN III VSX/500 L on nd100x with its ND-5000, twice on two boots (nd-lang docs/measurements/moncall-t2-2026-11-30.md batch 5)"
     available: false
-    note: 'The ND-500 entry is the hand-written mon_221B_CreateFile (one argument is enough there, ndmonlib BUGS.md M12); it shares the file making (create_file) with the ND-100 work part.'
+    note: 'The ND-500 entry is the hand-written mon_221B_CreateFile (fewer than 3 arguments stop by name, not measured; ndmonlib BUGS.md M12); it shares the file making (create_file) with the ND-100 work part.'
     min_args: 3
     params:
       - {name: FileName, index: 0, pass: address, kind: descriptor, bytes: 64, inferred: true,
@@ -378,3 +378,8 @@ changes:
     old: 'ND-100: the input read through read_word (the program''s own page table), also after MON 33B'
     new: 'ND-100: the input read through read_list_word (page table 2 after MON 33B), as lane 2 did'
     why: 'nd-lang probe M2SGX on lane 2: 221B made a 2-page file from the page count behind page table 2, and 10B wrote the words behind page table 2 to block 0; BUGS.md M183'
+  - date: '2026-12-24'
+    field: calling.nd500.note
+    old: one argument is enough there
+    new: fewer than 3 arguments stop by name, not measured
+    why: 'the start address 0 and the page count 1 the handler filled in were not from SINTRAN III; every lane-2 case passed all 3 (ndmonlib BUGS M12)'

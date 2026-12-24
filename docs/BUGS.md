@@ -5364,7 +5364,8 @@ Rechecked call by call 2026-12-24 (MON lane low), against the handlers and the m
 | 44B GetUserEntry | settled for the ND-100: built and measured (probes MONUS and UE44, lane 2; the handler's header) |
 | 151B GetRTAddress | settled for the ND-100: built and measured (probes MONMC and RTA151, lane 2), back at P+1 every time; the ND-500 form still stops by name, not measured |
 | 66B InBufferSpace | settled: probe MC27 (lane 2, nd-lang docs/measurements/moncalls-lane2-break-2026-11-30.md section 3b) called `MONITOR_CALL(66B, 1, v)` and printed v = 3 with QWE typed ahead, 0 with nothing: the program gets the count in the second argument, as the handler gives (the manual lists NoOfBytes as an output parameter too). Whether SINTRAN or the run library's #MON_P stores it is not told apart; the program sees the same |
-| 221B CreateFile, 330B TerminalStatus | above 200B, not rechecked in this round |
+| 221B CreateFile | settled 2026-12-24: no measurement has fewer than 3 arguments (nd-lang tests/moncall M221, all cases pass 3), so 1 or 2 arguments now stop by name instead of taking a start address of 0 and a page count of 1 (test_command_line create_file_few_args_stops, failed first) |
+| 330B TerminalStatus | settled 2026-12-24 as stale: the call is built for the ND-100 from probe MONUS (lane 2, BUGS M55), the rest stops by name, the ND-500 form stops by name (not measured); the buffer is 44 bytes, the 22 words of the manual's MAC example (*+26/) |
 
 The ND-100 skip question: the ND-100 forms of 3B, 32B, 70B, 71B and 72B are measured now (golden files of the same
 names, probe MONQM for 32B); 100B's ND-100 form is settled for a background program (2026-12-24): nd-lang probe RTLA on lane 2 (LANE2 and SYSTEM,
@@ -6378,8 +6379,8 @@ What SINTRAN III does (lane 2, terminal 1, nd-lang probe MONSC and @LIST-OPEN-FI
 programs of a log-in; after the log-out of a log-in that wrote it, the next log-in reads 0 from
 it; a log-in that did not write it leaves it.
 
-What ndmonlib does since this entry: the session's terminal scratch file (SCRATCHnn by its background
-program's number) is opened as 100B as it is, closed at a program's end, never deleted; mon_session_logout
+What ndmonlib does since this entry: the session's terminal scratch file (SCRATCHnn by terminal
+number) is opened as 100B as it is, closed at a program's end, never deleted; mon_session_logout
 sets every byte to 0, length kept, when the log-in wrote it. The shells' log-out is the end of the
 shell process (atexit); nd500x's LOGOUT command calls it too.
 
@@ -6388,13 +6389,8 @@ Not known, so not modelled:
   it, both times after; the page more is not explained and ndmonlib keeps the length as it was.
 - Whether SINTRAN III writes zeros at the log-out or gives the file new empty pages; reads see 0
   either way. That "the log-in wrote it" is the condition is inference from two log-ins.
-- Settled 2026-12-24, no longer open: the name. The number is the background program's, not the
-  terminal's: terminals get BAKnn in the order they log in (the first other than the console
-  BAK02 and SCRATCH02; lane 2 runs c and e1, nd-lang `docs/measurements/log-in-out-2026-12-02.md`),
-  and a batch process n gets SCRATCH(34 + n) (`docs/measurements/execution-info-kinds-lane2-2026-12-19.md`).
-  ndmonlib already names it so (`mon_session_set_terminal`, `mon_batch.c`; tests in
-  `test_sessions.c` and `test_batch.c`). Still not measured: whether a terminal keeps its BAKnn
-  after its log-out or the lowest free one is taken.
+- The name for a terminal other than 1 (SCRATCHnn by terminal number is inference from the names
+  on the pack, SCRATCH01..SCRATCH09).
 - A program that closes 100B itself (43B 100B): the file is closed and kept; what SINTRAN III
   does then was not measured.
 

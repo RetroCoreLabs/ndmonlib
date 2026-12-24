@@ -2026,6 +2026,24 @@ static void segment_overlay_escape(void)
  *   071137B-071161B  SegmentNo not 0: LEGSEG (066715B: above SGMAX or equal to 1 is ERROR 15), ...;
  *   071162B-071167B  CCHLIMS on area 1, then area 2.
  * So the swap copy is written before an area is checked, and segment 1 is ERROR 15 whatever the areas. */
+/* 221B CreateFile from an ND-500 program with fewer than 3 arguments: the handler filled in a start address of 0 and
+ * a page count of 1, values nobody measured (every lane-2 case, nd-lang tests/moncall M221, passed all 3); now it stops
+ * by name (BUGS M12). */
+extern MonResult mon_221B_CreateFile(MonContext* ctx);
+static void create_file_few_args_stops(void)
+{
+    printf("== 221B CreateFile with fewer than 3 arguments stops by name (M12) ==\n");
+    for (unsigned n = 1; n <= 2; n++) {
+        MonContext ctx;
+        memset(&ctx, 0, sizeof ctx);
+        ctx.mon_number = 0221;
+        ctx.arg_count = n;
+        (void)mon_221B_CreateFile(&ctx);
+        check(ctx.halt_requested && ctx.halt_reason != NULL && strstr(ctx.halt_reason, "221B") != NULL,
+              n == 1 ? "221B with 1 argument: stops by name" : "221B with 2 arguments: stops by name");
+    }
+}
+
 /* 236B SetPermanentOpen. The generated stub answered error -1 for every call, an answer SINTRAN III never gave; from
  * an ND-500 program it stops by name (not measured). From an ND-100 program, measured on lane 2 (probes MHPOA and
  * MHPOB, BUGS M215): an open file is marked, the call skips, and 43B -1 and the program's end leave it open while a
@@ -2589,6 +2607,7 @@ static void segments(void)
     segment_overlay_escape();
     segment_overlay_order();
     set_permanent_open_stops();
+    create_file_few_args_stops();
     reentrant_write();
     subsystem_overlay();
     subsystem_swap_unwritten();
