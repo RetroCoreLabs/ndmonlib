@@ -6581,6 +6581,7 @@
     "test_callcommand_70B_set_file_access_nd500",
     "test_callcommand_70B_set_permanent_open",
     "test_delete_file_70B_54B_as_sintran",
+    "test_nd100_70B_notis_id_files",
     "test_nd100_70B_questions",
     "test_nd100_70B_release_directory_asks"
    ],

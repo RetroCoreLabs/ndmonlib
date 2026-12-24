@@ -8610,6 +8610,25 @@ static void test_nd100_70B_release_directory_asks(void)
           "T X as loaded");
 }
 
+/* The NOTIS-ID installer's own 317B texts 16 and 40 (the NOTIS lane, lane 2, runs nid6 and nid7):
+ * "SET-PERMANENT-OPE 102," and "CLOSE-FILE 102" through 70B from an ND-100 program. The short name is SINTRAN's own
+ * COMAB match (SET-PERMANENT-OPEN); what either command does from an ND-100 program (its text, its return) was not
+ * measured, so neither row has the ND-100 door and both stop by name. */
+static void test_nd100_70B_notis_id_files(void) {
+    MonContext ctx;
+    MonNd100 c;
+    printf("== 70B SET-PERMANENT-OPE 102, and CLOSE-FILE 102 from an ND-100 program (NOTIS-ID; not measured) ==\n");
+    mon_file_table_set_console(&in503_console);
+    in503_text = "";
+    in503_pos = 0;
+    MonResult r = nd100_70B_at(&ctx, &c, "SET-PERMANENT-OPE 102,'", 0);
+    if (ctx.halt_requested) printf("     %s\n", ctx.halt_reason ? ctx.halt_reason : "-");
+    check(r == MON_ERROR && ctx.halt_requested, "SET-PERMANENT-OPE 102, from an ND-100 program: stops by name");
+    r = nd100_70B_at(&ctx, &c, "CLOSE-FILE 102'", 0);
+    if (ctx.halt_requested) printf("     %s\n", ctx.halt_reason ? ctx.halt_reason : "-");
+    check(r == MON_ERROR && ctx.halt_requested, "CLOSE-FILE 102 from an ND-100 program: stops by name");
+}
+
 /* Round 31: two 70B command lines of installation programs and 67B of the own terminal by its number (nd-lang
  * probe MPAZ on lane 2, as SYSTEM, docs/measurements/round31-lane2-2026-12-14.md). */
 static void test_nd100_round31(void) {
@@ -9222,6 +9241,7 @@ static void test_503B_as_sintran(void) {
     test_nd100_70B_questions();
     test_nd100_round31();
     test_nd100_70B_release_directory_asks();
+    test_nd100_70B_notis_id_files();
     test_nd100_msed();
     test_nd100_monb1_round1();
     test_nd100_120B_at_pointer_sets_end();
