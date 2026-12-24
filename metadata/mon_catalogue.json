@@ -20590,7 +20590,7 @@
    "bugs": [
     {
      "id": "M221",
-     "title": "LIST-FILES through 317B stops by name; COPY-FILE onto another user's file with write access is being measured (open, 2026-12-24)",
+     "title": "LIST-FILES through 317B stops by name; COPY-FILE onto another user's file with write access measured at @, the 317B return open (open, 2026-12-24)",
      "state": "open"
     },
     {
