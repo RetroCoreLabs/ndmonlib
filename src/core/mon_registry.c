@@ -606,7 +606,7 @@ void mon_register_all_handlers(void) {
         "Exchanges one or both current segments. Commonly used to return after the monitor call JumpToSegment",  /* Description */
         "[I] SegmentNumber (INTEGER): Segment number to return to (8-bit, values 0-255).",  /* Parameter details */
         mon_133B_ExitFromSegment,  /* Handler */
-        MON_STATUS_NOT_IMPLEMENTED,    /* Status */
+        MON_STATUS_IN_PROGRESS,    /* Status */
         1             /* Param count */
     );
     mon_register(

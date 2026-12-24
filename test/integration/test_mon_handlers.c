@@ -4105,6 +4105,8 @@ static MonResult nd100_end_call(MonContext* ctx, MonNd100* c, uint32_t mon, uint
     return r;
 }
 
+extern MonResult mon_133B_ExitFromSegment(MonContext* ctx); /* the ND-500 entry (registry) */
+
 static void test_nd100_batch4(void) {
     MonContext ctx; MonNd100 c;
     printf("== 142B, 134B, 140B, 237B, 274B, 215B, 244B, ND-100 forms (nd-lang MONWE, MONWF, MONWG) ==\n");
@@ -4187,6 +4189,10 @@ static void test_nd100_batch4(void) {
         check(nd100_end_call(&ctx, &c, 0133, 0, 0, 04) != MON_SUCCESS && ctx.halt_requested && !ctx.program_ended &&
                   out_text[0] == '\0',
               "ND-100 133B from another user than SYSTEM: not measured, stops by name, nothing printed");
+        memset(&ctx, 0, sizeof ctx);
+        ctx.mon_number = 0133;
+        check(mon_133B_ExitFromSegment(&ctx) == MON_ERROR && ctx.halt_requested,
+              "133B from an ND-500 program: not measured, stops by name");
         snprintf(mon_session()->user, sizeof mon_session()->user, "%s", had_user);
     }
     /* 124B ForceReserve from a background program (not an RT program), A the list of the addresses of 601B, 0, 0:

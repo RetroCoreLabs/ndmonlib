@@ -39,16 +39,8 @@ MonResult mon_work_133B_ExitFromSegment(MonContext* ctx, MonArgs_133B* a) {
     return MON_SUCCESS;
 }
 
+/* The ND-500 entry: 133B from an ND-500 program was not measured, so it stops by name. */
 MonResult mon_133B_ExitFromSegment(MonContext* ctx) {
-    /* TODO: Implement ExitFromSegment (MEXIT) */
-
-    /* Log input parameters */
-    MON_LOG_IN_WORD(ctx, 0, "SegmentNumber");
-
-    /* Implementation goes here */
-
-    /* Set error - not yet implemented */
-    mon_set_error(ctx, -1);
-
+    mon_request_halt(ctx, "ExitFromSegment (133B) from an ND-500 program: not measured");
     return MON_ERROR;
 }
