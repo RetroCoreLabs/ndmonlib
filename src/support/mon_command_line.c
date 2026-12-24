@@ -1550,6 +1550,36 @@ static int append_spooling_from_program(const char* params, char* why, size_t wh
  * (006-S3FS 141531B, 142073B and 142114B) prints the index and the unit with DECIM, so both are decimal. Not
  * measured, each stops by name: a start that more than one entered directory has, another name for the terminal,
  * and other than two parameters. */
+/* CLEAR-DEFAULT-DIRECTORY <directory name> (L07 006-S3FS CDDIR 141403B; SET-DEFAULT-DIRECTORY CMDIR 141401B runs the
+ * same body with one flag set): CLPAR reads the name, GDIRI looks the directory up (not entered: the error back), for
+ * clear a word 25 of the entry that is not 0 gives 053B USER IS ENTERED, else bit 14 of word 0 is cleared, nothing
+ * printed. Lane 2 (run nfr1, the NOTIS lane, typed at @ as SYSTEM): the entered floppy 210691C02-EN-01D gave nothing,
+ * twice; ZZNOSUCHDIR and the floppy after RELEASE-DIRECTORY gave DIRECTORY NOT ENTERED. Here the default mark is the
+ * host's (MonDirectoryInfo.is_default) and ndmonlib cannot change it, so a directory that is a default one stops by
+ * name; one that is not has nothing to clear. The main directory and what word 25 counts were not measured or read
+ * (the floppy's was 0 on lane 2). */
+static int clear_default_directory(const char* name, char* why, size_t why_max) {
+    MonDirectoryInfo d;
+    char dir[FIELD_MAX];
+    upper(name, dir, sizeof dir);
+    if (dir[0] == '\0') return no(why, why_max, "CLEAR-DEFAULT-DIRECTORY with no name (SINTRAN asks): not measured");
+    const int fr = mon_directory_find(dir, &d);
+    if (fr == 026) return refuse(026);   /* DIRECTORY NOT ENTERED */
+    if (fr != 0) return no(why, why_max, "CLEAR-DEFAULT-DIRECTORY with an ambiguous name, or the list not read: not measured");
+    if (d.is_main) return no(why, why_max, "CLEAR-DEFAULT-DIRECTORY of the main directory: not measured");
+    if (d.is_default)
+        return no(why, why_max, "CLEAR-DEFAULT-DIRECTORY of a default directory other than the main one: not built");
+    return MON_COMMAND_DONE;   /* not a default one: nothing to clear, nothing printed */
+}
+
+static int clear_default_directory_from_program(const char* params, char* why, size_t why_max) {
+    Fields f;
+    memset(&f, 0, sizeof f);
+    if (cut(params ? params : "", &f) != 0 || f.n != 1)
+        return no(why, why_max, "CLEAR-DEFAULT-DIRECTORY through 70B with other than one name: not measured");
+    return clear_default_directory(field(&f, 0), why, why_max);
+}
+
 static int list_dirs_from_program(const char* params, char* why, size_t why_max) {
     Fields f;
     char dir[FIELD_MAX], out[FIELD_MAX], line[160];
@@ -3053,6 +3083,27 @@ static int run_set_friend_access(const Fields* f, const char* text, char* why, s
     slots[slot].bits = bits;
     if (mon_config_write_friend_slots(mon_session()->user, slots, why, why_max) != 0) return MON_COMMAND_NOT_SUPPORTED;
     return MON_COMMAND_DONE;
+}
+
+/* CREATE-FRIEND and SET-FRIEND-ACCESS through 70B/317B from an ND-100 program (the NOTIS DS install, DS-XCOM, after a
+ * 241B NewUser: "CREATE-FRIEND SYSTEM" and "SET-FRIEND-ACCESS SYSTEM RWACD"). The typed commands' routines; lane 2's
+ * answers at @ (run nfr1, the NOTIS lane, nd-lang 98aedd34e) are theirs: YOURSELF AS FRIEND, NO SUCH FRIEND, NO SUCH
+ * USER NAME (IN MAIN DIRECTORY), a new friend with READ. A parameter left out asks at the terminal: not built from a
+ * program, stops by name. */
+static int create_friend_from_program(const char* params, char* why, size_t why_max) {
+    Fields f;
+    memset(&f, 0, sizeof f);
+    if (cut(params ? params : "", &f) != 0 || f.n != 1 || field(&f, 0)[0] == '\0')
+        return no(why, why_max, "CREATE-FRIEND through 70B with other than one name: not measured");
+    return run_create_friend(&f, params, why, why_max);
+}
+
+static int set_friend_access_from_program(const char* params, char* why, size_t why_max) {
+    Fields f;
+    memset(&f, 0, sizeof f);
+    if (cut(params ? params : "", &f) != 0 || f.n != 2 || field(&f, 0)[0] == '\0' || field(&f, 1)[0] == '\0')
+        return no(why, why_max, "SET-FRIEND-ACCESS through 70B with other than a name and an access: not measured");
+    return run_set_friend_access(&f, params, why, why_max);
 }
 
 /* LIST-FRIENDS name,output: each friend in a used slot whose name starts with the first parameter (R: RONNY and RT;
@@ -5686,9 +5737,9 @@ static const Row rows[] = {
     {"TAKE-USER-SPACE", PROMPT, NULL, run_take_user_space, {NULL}, false, false, NULL, JOB_NOT_MEASURED, false},
     {"GIVE-OBJECT-BLOCKS", PROMPT, NULL, run_give_object_blocks, {NULL}, false, false, NULL, JOB_NOT_MEASURED, false},
     {"DELETE-USER", PROMPT, NULL, run_delete_user, {"USER NAME: "}, false, false, system_only, JOB_NOT_MEASURED, false},
-    {"CREATE-FRIEND", PROMPT, NULL, run_create_friend, {"FRIEND NAME: "}, true, false, NULL, JOB_NOT_MEASURED, true},
+    {"CREATE-FRIEND", PROMPT | MON_DOOR_70B_ND100, create_friend_from_program, run_create_friend, {"FRIEND NAME: "}, true, false, NULL, JOB_NOT_MEASURED, true},
     {"DELETE-FRIEND", PROMPT, NULL, run_delete_friend, {"FRIEND NAME: "}, true, false, NULL, JOB_NOT_MEASURED, true},
-    {"SET-FRIEND-ACCESS", PROMPT, NULL, run_set_friend_access,
+    {"SET-FRIEND-ACCESS", PROMPT | MON_DOOR_70B_ND100, set_friend_access_from_program, run_set_friend_access,
      {"FRIEND NAME: ", "ACCESS (R,W,A,C,D IN COMBINATIONS OR N): "}, true, false, NULL, JOB_NOT_MEASURED, true},
     {"LIST-FRIENDS", PROMPT, NULL, run_list_friends, {"FRIEND NAME: ", "OUTPUT FILE: "}, true, false, NULL,
      JOB_NOT_MEASURED, true},
@@ -5783,6 +5834,8 @@ static const Row rows[] = {
      false},
     {"LIST-TERMINATION-HANDLING", PROMPT | MON_DOOR_70B_ND100, list_termination_from_program, run_list_termination,
      {"RT OR BACKGROUND? ", "OUTPUT FILE: "}, false, false, list_termination_before_ask,
+     JOB_NOT_MEASURED, false},
+    {"CLEAR-DEFAULT-DIRECTORY", MON_DOOR_70B_ND100, clear_default_directory_from_program, NULL, {NULL}, false, false, NULL,
      JOB_NOT_MEASURED, false},
     {"LIST-DIRECTORIES-ENTERED", MON_DOOR_70B_ND100, list_dirs_from_program, NULL, {NULL}, false, false, NULL,
      JOB_NOT_MEASURED, false},

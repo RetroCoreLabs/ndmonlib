@@ -8,6 +8,24 @@ VSX/500 L on the nd100x emulator with its ND-5000 (both emulators, no real ND ha
 written up in nd-lang `docs/measurements/moncalls-lane2-2026-11-30.md` and
 `docs/measurements/moncalls-lane2-break-2026-11-30.md`.
 
+## M217 - CREATE-FRIEND, SET-FRIEND-ACCESS and CLEAR-DEFAULT-DIRECTORY had no door for an ND-100 program (fixed 2026-12-24, parts open)
+
+The NOTIS DS install (DS-XCOM, 317B texts 24, 25 and 36; nd-lang docs/measurements/notis-lane-calls-2026-12-24/
+ds-317-texts.txt) gives "CREATE-FRIEND SYSTEM", "SET-FRIEND-ACCESS SYSTEM RWACD" and "CLEAR-DEFAULT-DIRECTORY
+210691C02-EN-01D"; ndmonlib had the two friend commands at the @ prompt only and no CLEAR-DEFAULT-DIRECTORY at all.
+Lane 2 (the NOTIS lane, run nfr1, typed at @ as SYSTEM, nd-lang 98aedd34e): CREATE-FRIEND SYSTEM as SYSTEM
+ATTEMPT TO CREATE YOURSELF AS FRIEND, SET-FRIEND-ACCESS SYSTEM RWACD NO SUCH FRIEND, CREATE-FRIEND NOTIS nothing and
+a friend with READ, an unknown user NO SUCH USER NAME IN MAIN DIRECTORY / NO SUCH USER NAME; CLEAR-DEFAULT-DIRECTORY
+of the entered floppy nothing (twice), of an unknown name or a released floppy DIRECTORY NOT ENTERED. Carve (L07
+006-S3FS): CDDIR 141403B, shared with SET-DEFAULT-DIRECTORY (CMDIR 141401B), looks the directory up, gives 053B USER
+IS ENTERED when word 25 of the entry is not 0, else clears bit 14 of word 0; CRFRI 146763B and SFRIA 147311B are the
+typed commands' routines already built. Fixed: the friend commands' ND-100 doors run the typed routines; CLEAR-
+DEFAULT-DIRECTORY has an ND-100 door: not entered DIRECTORY NOT ENTERED, a directory that is no default one nothing.
+Tests test_ds_friend_and_directory_doors in test_command_files (they failed first). Open, stop by name: a parameter
+left out; CLEAR-DEFAULT-DIRECTORY of the main directory, or of a default directory (the mark is the host's,
+MonDirectoryInfo.is_default, and ndmonlib cannot clear it); what word 25 counts is not read. The DS installer runs
+the friend commands after a 241B NewUser to a user not yet named (the NOTIS lane reads it). Not run on sintranx.
+
 ## M216 - USER-STATISTICS with the start of more than one user name stopped as not measured (fixed 2026-12-24)
 
 USER-STATISTICS (317B and 70B) refused a name that is the start of more than one user name. The NOTIS lane measured

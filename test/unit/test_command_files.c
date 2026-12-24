@@ -3055,6 +3055,72 @@ static void test_full_name_missing(void)
     check(mon_session_set_user(NULL, "LANE2") == MON_PASSWORD_OK, "back to LANE2");
 }
 
+/* The NOTIS DS install's friend and directory commands through 70B/317B from an ND-100 program (DS-XCOM; texts 24, 25
+ * and 36 of nd-lang docs/measurements/notis-lane-calls-2026-12-24/ds-317-texts.txt). Lane 2's answers, run nfr1 (the
+ * NOTIS lane, SYSTEM, floppy 210691C02-EN-01D in unit 0, nd-lang 98aedd34e): CREATE-FRIEND SYSTEM as SYSTEM:
+ * ATTEMPT TO CREATE YOURSELF AS FRIEND, the list unchanged; SET-FRIEND-ACCESS SYSTEM RWACD: NO SUCH FRIEND;
+ * CREATE-FRIEND NOTIS: nothing, the friend added with READ; CREATE-FRIEND ZZNOSUCHU: NO SUCH USER NAME IN MAIN
+ * DIRECTORY; SET-FRIEND-ACCESS ZZNOSUCHU RWACD: NO SUCH USER NAME; CLEAR-DEFAULT-DIRECTORY of the entered floppy:
+ * nothing, twice; of a name no directory has: DIRECTORY NOT ENTERED. Each refusal CR LF, the text, CR LF. Typed at
+ * @; the doors run the typed commands' routines. */
+static void test_ds_friend_and_directory_doors(void) {
+    printf("== CREATE-FRIEND, SET-FRIEND-ACCESS, CLEAR-DEFAULT-DIRECTORY through 70B (nfr1) ==\n");
+    char why[300];
+    const MonCommandFn cf = mon_command_at_door("CREATE-FRIEND", MON_DOOR_70B_ND100);
+    const MonCommandFn sf = mon_command_at_door("SET-FRIEND-ACCESS", MON_DOOR_70B_ND100);
+    const MonCommandFn cd = mon_command_at_door("CLEAR-DEFAULT-DIRECTORY", MON_DOOR_70B_ND100);
+    check(cf != NULL && sf != NULL && cd != NULL, "the three have an ND-100 program door");
+    if (!cf || !sf || !cd) return;
+    (void)mon_config_create_user("NOTIS", why, sizeof why);   /* 051B when it is there */
+    char was[64];
+    (void)snprintf(was, sizeof was, "%s", mon_session()->user);
+    check(mon_session_set_user(NULL, "SYSTEM") == MON_PASSWORD_OK, "SYSTEM for the friends");
+    expect_text(cf, " SYSTEM", MON_COMMAND_DONE, "\r\nATTEMPT TO CREATE YOURSELF AS FRIEND\r\n",
+                "nfr1: CREATE-FRIEND SYSTEM as SYSTEM");
+    expect_text(sf, " SYSTEM RWACD", MON_COMMAND_DONE, "\r\nNO SUCH FRIEND\r\n",
+                "nfr1: SET-FRIEND-ACCESS SYSTEM RWACD, SYSTEM no friend");
+    expect_text(cf, " ZZNOSUCHU", MON_COMMAND_DONE, "\r\nNO SUCH USER NAME IN MAIN DIRECTORY\r\n",
+                "nfr1: CREATE-FRIEND of a user that is not there");
+    expect_text(sf, " ZZNOSUCHU RWACD", MON_COMMAND_DONE, "\r\nNO SUCH USER NAME\r\n",
+                "nfr1: SET-FRIEND-ACCESS of a user that is not there");
+    expect_text(cf, " NOTIS", MON_COMMAND_DONE, "", "nfr1: CREATE-FRIEND NOTIS: nothing printed");
+    {
+        MonFriendSlot slots[MON_FRIEND_SLOTS];
+        bool read_only = false;
+        if (mon_config_read_friend_slots("SYSTEM", slots, why, sizeof why) == 0)
+            for (int i = 0; i < (int)MON_FRIEND_SLOTS; i++)
+                if (slots[i].used && strcmp(slots[i].name, "NOTIS") == 0) read_only = slots[i].bits == 1u;
+        check(read_only, "nfr1: NOTIS is SYSTEM's friend with READ");
+    }
+    expect_text(cf, " SYSTEM", MON_COMMAND_DONE, "\r\nATTEMPT TO CREATE YOURSELF AS FRIEND\r\n",
+                "nfr1: CREATE-FRIEND SYSTEM the second time: the same");
+    check(run(cf, "", why, sizeof why) == MON_COMMAND_NOT_SUPPORTED && out_len == 0,
+          "CREATE-FRIEND from a program with no name (SINTRAN asks; not measured): stops by name");
+    check(run(sf, " NOTIS", why, sizeof why) == MON_COMMAND_NOT_SUPPORTED && out_len == 0,
+          "SET-FRIEND-ACCESS from a program with no access (not measured): stops by name");
+
+    static MonDirectoryHost two;
+    two = *mon_host_files_builtin();
+    two.dir_count = ust_dir_count;
+    two.dir_entry = ust_dir_entry;
+    MonHostServices hs = {0};
+    hs.directories = &two;
+    mon_host_services_set(&hs);
+    floppy_default = false;
+    expect_text(cd, " 210518C03-SW-01D", MON_COMMAND_DONE, "", "nfr1: CLEAR-DEFAULT-DIRECTORY of the entered floppy");
+    expect_text(cd, " 210518C03-SW-01D", MON_COMMAND_DONE, "", "nfr1: the same again: nothing");
+    expect_text(cd, " ZZNOSUCHDIR", MON_COMMAND_DONE, "\r\nDIRECTORY NOT ENTERED\r\n",
+                "nfr1: a name no directory has: DIRECTORY NOT ENTERED");
+    floppy_default = true;
+    check(run(cd, " 210518C03-SW-01D", why, sizeof why) == MON_COMMAND_NOT_SUPPORTED && out_len == 0,
+          "the floppy a default directory: ndmonlib cannot clear the host's mark, stops by name");
+    floppy_default = false;
+    check(run(cd, " PACK-ONE", why, sizeof why) == MON_COMMAND_NOT_SUPPORTED && out_len == 0,
+          "the main directory (not measured): stops by name");
+    mon_host_services_set(NULL);
+    (void)mon_session_set_user(NULL, was[0] ? was : NULL);
+}
+
 int main(void) {
     setup();
     test_list_files();
@@ -3074,6 +3140,7 @@ int main(void) {
     test_ueflg_bit2_refusals();
     test_capitals();
     test_directory_statistics();
+    test_ds_friend_and_directory_doors();
     test_user_statistics();
     test_file_statistics();
     test_full_name_missing();
