@@ -23,6 +23,20 @@ floppies come from each floppy's own directory record. Open: what A 3 means (GDI
 word comes from, and a host function that gives an entered directory's record. The ND-500 lane is measuring pack 0,
 floppy 050B and SCSI 1 word by word. Until built, UE-INSTALL-C stops on sintranx.
 
+2026-12-24, MON lane high: words 5 to 20 of both lane-2 answers are byte-equal to bytes 2016 to 2047 of the floppy's
+first page (checked in python against ND-disk-00178.img.gz and ND-disk-00179.img.gz of the software archive, the
+images APPGB ran on); on the disc words 0 to 4 are filler (040100B, 173366B), so SINTRAN writes them when it enters
+the directory. mon_244B_GetDirEntry.c now looks the index up among the host's entered directories
+(mon_hf_dir_entry): an entered directory other than the main one stops by name instead of the wrong "nothing
+entered" answer; an index with nothing entered keeps A 1 and zeros. Still open, for the owner: MonDirectoryInfo
+carries no directory record and no A value, and the host interface cannot read a disc's first page, so building
+the answer needs a new host-filled field or call (an interface change). The ND-500 lane measured pack 0, SCSI 1
+and floppy 050B and read the carve (new-planc docs/measurements/nd500-registers-2026-12-23.md section 27): GDIEN
+copies 21 of the record's 30B words; A comes from GNFLA 050323B (3 when two device bits are 0, else 1); words 0 to
+3 are written by ENTER (COLDE 133020B-133056B) from the device-name entry, the unit, the 243B name number and
+index * 2 + 2500B; word 4 from a pointer not yet read (117732B for the floppy, 0 for SCSI). Not yet checked in the
+carve by this lane.
+
 ## M206 - Making a host path made the user's folder: a look-up made folders (closed, 2026-12-24)
 
 mon_translate_path made the folder of the file's user on every call, also for a look-up of a file that is not

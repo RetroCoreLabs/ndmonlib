@@ -171,3 +171,8 @@ changes:
     old: 'a directory index other than 0 stops by name'
     new: '1 to 55B an entry of zeros and A 1, 56B to 77777B 174B, bit 15 set 021B (MONRH, MONRI)'
     why: 'sintranx PLAN.md H11 (OEA-AREAS-A00, OEV-VERIF-A00 ask for directory 1)'
+  - date: '2026-12-24'
+    field: emulation
+    old: 'every index 1 to 55B answers an entry of zeros and A 1'
+    new: 'an index the host lists as an entered directory (not the main one) stops by name; lane 2 gave A 3 and the directory record (APPGB), which the host does not give (BUGS M207)'
+    why: 'UE-INSTALL-C on sintranx: Floppy directory not found'

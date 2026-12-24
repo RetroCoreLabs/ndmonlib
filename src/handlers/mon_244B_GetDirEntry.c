@@ -17,6 +17,7 @@
 #include "mon.h"
 #include "mon_calling_gen.h"
 #include "mon_file_table.h"
+#include "mon_host_files.h"
 #include <stdio.h>
 #include <string.h>
 
@@ -59,7 +60,31 @@ MonResult mon_work_244B_GetDirEntry(MonContext* ctx, MonArgs_244B* a) {
         mon_set_error(ctx, 0174);
         return MON_ERROR;
     }
-    if (index != 0u) {               /* MONRH 1 to 40B, MONRI 41B to 55B: no directory entered */
+    if (index != 0u) {
+        /* A directory entered at this index (sintranx: a floppy at DIR INDEX 40 = 050B). Lane 2 (application lane,
+         * probe APPGB, ~/app-keep/gdir, 2026-12-24) gave the skip with A 3 and the directory's own record: words 5 to
+         * 20 are the bytes 2016 to 2047 of the floppy's first page (the name, the object, user and bit file pointers,
+         * the unreserved pages; compared with both floppy images), words 0 to 4 are written by SINTRAN when it enters
+         * the directory (filler on the disc). The host gives no such record (MonDirectoryInfo has none), so stop by
+         * name rather than answer "nothing entered" (BUGS M207). */
+        const int listed = mon_hf_dir_count();
+        for (int i = 0; i < listed; i++) {
+            MonDirectoryInfo d;
+            if (mon_hf_dir_entry(i, &d) == 0 && !d.is_main && d.index == (int)index) {
+                snprintf(why, sizeof why,
+                         "GetDirEntry (244B) from the ND-100, directory %oB (%s on %s unit %d): the host gives "
+                         "no directory record for an entered directory", /* BUGS.md M207 */
+                         (unsigned)index, d.name, d.device, d.unit);
+                mon_request_halt(ctx, why);
+                return MON_ERROR;
+            }
+        }
+        if (listed < 0) {
+            mon_request_halt(ctx, "GetDirEntry (244B) from the ND-100: the host gives no list of entered "
+                                  "directories"); /* BUGS.md M207 */
+            return MON_ERROR;
+        }
+        /* MONRH 1 to 40B, MONRI 41B to 55B, APPGB 051B and 052B: no directory entered */
         memset(a->DirEntry, 0, MON_FILE_DIR_ENTRY_BYTES);
         a->DirEntry_len = MON_FILE_DIR_ENTRY_BYTES;
         a->Flag = GDIEN_FLAG_PACK_ONE;

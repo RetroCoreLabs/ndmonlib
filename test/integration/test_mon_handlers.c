@@ -12465,6 +12465,31 @@ static void test_nd100_243B_entered_floppy(void)
     check(nd100_x(&ctx, &c, 0243, 0100) == MON_SUCCESS && c.skip == 1 && c.a == 2 && c.t == 050,
           "ND-100 243B the floppy, entered after DISC-SCSI-1: skip, A 2, T 050B (MONFK2 d)");
     fk_list = 0;
+    /* 244B for an entered directory other than the main one (BUGS M207): lane 2 (probe APPGB, ~/app-keep/gdir) gave
+     * A 3 and the floppy's own directory record, which the host does not give; so it stops by name, never the
+     * "nothing entered" answer of A 1 and zeros it gave before. T 051B, with only the floppy at DIR INDEX 40 entered,
+     * keeps A 1 and zeros (APPGB with one floppy). */
+    memset(m50_mem, 0, sizeof m50_mem);
+    memset(&c, 0, sizeof c);
+    c.read_word = m50_read; c.write_word = m50_write; c.skip = -1;
+    c.t = 050; c.x = 0400;
+    memset(&ctx, 0, sizeof ctx);
+    ctx.mon_number = 0244;
+    check(mon_nd100_dispatch(&ctx, &c) == MON_ERROR && ctx.halt_requested,
+          "ND-100 244B T 050B, the entered floppy: stops by name, the host gives no directory record (M207)");
+    memset(m50_mem, 0377, sizeof m50_mem);
+    memset(&c, 0, sizeof c);
+    c.read_word = m50_read; c.write_word = m50_write; c.skip = -1;
+    c.t = 051; c.x = 0400;
+    memset(&ctx, 0, sizeof ctx);
+    ctx.mon_number = 0244;
+    {
+        int zeros = 1;
+        const MonResult r244 = mon_nd100_dispatch(&ctx, &c);
+        for (int w = 0; w < 025; w++) if (m50_mem[0400 + w] != 0) zeros = 0;
+        check(r244 == MON_SUCCESS && !ctx.halt_requested && c.skip == 1 && c.a == 1 && zeros,
+              "ND-100 244B T 051B, nothing entered there: skip, A 1, zeros (APPGB)");
+    }
     mon_host_services_set(&old);
 }
 
