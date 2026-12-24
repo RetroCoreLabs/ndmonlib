@@ -12110,17 +12110,33 @@ static MonResult nd100_x(MonContext* ctx, MonNd100* c, uint32_t mon, uint16_t x)
  * name UE-INSTALL-C gives) and 210518C took the skip with A 1, T 050B; PACK-ONE skip A 0 T 0; QQNONE P+1 026B, D T X
  * as loaded. */
 static int fj_dev2; /* 1: the floppy is on FLOPPY-DISC-2, a device not measured */
+/* 1: the list of nd-lang probe MONFK (lane 2 as SYSTEM, 2026-12-24): floppy unit 1, floppy unit 0, SCSI ID 1 (refused),
+ * SCSI ID 0 entered in that order; LIST-DIRECTORIES-ENTERED gave 0 PACK-ONE, 2 SCSI-PACK, 40 210881K05-XX-01D (unit 1),
+ * 41 210518C03-SW-01D (unit 0). */
+static int fk_list;
 static int fj_dir_count(void *ctx)
 {
     (void)ctx;
-    return 2;
+    return fk_list ? 4 : 2;
 }
 static int fj_dir_entry(void *ctx, int i, MonDirectoryInfo *out)
 {
     (void)ctx;
-    if (i < 0 || i > 1)
+    if (i < 0 || i > (fk_list ? 3 : 1))
         return -1;
     memset(out, 0, sizeof *out);
+    if (fk_list && i >= 1)
+    {
+        static const char *const nm[] = {"SCSI-PACK", "210881K05-XX-01D", "210518C03-SW-01D"};
+        static const char *const dv[] = {"DISC-SCSI-1", "FLOPPY-DISC-1", "FLOPPY-DISC-1"};
+        static const int ix[] = {2, 40, 41};
+        static const int un[] = {0, 1, 0};
+        snprintf(out->name, sizeof out->name, "%s", nm[i - 1]);
+        snprintf(out->device, sizeof out->device, "%s", dv[i - 1]);
+        out->index = ix[i - 1];
+        out->unit = un[i - 1];
+        return 0;
+    }
     if (i == 0)
     {
         snprintf(out->name, sizeof out->name, "%s", "PACK-ONE");
@@ -12177,6 +12193,23 @@ static void test_nd100_243B_entered_floppy(void)
     m50_text(0100, "210518C03-SW'");
     check(nd100_x(&ctx, &c, 0243, 0100) == MON_ERROR && ctx.halt_requested,
           "ND-100 243B for a directory on a device not measured (FLOPPY-DISC-2): stops by name");
+    fj_dev2 = 0;
+    fk_list = 1;
+    m50_text(0100, "210518C03-SW-01D'");
+    check(nd100_x(&ctx, &c, 0243, 0100) == MON_SUCCESS && c.skip == 1 && c.a == 1 && c.t == 051,
+          "ND-100 243B floppy unit 0 at DIR INDEX 41: skip, A 1, T 051B (MONFK d)");
+    m50_text(0100, "210881K05-XX-01D'");
+    check(nd100_x(&ctx, &c, 0243, 0100) == MON_SUCCESS && !ctx.halt_requested && c.skip == 1 &&
+              c.a == 1 && c.t == 050 && c.d == 022 && c.x == 0100,
+          "ND-100 243B floppy unit 1 at DIR INDEX 40: skip, A 1, T 050B (MONFK e)");
+    /* MONFK b gave A 2, T 2 for SCSI-PACK; whether A follows the device, the order or the directory index is not known
+     * from one run, so it stops by name */
+    m50_text(0100, "SCSI-PACK'");
+    check(
+        nd100_x(&ctx, &c, 0243, 0100) == MON_ERROR && ctx.halt_requested &&
+            strstr(ctx.halt_reason, "DISC-SCSI-1") != NULL,
+        "ND-100 243B SCSI-PACK: stops by name, the device named (MONFK b, A 2 in one order only)");
+    fk_list = 0;
     mon_host_services_set(&old);
 }
 

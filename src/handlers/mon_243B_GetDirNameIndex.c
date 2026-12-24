@@ -62,7 +62,10 @@ MonResult mon_work_243B_GetDirNameIndex(MonContext* ctx, MonArgs_243B* a) {
      * 210518C03-SW-01D, 210518C03-SW (UE-INSTALL-C's call) and 210518C gave the skip with A 1 and T 050B, the
      * directory index LIST-DIRECTORIES-ENTERED printed (DIR INDEX 40); PACK-ONE A 0, T 0; QQNONE 026B. So T is the
      * directory index and A the name index. The name index of FLOPPY-DISC-1 unit 0 was 1 and of the main directory 0;
-     * where SINTRAN takes it from is NOT VALIDATED, so another device stops by name. A short name that fits two
+     * where SINTRAN takes it from is NOT VALIDATED, so another device stops by name. nd-lang probe MONFK (lane 2,
+     * 2026-12-24; floppy unit 1, floppy unit 0, SCSI ID 1 refused, SCSI ID 0 entered in that order): both floppy units
+     * gave A 1 (T 050B and 051B), SCSI-PACK on DISC-SCSI-1 unit 0 gave A 2 with T 2. One device name per number in the
+     * order first used is a GUESS from that one run, so DISC-SCSI-1 still stops by name. A short name that fits two
      * directories (027B in GDIRI) was not measured at 243B and stops by name. */
     MonDirectoryInfo d;
     const int found = mon_directory_find(name, &d);
@@ -99,7 +102,7 @@ MonResult mon_work_243B_GetDirNameIndex(MonContext* ctx, MonArgs_243B* a) {
     {
         name_index = 0;
     }
-    else if (strcmp(d.device, "FLOPPY-DISC-1") == 0 && d.unit == 0)
+    else if (strcmp(d.device, "FLOPPY-DISC-1") == 0 && (d.unit == 0 || d.unit == 1))
     {
         name_index = 1;
     }
