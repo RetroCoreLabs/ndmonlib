@@ -8,6 +8,37 @@ VSX/500 L on the nd100x emulator with its ND-5000 (both emulators, no real ND ha
 written up in nd-lang `docs/measurements/moncalls-lane2-2026-11-30.md` and
 `docs/measurements/moncalls-lane2-break-2026-11-30.md`.
 
+## M222 - 44B GetUserEntry with a user name that starts with ":" stops by name; the carve reads ":SYSTEM" as "SYSTEM" (open, 2026-12-24)
+
+The NOTIS ID install (IN-DS-ID-EN-A00 on sintranx, NOTIS lane, WSL
+`~/notis-lane/sx/sid7/monlog/IN-DS-ID-EN-A00-20261224-233855-T1-4.LOG` line 7347, call #522, back to 103216B) gives
+44B the name `:SYSTEM'`. `user_match` in `src/support/mon_config.c` takes any ":" as a directory before the user
+and stops with "a user name with another directory than PACK-ONE before it". On lane 2 every 44B from P=103216B took
+the skip with the registers unchanged (`~/notis-lane/l2/nida5/emulator.err` lines 136586-136827). Lane 2's name text is
+not traced, so that lane 2 was given `:SYSTEM` too is NOT VALIDATED; MON lane low's boot 5 reads it at 103216B.
+
+What the L07 carve says (NDInsight `tools/sintran-segment-carver/versions/L-VSX-500/re/segments-ref/006-S3FS/006-S3FS.asm`,
+symbols `../../006-S3FS.ghidra-symbols.txt`; the calls of MRUSE are listed in
+`re/mon-analysis/44B-GetUserEntry/CARVE-2026-12-21-MRUSE.md`):
+- MRUSE copies the name in (USCPS) and calls FLPAR 046231B with A = DUSEN 043334B (105104B). DUSEN holds the text
+  "SUUSER NAME: '" (051525B 052523B 042522B 020116B 040515B 042472B 020047B): FLPAR's two kind letters are S and U.
+- FLPAR's character check (046430B-046534B): letters, digits, "-" and "'" pass for every kind; kind A turns away
+  anything else (046456B); ":" then passes (046462B-046465B) before kind U turns away "(", ")", ";", '"' and "."
+  (046466B). So a ":" is a legal character in a user name.
+- MRUSE then calls SEPST 042237B (105122B, link cell 105254B). SEPST scans for the first ":" (042253B-042271B).
+  - With one, it copies the characters before it into its output (042300B-042327B) and counts past the ":".
+  - Without one, its output is the apostrophe alone (042343B-042346B).
+  - So `:SYSTEM'` and `SYSTEM'` both give an empty directory part, and the user part starts after the ":" or at the
+    start.
+- MRUSE reads the first character of the directory part (GETCH, 105127B). If it is the apostrophe, it calls GMUSI
+  054527B (105135B). Otherwise it calls GDIRI 047402B, the directory lookup, and then GUSEI 053740B. `:SYSTEM'` takes
+  the GMUSI way, the same as `SYSTEM'`.
+- Not read through: what GMUSI looks the user up in (the main directory or the caller's default directory). Both
+  forms reach the same call, so the answer is the same for both either way.
+
+To do: once boot 5 has shown what lane 2's program gives at 103216B, a test that fails first, then let `user_match`
+take a leading ":" with nothing before it as no directory. Every other text before a ":" keeps today's rule.
+
 ## M221 - LIST-FILES through 317B stops by name; COPY-FILE onto another user's file with write access measured at @, the 317B return open (open, 2026-12-24)
 
 Two 317B stops from the application lane on sintranx (WSL ~/m5-sxpin, md5 35aa78d5). Neither has been run on lane 2.
