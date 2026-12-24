@@ -1200,6 +1200,37 @@ static long user_key(const char *user, const char *key)
     return strtol(at + strlen(find), NULL, 10);
 }
 
+/* SINTRAN III's start clears the enter count of every user entry before anyone logs in: the loop at 062114B-062116B
+ * (level 1, LDA ,X 25 / AND 60 / STA ,X 25) stored 100400B, byte 0 201B kept and byte 1 0, into each entry (the
+ * silent lane, lane 2 with the DAP debugger, 2026-12-24, WSL ~/silent-lane/pc6.hits; on the pack SYSTEM and RT went
+ * from 1 to 0 at boot, ~/silent-lane/ent/a1.readings). A count that is not there is left for 44B to name. */
+static void enter_counts_at_start(void)
+{
+    FILE *f = fopen(s_path, "w");
+    if (f == NULL)
+    {
+        exit(2);
+    }
+    (void)fputs(
+        "{\"users\":["
+        "{\"name\":\"SYSTEM\",\"directory_index\":0,\"user_index\":0,\"ndfs.enter_count\":2,"
+        "\"ndfs.last_entered\":2602604685},"
+        "{\"name\":\"RT\",\"directory_index\":0,\"user_index\":5,\"ndfs.enter_count\":1},"
+        "{\"name\":\"LANE2\",\"directory_index\":0,\"user_index\":9,\"ndfs.enter_count\":0},"
+        "{\"name\":\"NOCOUNT\",\"directory_index\":0,\"user_index\":11}"
+        "]}",
+        f);
+    (void)fclose(f);
+    check(mon_config_users_clear_enter_counts() == 1,
+          "the start clears the enter counts: USERS.JSON written");
+    check(user_key("SYSTEM", "ndfs.enter_count") == 0 && user_key("RT", "ndfs.enter_count") == 0 &&
+              user_key("LANE2", "ndfs.enter_count") == 0,
+          "every user's enter count 0 (062114B loop)");
+    check(user_key("SYSTEM", "ndfs.last_entered") == 2602604685L,
+          "the last-entered time is left as it was");
+    check(user_key("NOCOUNT", "ndfs.enter_count") == -1, "a user with no count is left with none");
+}
+
 static void user_entry(void)
 {
     /* SYSTEM as the lane-2 pack held it (case A): 1 in byte 1, friend RT (5) R W A C */
@@ -2541,6 +2572,7 @@ int main(void)
     shutdown_closes_files();
     second_start_without_console();
     host_start();
+    enter_counts_at_start();
     echo_off_first_session();
     char cmd[128];
     (void)snprintf(cmd, sizeof cmd, "rm -rf %s", s_root);

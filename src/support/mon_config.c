@@ -1069,6 +1069,25 @@ done:
     return rc;
 }
 
+int mon_config_users_clear_enter_counts(void)
+{
+    cJSON *root = load_user_file();
+    cJSON *users = root ? cJSON_GetObjectItemCaseSensitive(root, "users") : NULL;
+    int ok = 0;
+    if (!cJSON_IsArray(users))
+        goto done;
+    for (cJSON *u = users->child; u != NULL; u = u->next)
+    {
+        cJSON *count = cJSON_GetObjectItemCaseSensitive(u, MON_CONFIG_ENTER_COUNT_KEY);
+        if (count && cJSON_IsNumber(count))
+            cJSON_SetNumberValue(count, 0.0);
+    }
+    ok = save_user_file(root);
+done:
+    cJSON_Delete(root);
+    return ok;
+}
+
 int mon_config_user_entered(const char* user, int step) {
     cJSON* root = load_user_file();
     cJSON* entry = find_user(root, user);

@@ -466,6 +466,16 @@ int mon_config_user_entry(const char* user, uint8_t entry[64], char* why, size_t
 int mon_config_user_entered(const char* user, int step);
 
 /**
+ * SINTRAN III's start: every user's enter count (byte 1 of the user entry, ndfs.enter_count) set to 0, for the host
+ * to call once when the system starts, before anything logs in. Measured on lane 2 (the silent lane, 2026-12-24):
+ * the boot loop at 062114B-062116B, level 1, stores each entry's first word back with byte 1 cleared (100400B for
+ * byte 0 201B); SYSTEM's and RT's count of 1 on the pack went to 0, then the start's own log-ins made them 1. The
+ * last-entered time is left. A count that is not there, or not a number, is left as it is (44B then stops by name).
+ * Returns 1 when USERS.JSON was written, 0 when there is no file or it could not be written.
+ */
+int mon_config_users_clear_enter_counts(void);
+
+/**
  * Reset all configuration to defaults.
  */
 void mon_config_reset(void);
