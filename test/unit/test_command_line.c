@@ -2475,6 +2475,12 @@ static void reentrant_ambiguous_and_missing_file(void)
     told("LOAD-REENTRANT-SEGMENT (SYSTEM)AMBQ NTSEGX", NULL, NULL, NL "AMBIGUOUS FILE NAME" NL NL);
     check(mon_segment_number("NTSEGX", 6) == -1, "AMBIGUOUS FILE NAME: no segment NTSEGX");
     told("DUMP-PROGRAM-REENTRANT NTEST-Y (SYSTEM)NOSUCHPROG", NULL, NULL, NL "NO SUCH FILE NAME" NL NL);
+    /* In a MODE job (lane 2, MON lane low, WSL ~/mlow-m210, as SYSTEM, MODE (SYSTEM)AMBQJ:MODE,,): the same CR LF,
+     * AMBIGUOUS FILE NAME, CR LF CR LF, and the job went on with its next line (LIST-REENTRANT, then DATCL). */
+    file_with("SYSTEM/AMBJ.MODE", "@DUMP-PROGRAM-REENTRANT NTEST-Z (SYSTEM)AMBQ\r@CC AMBJ END\r");
+    job("MODE AMBJ,\"OAMBJ\"", "");
+    holds("SYSTEM/OAMBJ.SYMB", NL "@DUMP-PROGRAM-REENTRANT NTEST-Z (SYSTEM)AMBQ\r" NL NL "AMBIGUOUS FILE NAME" NL NL
+                               "@CC AMBJ END\r" NL NL NL);
     bool listed = false;
     for (size_t i = 0; mon_reentrant_at(i); i++)
         if (strncmp(mon_reentrant_at(i)->name, "NTEST-", 6) == 0) listed = true;

@@ -8,15 +8,30 @@ VSX/500 L on the nd100x emulator with its ND-5000 (both emulators, no real ND ha
 written up in nd-lang `docs/measurements/moncalls-lane2-2026-11-30.md` and
 `docs/measurements/moncalls-lane2-break-2026-11-30.md`.
 
-## M210 - DUMP-PROGRAM-REENTRANT and LOAD-REENTRANT-SEGMENT with an ambiguous or missing :PROG at the @ prompt (built as measured, 2026-12-24; in a MODE job open)
+## M211 - USER BREAK AT    2176B in MONED's line read: one CR LF too many before the @ on sintranx (fixed 2026-12-24)
+
+Silent lane row P2-1 (nd-lang docs/measurements/silent-rows-2026-12-23.md): ESCAPE in GREP's and FONTLOAD's line read
+(1B device 0, no 300B handler, M187) gave "\r\nUSER BREAK AT    2176B\r\n@" on lane 2 and the same with one more
+"\r\n" before the @ on sintranx. ndmonlib wrote the whole end text but did not set MonLastError.end_tail_written, so
+the host added its program-end CR LF. Now 1B device 0 sets it after the line (test: the GREP check in
+test_mon_handlers failed first). Not changed, not measured byte for byte with the @: the other ndmonlib paths that
+print USER BREAK AT (70B's question, 134B ExitRTProgram); whether the host adds a CR LF there was not compared.
+
+## M210 - DUMP-PROGRAM-REENTRANT and LOAD-REENTRANT-SEGMENT with an ambiguous or missing :PROG at the @ prompt (built as measured, 2026-12-24; in a MODE job partly open)
 
 Found by the NOTIS lane: UE-LOAD's DUMP-PROGRAM-REENTRANT stopped "a file whose open answers -47 (not measured)" where
 the test root held two files for one short name. Lane 2 (the NOTIS lane's run nwp9, typed at @ as SYSTEM, nd-lang
 docs/measurements/notis-lane-2026-12-23.md): DUMP-PROGRAM-REENTRANT NTEST-X (NOTIS)NOTIS-D and LOAD-REENTRANT-SEGMENT
 (NOTIS)NOTIS-D NTSEGX printed CR LF, AMBIGUOUS FILE NAME, CR LF CR LF, then @; DUMP-PROGRAM-REENTRANT NTEST-Y
 (NOTIS)NOSUCHPROG the same with NO SUCH FILE NAME. Built at the @ prompt (test reentrant_ambiguous_and_missing_file, 3
-checks failed first): no segment and no subsystem made. Still stopped by name: the same in a MODE job (what the next
-line does after the message is NOT VALIDATED), and a missing file in LOAD-REENTRANT-SEGMENT (not measured).
+checks failed first): no segment and no subsystem made.
+
+In a MODE job (lane 2, MON lane low, WSL ~/mlow-m210, as SYSTEM, `MODE (SYSTEM)AMBQJ:MODE,,`, two files
+(SYSTEM)AMBQ-ONE:PROG and AMBQ-TWO:PROG): `DUMP-PROGRAM-REENTRANT NTEST-X (SYSTEM)AMBQ` printed CR LF, AMBIGUOUS FILE
+NAME, CR LF CR LF, and the job went on with its next lines (LIST-REENTRANT listed no NTEST-X, then DATCL). Built (the
+MODE lines in reentrant_ambiguous_and_missing_file, 2 checks failed first). Still stopped by name in a MODE job, not
+measured: LOAD-REENTRANT-SEGMENT of an ambiguous name, and DUMP-PROGRAM-REENTRANT of a missing file. A missing file in
+LOAD-REENTRANT-SEGMENT stops by name everywhere (not measured).
 
 ## M209 - 245B GetNameEntry: the name index of an entered device was answered as no device (open, 2026-12-24)
 

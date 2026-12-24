@@ -8915,6 +8915,10 @@ static void test_nd100_device0_line_reader(void) {
     check(er == MON_SUCCESS && ctx.halt_requested && ctx.program_ended &&
               strcmp(out_text, "\r\nUSER BREAK AT    2176B\r\n") == 0,
           "ND-100 1B device 0: ESCAPE as the first key, no 300B handler: USER BREAK AT    2176B (lane 2, GREP)");
+    /* The whole end is written: lane 2 GREP and FONTLOAD gave "\r\nUSER BREAK AT    2176B\r\n@" with no CR LF
+     * before the @ (silent lane P2-1, nd-lang docs/measurements/silent-rows-2026-12-23.md), so the host adds none. */
+    check(mon_session()->last_error.end_tail_written,
+          "ND-100 1B device 0: USER BREAK AT    2176B marks the end text written whole (lane 2 GREP, FONTLOAD)");
     /* ESCAPE while MONED reads, with a 300B handler on (nd-lang probe MPAC, lane 2,
      * docs/measurements/round22-lane2-2026-12-13.md section 6): the program went on at its handler with
      * A 4, T 4214B, X the handler, L 177777B and D 026125B - the return address into EDIT's loop that

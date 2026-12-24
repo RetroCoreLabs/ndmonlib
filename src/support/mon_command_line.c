@@ -3371,12 +3371,13 @@ static int prog_there(const char* file, const char* cmd, char* why, size_t why_m
     const int n = mon_file_open(file, "PROG", ACCESS_SEQ_READ);
     /* An ambiguous or a missing :PROG at the @ prompt (lane 2, the NOTIS lane's run nwp9, as SYSTEM, nd-lang
      * docs/measurements/notis-lane-2026-12-23.md): DUMP-PROGRAM-REENTRANT and LOAD-REENTRANT-SEGMENT printed CR LF,
-     * AMBIGUOUS FILE NAME, CR LF CR LF, then @. In a MODE job, what the next line does after
-     * it was not measured: that stops by name. NO SUCH FILE NAME was measured for DUMP-PROGRAM-REENTRANT only; a missing
-     * file in LOAD-REENTRANT-SEGMENT still stops by name. */
-    if ((n == -MON_ERR_AMBIGUOUS_FILE_NAME ||
-         (n == -MON_ERR_NO_SUCH_FILE_NAME && strcmp(cmd, "DUMP-PROGRAM-REENTRANT") == 0)) &&
-        !mon_mode_running()) {
+     * AMBIGUOUS FILE NAME, CR LF CR LF, then @. In a MODE job (lane 2, MON lane low, WSL ~/mlow-m210, as SYSTEM)
+     * DUMP-PROGRAM-REENTRANT of an ambiguous name printed the same and the job went on with its next line; the other
+     * cases in a MODE job were not measured and stop by name. NO SUCH FILE NAME was measured for
+     * DUMP-PROGRAM-REENTRANT only; a missing file in LOAD-REENTRANT-SEGMENT still stops by name. */
+    const bool dump = strcmp(cmd, "DUMP-PROGRAM-REENTRANT") == 0;
+    if ((n == -MON_ERR_AMBIGUOUS_FILE_NAME || (n == -MON_ERR_NO_SUCH_FILE_NAME && dump)) &&
+        (!mon_mode_running() || (dump && n == -MON_ERR_AMBIGUOUS_FILE_NAME))) {
         mon_print_error_text((uint32_t)-n);
         mon_command_put_text("\r\n");
         return 1;

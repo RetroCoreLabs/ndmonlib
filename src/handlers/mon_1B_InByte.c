@@ -108,6 +108,9 @@ static int moned_escape(MonContext* ctx, MonSession* s) {
     char line[40];
     snprintf(line, sizeof line, "USER BREAK AT%8oB", (unsigned)MON_L07_ESCOP_SRB_P);
     mon_print_error_line(line);
+    /* The @ follows the line's CR LF at once on lane 2 (GREP, FONTLOAD: "\r\nUSER BREAK AT    2176B\r\n@", silent
+     * lane P2-1, nd-lang docs/measurements/silent-rows-2026-12-23.md): the end text is whole, the host adds no CR LF. */
+    mon_last_error_end_tail_written();
     mon_end_program(ctx, "InByte (1B) device 0: ESCAPE while MONED read the line, USER BREAK AT    2176B");
     return 2;
 }
