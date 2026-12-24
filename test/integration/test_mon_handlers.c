@@ -12774,6 +12774,69 @@ static int fj_dir_entry(void *ctx, int i, MonDirectoryInfo *out)
     }
     return 0;
 }
+/* RG text 72 through 317B from an ND-100 program, with the RG floppy 210193C02-EN-01D entered (index 40, FLOPPY-DISC-1
+ * unit 0): "RELEASE-DIRECTORY 210193C-EN-01D" (a short name) printed nothing, came back at P+1 with A D T X as loaded,
+ * and LIST-DIRECTORIES-ENTERED then showed only PACK-ONE; the full name after that printed CR LF DIRECTORY NOT ENTERED
+ * CR LF, P+1 (nd-lang probes RLDA and RLDB, MON lane low boot 3, lane 2 as SYSTEM, WSL ~/mlow-b3/run). */
+static int rd_entered; /* 1: the floppy is entered */
+static int rd_released;
+static int rd_dir_count(void *ctx) { (void)ctx; return rd_entered ? 2 : 1; }
+static int rd_dir_entry(void *ctx, int i, MonDirectoryInfo *out)
+{
+    (void)ctx;
+    if (i < 0 || i >= rd_dir_count(ctx)) return -1;
+    memset(out, 0, sizeof *out);
+    snprintf(out->name, sizeof out->name, "%s", i == 0 ? "PACK-ONE" : "210193C02-EN-01D");
+    snprintf(out->device, sizeof out->device, "%s", i == 0 ? "DISC-75MB-1" : "FLOPPY-DISC-1");
+    out->index = i == 0 ? 0 : 40;
+    out->is_main = out->is_default = i == 0;
+    return 0;
+}
+static int rd_release_dir(void *ctx, int index)
+{
+    (void)ctx;
+    if (index != 40 || !rd_entered) return -1;
+    rd_entered = 0;
+    rd_released++;
+    return 0;
+}
+static void test_nd100_70B_release_directory_short(void)
+{
+    MonContext ctx;
+    MonNd100 c;
+    static MonDirectoryHost fake;
+    printf("== 70B RELEASE-DIRECTORY of an entered floppy by its short name (RG text 72, RLDA, RLDB) ==\n");
+    const MonHostServices old = *mon_host_services();
+    MonHostServices h = old;
+    fake = *mon_host_files_builtin();
+    fake.dir_count = rd_dir_count;
+    fake.dir_entry = rd_dir_entry;
+    fake.release_dir = rd_release_dir;
+    fake.ctx = NULL;
+    h.directories = &fake;
+    mon_host_services_set(&h);
+    rd_entered = 1;
+    rd_released = 0;
+    mon_file_table_set_console(&in503_console);
+    in503_text = ""; in503_pos = 0;
+    mon_terminal_state_reset();
+    out_len = 0; out_text[0] = '\0';
+    MonResult r = nd100_70B_at(&ctx, &c, "RELEASE-DIRECTORY 210193C-EN-01D'", 0);
+    check(r == MON_SUCCESS && !ctx.halt_requested && out_len == 0 && rd_released == 1 && !rd_entered &&
+              c.skip == 0 && c.a == 03200 && c.d == 1 && c.t == 2 && c.x == 3,
+          "RLDA: 70B RELEASE-DIRECTORY 210193C-EN-01D released 210193C02-EN-01D, nothing printed, P+1");
+    out_len = 0; out_text[0] = '\0';
+    r = nd100_70B_at(&ctx, &c, "RELEASE-DIRECTORY 210193C02-EN-01D'", 0);
+    check(r == MON_SUCCESS && !ctx.halt_requested && strcmp(out_text, "\r\nDIRECTORY NOT ENTERED\r\n") == 0 &&
+              rd_released == 1,
+          "RLDB: 70B RELEASE-DIRECTORY of the name no longer entered: CR LF DIRECTORY NOT ENTERED CR LF, P+1");
+    /* the main directory from a program was not measured: it stops by name and is not released */
+    out_len = 0; out_text[0] = '\0';
+    r = nd100_70B_at(&ctx, &c, "RELEASE-DIRECTORY PACK-ONE'", 0);
+    check(ctx.halt_requested && out_len == 0, "70B RELEASE-DIRECTORY of the main directory: not measured, stops");
+    mon_host_services_set(&old);
+}
+
 static void test_nd100_243B_entered_floppy(void)
 {
     MonContext ctx;
@@ -15785,6 +15848,7 @@ int main(void) {
     test_nd100_256B_entered_floppy();
     test_nd100_243B_213B();
     test_nd100_243B_entered_floppy();
+    test_nd100_70B_release_directory_short();
     test_221B_pages_as_sintran();
     test_executecommand_317B();
     test_m15_43B_16B_71B_72B_as_sintran();

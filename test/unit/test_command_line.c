@@ -4478,6 +4478,19 @@ static void termination(void)
             check(fn(" B QQ  X,Y", why, sizeof why) == MON_COMMAND_DONE && s_n == 0 && sys->term_count == 1u &&
                       strcmp(sys->term_commands[0], "QQ  X,Y") == 0,
                   "70B DEFINE B QQ  X,Y: the rest of the line is the command (MDTB)");
+            /* RG text 69, "DEFINE-TERMINATION-HANDLING,B," with no command, as SYSTEM with none defined (nd-lang probe
+             * TDH, MON lane low boot 3, lane 2, WSL ~/mlow-b3/run): P+1, nothing printed, and LIST-TERMINATION-HANDLING
+             * said NO TERMINATION DEFINED! before and after. With one defined it was not measured and stops by name. */
+            sys->term_count = 0;
+            s_n = 0;
+            s_out[0] = '\0';
+            check(fn(",B,", why, sizeof why) == MON_COMMAND_DONE && s_n == 0 && sys->term_count == 0u,
+                  "70B DEFINE ,B, with no command and none defined: nothing printed, nothing defined (TDH)");
+            sys->term_count = 1u;
+            snprintf(sys->term_commands[0], sizeof sys->term_commands[0], "%s", "LIST-FILES HELLO");
+            why[0] = '\0';
+            check(fn(",B,", why, sizeof why) == MON_COMMAND_NOT_SUPPORTED && why[0] && sys->term_count == 1u,
+                  "70B DEFINE ,B, with no command and one defined: not measured, stops by name");
         }
     }
     sys->term_count = 0;

@@ -615,8 +615,8 @@ static int run_release_directory(const Fields* f, const char* text, char* why, s
 /* RELEASE-DIRECTORY through 70B from an ND-100 program (INSTALL-GAMES-NO gives "RELEASE-DIRECTORY ND-10624A").
  * Lane 2, SYSTEM (nd-lang probe MPAZ case 02, docs/measurements/round31-lane2-2026-12-14.md): a directory that is
  * not entered printed CR LF, DIRECTORY NOT ENTERED, CR LF, as at the @ prompt, and came back at P+1 with A D T X
- * as loaded. No name asks DIRECTORY NAME: (probe RLDN, below). An entered directory from a program was not measured
- * and stops by name, as does more than one parameter. */
+ * as loaded. No name asks DIRECTORY NAME: (probe RLDN, below). An entered directory by its short name: RG text 72,
+ * below. More than one parameter stops by name. */
 static int release_directory_from_program(const char* params, char* why, size_t why_max) {
     Fields f;
     char caps[FIELD_MAX * 2];
@@ -640,14 +640,24 @@ static int release_directory_from_program(const char* params, char* why, size_t 
         snprintf(why, why_max, "%s", "DIRECTORY NAME: ");
         return MON_COMMAND_ASK;
     }
-    const int n = mon_hf_dir_count();
-    if (n < 0) return no(why, why_max, "RELEASE-DIRECTORY: the host cannot list the directories");
-    for (int k = 0; k < n; k++) {
-        if (mon_hf_dir_entry(k, &d) != 0) return no(why, why_max, "RELEASE-DIRECTORY: a directory entry not read");
-        if (strcmp(d.name, f.f[0]) == 0)
-            return no(why, why_max, "RELEASE-DIRECTORY through 70B of an entered directory (not measured)");
-    }
-    return refuse(MON_ERR_DIRECTORY_NOT_ENTERED);
+    /* The name, whole or short, as SINTRAN looks up an entered directory (mon_directory_find, COMPS). RG text 72
+     * (nd-lang probes RLDA and RLDB, MON lane low boot 3, lane 2 as SYSTEM): with 210193C02-EN-01D entered on
+     * FLOPPY-DISC-1 unit 0 and no file open on it, "RELEASE-DIRECTORY 210193C-EN-01D" printed nothing, came back at P+1
+     * with A D T X as loaded, and the floppy was gone from LIST-DIRECTORIES-ENTERED; the whole name after that gave
+     * DIRECTORY NOT ENTERED. The main directory, a name that fits two, and a directory with a file open on it were not
+     * measured from a program and stop by name. */
+    const int found = mon_directory_find(f.f[0], &d);
+    if (found == 026) return refuse(MON_ERR_DIRECTORY_NOT_ENTERED);
+    if (found == 027)
+        return no(why, why_max, "RELEASE-DIRECTORY through 70B with a short name that fits two directories: not measured");
+    if (found != 0) return no(why, why_max, "RELEASE-DIRECTORY: the host cannot list the directories");
+    if (d.index == 0 || d.is_main)
+        return no(why, why_max, "RELEASE-DIRECTORY through 70B of the main directory: not measured");
+    if (d.host_root[0] != '\0' && files_open_under(d.host_root))
+        return no(why, why_max, "RELEASE-DIRECTORY through 70B of a directory with a file open on it: not measured");
+    if (mon_hf_release_dir(d.index) != 0)
+        return no(why, why_max, "RELEASE-DIRECTORY: the host could not release the directory");
+    return MON_COMMAND_DONE;
 }
 
 /* ENABLE-TERMINATION-HANDLING (S3CP ENTRM 076450B, A := 1) and DISABLE-TERMINATION-HANDLING (DITRM
@@ -823,8 +833,8 @@ static int define_termination(const char *text, char *why, size_t why_max, bool 
 /* DEFINE-TERMINATION-HANDLING from an ND-100 program (70B): ,B,<command> only, the same routine as at @ (nd-lang
  * probe DTH, command file UEN2, docs/measurements/user-entry-16-characters-lane2-2026-12-21.md section 3):
  * ,B,NO TERMINATION DEFINED! stored the whole text after the second comma as the one command, printed nothing and
- * returned at P+1. The empty line the @ prompt prints is not printed here. Every other form through 70B (RT, no
- * command, another first parameter) was not measured and stops by name. */
+ * returned at P+1. The empty line the @ prompt prints is not printed here. ,B, with no command: RG text 69, below.
+ * Every other form through 70B (RT, another first parameter) was not measured and stops by name. */
 static int define_termination_from_program(const char *params, char *why, size_t why_max)
 {
     char line[FIELD_MAX * 2];
@@ -843,6 +853,18 @@ static int define_termination_from_program(const char *params, char *why, size_t
     size_t k = 0;
     while (*p && *p != ',' && *p != ' ' && k + 1u < sizeof kind) kind[k++] = *p++;
     kind[k] = '\0';
+    /* RG text 69, "DEFINE-TERMINATION-HANDLING,B," with no command (nd-lang probe TDH, MON lane low boot 3, lane 2 as
+     * SYSTEM with no termination defined): P+1, nothing printed, LIST-TERMINATION-HANDLING said NO TERMINATION DEFINED!
+     * before and after. With one already defined, or by another user, it was not measured and stops by name. */
+    if (termination_kind(kind) == 1 && *p == ',' && p[1] == '\0') {
+        if (strcmp(mon_session()->user, "SYSTEM") != 0)
+            return no(why, why_max,
+                      "DEFINE-TERMINATION-HANDLING,B, through 70B by another user than SYSTEM: not measured");
+        if (mon_system()->term_count != 0u)
+            return no(why, why_max,
+                      "DEFINE-TERMINATION-HANDLING,B, through 70B with a termination defined: not measured");
+        return MON_COMMAND_DONE;
+    }
     /* B or BACKGROUND, one separator, a command: measured (DTH, MDTB); anything else stops by name */
     if (termination_kind(kind) != 1 || (*p != ',' && *p != ' ') || p[1] == '\0')
         return no(why, why_max,
