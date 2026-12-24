@@ -708,6 +708,28 @@ calls did not all leave ESCAPE off. If a program is found that breaks on sintran
 a long wait, check this entry first: measure ESCAPE after an ERROR 15 from 323B, on the next program, before and
 after a log-out.
 
+The L07 bytes searched, 2026-12-24 (MON lane high). Picked because 323B is the 200B+ call that the most round-58
+programs reach: 54 of them, counted from the MON logs in round 58's result files. In L07 the escape-off bit is bit
+15B of the terminal datafield's DFLAG (word -12B). No other DFLAG bit name has the value 15B. Every BSET and BSKP on
+bit 15B of a word -12B was listed in segments 003-S3CP, 025-S3IRPIT and 026-S3IMPIT and in the resident code:
+- The three places the NPL names are in L07 at the same addresses: SPLRE's set at 071075B (STA -32 = SVDFLAG first),
+  ESPLRE's test and clear at 071043B-071052B, and the log-out's clear at 072201B. So the NPL reading of 323B's own
+  exits holds for L07.
+- L07 has more clears than the NPL folder shows. 025-S3IRPIT: 047047B (beside a set at 047044B), 050024B, 050452B,
+  060512B and 060541B (beside a set at 060514B). 003-S3CP: 041233B, 067330B, 075743B (beside a set at 075745B).
+  026-S3IMPIT: 076703B. Resident: 013256B, which also clears TINFO (word -45B) bit 10B. It is the mirror of 025's
+  051116B, which sets both bits. 041233B and 076703B have the same shape: clear bit 15B, AND word 42B with a
+  mask, store -1 in word -7B.
+- None of these extra places has 5IESC in the NPL folder. That folder is another revision, and its addresses do
+  not line up with these segments. So which routines they are, and whether one of them runs at the @ after an
+  ERROR 15 (and turns ESCAPE on again before the log-out), is not read. NOT VALIDATED either way.
+Lane 2 measured one case: ESCAPE stays off for the next program after the error. ndmonlib does the same.
+Not measured: whether some later step on that terminal turns it on again before the log-out. One such step is
+any command at @. Another is a program ended by a normal 323B. This goes to MON lane low as a boot-5 probe: M2E15,
+then M2EZL with ESCAPE, then a few commands at @ (for example WHO-IS-ON), then M2EZL with ESCAPE again, then
+log-out, then M2EZL with ESCAPE. Run it with a physical write watch on the terminal datafield's DFLAG word,
+logging P, the level and the new value. The P of the write that clears bit 15B names the routine.
+
 ## M183 - outputs of a 1-bank ND-100 program after MON 33B: SINTRAN writes them behind the alternative page table (built in ndmonlib, write_list_word; open until the hosts give it, 2026-12-22)
 
 **SINTRAN III:** after MON 33B (A 240B) a 1-bank program's MON call outputs go behind page table 2. nd-lang probe
