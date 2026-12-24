@@ -224,6 +224,12 @@ int mon_command_create_file(const char* params, char* why, size_t why_max) {
         const char *me = mon_config_get_current_user();
         if (!me || !me[0])
             return not_measured(why, why_max, "CREATE-FILE (user): no logged-in user is set");
+        /* "(:)NAME": the logged-in user in its default directory, as for any file name (L07 carve SEPOB 056645B, lane
+         * B probe DCOL with DELETE-FILE; mon_path.c). NOTIS RG-C02 gives "CREATE-FILE (:)INST-RG-100-C:PROG 0"
+         * through 317B (new-planc notis-lane-2026-12-23.md). That CREATE-FILE reaches the same SEPOB is NOT
+         * VALIDATED on lane 2. */
+        if (strcmp(user, ":") == 0)
+            snprintf(user, sizeof user, "%s", me);
         if (!mon_config_get_user_index(user, NULL, NULL))
             return not_measured(why, why_max,
                                 "CREATE-FILE (user) of a user that is not there (not measured)");

@@ -10079,6 +10079,17 @@ static void test_callcommand_70B_create_file_M10(void) {
               strcmp(out_text, "\r\nFILE ALREADY EXISTS\r\n") == 0,
           "70B CREATE-FILE (own user)... again: FILE ALREADY EXISTS (lane B case 2)");
     unlink(path);
+    /* "(:)NAME", NOTIS RG-C02's form ("CREATE-FILE (:)INST-RG-100-C:PROG 0" through 317B, new-planc
+     * notis-lane-2026-12-23.md): the logged-in user in its default directory (L07 carve SEPOB, lane B probe DCOL for
+     * DELETE-FILE), so the same as the own user named */
+    check(call_70B(&ctx, "CREATE-FILE (:)UE-CH-LAMU-C00:PROG 0'") == MON_SUCCESS &&
+              !ctx.error_flag && !ctx.halt_requested && access(path, F_OK) == 0 && out_len == 0,
+          "70B CREATE-FILE (:)UE-CH-LAMU-C00:PROG 0: the logged-in user's file made, nothing "
+          "printed");
+    check(call_70B(&ctx, "CREATE-FILE (:)UE-CH-LAMU-C00:PROG 0'") == MON_SUCCESS &&
+              !ctx.error_flag && strcmp(out_text, "\r\nFILE ALREADY EXISTS\r\n") == 0,
+          "70B CREATE-FILE (:)... again: FILE ALREADY EXISTS");
+    unlink(path);
     check(call_70B(&ctx, "CREATE-FILE (OTHER)UE-CH-LAMU-C00:PROG,0'") == MON_SUCCESS && !ctx.error_flag &&
               !ctx.halt_requested && strcmp(out_text, "\r\nNOT DIRECTORY ACCESS\r\n") == 0,
           "70B CREATE-FILE (another user)...: NOT DIRECTORY ACCESS, no file (lane B case 3)");
