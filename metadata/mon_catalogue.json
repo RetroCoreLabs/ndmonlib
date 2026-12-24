@@ -20589,6 +20589,11 @@
    },
    "bugs": [
     {
+     "id": "M221",
+     "title": "LIST-FILES through 317B stops by name; COPY-FILE onto another user's file with write access is being measured (open, 2026-12-24)",
+     "state": "open"
+    },
+    {
      "id": "M197",
      "title": "70B from an ND-100 program: a text with no apostrophe is its first 103 bytes (317B the same, built); the 103 not explained (open, 2026-12-23)",
      "state": "open"
@@ -20642,7 +20647,7 @@
    ],
    "variant_summary": null,
    "validated_problems": [],
-   "complexity": 11
+   "complexity": 12
   },
   {
    "octal": "320B",
