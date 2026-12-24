@@ -4763,6 +4763,12 @@ Still open:
   until the run is stopped (the holder, a system RT program, never gives it back here); with no run library to
   wait in it stops by name. Still stopped by name: 3400B and up, the output part with wait flag 0, and a
   reserved number that is busy.
+- Wait flag 0, OUTPUT part, from an ND-100 program, 0 to 377B (nd-lang probes M122O and M122P, lane 2, SYSTEM on
+  terminal 1, 2026-12-24, MON lane low), built 2026-12-24: reserved (A 0 at P+1, given back with 123B) 1-3, 7, 17B,
+  44B-47B, 52B-77B, 200B-235B, 276B, 277B; every other number A 177777B at once at P+1. 276B output was reserved, where
+  276B input waits. M122O came back to @ after 371B with no E printed; M122P, started at 372B, ran to its end (372B-377B
+  A 177777B); why M122O ended after 371B is not known. Still stopped by name: the output part above 377B, and a
+  reserved number that another program holds (busy).
 - Numbers above 1789 (output part) and 1794 (input part): not known, the call stops by name.
   Which number stops SINTRAN III, and why, was not found. Probes MC37 to MC40 (nd-lang
   `docs/measurements/moncalls-m9-2026-11-30.md` section 4): 1790 and 1791 alone answer -1 and do

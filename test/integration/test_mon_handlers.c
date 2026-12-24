@@ -13782,9 +13782,12 @@ static void terminal_numbers_nd100(MonSession* s39, MonSession* s48) {
     m50_mem[0110] = 1;
     (void)mt_100(&ctx, &c, 0122, 0, 0100);
     check(!ctx.halt_requested && c.skip == 0 && c.a == 0177777u, "ND-100 122B of 1 at 47B: A 177777B");
+    /* 1 output, wait flag 0, from terminal 47B while a user holds the console: busy, the wait was not measured (M122O
+     * reserved 1 output from the console itself, terminal 1, where it was the program's own terminal) */
     m50_mem[0130] = 0;
     (void)mt_100(&ctx, &c, 0122, 0, 0100);
-    check(ctx.halt_requested, "ND-100 122B with wait flag 0: stops by name");
+    check(ctx.halt_requested, "ND-100 122B of 1 output, wait flag 0, held by the console's user: stops by name");
+    ctx.halt_requested = false;
     /* MONMC (lane 2, SYSTEM on terminal 1, 2026-12-11): 377B and 310B input part, wait flag 0, and 377B with
      * wait flag 1: P+1 with A 177777B, the calls BACKUP-SERV-I02 and PICDISP-07 make */
     m50_mem[0110] = 0377; m50_mem[0120] = 0; m50_mem[0130] = 0;
@@ -13831,6 +13834,35 @@ static void terminal_numbers_nd100(MonSession* s39, MonSession* s48) {
             check(r == MON_SUCCESS && !ctx.halt_requested && ctx.wait_requested && ctx.call_wait.timeout_ms == -1 &&
                       c.skip == -1,
                   "ND-100 122B of 276B input, wait flag 0: waits with no limit, and again when woken (M276A line B)");
+        }
+        /* M122O and M122P (lane 2, SYSTEM on terminal 1, 2026-12-24, MON lane low): every number 0 to 377B, OUTPUT
+         * part, wait flag 0. Reserved (A 0 at P+1, given back with 123B): 1-3, 7, 17B, 44B-47B, 52B-77B, 200B-235B,
+         * 276B, 277B; every other number A 177777B at once at P+1. 276B output was reserved, where 276B input waits. */
+        {
+            static const uint16_t res_o[] = {3, 7, 017, 044, 046, 052, 077, 0200, 0235, 0276, 0277};
+            static const uint16_t none_o[] = {0, 4, 6, 010, 016, 020, 043, 050, 051, 0100, 0177, 0236, 0275, 0300,
+                                              0362, 0371, 0372, 0377};
+            m50_mem[0120] = 1; m50_mem[0130] = 0;
+            for (size_t i = 0; i < sizeof res_o / sizeof res_o[0]; i++) {
+                m50_mem[0110] = res_o[i];
+                (void)mt_100(&ctx, &c, 0122, 0, 0100);
+                check(!ctx.halt_requested && c.skip == 0 && c.a == 0,
+                      "ND-100 122B of a number reserved, output, wait flag 0: A 0 (M122O)");
+                (void)mon_release_device(res_o[i], 1);
+                ctx.halt_requested = false;
+            }
+            for (size_t i = 0; i < sizeof none_o / sizeof none_o[0]; i++) {
+                m50_mem[0110] = none_o[i];
+                (void)mt_100(&ctx, &c, 0122, 0, 0100);
+                check(!ctx.halt_requested && c.skip == 0 && c.a == 0177777u,
+                      "ND-100 122B of a number not reserved, output, wait flag 0: A 177777B (M122O, M122P)");
+                ctx.halt_requested = false;
+            }
+            m50_mem[0110] = 0400;
+            (void)mt_100(&ctx, &c, 0122, 0, 0100);
+            check(ctx.halt_requested, "ND-100 122B of 400B output, wait flag 0: not measured, stops by name");
+            ctx.halt_requested = false;
+            m50_mem[0120] = 0;
         }
         /* M122X (lane 2, 2026-12-23): 277B-361B reserved (the list's), 362B-377B A 177777B, among them 373B-376B
          * that the ND-500 list (MC28) has as reserved */
@@ -13893,7 +13925,8 @@ static void terminal_numbers_nd100(MonSession* s39, MonSession* s48) {
         }
         m50_mem[0110] = 4; m50_mem[0120] = 1;
         (void)mt_100(&ctx, &c, 0122, 0, 0100);
-        check(ctx.halt_requested, "ND-100 122B of 4 output, wait flag 0: not measured, stops by name");
+        check(!ctx.halt_requested && c.skip == 0 && c.a == 0177777u,
+              "ND-100 122B of 4 output, wait flag 0: A 177777B (M122O; it stopped by name before)");
         ctx.halt_requested = false;
         m50_mem[0120] = 0;
     }

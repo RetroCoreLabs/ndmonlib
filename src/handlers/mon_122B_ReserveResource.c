@@ -81,6 +81,20 @@ static const uint16_t nd100_wait0_input[][2] = {
     {738, 738}, {764, 764}, {768, 777}, {864, 864}, {880, 880}, {984, 984}, {1104, 1104}, {1174, 1177}, {1664, 1664},
 };
 
+/* The numbers 0 to 377B an ND-100 program reserved with 122B, OUTPUT part, wait flag 0, on lane 2 (decimal; nd-lang
+ * probes M122O and M122P, SYSTEM on terminal 1, 2026-12-24): every other number in 0 to 377B gave A 177777B at once. */
+static const uint16_t nd100_wait0_output[][2] = {
+    {1, 3}, {7, 7}, {15, 15}, {36, 39}, {42, 63}, {128, 157}, {190, 191},
+};
+
+static bool nd100_wait0_output_reserved(uint32_t device_no) {
+    size_t i;
+    for (i = 0; i < sizeof nd100_wait0_output / sizeof nd100_wait0_output[0]; i++) {
+        if (device_no >= nd100_wait0_output[i][0] && device_no <= nd100_wait0_output[i][1]) return true;
+    }
+    return false;
+}
+
 static bool nd100_wait0_input_reserved(uint32_t device_no) {
     size_t i;
     for (i = 0; i < sizeof nd100_wait0_input / sizeof nd100_wait0_input[0]; i++) {
@@ -261,6 +275,27 @@ MonResult mon_work_122B_ReserveResource(MonContext* ctx, MonArgs_122B* a) {
         if (mon_reserve_device(device_no, 0u, false) != 0) {
             mon_request_halt(ctx, "ReserveResource (122B) from an ND-100 program, wait flag 0: waiting for a busy "
                                   "device was not measured");
+            return MON_ERROR;
+        }
+        a->Status = 0u;
+        mon_set_success(ctx);
+        return MON_SUCCESS;
+    }
+    /* Wait flag 0, OUTPUT part, from an ND-100 program, every number 0 to 377B (nd-lang probes M122O, M122P; lane 2,
+     * SYSTEM on terminal 1, 2026-12-24): the numbers in nd100_wait0_output were reserved (A 0 at P+1, given back with
+     * 123B), every other one came back at once at P+1 with A 177777B. 276B was reserved in the output part, where the
+     * input part waits for its holder. M122O came back to @ after 371B with no E printed (its last line); M122P,
+     * started at 372B, ran to the end; why M122O ended there is not known (BUGS M2). A reserved number that is busy
+     * (another program holds it) was not measured and stops by name; 400B and up stays unmeasured. */
+    if (a->WaitFlag == 0u && io_flag == 1u && device_no <= 0377u && mon_session()->rt_program == NULL) {
+        if (!nd100_wait0_output_reserved(device_no)) {
+            a->Status = 0177777u;
+            mon_set_success(ctx);
+            return MON_SUCCESS;
+        }
+        if (mon_reserve_device(device_no, 1u, false) != 0) {
+            mon_request_halt(ctx, "ReserveResource (122B) from an ND-100 program, wait flag 0, output part: waiting for "
+                                  "a busy device was not measured");
             return MON_ERROR;
         }
         a->Status = 0u;
