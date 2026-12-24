@@ -92,6 +92,18 @@ The returns, lane 2, 2026-12-24 (MON lane high): the NOTIS ID install run again 
 The order per file: 251B (D 0), then 251B with D 100B, 200B, 300B each followed by 272B (D 77B, 177B, 277B), then
 252B, 216B (X one higher each file), 252B. Still to read: COPAG's code for A and X after the call, and the files on
 the disk after the install. No form is built yet.
+How 251B returns, carved 2026-12-24 (MON lane high; L07 006-S3FS COPAG, checked against the manual's MAC example in
+251B_CopyPage.yaml). There are three returns, and the saved P is word 4 of the call's working field (,B 4):
+- P+1: an error on the destination. 110424 stores A (the error) and goes to 110355, which leaves P as it is;
+- P+2: an error on the source, end of file included. 110127 sets A = 3 when the page is past the file's end (file entry
+  word 23 against the page). 110376 sees A = 3 and goes 110402-110423, which puts the double word ,B 16 into T and X.
+  It enters 110354, so P goes up by one. This is the "skip A = 3" the trace showed, with T 0 and X 30B, 304B or 303B;
+- P+3: the normal return. 110350 stores A and D (the first missing page) and enters 110353, so P goes up by two. T and X
+  get the last missing page (110341-110346).
+GUESS, NOT VALIDATED: the 12 untraced 251B calls came back on P+3, which the trace does not look for (it catches only P+1 and
+P+2). Also NOT VALIDATED: the A, D, T and X values on the P+3 return, and what the copy does to the destination file.
+216B, 252B and 272B are stubs with no work part (mon_set_error -1). So the forms need a probe run that shows what
+each call does to a file, not only how it returns.
 ## M218 - 323B reads ClearFlag (the sixth word of the list) and never uses it (open, 2026-12-24)
 
 SPLRE's OVFI step (RP-P2-SEGADM.NPL 071210B, L07 carve 071210B-071226B: LDA ,B 25; JAZ) runs when the sixth
@@ -2353,6 +2365,8 @@ every DFLAG write; WSL ~/silent-lane/p22l2/r.PG-BATCH-2-K66.m and .m2). MON lane
   So the L07 code there differs from this source; the bytes at 071607 are not read.
 For ndmonlib: no 323B call waits for swapping resources there, so this path never runs. Only 323B's time
 remains, as before.
+The bits at 071646 (L07 symbol lists): BSET ONE 170 sets bit 17B, 5WAIT (17B); BSET ONE 100 sets bit 10B, 5SWWAIT. The
+symbol list gives 071607 WSEGX, 071633 SRESER and 071717 SRELES, as in the source.
 
 ## M128 - an ESCAPE typed while escape is off was taken as a break by a later read (fixed 2026-12-12)
 
