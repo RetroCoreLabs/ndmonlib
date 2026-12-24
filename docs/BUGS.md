@@ -6736,6 +6736,15 @@ gives -1 in A for an invalid one, but cannot be told apart from the RT programs 
 
 ## M42 - 321B functions 1 and 2 from an ND-500 program did nothing (fixed 2026-12-02, parts open)
 
+**2026-12-24, where the worker is, read in the L07 bytes (MON lane high).** The search for function 8's "word it saves
+is 2" starts here. 321B is reached by 15 round-58 programs, the most after 323B and 312B. Read from 044-S3IDPIT.bin:
+MCTAB[321B] = 065453B, MPPTA byte 4 (S3FS, the only segment on page table 4, 26000B-177777B), TMCTA class 30B. The same
+reading gives the known slots 5B 102021B, 124B 037076B, 251B 110050B and 252B 103350B. The L07 SYMBOL-1-LIST names
+065453B UEADM. In 006-S3FS the word there is STA ,B 24, then MIN ,B 26. It is reached by falling through from 065452B
+and is also the target of the jump at 065445B. So UEADM enters part way into a body that other code shares; the code
+before it reads words 26B, 44B and 46B of an entry at X. Where that body tests the function number, and the word that
+must be 2 for function 8, are not found yet. Only where the worker starts is settled. Function 8 stays a stop by name.
+
 **2026-12-22, a user break and the end after it; functions 3 to 8 from an ND-500 program** (MON lane high). Measured
 on lane 2 as SYSTEM on terminal 1 (nd-lang probes M2WT, M2E0, MOZS, M2CS, MOZP, command file lane2-commands/M2BK.cmds):
 - an ESCAPE end, then a program that ended with 0B, then function 7: 0 5. The 0B end keeps the break (as ndmonlib
