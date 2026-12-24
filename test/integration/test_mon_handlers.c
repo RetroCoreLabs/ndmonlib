@@ -13531,10 +13531,27 @@ static void terminal_numbers_nd100(MonSession* s39, MonSession* s48) {
             check(!ctx.halt_requested && c.skip == 0 && c.a == 0177777u,
                   "ND-100 122B of a number SINTRAN III does not reserve, input, wait flag 0: A 177777B (M122W)");
         }
+        /* M276A (lane 2, 2026-12-24): 276B input with wait flag 1 came back at P+1 with A 177777B; with wait flag 0
+         * it did not come back, and ESCAPE ended the program (USER BREAK AT 15B, the call's return address). So the
+         * call waits for the device, with no limit, until the run is stopped. */
         m50_mem[0110] = 0276;
+        m50_mem[0130] = 1;
         (void)mt_100(&ctx, &c, 0122, 0, 0100);
-        check(ctx.halt_requested, "ND-100 122B of 276B input, wait flag 0: waits on lane 2, stops by name (M122W)");
+        check(!ctx.halt_requested && c.skip == 0 && c.a == 0177777u,
+              "ND-100 122B of 276B input, wait flag 1: A 177777B (M276A line A)");
+        m50_mem[0130] = 0;
+        (void)mt_100(&ctx, &c, 0122, 0, 0100);
+        check(ctx.halt_requested, "ND-100 122B of 276B input, wait flag 0, no run library to wait in: stops by name");
         ctx.halt_requested = false;
+        for (int k = 0; k < 2; k++) {
+            memset(&c, 0, sizeof c); c.read_word = m50_read; c.write_word = m50_write; c.skip = -1; c.a = 0100; c.d = 7;
+            memset(&ctx, 0, sizeof ctx); ctx.session = mon_session(); ctx.mon_number = 0122; ctx.waits_made = 1;
+            ctx.wait_retry = k;
+            MonResult r = mon_nd100_dispatch(&ctx, &c);
+            check(r == MON_SUCCESS && !ctx.halt_requested && ctx.wait_requested && ctx.call_wait.timeout_ms == -1 &&
+                      c.skip == -1,
+                  "ND-100 122B of 276B input, wait flag 0: waits with no limit, and again when woken (M276A line B)");
+        }
         /* M122X (lane 2, 2026-12-23): 277B-361B reserved (the list's), 362B-377B A 177777B, among them 373B-376B
          * that the ND-500 list (MC28) has as reserved */
         static const uint16_t none2[] = {0362, 0372, 0373, 0376};

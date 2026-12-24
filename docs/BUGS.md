@@ -4657,7 +4657,10 @@ Still open:
   (nd100_wait0_input). 3400B and up stays stopped by name: SINTRAN's lookup LOGPH takes groups up to 37B (3777B),
   but groups 34B-37B are generated empty, so 3400B-3777B read past the table (3403B reserves an RT description and
   its release stops the machine, nd-lang moncalls-122b-rootcause-2026-11-30.md); above 3777B the worker's error
-  exit was not measured. Still stopped by name: 276B, 3400B and up, the output part with wait flag 0, and a
+  exit was not measured. 276B (probe M276A, 2026-12-24): wait flag 1 A 177777B at once; wait flag 0 did not come back in 120 s and
+  ESCAPE ended the program with USER BREAK AT the call's return address. Built: the call waits with no limit
+  until the run is stopped (the holder, a system RT program, never gives it back here); with no run library to
+  wait in it stops by name. Still stopped by name: 3400B and up, the output part with wait flag 0, and a
   reserved number that is busy.
 - Numbers above 1789 (output part) and 1794 (input part): not known, the call stops by name.
   Which number stops SINTRAN III, and why, was not found. Probes MC37 to MC40 (nd-lang
