@@ -1854,6 +1854,21 @@ program's registers (nd100x trace, core lane).
   through the same body for both calls. This fits the 0-byte names, which gave 021B through 220B and 50B alike (M2ZN).
   Whether the later mode tests send a name with a comma another way for 220B is NOT VALIDATED, so the comma through
   220B still stops by name.
+  The two mode tests, read 2026-12-25 (006-S3FS 103072B-103267B):
+  - 103072B-103073B: X (,B 0, the name's address) 0, a name from the terminal, goes to 103143B.
+  - 103074B-103077B: only mode 1 (OLDOP) takes 103100B-103135B. Every other mode, 220B's -1 and 50B's 0 among them,
+    goes to 103136B-103142B. That path fetches the name through the routine at the literal 103245B (031075B), with T
+    from the literal 103244B. So 220B and 50B fetch a name from memory the same way.
+  - Both paths then meet at 103151B: an apostrophe is added through 103246B. The name is then looked up through
+    103255B (103171B-103177B), and its return at 103200B-103202B goes to 103203B or 103267B.
+  - 103203B-103212B: for mode -1 only, the routine at the literal 103257B (053114B) is called once and the mode is
+    set to 0. Then any mode of 0 or more goes to 103267B. 103213B-103233B are not reached from here, because no mode
+    is below 0 by then.
+  So -1 changes one thing in this part: the extra call to 053114B after the lookup, before 220B goes on as a 50B with
+  mode 0. Neither 053114B nor the routines at 031075B and through 103255B are named in the symbol lists, and they
+  were not read. The name check that gave 021B for a 0 byte is in the fetch or the lookup, which 220B shares, and
+  the -1 call comes after both. So by the carve a comma gives 021B through 220B as through 50B. Not built until
+  MR50D (boot 7) shows it.
   Probe queued for MON lane low (boot 7): MR50C's three names ("ZZQ,R:SYMB", "ZZQ:SY,MB", "ZZQ,") through 220B
   DirectOpen as SYSTEM, A D T and the return printed. If they give 021B at P+1 as through 50B, 220B takes the same
   answer.
