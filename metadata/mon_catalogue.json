@@ -16556,6 +16556,11 @@
    },
    "bugs": [
     {
+     "id": "M207",
+     "title": "244B GetDirEntry: every directory index but 0 is answered as not entered (open, 2026-12-24)",
+     "state": "open"
+    },
+    {
      "id": "M105",
      "title": "ND-100 forms of the fourth batch (2026-12-09): 142B, 134B, 140B, 237B, 274B, 244B built; 215B in M108 (open, 2026-12-09)",
      "state": "open"
@@ -16582,7 +16587,7 @@
    ],
    "variant_summary": null,
    "validated_problems": [],
-   "complexity": 8
+   "complexity": 9
   },
   {
    "octal": "245B",

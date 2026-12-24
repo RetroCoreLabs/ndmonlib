@@ -8,6 +8,21 @@ VSX/500 L on the nd100x emulator with its ND-5000 (both emulators, no real ND ha
 written up in nd-lang `docs/measurements/moncalls-lane2-2026-11-30.md` and
 `docs/measurements/moncalls-lane2-break-2026-11-30.md`.
 
+## M207 - 244B GetDirEntry: every directory index but 0 is answered as not entered (open, 2026-12-24)
+
+mon_244B_GetDirEntry.c gives 21 zero words and A 1 ("no directory entered") for every index other than 0, and never
+asks the host which directories are entered. On sintranx (fd2d585, ndmonlib 12e43f3, the application lane's run
+~/app-keep/ue-m2, UE-INSTALL-C calls #184-#186) 243B now gives the floppy's T 050B as lane 2 does, then 244B with T
+050B gets zeros and A 1, and the installer prints "Fatal error. Floppy directory not found."
+
+Lane 2 (application lane, probe APPGB, ~/app-keep/gdir): T 050B with 210518C03-SW-01D entered gave the skip with A 3
+and 21 words 100000 001145 022001 002620 117732, the name 210518C03-SW-01D in words 5-12, 040000 001146 040000 000776
+000000 000462 000000 000001; T 051B with 210518C03-XX-01D 100000 011145 022001 002622 117735, its name, 040000 000774
+040000 000776 000000 000462 000000 000001; an unused index A 1 and zeros. The words that differ between the two
+floppies come from each floppy's own directory record. Open: what A 3 means (GDIEN not carved for it), where each
+word comes from, and a host function that gives an entered directory's record. The ND-500 lane is measuring pack 0,
+floppy 050B and SCSI 1 word by word. Until built, UE-INSTALL-C stops on sintranx.
+
 ## M206 - Making a host path made the user's folder: a look-up made folders (closed, 2026-12-24)
 
 mon_translate_path made the folder of the file's user on every call, also for a look-up of a file that is not
