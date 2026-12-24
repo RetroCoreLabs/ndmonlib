@@ -61,12 +61,12 @@ MonResult mon_work_243B_GetDirNameIndex(MonContext* ctx, MonArgs_243B* a) {
      * 210518C03-SW-01D entered on FLOPPY-DISC-1 unit 0 (nd-lang probe MONFJ, lane 2 as SYSTEM, 2026-12-23):
      * 210518C03-SW-01D, 210518C03-SW (UE-INSTALL-C's call) and 210518C gave the skip with A 1 and T 050B, the
      * directory index LIST-DIRECTORIES-ENTERED printed (DIR INDEX 40); PACK-ONE A 0, T 0; QQNONE 026B. So T is the
-     * directory index and A the name index. The name index of FLOPPY-DISC-1 unit 0 was 1 and of the main directory 0;
-     * where SINTRAN takes it from is NOT VALIDATED, so another device stops by name. nd-lang probe MONFK (lane 2,
-     * 2026-12-24; floppy unit 1, floppy unit 0, SCSI ID 1 refused, SCSI ID 0 entered in that order): both floppy units
-     * gave A 1 (T 050B and 051B), SCSI-PACK on DISC-SCSI-1 unit 0 gave A 2 with T 2. One device name per number in the
-     * order first used is a GUESS from that one run, so DISC-SCSI-1 still stops by name. A short name that fits two
-     * directories (027B in GDIRI) was not measured at 243B and stops by name. */
+     * directory index and A the name index. The name index of FLOPPY-DISC-1 unit 0 was 1 and of the main directory 0.
+     * nd-lang probe MONFK (lane 2, 2026-12-24; floppy unit 1, floppy unit 0, SCSI ID 1 refused, SCSI ID 0 entered in
+     * that order): both floppy units gave A 1 (T 050B and 051B), SCSI-PACK on DISC-SCSI-1 A 2 with T 2. MONFK2 (DISC-SCSI-1
+     * entered first, then the floppy): SCSI-PACK A 1 T 1, the floppy A 2 T 050B. So A is a number per device name in
+     * the order the names were first entered, kept by the host (MonDirectoryInfo.name_index). A short name that fits
+     * two directories (027B in GDIRI) was not measured at 243B and stops by name. */
     MonDirectoryInfo d;
     const int found = mon_directory_find(name, &d);
     if (found == 026)
@@ -97,21 +97,24 @@ MonResult mon_work_243B_GetDirNameIndex(MonContext* ctx, MonArgs_243B* a) {
                      : "GetDirNameIndex (243B): the host gives no list of entered directories");
         return MON_ERROR;
     }
+    /* A is SINTRAN's number for the directory's device name, which the host keeps with its entered directories
+     * (MonDirectoryInfo.name_index: the order the device names were first entered, lane 2 probes MONFK and MONFK2).
+     * The main directory's is 0 (MONFH a, MONFJ c). */
     uint32_t name_index;
     if (d.is_main)
     {
         name_index = 0;
     }
-    else if (strcmp(d.device, "FLOPPY-DISC-1") == 0 && (d.unit == 0 || d.unit == 1))
+    else if (d.has_name_index && d.name_index >= 0)
     {
-        name_index = 1;
+        name_index = (uint32_t)d.name_index;
     }
     else
     {
-        char why[160];
+        char why[192];
         snprintf(why, sizeof why,
-                 "GetDirNameIndex (243B): the name index of %s unit %d (not measured)", d.device,
-                 d.unit);
+                 "GetDirNameIndex (243B): the host gives no name index for %s on %s unit %d",
+                 d.name, d.device, d.unit);
         mon_request_halt(ctx, why);
         return MON_ERROR;
     }

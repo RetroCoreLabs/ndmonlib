@@ -12153,32 +12153,40 @@ static int fk_list;
 static int fj_dir_count(void *ctx)
 {
     (void)ctx;
-    return fk_list ? 4 : 2;
+    return fk_list == 2 ? 3 : fk_list ? 4 : 2;
 }
 static int fj_dir_entry(void *ctx, int i, MonDirectoryInfo *out)
 {
     (void)ctx;
-    if (i < 0 || i > (fk_list ? 3 : 1))
+    if (i < 0 || i >= fj_dir_count(ctx))
         return -1;
     memset(out, 0, sizeof *out);
-    if (fk_list && i >= 1)
+    if (fk_list == 1 && i >= 1)
     {
+        /* MONFK: floppies entered first (A 1 for both units), then DISC-SCSI-1 (A 2) */
         static const char *const nm[] = {"SCSI-PACK", "210881K05-XX-01D", "210518C03-SW-01D"};
         static const char *const dv[] = {"DISC-SCSI-1", "FLOPPY-DISC-1", "FLOPPY-DISC-1"};
         static const int ix[] = {2, 40, 41};
         static const int un[] = {0, 1, 0};
-        /* MONFK: floppies entered first (A 1), then DISC-SCSI-1 (A 2); MONFK2: DISC-SCSI-1 first (A 1, DIR INDEX 1)
-         * then the floppy (A 2) */
-        static const int ni_fk[] = {2, 1, 1};
-        static const int ni_fk2[] = {1, 2, 2};
+        static const int ni[] = {2, 1, 1};
         snprintf(out->name, sizeof out->name, "%s", nm[i - 1]);
-        out->has_name_index = true;
-        out->name_index = fk_list == 2 ? ni_fk2[i - 1] : ni_fk[i - 1];
-        if (fk_list == 2 && i == 1)
-            out->index = 1;
         snprintf(out->device, sizeof out->device, "%s", dv[i - 1]);
         out->index = ix[i - 1];
         out->unit = un[i - 1];
+        out->has_name_index = true;
+        out->name_index = ni[i - 1];
+        return 0;
+    }
+    if (fk_list == 2 && i >= 1)
+    {
+        /* MONFK2 (LIST-DIRECTORIES-ENTERED 0 PACK-ONE, 1 SCSI-PACK, 40 210518C03-SW-01D): DISC-SCSI-1 entered first
+         * (A 1), then the floppy (A 2) */
+        snprintf(out->name, sizeof out->name, "%s", i == 1 ? "SCSI-PACK" : "210518C03-SW-01D");
+        snprintf(out->device, sizeof out->device, "%s", i == 1 ? "DISC-SCSI-1" : "FLOPPY-DISC-1");
+        out->index = i == 1 ? 1 : 40;
+        out->unit = 0;
+        out->has_name_index = true;
+        out->name_index = i == 1 ? 1 : 2;
         return 0;
     }
     if (i == 0)
