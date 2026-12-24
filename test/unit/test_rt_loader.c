@@ -1434,6 +1434,27 @@ static void segfile_first_fit(void) {
     mon_rt_forget();
 }
 
+/* DUMP-SEGFILE-BITMAP n,TERMINAL for segment files 3 and 4: lane 2, MON lane low's boot 2 (nd-lang
+ * tools/image/lane2-commands/MLB2.cmds, as SYSTEM, a fresh log-in with 100B open; session log in WSL
+ * ~/mlow-b2/run): 3 gave CR LF CR LF "SEGMENT FILE NO.   3 NOT DEFINED" CR LF CR LF and the prompt (that pack has
+ * segment files 0, 1 and 2, as the NOTIS lane's run nrg3 listed them); 4 gave CR LF "PARAMETER NO.  1 IS ILLEGAL"
+ * CR LF and the prompt. sintranx has no segment file 3 either. Files 0 to 2 and the other forms stay stops by name
+ * (BUGS.md M220, plan-page question 70). */
+static void segfile_bitmap_3_4(void) {
+    char why[300];
+    printf("== DUMP-SEGFILE-BITMAP 3 and 4 (lane 2, boot 2) ==\n");
+    check(mon_rt_loader_begin(why, sizeof why) == 0, "RT-LOADER begins for DUMP-SEGFILE-BITMAP");
+    n = 0;
+    out[0] = '\0';
+    type("DUMP-SEGFILE-BITMAP 3,TERMINAL", MON_RT_LOADER_MORE, NL NL "SEGMENT FILE NO.   3 NOT DEFINED" NL NL "*");
+    type("DUMP-SEGFILE-BITMAP 4,TERMINAL", MON_RT_LOADER_MORE, NL "PARAMETER NO.  1 IS ILLEGAL" NL "*");
+    type("DUMP-SEGFILE-BITMAP 0,TERMINAL", MON_RT_LOADER_STOP, NULL);
+    check(mon_rt_loader_begin(why, sizeof why) == 0, "RT-LOADER begins again");
+    n = 0;
+    out[0] = '\0';
+    type("DUMP-SEGFILE-BITMAP 3", MON_RT_LOADER_STOP, NULL);
+}
+
 int main(void) {
     /* An empty root of the tests' own: the loader writes its work to the root after each line
      * (kept_between_starts), and a root that does not exist stops the line by name. */
@@ -1465,6 +1486,7 @@ int main(void) {
     page_table_two();
     kept_between_starts();
     segfile_first_fit();
+    segfile_bitmap_3_4();
     mon_file_table_set_console(NULL);
     snprintf(rm, sizeof rm, "rm -rf '%s'", root);
     if (system(rm) != 0) printf("could not remove %s\n", root);

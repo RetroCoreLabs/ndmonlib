@@ -1368,6 +1368,23 @@ static MonRtLoaderNext line_once(const char* line, char* why, size_t why_max) {
         out_text("OUTPUT FILE: ");
         return MON_RT_LOADER_MORE;
     }
+    if (strcmp(word, "DUMP-SEGFILE-BITMAP") == 0) {
+        /* Segment files 3 and 4 with the output on TERMINAL, as lane 2 answered them (MON lane low's boot 2, nd-lang
+         * tools/image/lane2-commands/MLB2.cmds): 3 is not defined on that pack (files 0, 1 and 2 are, run nrg3),
+         * and sintranx has no segment file 3 either; 4 is refused as a parameter. The bitmaps of files 0 to 2
+         * and the other forms stay stops by name: what sintranx should print for them is plan-page question 70
+         * (BUGS.md M220). */
+        char f[FIELDS_MAX][FIELD_MAX] = {{0}};
+        const int count = cut(params, f, FIELDS_MAX);
+        if (count >= 2 && rest_empty(f, 2, count, FIELDS_MAX) && strcmp(f[1], "TERMINAL") == 0) {
+            if (strcmp(f[0], "3") == 0) {
+                out_text("\r\n\r\nSEGMENT FILE NO.   3 NOT DEFINED\r\n\r\n");
+                prompt();
+                return MON_RT_LOADER_MORE;
+            }
+            if (strcmp(f[0], "4") == 0) return refuse("PARAMETER NO.  1 IS ILLEGAL");
+        }
+    }
     if (why && why_max) snprintf(why, why_max, "RT-LOADER: the command %s is not built", word);
     end_loader();
     return MON_RT_LOADER_STOP;

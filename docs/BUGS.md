@@ -62,6 +62,14 @@ program; its source is not in NDInsight's NPL tree), the exact bytes and spacing
 maps to this library's segment file model (which pages ndmonlib counts as used). Needed: that carve, and a lane-2
 run of DUMP-SEGFILE-BITMAP (no number, 0, and the NOTIS DS job's own form) with the printed text read back byte for
 byte. Until then it stops by name.
+- 2026-12-24 (MON lane low): segment files 3 and 4 built, the form "DUMP-SEGFILE-BITMAP n,TERMINAL" only, as lane 2
+  answered in MON lane low's boot 2 (nd-lang tools/image/lane2-commands/MLB2.cmds, as SYSTEM after a fresh log-in;
+  session log in WSL ~/mlow-b2/run): 3 gives CR LF CR LF "SEGMENT FILE NO.   3 NOT DEFINED" CR LF CR LF and the
+  prompt (that pack has files 0, 1 and 2; sintranx has no file 3 either); 4 gives CR LF "PARAMETER NO.  1 IS
+  ILLEGAL" CR LF and the prompt. Files 0 to 2 and every other form still stop by name: what sintranx prints for
+  them is the plan page's question 70. Boot 1 showed RT-LOADER needs the scratch file open: with 100B closed by a
+  program it answered "NO SCRATCH FILE OPENED WITH FILE NO. 100" and left (not built). Test: test_rt_loader
+  segfile_bitmap_3_4 (failed before the code).
 
 ## M219 - 216B, 251B, 252B and 272B have no ND-100 form; the NOTIS ID install makes all four (open, 2026-12-24)
 
