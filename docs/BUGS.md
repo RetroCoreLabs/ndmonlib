@@ -88,8 +88,16 @@ section 28, commit 8d5ee9f63; not re-run by this lane):
 - Word 4 (the ND-500 lane, section 29, commit 29c95d9b4, run WSL ~/n500-lane/w4; floppy 00178 entered on
   FLOPPY-DISC-1 unit 0, DIR INDEX 40): at COLDE 133047B the frame word ,B26 was 177623B and ,B2 0, and the load
   at 177623B + (,B2 >> 12) gave 117732B, stored at 133056B. 177623B is the word just after the device-name table
-  that starts at 164000B (GNNAM, literal at 133334B). For the main pack ,B26 was 0, so word 4 is not written. Not
-  known: what stores 177623B in ,B26, and what the word at 177623B means.
+  that starts at 164000B (GNNAM, literal at 133334B). For the main pack ,B26 was 0, so word 4 is not written.
+- Where ,B26 comes from (section 30, commit 9faa76e6f, run ~/n500-lane/w5): 132652B-132656B load the double word at
+  word 16B of the device-name entry into ,B25 ,B26. The floppy's entry (D:166352B, read live): FLOPPY-DISC-1' in
+  words 0-7, then 11B 000232B, 12B 000400B, 13B 020401B, 14B 030656B, 15B 001146B, 16B 001145B, 17B 177623B (what
+  11B, 12B, 14B and 15B mean: not known). The main pack's word 17B is 0.
+- 177623B is ENNNT (006-S3FS.symbols.txt line 793), read by COLDE as a table by unit: unit 0 117732B (stepped),
+  unit 1 117735B (APPGB at 51B). In SYMBOL-2-LIST 117732B is SX1D and 117735B SX2D. GUESS, NOT VALIDATED: the
+  floppy units' data fields, so word 4 is SINTRAN's own data-field address for the unit.
+So for a floppy: words 0 to 4 are SINTRAN's own (running count, unit and device word, name number, index * 2 +
+2500B, the unit's data-field address), words 5 to 20 come from the disc, and A from the device-name entry's word 13B.
 So a record the host reads from the disc would not give words 0 and 4: part of the answer is SINTRAN's own running
 state.
 
