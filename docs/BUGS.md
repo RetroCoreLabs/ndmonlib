@@ -5574,6 +5574,23 @@ The same text can have two tails (Unknown: ND for 1065B, PT for 2300B), so they 
 (metadata/sintran_334b_tails.txt). A number with no measured tail stops by name. Still open: the ND-500 form above,
 which writes 64 bytes, so the buffer's bytes after the words copied.
 
+Carve so far (MON lane high, 2026-12-24; read in the NPL, nothing in ndmonlib changed):
+- 334B from the ND-500 is not one of the calls the level-12 driver answers itself: MCHANDEL (MP-P2-N500.NPL
+  137006B-137371B) answers 2TUSED, 2CLOCK, 333B, 347B, 376B, 377B and 500B-523B, and sends every other call through
+  NORMMC to 5RRTWT, which restarts the ND-100 "shadow" process to do the call on level 1 (NDInsight
+  SINTRAN/ND500/MON/ND500-MON-CALL-ROUTING-MAP.md section 2).
+- Data goes back to the ND-500 from a per-process buffer in the ND-500 message bank: the message word ABUFA (+140B)
+  points at it, and the write back sets N100A from ABUFA, N500A to the caller's address and NRBYT to the byte count,
+  then micro-function 3WMED (DVIO/DVINST in RP-P2-N500.NPL 130470B-130506B; 2CLOCK in MP-P2-N500.NPL 137166B-137210B
+  with 34B bytes).
+- GUESS, NOT VALIDATED: the 64 bytes 334B writes are this buffer, NRBYT 100B, and the bytes after the text are what
+  earlier calls of the same process left in it. That would fit G33B (zeros after a fresh start, earlier texts after).
+- Not found: the level-1 shadow-process code that runs a forwarded call, copies its results into ABUF and sets the
+  byte count. It is not in the NPL subset (P2 build only); it has to be found in the L07 carve. Until it is read, it
+  is not known which other calls write the same buffer, so the left-over bytes cannot be built. Also not explained:
+  after NO SUCH FILE NAME' the ND-500 form gave AS in G33B and AM in G334, while the ND-100 form always gives AM
+  (MONH1).
+
 ## M31 - 400B ErrorReturn: the error code is not kept (open)
 
 SINTRAN III VSX/500 L ended the program at 400B and printed nothing (nd-lang probe G400 on lane 2,
