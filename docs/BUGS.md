@@ -224,6 +224,28 @@ A D T X at the return:
   friend RWA, own RWAD.
   The pages of ZQDST were not dumped. So what 272B removed, and why a file with no copy holds 2 pages, are not
   measured.
+216B's worker DWOBJ, carved 2026-12-25 (MON lane high; L07 006-S3FS 104410B-105010B, MCTAB[216B] 104410B). The word
+offsets below are relative to the two areas the code works on: ,B 124 (the file's entry as SINTRAN holds it) and ,B 125
+(the caller's 32 words). How those offsets map to the words of the object entry in the manual is NOT VALIDATED.
+- T (,B 1) is checked first. The directory index in the left byte and the user index in the right byte are compared
+  with constants (104426B-104445B). When they do not match, bit 6 of a word decides the rest (104451B). The meaning of
+  either branch is not read.
+- Errors, each to the error exit 104764B:
+  - 070B NOT DIRECTORY ACCESS (104501B, 104507B, 104613B);
+  - 247B OBJECT ENTRY NOT USED, when bit 15 of the entry's word 26 is set (104625B-104631B);
+  - 105B FILE ALREADY OPEN, when the entry's word 50 is not 0 (104632B-104635B);
+  - 056B NO SUCH FILE NAME, when the name in the caller's words is not the entry's name (104766B). Two loops
+    (104645B-104663B and 104673B-104711B) compare the two areas byte by byte up to an apostrophe (047B). So 216B cannot
+    rename a file.
+- What it writes into the entry (104712B-104753B). Words 43 and 45 are copied from the caller. Then 7 words are copied
+  from offset 23 (through 105002B), and the double word at 62. Word 26 keeps its own bits except bit 13, which comes from
+  the caller (masks 157777B and 020000B at 105003B-105004B). Bit 12 of word 26 is then cleared when the caller's bit 12
+  is 0. Everything else in the entry stays as it was.
+- Then the routine through 105005B runs, and MIN ,B 4 (104760B) gives the skip return. This fits the 7 measured skips
+  with A D T X unchanged.
+- Not built. Probe queued for boot 7: in the ID install on lane 2, read the 32 words at A before each 216B, and the
+  file's object entry with 215B (GetObjectEntry) before and after the call. That shows which fields of the entry each
+  copied offset is. Also a probe that changes a name in the words, which by the carve gives 056B.
 Enough for 252B's return (skip, A unchanged, the file closed), but not for what it writes to the file. It is not built
 from this alone. Needed next (boot 4 or 5): CPDLA again with the source opened for read, D a real buffer address, D and X
 printed before each call, and ZQDST's pages read back after 251B and again after 272B.
