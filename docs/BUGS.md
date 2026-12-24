@@ -173,6 +173,35 @@ A D T X at the return:
 Enough for 252B's return (skip, A unchanged, the file closed), but not for what it writes to the file. It is not built
 from this alone. Needed next (boot 4 or 5): CPDLA again with the source opened for read, D a real buffer address, D and X
 printed before each call, and ZQDST's pages read back after 251B and again after 272B.
+What A = 3 is, carved 2026-12-24 (MON lane high; L07 006-S3FS COPAG 110050B-110440B, read with the manual's text in
+metadata/calls/251B_CopyPage.yaml):
+- COPAG is a loop over pages. The page asked for is fetched into the double word ,B 16 (110101B). Each pass checks the
+  source (110110B-110154B), moves one page (110157B, through the pointer at 110215B), adds one to ,B 16 (110321B-110323B,
+  MIN ,B 17 and the carry into ,B 16) and goes back to the checks (110324B, JMP 110134B).
+- The source check at 110120B-110130B takes the source's open-file entry words 23B-24B and subtracts the page in ,B 16
+  (32 bits). If the result is negative it sets A = 3 and leaves for the error exit (110211B -> 110376B). There A = 3
+  takes the P+2 path (110376B-110423B): ,B 16, the page that failed, goes to the call's T and X (,B 1 and ,B 0), and P
+  goes up by one (110354B).
+- The manual's text gives the same meaning: "ErrorCode in W1 register (3 if end-of-file)" for the source error return.
+So A = 3 on P+2 is END OF FILE on the source: the copy went from the page asked for up to the source's end, and T X
+are the first page past it. This fits all four boot-3 returns: the source has pages 0-2, so every start (0, 1, 2 or
+3) ends with T 0, X 3. D stays as it went in (-1). Words 23B-24B of the entry are named OFPAG in the K03 and K05
+FILSYS-SYMBOLS (no L07 copy of that list is in NDInsight). That they hold the last page of the file in L07 is
+NOT VALIDATED. They fit the measured values only if they hold 2 for a 3-page file.
+What this changes:
+- On a disc file with no holes, every 251B ends this way, at P+2 with A = 3, unless an error comes first. The P+3 normal
+  return comes only with a missing page, and the manual says that happens only when the source is a directory. So the
+  earlier GUESS that the 12 untraced 251B calls of the ID install came back on P+3 is most likely wrong. Why the trace
+  missed them is still not read. Q72 (three returns) then blocks only the directory and missing-page case, not the
+  install's copies. NOT VALIDATED until a run shows the ID calls' returns.
+- Pages 0 to 2 were copied in boot 3 by this reading, so ZQDST should have had pages 0-2 before the 272B of page 1.
+  That would explain its 2 pages afterwards. NOT VALIDATED: the destination's pages were not read, and which destination
+  page each source page goes to is not read.
+Not built yet. Two things are measured: the return, and that nothing is copied when the first page is already past the
+end (carve: the check at 110120B comes before the first move at 110157B). What the copy writes into the destination is
+not measured, and a form for it would put error results in T and X on the P+2 return. None of the generator's return
+forms (tools/gen_mon_calling.py) does that. It is built once CPDLB (asked of MON lane low for boot 4 or 5) shows the
+destination's pages.
 ## M218 - 323B reads ClearFlag (the sixth word of the list) and never uses it (open, 2026-12-24)
 
 SPLRE's OVFI step (RP-P2-SEGADM.NPL 071210B, L07 carve 071210B-071226B: LDA ,B 25; JAZ) runs when the sixth
