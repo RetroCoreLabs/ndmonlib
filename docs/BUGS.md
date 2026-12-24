@@ -26,6 +26,20 @@ WRITE ACCESS). This blocks the Ada install on sintranx. MON lane low measures it
 with a probe made from new-planc tools/image/nd100-probes/CFADA.MAC, then the file read back. It gets built from that.
 Evidence: WSL ~/app-keep/ada-inst3-m5 (run.txt, log line 10291).
 
+Lane 2, MON lane low's boot 1, 2026-12-24 (as SYSTEM, WSL ~/mlow-b1/run/transcript.txt lines 520-600, disk kept in
+~/mlow-b1/run/ND5000.IMG):
+- CREATE-USER ADA-COMMON and GIVE-USER-SPACE ADA-COMMON,1000 printed nothing.
+- "CREATE-FILE (ADA-COMMON)ADA-INST-DD-A00:PROG,," printed an empty line, then NOT DIRECTORY ACCESS (tried three times).
+- So the destination never existed. "COPY-FILE (ADA-COMMON)ADA-INST-DD-A00:PROG (SYSTEM)ADASRC:PROG" printed an empty
+  line, the name in quotes, then NO SUCH FILE NAME, at @. Through 317B (probe CFADG) it printed the same, and came back
+  on P+1 with A 17B, D 1, T 2, X 3.
+So the copy onto a file that is there could not be set up, because SYSTEM may not make a file in ADA-COMMON.
+On sintranx the installer sends that same CREATE-FILE through 317B (call #1796, WSL ~/app-keep/ada-inst3-m5), and the
+file got made. That is the first difference, and it comes before the COPY-FILE stop. ndmonlib's CREATE-USER gives a
+new user public access 0 (mon_config_create_user). Through create_in_other_directory that should give NOT DIRECTORY
+ACCESS too. Why the sintranx run made the file is not read: the run's root was not found. Next: what the installer
+does on lane 2 after the refusal (a run of INSTALL-ADA-A00 itself), and the sintranx run's USERS.JSON entry for ADA-COMMON.
+
 ## M220 - RT-LOADER DUMP-SEGFILE-BITMAP is not built; the NOTIS DS batch job ends there (open, 2026-12-24)
 
 sintranx S126: the NOTIS DS install's batch job gives DUMP-SEGFILE-BITMAP to RT-LOADER, which on sintranx is this
