@@ -2662,18 +2662,19 @@ listed:
  * "LIST-USERS ,<file>"). nd-lang probe MUE1 cases 14 and 15 on lane 2, SYSTEM (docs/measurements/
  * ue-installer-commands-lane2-2026-12-21.md section 1): ",TERMINAL" printed USER n : PACK-ONE:NAME CR LF for each
  * user with no blank line before, as at the @ prompt; to a quoted new file the same bytes and nothing on the
- * terminal; P+1. So the @ prompt's listing (run_list_users). Not measured through 70B, so stopped by name: a user
- * name given, other than two parameters, and no output file. */
+ * terminal; P+1. So the @ prompt's listing (run_list_users). A user name: nd-lang probe M317L through 317B on lane 2,
+ * SYSTEM (MON lane low's boot 34, seven cases): PACK-ONE:SYSTEM, SYSTEM and SYS each printed USER 0 : PACK-ONE:SYSTEM
+ * CR LF, no blank line before; no such user printed nothing; to a new file the same text, and with no user matching
+ * an empty file; P+1 - the @ prompt's named listing too. Not measured through 70B, so stopped by name: other than two
+ * parameters, and no output file. */
 static int list_users_from_program(const char *params, char *why, size_t why_max)
 {
     Fields f;
     memset(&f, 0, sizeof f);
     if (cut(params ? params : "", &f) != 0 || f.n != 2 || field(&f, 1)[0] == '\0')
         return no(why, why_max,
-                  "LIST-USERS through 70B with other than an empty name and an output file: not "
+                  "LIST-USERS through 70B with other than a name and an output file: not "
                   "measured");
-    if (field(&f, 0)[0] != '\0')
-        return no(why, why_max, "LIST-USERS through 70B of a user name: not measured");
     return run_list_users(&f, NULL, why, why_max);
 }
 

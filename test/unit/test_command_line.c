@@ -1531,8 +1531,29 @@ static void list_users_more(void)
                       there("LANE2/QQLU.DATA"),
                   "MUE1 15: 70B LIST-USERS to a quoted new file: nothing on the terminal, the file "
                   "made");
-            check(lu(" LANE2,TERMINAL", why, sizeof why) == MON_COMMAND_NOT_SUPPORTED,
-                  "70B LIST-USERS of a name: not measured through 70B, stops by name");
+            /* A user name through 70B/317B: nd-lang probe M317L on lane 2, SYSTEM (MON lane low's boot 34, seven
+             * cases): PACK-ONE:SYSTEM, SYSTEM and SYS each printed USER 0 : PACK-ONE:SYSTEM CR LF with no blank
+             * line before; QQNOUSER and NOTIS (no such user) printed nothing; to a new file the same text (even
+             * parity, 1 page), and with no user matching the file was made, 0 pages; all P+1. */
+            static const char *const named[] = {" PACK-ONE:SYSTEM,TERMINAL", " SYSTEM,TERMINAL", " SYS,TERMINAL"};
+            for (size_t k = 0; k < sizeof named / sizeof named[0]; k++)
+            {
+                s_n = 0;
+                s_out[0] = '\0';
+                check(lu(named[k], why, sizeof why) == MON_COMMAND_DONE &&
+                          strcmp(s_out, "USER 0 : PACK-ONE:SYSTEM" NL) == 0,
+                      "M317L: 70B LIST-USERS of a name to the terminal: that user's line, no blank line before");
+            }
+            s_n = 0;
+            s_out[0] = '\0';
+            check(lu(" QQNOUSER,TERMINAL", why, sizeof why) == MON_COMMAND_DONE && s_out[0] == '\0',
+                  "M317L: 70B LIST-USERS of no such user: nothing printed");
+            check(lu(" SYSTEM,\"QQLM1:DATA\"", why, sizeof why) == MON_COMMAND_DONE && s_out[0] == '\0',
+                  "M317L: 70B LIST-USERS of a name to a new file: nothing on the terminal");
+            holds("LANE2/QQLM1.DATA", "USER 0 : PACK-ONE:SYSTEM" NL);
+            check(lu(" QQNOUSER,\"QQLM2:DATA\"", why, sizeof why) == MON_COMMAND_DONE && s_out[0] == '\0',
+                  "M317L: 70B LIST-USERS of no such user to a new file: nothing on the terminal");
+            holds("LANE2/QQLM2.DATA", "");
         }
     }
 }
