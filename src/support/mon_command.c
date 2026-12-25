@@ -25,6 +25,7 @@
 #include "ndmon/mon_clock.h"
 #include "ndmon/mon_password.h"
 #include "ndmon/mon_segments.h"
+#include "ndmon/mon_xat.h"
 #include "ndmon/mon_call_line.h"
 #include "ndmon/mon_line_edit.h"
 #include "ndmon/mon_illegal_call.h" /* mon_nd100_illegal_time_parameter */
@@ -1439,6 +1440,78 @@ int mon_command_file_statistics_to(const char *params, MonCommandLines *lines, c
     return list_files_core(params, lines, true, why, why_max);
 }
 
+/* One file of an entered directory's user: its FILE number and "NAME:TYPE". */
+typedef struct {
+    long number;
+    char name_type[100];
+} EnteredFile;
+
+static int entered_order(const void* a, const void* b) {
+    const long x = ((const EnteredFile*)a)->number, y = ((const EnteredFile*)b)->number;
+    return x < y ? -1 : x > y;
+}
+
+/* LIST-FILES of a user on an entered directory other than the main one (a mounted disc or floppy). Lane 2, FLE2
+ * (nd-lang docs/measurements/core-round29-2026-12-14.md, SYSTEM, the UE floppy 210518C03-SW-01D entered):
+ * LIST-FILES (210518C03-SW-01D:FLOPPY-USER),TERMINAL listed one line a file, "FILE n : (DIR:USER)NAME:TYPE;1", in
+ * the floppy's own file numbers (FILE 0 UE-ERMSG-EN-D00:ERR to FILE 16 UE-ACTIV-SW-C02:RPRT, not in name order).
+ * The numbers are the disc's: the host gives each file's as ndfs.file_number in its side data (sintranx
+ * sx_discs.c, norskdata-ndfs file_number); a file it gives none for stops by name and is never numbered here.
+ * Measured as SYSTEM only: another user's listing (its read rights on the disc) stops by name. */
+static int list_entered(MonCommandLines* lines, const SintranFileName* owner, const char* name, const char* type,
+                        char* why, size_t why_max) {
+    MonDirectoryInfo d;
+    char folder[512], path[800], line[300];
+    MonHostName* hn = NULL;
+    size_t hn_n = 0, n = 0;
+    EnteredFile* files;
+    const char* me = mon_config_get_current_user();
+    if (!me || strcasecmp(me, "SYSTEM") != 0)
+        return not_measured(why, why_max, "LIST-FILES of an entered directory by a user other than SYSTEM "
+                                          "(only SYSTEM was measured)");
+    if (mon_directory_find(owner->dir, &d) != 0 || d.host_root[0] == '\0')
+        return not_measured(why, why_max, "LIST-FILES of an entered directory the host gives no folder for");
+    snprintf(folder, sizeof folder, "%s/%s", d.host_root, owner->user);
+    const int r = mon_hf_names(folder, &hn, &hn_n);
+    if (r < 0) return not_measured(why, why_max, "LIST-FILES of an entered directory the host could not list");
+    files = malloc(sizeof *files * (hn_n ? hn_n : 1u));
+    if (!files) {
+        mon_hf_names_free(hn);
+        return not_measured(why, why_max, "no memory for the listing");
+    }
+    for (size_t i = 0; i < hn_n; i++) {
+        const char* host = hn[i];
+        const char* dot = strrchr(host, '.');
+        char fwhy[200];
+        long number = 0;
+        if (mon_xat_is_side_file(host) || !dot || dot == host) continue;   /* a name with no type is no file */
+        const size_t base = (size_t)(dot - host);
+        if (strncmp(host, name, strlen(name)) != 0 || strlen(name) > base) continue;
+        if (strncmp(dot + 1, type, strlen(type)) != 0) continue;
+        snprintf(path, sizeof path, "%s/%s", folder, host);
+        const int g = mon_xat_get_number(path, "ndfs.file_number", &number, fwhy, sizeof fwhy);
+        if (g != 1 || number < 0) {
+            free(files);
+            mon_hf_names_free(hn);
+            snprintf(line, sizeof line, "LIST-FILES of an entered directory: the host gives no file number for "
+                     "%s (%s)", host, g < 0 ? fwhy : "no ndfs.file_number");
+            return not_measured(why, why_max, line);
+        }
+        files[n].number = number;
+        snprintf(files[n].name_type, sizeof files[n].name_type, "%.*s:%s", (int)base, host, dot + 1);
+        n++;
+    }
+    mon_hf_names_free(hn);
+    qsort(files, n, sizeof *files, entered_order);
+    for (size_t i = 0; i < n; i++) {
+        snprintf(line, sizeof line, "FILE %ld : (%s:%s)%s;1\r\n", files[i].number, d.name, owner->user,
+                 files[i].name_type);
+        mon_command_put_line(lines, line);
+    }
+    free(files);
+    return MON_COMMAND_DONE;
+}
+
 /* stats: FILE-STATISTICS in place of LIST-FILES (the stop texts name the command). */
 static int list_files_core(const char *params, MonCommandLines *lines, bool stats, char *why,
                            size_t why_max)
@@ -1571,9 +1644,12 @@ static int list_files_core(const char *params, MonCommandLines *lines, bool stat
         if (r) return list_refuse(lines, (uint32_t)r);
         if (owner.dir[0])
         {
-            snprintf(stop, sizeof stop, "%s of another directory than the main one (not measured)",
-                     cmd);
-            return not_measured(why, why_max, stop);
+            if (stats)
+            {
+                snprintf(stop, sizeof stop, "%s of another directory than the main one (not measured)", cmd);
+                return not_measured(why, why_max, stop);
+            }
+            return list_entered(lines, &owner, name, type, why, why_max);
         }
         if (strlen(owner.user) >= sizeof user) return not_measured(why, why_max, "a user name this long");
         memcpy(user, owner.user, strlen(owner.user) + 1u);

@@ -534,6 +534,38 @@ static void test_copy_short_names(void) {
                     "a user the floppy does not have: NO SUCH USER NAME");
         expect_text(mon_command_copy_file, "\"UE3:PROG\",(2:FLOPPY-USER)UE-INSTALL:PROG", MON_COMMAND_DONE,
                     "", "2 is the start of 210518C02-EN-01D only");
+        /* LIST-FILES of the entered floppy: lane 2, FLE2 (nd-lang docs/measurements/core-round29-2026-12-14.md,
+         * SYSTEM): LIST-FILES (210518C03-SW-01D:FLOPPY-USER),TERMINAL listed FILE 0 : (210518C03-SW-01D:FLOPPY-USER)
+         * UE-ERMSG-EN-D00:ERR;1 to FILE 16 : ...UE-ACTIV-SW-C02:RPRT;1, in the floppy's own file numbers (not in
+         * name order). The host gives each disc file's number as ndfs.file_number (sintranx sx_discs.c). */
+        {
+            static const struct { const char* host; long number; } k_files[] = {
+                {"UE-ERMSG-EN-D00.ERR", 0}, {"UE-CH-LAMU-C00.PROG", 5}, {"UE-INSTALL-C01.PROG", 16}};
+            char fwhy[200];
+            for (size_t i = 0; i < sizeof k_files / sizeof k_files[0]; i++) {
+                (void)snprintf(path, sizeof path, "%s/FLOPPY-USER/%s", g_floppy_root, k_files[i].host);
+                f = fopen(path, "ab");
+                if (f) fclose(f);
+                check(mon_xat_set_number(path, "ndfs.file_number", k_files[i].number, fwhy, sizeof fwhy) == 0,
+                      "the floppy file's number is set");
+            }
+            expect_text(mon_command_list_files, "(210518C02-EN-01D:FLOPPY-USER),TERMINAL", MON_COMMAND_DONE,
+                        "FILE 0 : (210518C02-EN-01D:FLOPPY-USER)UE-ERMSG-EN-D00:ERR;1\r\n"
+                        "FILE 5 : (210518C02-EN-01D:FLOPPY-USER)UE-CH-LAMU-C00:PROG;1\r\n"
+                        "FILE 16 : (210518C02-EN-01D:FLOPPY-USER)UE-INSTALL-C01:PROG;1\r\n",
+                        "LIST-FILES of an entered floppy's user: the floppy's file numbers, in their order (FLE2)");
+            expect_text(mon_command_list_files, "(210518C02-EN-01D:FLOPPY-USER)UE-I,TERMINAL", MON_COMMAND_DONE,
+                        "FILE 16 : (210518C02-EN-01D:FLOPPY-USER)UE-INSTALL-C01:PROG;1\r\n",
+                        "a name on the floppy: only the files it starts");
+            (void)snprintf(path, sizeof path, "%s/FLOPPY-USER/NONUMBER.DATA", g_floppy_root);
+            f = fopen(path, "wb");
+            if (f) fclose(f);
+            check(run(mon_command_list_files, "(210518C02-EN-01D:FLOPPY-USER),TERMINAL", fwhy, sizeof fwhy) ==
+                          MON_COMMAND_NOT_SUPPORTED &&
+                      strstr(fwhy, "file number") != NULL,
+                  "a floppy file the host gives no number for: stopped by name, never numbered here");
+            remove(path);
+        }
         mon_config_set_current_user("LANE2");
         mon_host_services_set(NULL);
     }
