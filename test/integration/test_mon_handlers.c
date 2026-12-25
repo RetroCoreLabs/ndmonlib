@@ -1984,6 +1984,31 @@ static void test_nd100_251B_copy_page(void) {
         for (int w = 0; w < 256 && same; w++) same = fgetc(g) == 0125 && fgetc(g) == b;
     if (g) fclose(g);
     check(same, "251B: block n of the destination reads 052500B + n (CPDLB 05 read-back)");
+    /* The buffer at D after the call (MON lane low's boot 28, probe CPDLX = CPDLB linked fresh, WSL
+     * ~/mlow-keep/b28-dump272.bin): BUFC filled with 031463B before 251B still held 031463B in all 1024 words at the
+     * next MON, in I and D space. So 251B leaves the caller's buffer as it was. */
+    make_file("ZQDSC.DATA", 0);
+    const int fs2 = mon_file_open_ex("ZQSRB", "DATA", 3, 0);
+    const int fd2 = mon_file_open_ex("ZQDSC", "DATA", 2, 0);
+    for (int i = 0; i < 4096; i++) m50_mem[i] = 0;
+    for (int i = 0; i < 1024; i++) m50_mem[01677 + i] = 031463u;
+    MonNd100 c;
+    memset(&c, 0, sizeof c);
+    c.read_word = m50_read;
+    c.write_word = m50_write;
+    c.skip = -1;
+    c.t = (uint16_t)fs2;
+    c.a = (uint16_t)fd2;
+    c.d = 01677u;
+    c.x = 0;
+    memset(&ctx, 0, sizeof ctx);
+    ctx.mon_number = 0251;
+    const MonResult r2 = mon_nd100_dispatch(&ctx, &c);
+    int kept = 1;
+    for (int i = 0; i < 1024; i++) kept = kept && m50_mem[01677 + i] == 031463u;
+    check(fs2 > 0 && fd2 > 0 && r2 == MON_SUCCESS && !ctx.halt_requested && c.skip == 1 && kept,
+          "251B: the buffer at D still holds 031463B in all 1024 words after the call (CPDLX, boot 28)");
+    mon_file_table_close_all_for_exit(NULL);
     memset(&ctx, 0, sizeof ctx);
     (void)mon_251B_CopyPage(&ctx);
     check(ctx.halt_requested, "251B from an ND-500 program: not measured, stops by name (not error -1)");

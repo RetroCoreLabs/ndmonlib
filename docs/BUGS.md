@@ -268,8 +268,10 @@ Built 2026-12-25, 251B's ND-100 form for the measured case (nd-lang probe CPDLB,
 the first page. From page 0 of a 3-page source: P+2 with A 3 (the source ran out of pages), T 0, X 3 (the page after
 the last one copied), D as loaded, and all 3 pages in the destination. Test test_nd100_251B_copy_page (3 checks
 failed first). Still stopped by name: the P+1 and P+3 returns, a first page past the end, a number that is no open
-file. Not measured, and so not written: what the buffer at D holds after the call (asked of MON lane low for the
-next base8 boot, CPDLB with the buffer dumped after 251B). 272B: lane 2 deleted page 1 (blocks 4-7) out of the middle
+file. The buffer at D (MON lane low's boot 28, probe CPDLX, CPDLB linked fresh, WSL ~/mlow-keep/b28-dump272.bin):
+filled with 031463B before 251B, it held 031463B in all 1024 words at the next MON, in I and D space, so 251B
+leaves it as it was and ndmonlib writes nothing there (test test_nd100_251B_copy_page; it fails with a wrong
+expected value). That part is closed; 216B, 252B and 272B below stay open. 272B: lane 2 deleted page 1 (blocks 4-7) out of the middle
 of ZQDSB (skip, A 0, D 1 the pages deleted; the blocks then read 022B, the rest kept, FILE-STATISTICS 2 pages, 0
 bytes). A page missing in the middle of a file has no place in ndmonlib's flat host files: Ronny's question Q100, not
 built. The ND-500 entries of 251B and 272B answered a made-up error -1; they now stop by name (1 check failed first).
