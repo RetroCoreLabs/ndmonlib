@@ -381,6 +381,17 @@ static void create_delete(void)
     told("DELETE-FILE \"CFA:DATA\"", NULL, NULL, NL "ILLEGAL CHARACTER IN PARAMETER" NL);
     told("DELETE-FILE (SYSTEM)X:DATA", NULL, NULL, NL "NOT DIRECTORY ACCESS" NL);
     told("DELETE-FILE CQ", NULL, NULL, NL "NO SUCH FILE NAME" NL);
+    /* From a program (70B, ND-100): the name, spaces, then more text. MERO (NOTIS) on lane 2, MON lane low's boot 135,
+     * 2026-12-25, as SYSTEM: the text at A was "DEL-FI SDB-APPDB-ORDB1:DATA", 9 spaces, "DEL-FI ", a 0 byte and more,
+     * up to an apostrophe at byte 90; SDB-APPDB-ORDB1:DATA was deleted and nothing was printed. */
+    {
+        char dwhy[200];
+        told("CREATE-FILE QD70:DATA,0", NULL, NULL, "");
+        check(there("LANE2/QD70.DATA"), "QD70:DATA made");
+        check(mon_command_delete_file("QD70:DATA         DEL-FI ", dwhy, sizeof dwhy) == MON_COMMAND_DONE,
+              "MERO (boot 135): DELETE-FILE from a program with text after the name and spaces: done");
+        check(!there("LANE2/QD70.DATA"), "MERO (boot 135): the file is deleted");
+    }
 }
 
 /* The access word of a LANE2 file, or 0177777 when it cannot be read. */

@@ -364,9 +364,11 @@ int mon_command_delete_file(const char* params, char* why, size_t why_max) {
     name[n] = '\0';
     if (n == 0) return not_measured(why, why_max, "DELETE-FILE without a file name (SINTRAN "
                                                   "may ask for it; not measured)");
-    while (*p == ' ') p++;
-    if (*p && *p != '\'') return not_measured(why, why_max, "DELETE-FILE with more than the "
-                                                            "file name");
+    /* More text after the name and one or more spaces is passed over: MERO (NOTIS) on lane 2, MON lane low's boot 135,
+     * 2026-12-25, as SYSTEM, gave "DEL-FI SDB-APPDB-ORDB1:DATA", 9 spaces, "DEL-FI ", a 0 byte and more (an apostrophe at
+     * byte 90); the file was deleted and nothing was printed. A comma after the name (a second parameter) was measured
+     * at the @ prompt only (run_delete_file), so from a program it still stops by name. */
+    if (*p == ',') return not_measured(why, why_max, "DELETE-FILE from a program with a second parameter after a comma");
     r = mon_file_delete(name, why, why_max);
     if (r == 0) return MON_COMMAND_DONE;
     if (r == MON_FILE_DELETE_STOP) return MON_COMMAND_NOT_SUPPORTED;
