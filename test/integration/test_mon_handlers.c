@@ -15466,6 +15466,82 @@ static void test_nd100_77B_set_start_block(void) {
           "77B through mon_dispatch (ND-500 form): stops by name in the handler");
 }
 
+/* 144B DeviceFunction from an ND-100 program on a file opened with access 2, as lane 2 answered probe M144B
+ * (new-planc tools/image/nd100-probes/M144B.MAC, boot 12, 2026-12-25), on "ZQ144":DATA, a new file. A the list FUNC,
+ * BUFF, DEVNO, PARA1, PARA2; PARA1 a count of words; PARA2 052525 before each call. Steps 02, 03, 05 and 06 are built;
+ * step 04 (a read that crosses the end of the file) gave the four words after the end out of the page, which this
+ * host cannot know, so it stops by name. */
+static void test_nd100_144B_access2_m144b(void) {
+    MonContext ctx; MonNd100 c;
+    printf("== 144B DeviceFunction, ND-100 form, access 2 (M144B) ==\n");
+    memset(m50_mem, 0, sizeof m50_mem);
+    char path[700];
+    snprintf(path, sizeof path, "%s/%s/ZQ144.DATA", root, mon_config_get_current_user());
+    FILE* f = fopen(path, "wb");
+    check(f != NULL, "144B: the empty test file is made");
+    if (!f) return;
+    fclose(f);
+    check(nd100_open(&ctx, &c, "ZQ144'", "DATA'", 2) == MON_SUCCESS && c.skip == 1, "144B: 50B access 2 opens it");
+    const uint16_t fno = (uint16_t)c.a;
+    static const uint16_t list[5] = {03100, 04000, 03101, 03102, 03103};
+    for (size_t i = 0; i < 5; i++) m50_mem[03000 + i] = list[i];
+    m50_mem[03101] = fno;
+    m50_mem[04000] = 040502; m50_mem[04001] = 041504; m50_mem[04002] = 042506; m50_mem[04003] = 043510;
+    /* 02 function 1, 4 words at byte 0 */
+    m50_mem[03100] = 1; m50_mem[03102] = 4; m50_mem[03103] = 052525;
+    MonResult r = nd100_call4(&ctx, &c, 0144, 03000, 0, 0, 0);
+    check(r == MON_SUCCESS && c.skip == 0 && c.a == 0 && m50_mem[03103] == 052525 && !ctx.halt_requested,
+          "144B function 1, 4 words: P+1, A 0, PARA2 kept (M144B 02)");
+    r = nd100_call4(&ctx, &c, 075, 0, 0, fno, 0);
+    check(c.skip == 1 && c.a == 0 && c.d == 010, "144B 02: 75B gives byte 10B");
+    r = nd100_call4(&ctx, &c, 062, 0, 0, fno, 0);
+    check(c.skip == 1 && c.a == 0 && c.d == 010, "144B 02: 62B gives 10B bytes");
+    /* 03 74B 0, function 0, 0 words */
+    (void)nd100_call4(&ctx, &c, 074, 0, 0, fno, 0);
+    m50_mem[03100] = 0; m50_mem[03102] = 0; m50_mem[03103] = 052525;
+    r = nd100_call4(&ctx, &c, 0144, 03000, 0, 0, 0);
+    check(r == MON_SUCCESS && c.skip == 0 && c.a == 0 && m50_mem[03103] == 0 && !ctx.halt_requested,
+          "144B function 0, 0 words: P+1, A 0, PARA2 0 (M144B 03)");
+    (void)nd100_call4(&ctx, &c, 075, 0, 0, fno, 0);
+    check(c.skip == 1 && c.a == 0 && c.d == 0, "144B 03: 75B gives byte 0");
+    /* 04 74B 0, function 0, 10B words: crosses the end of the file */
+    (void)nd100_call4(&ctx, &c, 074, 0, 0, fno, 0);
+    m50_mem[03102] = 010; m50_mem[03103] = 052525;
+    (void)nd100_call4(&ctx, &c, 0144, 03000, 0, 0, 0);
+    check(ctx.halt_requested, "144B function 0 across the end of the file: stops by name (M144B 04, page bytes)");
+    /* 05 function 0, 4 words, at byte 20B, past the end (where 04 left the pointer on lane 2) */
+    OpenFileEntry* e = mon_file_table_get((int)fno);
+    check(e != NULL, "144B: the open file is found");
+    if (e) e->current_position = 020;
+    m50_mem[03102] = 4; m50_mem[03103] = 052525;
+    r = nd100_call4(&ctx, &c, 0144, 03000, 0, 0, 0);
+    check(r == MON_ERROR && c.skip == 0 && c.a == 3 && m50_mem[03103] == 052525 && !ctx.halt_requested,
+          "144B function 0 past the end: P+1, A 3, PARA2 kept (M144B 05)");
+    (void)nd100_call4(&ctx, &c, 075, 0, 0, fno, 0);
+    check(c.skip == 1 && c.a == 0 && c.d == 020, "144B 05: the pointer stays at byte 20B");
+    /* 06 74B 0, function 1, 0 words: the file ends at byte 0 */
+    (void)nd100_call4(&ctx, &c, 074, 0, 0, fno, 0);
+    m50_mem[03100] = 1; m50_mem[03102] = 0; m50_mem[03103] = 052525;
+    r = nd100_call4(&ctx, &c, 0144, 03000, 0, 0, 0);
+    check(r == MON_SUCCESS && c.skip == 0 && c.a == 0 && m50_mem[03103] == 052525 && !ctx.halt_requested,
+          "144B function 1, 0 words at byte 0: P+1, A 0, PARA2 kept (M144B 06)");
+    (void)nd100_call4(&ctx, &c, 075, 0, 0, fno, 0);
+    check(c.skip == 1 && c.a == 0 && c.d == 0, "144B 06: 75B gives byte 0");
+    (void)nd100_call4(&ctx, &c, 062, 0, 0, fno, 0);
+    check(c.skip == 1 && c.a == 0 && c.d == 0, "144B 06: 62B gives 0 bytes");
+    /* not measured: a write that neither starts at the end of the file nor is 0 words at byte 0 */
+    m50_mem[03102] = 4;
+    (void)nd100_call4(&ctx, &c, 074, 0, 0, fno, 0);
+    (void)nd100_call4(&ctx, &c, 0144, 03000, 0, 0, 0);
+    check(!ctx.halt_requested, "144B function 1, 4 words at the end (byte 0 of an empty file) again");
+    (void)nd100_call4(&ctx, &c, 074, 0, 0, fno, 0);
+    m50_mem[03102] = 2;
+    (void)nd100_call4(&ctx, &c, 0144, 03000, 0, 0, 0);
+    check(ctx.halt_requested, "144B function 1 inside the file: not measured, stops by name");
+    (void)nd100_call4(&ctx, &c, 043, 0, 0, fno, 0);
+    remove(path);
+}
+
 /* 222B GetAddressArea from an ND-100 program, the follow-up the carve gives (silent lane, NDInsight ae4f7179):
  * back at P+1, D and T the caller's saved ZDREG and ZTREG, X kept; only A changes (the page count, SEGLE). The
  * page count is 200B on lane 2 (probe M222A, boot 8a, cases 01 and 02: A 200B, D T X as loaded). */
@@ -16304,6 +16380,7 @@ int main(void) {
     test_open_empty_directory_with_user();
     test_41B_object_entry_221B_file();
     test_nd100_77B_set_start_block();
+    test_nd100_144B_access2_m144b();
     test_fullfilename_256B_abbreviation();
     test_gtypr_45B_as_sintran();
     test_guioi_217B();

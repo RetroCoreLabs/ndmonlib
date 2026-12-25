@@ -343,6 +343,69 @@ MonResult mon_144B_DeviceFunction(MonContext* ctx) {
     }
 }
 
+/* Function 0 and function 1 from an ND-100 program on a file opened with access 2, as lane 2 answered probe M144B
+ * (new-planc tools/image/nd100-probes/M144B.MAC, boot 12, 2026-12-25), on "ZQ144":DATA, a new file; PARA1 a count of
+ * words, PARA2 052525 before each call:
+ *   02 function 1, 4 words at byte 0 of the empty file: P+1, A 0, PARA2 kept; 75B then 10B, 62B 10B bytes.
+ *   03 function 0, 0 words at byte 0: P+1, A 0, PARA2 0; the pointer stays.
+ *   04 function 0, 10B words at byte 0 of the 10B-byte file: P+1, A 0, PARA2 4 (the words up to the end), the
+ *      pointer at byte 20B, and BUFF words 4-7 the page's bytes after the end (100050 053300 056526 141214). This
+ *      host cannot know those bytes, so a read that crosses the end stops by name.
+ *   05 function 0, 4 words at byte 20B (past the end): P+1, A 3, PARA2 kept, the pointer stays.
+ *   06 function 1, 0 words at byte 0 of the 10B-byte file: P+1, A 0, PARA2 kept; 75B 0 and 62B 0 bytes after.
+ * Any other write (inside the file, or 0 words at another byte) stops by name. */
+static MonResult nd100_144B_access2(MonContext* ctx, MonArgs_144B* a, OpenFileEntry* entry) {
+    const uint32_t n = 2u * (a->DeviceParam1 & 0177777u);   /* a count of words */
+    uint32_t size = 0;
+    if (mon_file_bytes_in_file(entry, &size) != 0) {
+        mon_set_error(ctx, MON_ERR_TRANSFER_ERROR);
+        return MON_ERROR;
+    }
+    const uint32_t at = entry->current_position;
+    if (a->FunctionCode == 0u) {
+        if (at > size) {
+            mon_set_error(ctx, MON_ERR_END_OF_FILE);   /* M144B 05 */
+            return MON_ERROR;
+        }
+        if (n == 0u && at < size) {
+            static const uint8_t zero[2] = {0, 0};
+            mon_area_put(&a->DeviceParam2, zero, 2u);   /* M144B 03 */
+            mon_set_success(ctx);
+            return MON_SUCCESS;
+        }
+        mon_request_halt(ctx, "DeviceFunction (144B) function 0 from an ND-100 program on a file opened with "
+                              "access 2: a read that reaches the end of the file gives the page's bytes after the "
+                              "end, which are not known here; other reads were not measured");
+        return MON_ERROR;
+    }
+    if (n == 0u && at == 0u) {
+        mon_file_set_bytes_in_file(entry, 0u);   /* M144B 06: the file ends at byte 0 */
+        mon_set_success(ctx);
+        return MON_SUCCESS;
+    }
+    if (n == 0u || at != size || size != 0u) {
+        mon_request_halt(ctx, "DeviceFunction (144B) function 1 from an ND-100 program on a file opened with "
+                              "access 2: only a write at byte 0 of an empty file and 0 words at byte 0 were "
+                              "measured");
+        return MON_ERROR;
+    }
+    uint8_t* buf = (uint8_t*)malloc(n);
+    if (!buf) {
+        mon_request_halt(ctx, "DeviceFunction (144B): no host memory for the write");
+        return MON_ERROR;
+    }
+    mon_area_get(&a->Buffer, buf, n);
+    const int e = mon_file_write_at(entry, -1, 0u, buf, n);
+    free(buf);
+    if (e != 0) {
+        mon_set_error(ctx, MON_ERR_TRANSFER_ERROR);
+        return MON_ERROR;
+    }
+    if (entry->max_bytes_set) mon_file_set_bytes_in_file(entry, n);   /* M144B 02: the file is n bytes */
+    mon_set_success(ctx);
+    return MON_SUCCESS;
+}
+
 /* The ND-100 work part (the generated entry mon_nd100_144B: A the address of a list of five
  * addresses FUNC, BUFF, DEVNO, PARA1, PARA2; back at P+1, A 0 on success). Measured on SINTRAN
  * III VSX/500 L by nd-lang probe MONPY (lane 2): function 0 on (SYSTEM)DDBTABLES-G:VTM opened
@@ -352,6 +415,12 @@ MonResult mon_144B_DeviceFunction(MonContext* ctx) {
  * stops by name: another function, a device that is not an open file, another access, a count
  * of 0, a read that does not fit in the file. */
 MonResult mon_work_144B_DeviceFunction(MonContext* ctx, MonArgs_144B* a) {
+    {
+        OpenFileEntry* open2 = mon_file_table_get((int)a->DeviceNo);
+        if (open2 && open2->host_file && open2->access_mode == ACCESS_RAND_RDWR &&
+            (a->FunctionCode == 0u || a->FunctionCode == 1u))
+            return nd100_144B_access2(ctx, a, open2);
+    }
     if (a->FunctionCode != 0u) {
         mon_request_halt(ctx, "DeviceFunction (144B) from an ND-100 program: only function 0 on "
                               "an open file was measured");

@@ -10937,7 +10937,7 @@
    },
    "state": "in progress",
    "handler_file": "src/handlers/mon_144B_DeviceFunction.c",
-   "stop_sites": 9,
+   "stop_sites": 10,
    "forms": {
     "nd100": {
      "has_form": true,
@@ -10946,6 +10946,10 @@
       {
        "what": "A the address of a list (FUNC, BUFF, DEVNO, PARA1, PARA2); function 0 on (SYSTEM)DDBTABLES-G:VTM opened with access 3, 74B to 0: PARA1 20B read 20B words (words 0 1 7 10B 11B: 0 1 20164B 62562B 66551B; word 1777B kept) and 75B then gave 40B; PARA1 3 read 3 words and 75B gave 46B; PARA2 got PARA1; back at P+1 with A 0 both times. PARA1 is a count of WORDS from an ND-100 program (bytes from an ND-500 program). A 10B-word buffer inside the probe made the program end with STACK OVERFLOW (the read ran over its code).",
        "evidence": "nd-lang tools/image/nd100-probes/MONPY.MAC, SINTRAN III VSX/500 L on nd100x (lane 2), one run, 2026-12-01 (nd-lang docs/measurements/nd100-compilers-shell-2026-11-30.md section 9)"
+      },
+      {
+       "what": "On a new file opened with access 2 (PARA2 052525 before each call): function 1, 4 words at byte 0: P+1, A 0, PARA2 kept, 75B 10B, 62B 10B bytes; function 0, 0 words at byte 0: P+1, A 0, PARA2 0; function 0, 10B words at byte 0 of the 10B-byte file: P+1, A 0, PARA2 4, 75B 20B, words 4-7 of BUFF the page's bytes after the end; function 0, 4 words at byte 20B: P+1, A 3, PARA2 kept, the pointer kept; function 1, 0 words at byte 0: P+1, A 0, PARA2 kept, 75B 0, 62B 0 bytes, FILE-STATISTICS 1 PAGE, 0 BYTES.",
+       "evidence": "new-planc tools/image/nd100-probes/M144B.MAC, SINTRAN III VSX/500 L on nd100x (lane 2), boot 12, one run, 2026-12-25"
       }
      ],
      "note": null
@@ -10979,7 +10983,8 @@
    "tests": [
     "test_devicefunction_144B_fsmty_327B_100B_M8",
     "test_devicefunction_144B_read_M8",
-    "test_devicefunction_144B_write_G144W"
+    "test_devicefunction_144B_write_G144W",
+    "test_nd100_144B_access2_m144b"
    ],
    "variants": null,
    "changes": [
@@ -11011,7 +11016,7 @@
    ],
    "variant_summary": null,
    "validated_problems": [],
-   "complexity": 15
+   "complexity": 17
   },
   {
    "octal": "146B",
