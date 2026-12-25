@@ -312,6 +312,38 @@ static bool temporary_emptied_at_close(const OpenFileEntry* entry, const char* p
     return (word & FILETYPE_TEMPORARY) != 0u;
 }
 
+/* The pages of an indexed file the program wrote, kept in its side file (ndfs.pages_in_file) at the close, so
+ * FILE-STATISTICS can show them. Lane 2 (SYSTEM, MON lane low boots 25 and 26, WSL ~/mlow-keep): new indexed files
+ * of 113, 22 and 50 bytes showed 1 PAGE; an indexed file keeps the pages it has had (FIVE:DATA, its 5000 bytes set
+ * to 0 by an open with W, stayed 3 PAGES; sintran-commands-2026-12-02.md r2), so the count never goes down. A write
+ * that left a page out (page_skipped) needs a record of each page, which is not kept: the count is then marked as
+ * not known, and FILE-STATISTICS stops by name. A file that is not indexed keeps the pages it was made with. */
+static void store_written_pages(const OpenFileEntry* entry, const char* path) {
+    char why[1200];
+    uint32_t flags = 0, old = 0;
+    MonHostStat st;
+    const int rf = mon_xat_get_u32(path, MON_XAT_FILE_TYPE_FLAGS_KEY, &flags, why, sizeof why);
+    if (rf < 0) { mon_log(MON_LOG_WARN, "MON CLOSE: the pages of '%s' not kept: %s", path, why); return; }
+    if (rf == 1 && !(flags & FILETYPE_INDEXED)) return;
+    if (entry->page_skipped) {
+        if (mon_xat_set_string(path, MON_XAT_PAGES_IN_FILE_KEY, "not kept: a write left a page out", why,
+                               sizeof why) != 0)
+            mon_log(MON_LOG_WARN, "MON CLOSE: the pages of '%s' not marked: %s", path, why);
+        return;
+    }
+    const int ro = mon_xat_get_u32(path, MON_XAT_PAGES_IN_FILE_KEY, &old, why, sizeof why);
+    if (ro < 0) return; /* marked as not known before: it stays so */
+    if (mon_hf_stat(path, &st) != 0 || !st.exists || st.size > UINT32_MAX) {
+        mon_log(MON_LOG_WARN, "MON CLOSE: the pages of '%s' not kept: the host file's size is not known", path);
+        return;
+    }
+    uint32_t pages = (uint32_t)((st.size + SINTRAN_PAGE_SIZE - 1u) / SINTRAN_PAGE_SIZE);
+    if (ro == 1 && old > pages) pages = old;
+    if ((rf == 0 && mon_xat_set_u32(path, MON_XAT_FILE_TYPE_FLAGS_KEY, FILETYPE_INDEXED, why, sizeof why) != 0) ||
+        mon_xat_set_u32(path, MON_XAT_PAGES_IN_FILE_KEY, pages, why, sizeof why) != 0)
+        mon_log(MON_LOG_WARN, "MON CLOSE: the pages of '%s' not kept: %s", path, why);
+}
+
 static void close_host_file(OpenFileEntry* entry) {
     char path[sizeof entry->host_path];
     snprintf(path, sizeof path, "%s", entry->host_path);
@@ -335,6 +367,7 @@ static void close_host_file(OpenFileEntry* entry) {
      * file is closed, is the one kept. */
     if (wrote) {
         char why[1200];
+        store_written_pages(entry, path);
         if (mon_xat_host_kept(path, why, sizeof why) != 0)
             mon_log(MON_LOG_WARN, "MON CLOSE: the host time of '%s' not kept: %s", path, why);
     }
@@ -5335,6 +5368,9 @@ int mon_file_write_at(OpenFileEntry* entry, int32_t block, uint32_t block_size, 
     /* a write that starts after the end: the bytes between are 0 (the file grows to the start
      * of the write even when nothing is written, nd-lang probe MONPR case 03) */
     static const uint8_t zeros[512];
+    /* A page between the end and the start of the write: SINTRAN III gives an indexed file only the pages written
+     * (a file with holes has fewer pages than its bytes fill), so the count kept at the close would be wrong */
+    if (offset / SINTRAN_PAGE_SIZE > (size + SINTRAN_PAGE_SIZE - 1) / SINTRAN_PAGE_SIZE) entry->page_skipped = true;
     while (size < offset) {
         const size_t k = (size_t)((offset - size) < (long long)sizeof zeros ? (offset - size) : (long long)sizeof zeros);
         if (file_put(entry, zeros, k) != k) return MON_ERR_TRANSFER_ERROR;
@@ -6022,12 +6058,13 @@ static int file_info(const char* user, const char* name_type, int check_rights, 
      * bytes fill. The host file tells neither, so its pages are not known. */
     r = mon_xat_get_u32(path, MON_XAT_FILE_TYPE_FLAGS_KEY, &flags, text, sizeof text);
     if (r < 0) return delete_stop(why, why_max, text);
-    if (r == 0 || (flags & FILETYPE_CONTIGUOUS)) {
-        r = mon_xat_get_u32(path, MON_XAT_PAGES_IN_FILE_KEY, &v, text, sizeof text);
-        if (r < 0) return delete_stop(why, why_max, text);
-    } else {
-        r = 0;
-    }
+    /* The side file's count: a contiguous file's pages, or an indexed file's as kept at its close
+     * (store_written_pages); marked as not known when a write left a page out */
+    r = mon_xat_get_u32(path, MON_XAT_PAGES_IN_FILE_KEY, &v, text, sizeof text);
+    if (r < 0) return delete_stop(why, why_max, text);
+    /* An indexed file's count holds only while the host file is as ndmonlib's last write left it: a count that came
+     * with a file copied off a pack, or a file changed on the host since, says nothing about its pages now */
+    if (r == 1 && !(flags & FILETYPE_CONTIGUOUS) && !mon_xat_host_unchanged(path)) r = 0;
     const int no_page_yet = mon_xat_get_bool(path, MON_XAT_NO_PAGE_YET_KEY, text, sizeof text);
     if (no_page_yet < 0)
         return delete_stop(why, why_max, text);
@@ -6044,9 +6081,11 @@ static int file_info(const char* user, const char* name_type, int check_rights, 
         /* made here, never opened for write nor edited on the host, and empty: no page (QQF1:DATA after an open
          * for read showed 0 PAGES , 0 BYTES IN FILE; ue-installer-commands-lane2-2026-12-21.md section 5.12) */
         out->pages = fact_known(0u);
-    else if (r == 1)
+    else if (r == 1 && (flags & FILETYPE_CONTIGUOUS))
         out->pages = fact_unknown("the host file is longer than the pages the contiguous file was "
                                   "made with");
+    else if (r == 1)
+        out->pages = fact_unknown("the host file is longer than the pages kept for the indexed file");
     else
         out->pages = fact_unknown("the pages of an indexed file are not kept");
 

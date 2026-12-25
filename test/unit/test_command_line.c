@@ -40,6 +40,7 @@ static int s_failed = 0;
 static char s_root[64];
 static void list_reentrant_domains(void);
 static void copy_file_to_terminal(void); /* LIST-REENTRANT with ND-500 standard domains, below */
+static void indexed_pages_kept(void);
 static char s_out[32768];
 static size_t s_n = 0;
 
@@ -2617,6 +2618,7 @@ static void segments(void)
      * domains came mixed with the subsystems in the table's order, which is not kept here, so that stops by name. */
     list_reentrant_domains();
     copy_file_to_terminal();
+    indexed_pages_kept();
     mon_segments_forget();
     check(mon_segment_number("DSD", 3) == 0134, "after a new start DSD is still segment 134B (SEGMENTS.JSON)");
     told("LIST-REENTRANT", NULL, NULL,
@@ -4817,4 +4819,45 @@ static void copy_file_to_terminal(void) {
     told("LIST-USERS ,QLU:TEMP", NULL, NULL, NL "FILE ALREADY OPEN" NL);
     told("CLOSE-FILE -1", NULL, NULL, "");
     told("LIST-OPEN-FILES TERMINAL", NULL, NULL, NL NL);
+}
+
+/* The pages of an indexed file written through the file table (lane 2, SYSTEM, MON lane low boots 25 and 26, WSL
+ * ~/mlow-keep): LIST-OPEN-FILES "ZQLOF:SYMB" made a new file of 113 bytes that FILE-STATISTICS showed as (INDEXED
+ * FILE) 1 PAGE; SORT-MERGE's SORTOUT:SYMB, 22 bytes, 1 PAGE. A write that leaves a page out (a hole) needs a record
+ * of each page, which is not kept: FILE-STATISTICS stops by name there. */
+static void indexed_pages_kept(void) {
+    int r;
+    /* 113 bytes written through the file table into a new file, as LIST-OPEN-FILES wrote ZQLOF:SYMB (its output to a
+     * file is not built here, so the bytes go through the same writer directly) */
+    file("SYSTEM/ZQLOF.SYMB");
+    {
+        uint8_t text[113];
+        memset(text, 'A', sizeof text);
+        const int no = mon_file_open("ZQLOF", "SYMB", ACCESS_SEQ_WRITE);
+        OpenFileEntry* e = mon_file_table_get(no);
+        check(no >= FILE_NUMBER_MIN && e != NULL, "ZQLOF:SYMB opens for write");
+        if (e != NULL) {
+            check(mon_file_write_at(e, -1, 0u, text, (uint32_t)sizeof text) == 0, "113 bytes written to ZQLOF:SYMB");
+            check(mon_file_close(no) == 0, "ZQLOF:SYMB closes");
+        }
+    }
+    r = type("FILE-STATISTICS ZQLOF:SYMB,TERMINAL", NULL, NULL, NULL);
+    if (r != MON_COMMAND_DONE || !strstr(s_out, "(INDEXED FILE)") || !strstr(s_out, "1 PAGE , "))
+        printf("got %d [%s]\n", r, s_out);
+    check(r == MON_COMMAND_DONE && strstr(s_out, "(INDEXED FILE)") && strstr(s_out, "1 PAGE , "),
+          "FILE-STATISTICS of an indexed file written by LIST-OPEN-FILES: 1 PAGE");
+    file("SYSTEM/ZQHOLE.DATA");
+    {
+        static const uint8_t four[4] = {1, 2, 3, 4};
+        const int no = mon_file_open("ZQHOLE", "DATA", ACCESS_RAND_RDWR);
+        OpenFileEntry* e = mon_file_table_get(no);
+        check(no >= FILE_NUMBER_MIN && e != NULL, "ZQHOLE:DATA opens for random write");
+        if (e != NULL) {
+            /* page 3 written, pages 0-2 left out */
+            check(mon_file_write_at(e, 3, SINTRAN_PAGE_SIZE, four, 4u) == 0, "a write at page 3 of an empty file");
+            check(mon_file_close(no) == 0, "ZQHOLE:DATA closes");
+        }
+    }
+    r = type("FILE-STATISTICS ZQHOLE:DATA,TERMINAL", NULL, NULL, NULL);
+    check(r != MON_COMMAND_DONE, "FILE-STATISTICS of an indexed file with a page left out stops by name");
 }

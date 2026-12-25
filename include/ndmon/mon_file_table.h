@@ -145,6 +145,8 @@ typedef struct {
     bool is_scratch;              /* True if scratch file (delete on close) */
     bool is_terminal_scratch;     /* the terminal's scratch file (mon_open_terminal_scratch_file):
                                      closed like any file, never deleted */
+    bool page_skipped;            /* a write started past the end of the file and left a whole page out: the
+                                     file's pages are no longer its bytes rounded up (store_written_pages) */
     ObjectEntry object_entry;
     uint32_t current_position;
     uint8_t access_mode;
