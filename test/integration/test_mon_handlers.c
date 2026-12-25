@@ -10983,6 +10983,53 @@ static void test_open_empty_directory_with_user(void) {
     remove(ulist);
 }
 
+/* 41B of a file 221B made with 62B pages, open for access 2 (probe M221P on lane 2, MON lane low's boot 9c,
+ * 2026-12-25, as SYSTEM, ZQCF:DATA): header 150001B (used, open for write, written, 1), file type 000020B, open
+ * now 1, opened 1, pages 0 62B, the last byte pointer 177777B 177777B (nothing written), file pointer high 0.
+ * Words named from ObjectEntry (mon_file_table.h); the dates, the rights and the indexes are not compared. */
+static void test_41B_object_entry_221B_file(void) {
+    MonContext ctx;
+    MonNd100 c;
+    uint16_t fno;
+    printf("== 41B of a file made by 221B with 62B pages, open for access 2 ==\n");
+    char ulist[700];
+    FILE* uf;
+    /* 221B with a page count takes the pages from the user's quota in the user list; removed again at the end */
+    snprintf(ulist, sizeof ulist, "%s/" MON_CONFIG_USER_FILE, root);
+    uf = fopen(ulist, "w");
+    if (!uf) { check(0, "the user list can be made"); return; }
+    fprintf(uf, "{ \"users\": [ { \"name\": \"%s\", \"directory_index\": 0, \"user_index\": 3, "
+                "\"ndfs.pages_reserved\": 1000, \"ndfs.pages_used\": 0 } ] }",
+            mon_config_get_current_user());
+    fclose(uf);
+    m50_text(03200, "ZQCF41:DATA'");
+    m50_mem[03300] = 0; m50_mem[03301] = 062;
+    memset(&c, 0, sizeof c); c.read_word = m50_read; c.write_word = m50_write; c.skip = -1;
+    c.x = 03200; c.t = 03300; memset(&ctx, 0, sizeof ctx); ctx.mon_number = 0221;
+    {
+        const MonResult r221 = mon_nd100_dispatch(&ctx, &c);
+        printf("   221B: r %d skip %d A %06o halt %s\n", (int)r221, c.skip, c.a,
+               ctx.halt_requested && ctx.halt_reason ? ctx.halt_reason : "-");
+        check(r221 == MON_SUCCESS && c.skip == 1, "221B ZQCF41:DATA with 62B pages: made (M221P 01)");
+    }
+    check(nd100_open(&ctx, &c, "ZQCF41'", "DATA'", 2) == MON_SUCCESS && c.skip == 1, "50B access 2: open (M221P 02)");
+    fno = (uint16_t)c.a;
+    for (int i = 0; i < 040; i++) m50_mem[04000 + i] = 052525;
+    memset(&c, 0, sizeof c); c.read_word = m50_read; c.write_word = m50_write; c.skip = -1;
+    c.t = fno; c.a = 04000; memset(&ctx, 0, sizeof ctx); ctx.mon_number = 041;
+    check(mon_nd100_dispatch(&ctx, &c) == MON_SUCCESS && c.skip == 1, "41B: the skip (M221P 03)");
+    check(m50_mem[04000] == 0150001, "word 0, the header: 150001B (M221P 03)");
+    check(m50_mem[04016] == 000020, "word 14, the file type: 000020B (M221P 03)");
+    check(m50_mem[04022] == 1 && m50_mem[04023] == 1, "words 18-19, open now and opened: 1 1 (M221P 03)");
+    check(m50_mem[04032] == 0 && m50_mem[04033] == 062, "words 26-27, pages: 0 62B (M221P 03)");
+    check(m50_mem[04034] == 0177777 && m50_mem[04035] == 0177777,
+          "words 28-29, the last byte pointer of a file not written: 177777B 177777B (M221P 03)");
+    check(m50_mem[04036] == 0, "word 30, the file pointer's high word: 0 (M221P 03)");
+    printf("   41B words:"); for (int i = 0; i < 040; i++) printf(" %06o", m50_mem[04000 + i]); printf("\n");
+    mon_file_close((int)fno);
+    remove(ulist);
+}
+
 static void test_fullfilename_256B_abbreviation(void) {
     MonContext ctx;
     char sysdir[600], path[1024];
@@ -16098,6 +16145,7 @@ int main(void) {
     test_open_abbrev_object_name();
     test_open_own_abbreviation_before_system();
     test_open_empty_directory_with_user();
+    test_41B_object_entry_221B_file();
     test_fullfilename_256B_abbreviation();
     test_gtypr_45B_as_sintran();
     test_guioi_217B();

@@ -3848,7 +3848,9 @@
     "shell_mode_only": null
    },
    "bugs": [],
-   "tests": [],
+   "tests": [
+    "test_41B_object_entry_221B_file"
+   ],
    "variants": null,
    "changes": [
     {
@@ -15254,6 +15256,7 @@
    "tests": [
     "test_221B_alt",
     "test_221B_pages_as_sintran",
+    "test_41B_object_entry_221B_file",
     "test_m23_50B_221B_as_sintran"
    ],
    "variants": null,
