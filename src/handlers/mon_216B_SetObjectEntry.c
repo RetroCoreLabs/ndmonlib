@@ -6,7 +6,8 @@
  * ND-100 form, measured on lane 2 (nd-lang probe M2SOE, MON lane low's boot 41, 2026-12-25, as SYSTEM) and carved
  * (DWOBJ 104410B in L07 006-S3FS): A the buffer of 40B words, T the directory index (left byte) and user index (right
  * byte), X the object index. The skip return when it is taken, 056B at P+1 for a name or type other than the file's,
- * 105B for a file that is open (carved only). Which words SINTRAN takes, and which ndmonlib can keep, is in
+ * 105B for a file that is open (carved, then measured: nd-lang probe M2SOF case 101, MON lane low's boot 128,
+ * 2026-12-25, a file open for read). Which words SINTRAN takes, and which ndmonlib can keep, is in
  * mon_file_set_object_entry_at (mon_file_table.c). X bit 15 (a remote file, D its id) is not measured: stopped by name.
  */
 #include "mon.h"

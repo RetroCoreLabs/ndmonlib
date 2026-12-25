@@ -3405,6 +3405,10 @@ int mon_file_object_entry(int file_number, uint8_t buffer[64], char* why, size_t
     r = mon_xat_get_u32(e->host_path, MON_XAT_OPEN_COUNT_KEY, &v, why, why_max);
     if (r < 0) return -1;
     if (r) o.total_open_count = (uint16_t)v;
+    /* Word 17B as 216B last wrote it (MON_XAT_OBJECT_WORD_17_KEY); no key leaves the entry's own. */
+    r = mon_xat_get_u32(e->host_path, MON_XAT_OBJECT_WORD_17_KEY, &v, why, why_max);
+    if (r < 0) return -1;
+    if (r) o.device_number = (uint16_t)v;
 
     /* A contiguous file holds the pages it was made with. */
     r = mon_xat_get_u32(e->host_path, MON_XAT_FILE_TYPE_FLAGS_KEY, &flags, why, why_max);
@@ -6562,8 +6566,14 @@ static int closed_entry_open(const char* user, const char* name_type, int check_
     write_be16(&out[24], index);
     write_be16(&out[26], (uint16_t)word);
     write_be16(&out[28], (uint16_t)(flags | ((oi >> 8) << 12)));
-    /* device 0 (30); bytes 32-33 0 as on 905 of the 910 disc entries (0004h and 0005h on five,
-     * not known why); current opens 0 (36) */
+    /* word 17B (30): 0, or what 216B last wrote there (MON_XAT_OBJECT_WORD_17_KEY); bytes 32-33 0 as on 905 of the
+     * 910 disc entries (0004h and 0005h on five, not known why); current opens 0 (36) */
+    {
+        uint32_t w17 = 0;
+        const int rw = mon_xat_get_u32(path, MON_XAT_OBJECT_WORD_17_KEY, &w17, text, sizeof text);
+        if (rw < 0) return delete_stop(why, why_max, text);
+        write_be16(&out[30], (uint16_t)(rw ? w17 : 0u));
+    }
     write_be16(&out[34], index);
     write_be16(&out[38], (uint16_t)inf.times_opened.value);
     write_be32(&out[40], created);
@@ -6767,8 +6777,8 @@ int mon_file_object_entry_at(unsigned dir_index, unsigned user_index, unsigned o
  * - copied from the caller: word 15B (,X 43B), word 17B (,X 45B), the 7 words 23B-31B (104722B-104730B) and the
  *   double word 34B-35B (,X 62B); of word 0 only bit 020000B, and the caller's bit 010000B clears that bit
  *   (104735B-104753B, mask 157777B).
- * ndmonlib keeps the access (the rights word, mon_rights_set) and the open count and three dates (the side file),
- * and those are written. It cannot keep word 17B, the bytes (the host file's size), word 0's bit 020000B, or a
+ * ndmonlib keeps the access (the rights word, mon_rights_set), the open count, three dates and word 17B (the side
+ * file), and those are written. It cannot keep the bytes (the host file's size), word 0's bit 020000B, or a
  * modified bit (010000B) other than its last write date gives: a change to any of them stops by name, nothing
  * written. Not measured, so stopped by name: a caller other than SYSTEM, a directory other than 0, an index past
  * 377B, no file at the index, and a remote file. */
@@ -6803,7 +6813,6 @@ int mon_file_set_object_entry_at(unsigned dir_index, unsigned user_index, unsign
     const uint16_t h_old = (uint16_t)((old[0] << 8) | old[1]), h_in = (uint16_t)((in[0] << 8) | in[1]);
     if ((h_old ^ h_in) & 020000u)
         return delete_stop(why, why_max, "216B changing the reserved flag of a file (bit 020000B of word 0): not kept here");
-    if (memcmp(&in[30], &old[30], 2) != 0) return delete_stop(why, why_max, "216B changing the device number of a peripheral file (word 17B): not kept here");
     if (memcmp(&in[56], &old[56], 4) != 0)
         return delete_stop(why, why_max, "216B changing the bytes in the file: the host file holds them");
     const uint32_t written = ((uint32_t)in[48] << 24) | ((uint32_t)in[49] << 16) | ((uint32_t)in[50] << 8) | in[51];
@@ -6816,6 +6825,11 @@ int mon_file_set_object_entry_at(unsigned dir_index, unsigned user_index, unsign
         if (mon_rights_set(path, word, text, sizeof text) != 0)
             return delete_stop(why, why_max, "216B: the access could not be kept");
     }
+    /* Word 17B: taken from the caller (DWOBJ ,X 45B) and kept in the side file (M2SOF case 17, boot 128: 0 to 1, and
+     * 215B gave 1 after). Only disc files get here: closed_entry_open stops by name on a peripheral file. */
+    if (memcmp(&in[30], &old[30], 2) != 0 &&
+        mon_xat_set_u32(path, MON_XAT_OBJECT_WORD_17_KEY, (uint32_t)((in[30] << 8) | in[31]), text, sizeof text) != 0)
+        return delete_stop(why, why_max, "216B: word 17B could not be kept");
     static const char* const keys[4] = {MON_XAT_OPEN_COUNT_KEY, MON_XAT_DATE_CREATED_KEY, MON_XAT_LAST_READ_KEY,
                                         MON_XAT_LAST_WRITE_KEY};
     for (int k = 0; k < 4; k++) {

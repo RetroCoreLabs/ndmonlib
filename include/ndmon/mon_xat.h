@@ -69,6 +69,10 @@ extern "C" {
  * The file's pages are then not its bytes rounded up, and no record of which pages it holds is kept, so
  * ndfs.pages_in_file is taken out and the pages stay not known from then on (store_written_pages). */
 #define MON_XAT_PAGE_LEFT_OUT_KEY "ndmon.page_left_out"
+/* ndmonlib's own: object entry word 17B (bytes 30-31) of a disc file, as 216B SetObjectEntry last wrote it. SINTRAN
+ * keeps the caller's word there (DWOBJ ,X 45B; nd-lang probe M2SOF case 17, MON lane low's boot 128, 2026-12-25: 0 to
+ * 1, and 215B gave 1 after). No key: 0, as every disc file ndmonlib makes. A JSON number. */
+#define MON_XAT_OBJECT_WORD_17_KEY "ndmon.object_word_17"
 
 /* True for a host file name (with or without a folder part) that ends in .xat, .xat.bad or
  * .xat.tmp, in any case. */

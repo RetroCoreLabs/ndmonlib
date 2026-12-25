@@ -4390,8 +4390,8 @@ static void count_index(void *arg, const char *name_type, unsigned object_index)
 /* 216B SetObjectEntry (DWOBJ, L07 006-S3FS 104410B; nd-lang probe M2SOE, MON lane low's boot 41, as SYSTEM): the
  * entry as 215B gives it, back with some words changed. SINTRAN takes words 15B (access), 17B, 23B (times opened),
  * 24B-31B (the three dates) and 34B-35B (bytes less one), and of word 0 bit 020000B; the rest it keeps. A name or
- * type other than the file's: 056B. Kept here: the access and the open count and dates (side file). Not keepable,
- * so stopped by name: word 17B, the bytes, word 0's bit 020000B or 010000B, and a last write date that would turn
+ * type other than the file's: 056B. Kept here: the access, the open count and dates and word 17B (side file). Not
+ * keepable, so stopped by name: the bytes, word 0's bit 020000B or 010000B, and a last write date that would turn
  * the header's modified bit (which ndmonlib takes from that date) other than SINTRAN keeps it. */
 static uint16_t w16(const uint8_t* e, int w) { return (uint16_t)((e[2 * w] << 8) | e[2 * w + 1]); }
 static void p16(uint8_t* e, int w, uint16_t v) { e[2 * w] = (uint8_t)(v >> 8); e[2 * w + 1] = (uint8_t)v; }
@@ -4433,6 +4433,17 @@ static void set_object_entry(void)
           "216B giving a never-written file a write date: SINTRAN keeps the modified bit clear (M2SOE), stops by name");
     check(mon_file_object_entry_at(0, ui, oi, g, why, sizeof why) == 0 && w16(g, 031) == 0u,
           "216B: a stop leaves the entry as it was");
+    /* Word 17B (nd-lang probe M2SOF case 17, MON lane low's boot 128, 2026-12-25, as SYSTEM, (SYSTEM)ZQOF:DATA closed):
+     * word 17B plus one written back took the skip, and 215B then gave 000017=000001, the one word changed (0 to 1).
+     * DWOBJ copies it from the caller (,X 45B). Kept in the side file (MON_XAT_OBJECT_WORD_17_KEY). */
+    memcpy(n, g, 64);
+    p16(n, 017, (uint16_t)(w16(g, 017) + 1u));
+    check(w16(g, 017) == 0u && mon_file_set_object_entry_at(0, ui, oi, n, why, sizeof why) == 0,
+          "M2SOF 17: 216B with word 17B 0 to 1: taken");
+    if (w16(g, 017) != 0u || mon_file_set_object_entry_at(0, ui, oi, n, why, sizeof why) != 0) printf("216B: %s\n", why);
+    check(mon_file_object_entry_at(0, ui, oi, g, why, sizeof why) == 0 && w16(g, 017) == 1u &&
+              memcmp(g, n, 64) == 0,
+          "M2SOF 17: 215B after gives word 17B 1, every other word as before");
     /* Through the ND-100 form (M2SOE: A the buffer, T 0, X the object): the skip, and 215B shows the new access */
     {
         MonContext ctx;
