@@ -104,3 +104,31 @@ extraction:
   version: '1.0'
   validated: false
   ocr_corrected: false
+emulation:
+  last_updated: '2026-12-25'
+  verified:
+    - claim: 'ND-100: a number that is no open file gives 132B at P+1; a last page before the first gives 174B at P+1.'
+      evidence: 'nd-lang probe M272D, MON lane low''s boot 40, cases 03 (T 150B) and 04 (first 1, last 0), on lane 2 (SINTRAN III VSX/500 L on nd100x, base8, SYSTEM), 2026-12-25; carve DELPG 110472B in 006-S3FS (ndmonlib docs/BUGS.md M219)'
+    - claim: 'ND-100: deleting the last page of a 3-page file (page 2 of pages 0-2) skips with A 0, D 1 (the pages deleted), T and X as loaded; the blocks of that page then read 022B, the rest as written; FILE-STATISTICS gives 2 PAGES and the byte count as before (6144 BYTES).'
+      evidence: 'nd-lang probe M272D, boot 40, case 02; and CPDLA (boot 3) case 07 and M272D cases 05-06 for a page in the middle (D 1, its blocks 022B, the rest kept)'
+  unverified:
+    - 'The delete itself is not emulated: ndmonlib takes the byte count from the host file, so it cannot keep the bytes while the page is gone (it stops by name).'
+    - The ND-500 form.
+calling:
+  nd100:
+    available: true
+    params:
+      - {name: FileNo, loc: reg, regs: [T], kind: int16, source: {doc: manual, example: mac, note: 'LDT FILNO'}}
+      - {name: FirstPage, loc: reg_addr, regs: [A], kind: int32, source: {doc: manual, example: mac, note: 'LDA (FIRST: the address of a double word with the first page'}}
+      - {name: LastPage, loc: reg_addr, regs: [X], kind: int32, source: {doc: manual, example: mac, note: 'LDX (LAST: the address of a double word with the last page; -1 to the end of the file'}}
+    result:
+      - {name: Status, reg: A, source: {doc: measured, note: 'M272D 02 (boot 40): 0'}}
+      - {name: NoOfPages, reg: D, source: {doc: manual, example: mac, note: 'STD NODEL; M272D 02: 1'}}
+    return: {form: skip_on_ok, error_reg: A, source: {doc: measured, note: 'M272D (boot 40): 02 skip; 03 132B and 04 174B at P+1'}}
+# Every change to this file since 2026-11-30: the field, the old and the new text, and why.
+changes:
+  - date: '2026-12-25'
+    field: emulation, calling.nd100
+    old: '(none)'
+    new: 'the ND-100 form and the answers as measured'
+    why: 'nd-lang probe M272D on lane 2 (boot 40), with CPDLA (boot 3); ndmonlib docs/BUGS.md M219'

@@ -453,6 +453,14 @@ value was 177777B is not read. A changed name gave 056B at P+1, as the carve's n
 case with the file open did not reach 216B's 105B: the 50B open itself gave 076B. After the run FILE-STATISTICS of ZQOE
 shows an empty type line, a broken open date, 0 pages and 1 byte, so the probe's own writes damaged the entry. Which
 field each word is, and the open-file case (word 50B tested at 104632B), are still to read and measure.
+Built 2026-12-25, 272B's ND-100 form (MON lane high; NDInsight 899f25ee): T the file, A and X the addresses of the first
+and the last page as double words. The measured error exits are built: a number that is no open file gives 132B at
+P+1 (M272D 03), and a last page before the first 174B at P+1 (M272D 04). The delete itself stops by name, the last page
+too. After it SINTRAN keeps the byte count (6144 BYTES with 2 PAGES), but ndmonlib takes the byte count from the host
+file's size at every open and close, so a file whose bytes reach past its pages cannot be kept. Building it needs a
+byte count kept apart from the host size (in the side file, say), read by every place that now takes the size; that
+is a change to the file model, and it is the same need as Q100's page missing in the middle. Test
+test_nd100_272B_delete_page (the two error exits failed first).
 ## M218 - 323B reads ClearFlag (the sixth word of the list) and never uses it (open, 2026-12-24)
 
 SPLRE's OVFI step (RP-P2-SEGADM.NPL 071210B, L07 carve 071210B-071226B: LDA ,B 25; JAZ) runs when the sixth
@@ -4004,6 +4012,7 @@ Open (kept as before the port, each named):
   test-system-layout page: (a) leave it at 0, (b) read the block from a pack image.
   NOT VALIDATED: that the IRW 20 at 014137B is what puts the block's words into level 1's registers before the
   program's first instruction (no write watch was run on level 1's register block).
+GRAFS reads its start L (return address) and B (frame for the jump at 167246); read 2026-12-25, page new-planc docs/measurements/grafs-start-registers-2026-12-25.md. Runs wait for D14.
 
 ## M98 - OPERATOR, SET-AVAILABLE, SET-UNAVAILABLE, RTON, RTOFF (136B/137B), ABORT of a passive program, SCHEDULE: built as measured; SET-PERIPHERAL-FILE, SINTRAN-SERVICE-PROGRAM open (open, 2026-12-09)
 

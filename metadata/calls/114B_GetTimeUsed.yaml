@@ -145,6 +145,28 @@ emulation:
         carved at 041303B-041373B in 003-S3CP (byte offset 9606). Reproduced:
         dd if=044-S3IDPIT.bin bs=1 skip=1976 count=2 -> 42 c3.
 
+    - claim: >-
+        Read from the carved bytes, 2026-12-25 (MON lane low): the code at 041303B in 003-S3CP is not
+        TUSED; that listing is command-processor code. The MON levels run 122B and 114B on page table
+        10 (RPIT; 122B's RESRV 037103B stopped there on lane 2, boot 49, PCR 041606B), and in RPIT
+        (025-S3IRPIT, the same bytes in 016-S3SRPIT) 041303B-041320B read: JPL I to 000374B
+        (resident); A := M[004007B] (the running RT description); A - 004020B (RTSTA) divided by
+        26B (RDIV, the RT description size) = the program's index; times 5 (MPY of the word
+        000005B); plus M[007246B] = X; T := M[007244B]; LDDTX 2 = the double word at X+2 in the
+        bank T names; STD ,B 12 (into the caller's A and D); JMP I to 010341B. So the ND-100
+        answer is a double word kept per RT program, in a table of 5-word entries (base M[007246B],
+        bank M[007244B]), words 2 and 3 of the entry. The ND-500 entry (5MON TUSED 112650B,
+        030-S3SM5): X := ,B -67, then AD := the double word at X-10, kept per ND-500 process.
+      evidence: >-
+        tools/sintran-segment-carver/versions/L-VSX-500/re/segments-ref/025-S3IRPIT/025-S3IRPIT.asm
+        041303B-041327B (the pointer words 041321B-041327B: 000374 004007 004020 000005 007246
+        007244 010341) and 044-S3IDPIT MCTAB 005734B = 041303B (005742B = 037103B for 122B, the same
+        table); 030-S3SM5.asm 112650B-112652B.
+    - claim: >-
+        NOT read: which code adds to those words. That they are the CPU time counted in basic time
+        units by the clock interrupt, charged to the running program, is INFERRED from the manual
+        (1/50 s units) and not from the code; lane 2 MONPD gave 17B, then 52B after a busy loop.
+        So SINTRAN keeps the time as counted clock ticks, not as instructions over a rate.
   unverified:
     - >-
       nd500x has no model of the ND-5000's instruction times; the ND-500 rate
@@ -197,3 +219,8 @@ changes:
     old: (none)
     new: 'The calling block: ND-100 measured (MONPD: P+1, the time in A and D, T and X as loaded), ND-500 from the manual and the handler'
     why: 'FTN-2090I and NDP-COMPILER-E call 114B in nd100x shell mode (nd-lang docs/measurements/nd100-compilers-shell-2026-11-30.md sections 4 and 7)'
+  - date: '2026-12-25'
+    field: emulation.verified
+    old: 'TUSED worker in 003-S3CP, not decoded'
+    new: 'TUSED read in RPIT (025-S3IRPIT 041303B): a double word per RT program, words 2 and 3 of a 5-word entry; ND-500 5MON TUSED 112650B: the double word at ,B -67 minus 10'
+    why: 'COBOL-500-J02 stopped at 114B in sintranx (no ND-500 rate; Q106): what SINTRAN counts, read from the carve'

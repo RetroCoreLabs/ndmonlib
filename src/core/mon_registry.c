@@ -1660,7 +1660,7 @@ void mon_register_all_handlers(void) {
         "Deletes pages from a file. Pages between two page numbers are removed.\n\n- The file must be opened.",  /* Description */
         "[I] FileNo (INTEGER2): File number.\\n[I] FirstPage (INTEGER2): First page to be deleted.\\n[I] LastPage (INTEGER2): Last page to be deleted. The value -1 means delete to end of the file.\\n[O] NoOfPages (INTEGER2): Number of pages deleted.",  /* Parameter details */
         mon_272B_DeletePage,  /* Handler */
-        MON_STATUS_NOT_IMPLEMENTED,    /* Status */
+        MON_STATUS_IN_PROGRESS,    /* Status: ND-100 form with the measured error exits (M272D); the delete itself and the ND-500 form stop by name (BUGS M219) */
         4             /* Param count */
     );
     mon_register_ex(

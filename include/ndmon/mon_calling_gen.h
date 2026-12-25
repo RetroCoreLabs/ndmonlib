@@ -5873,6 +5873,56 @@ static inline MonResult mon_nd500_267B(MonContext *ctx)
     return r;
 }
 
+/* ---- MON 272B DeletePage (metadata/calls/272B_DeletePage.yaml) ---------------------------------------------- */
+typedef struct MonArgs_272B {
+    uint32_t FileNo;
+    uint32_t FirstPage;
+    uint32_t LastPage;
+    uint32_t Status;
+    uint32_t NoOfPages;
+} MonArgs_272B;
+MonResult mon_work_272B_DeletePage(MonContext *ctx, MonArgs_272B *a);
+
+static inline int mon_fetch_nd100_272B(MonNd100 *c, MonArgs_272B *a)
+{
+    a->FileNo = c->t;
+    a->FirstPage = ((uint32_t)mon_nd100_list_word(c, c->a) << 16) |
+            mon_nd100_list_word(c, (uint16_t)(c->a + 1u));   /* FirstPage: the double word at the address in A */
+    a->LastPage = ((uint32_t)mon_nd100_list_word(c, c->x) << 16) |
+            mon_nd100_list_word(c, (uint16_t)(c->x + 1u));   /* LastPage: the double word at the address in X */
+    return 0;
+}
+static inline void mon_return_nd100_272B(MonContext *ctx, MonNd100 *c, const MonArgs_272B *a, MonResult r)
+{
+    if (r == MON_SUCCESS) {
+        c->skip = 1;                       /* success: P+2 */
+        c->a = (uint16_t)a->Status;  /* Status */
+        c->d = (uint16_t)a->NoOfPages;  /* NoOfPages */
+    } else {
+        c->skip = 0;                       /* error: P+1, the code in A */
+        c->a = (uint16_t)ctx->error_code;
+    }
+}
+static inline MonResult mon_nd100_272B(MonContext *ctx, MonNd100 *c)
+{
+    MonArgs_272B a;
+    a.FileNo = 0;
+    a.FirstPage = 0;
+    a.LastPage = 0;
+    a.Status = 0;
+    a.NoOfPages = 0;
+    const int e = mon_fetch_nd100_272B(c, &a);
+    if (e != 0) {
+        mon_set_error(ctx, e);
+        mon_return_nd100_272B(ctx, c, &a, MON_ERROR);
+        return MON_ERROR;
+    }
+    const MonResult r = mon_work_272B_DeletePage(ctx, &a);
+    if (ctx->wait_requested) return r;   /* not committed: made again after the wait */
+    mon_return_nd100_272B(ctx, c, &a, r);
+    return r;
+}
+
 /* ---- MON 273B GetFileName (metadata/calls/273B_GetFileName.yaml) --------------------------------------------- */
 typedef struct MonArgs_273B {
     uint32_t DirUserIndex;

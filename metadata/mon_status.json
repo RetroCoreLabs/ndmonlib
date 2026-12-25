@@ -5,8 +5,8 @@
   "total": 244,
   "counts": {
     "VALIDATED": 32,
-    "IN_PROGRESS": 116,
-    "NOT_IMPLEMENTED": 96
+    "IN_PROGRESS": 117,
+    "NOT_IMPLEMENTED": 95
   },
   "mismatch_count": 0,
   "handlers": [
@@ -2828,15 +2828,15 @@
       "decimal": 186,
       "short_name": "DELPG",
       "long_name": "DeletePage",
-      "status": "NOT_IMPLEMENTED",
-      "registry_status": "NOT_IMPLEMENTED",
+      "status": "IN_PROGRESS",
+      "registry_status": "IN_PROGRESS",
       "param_count": null,
       "handler": "mon_272B_DeletePage",
       "source_file": "src/handlers/mon_272B_DeletePage.c",
-      "loc": 8,
-      "has_stub_marker": true,
+      "loc": 27,
+      "has_stub_marker": false,
       "is_stub_body": false,
-      "has_evidence": false,
+      "has_evidence": true,
       "notes": [],
       "description": "Deletes pages from a file. Pages between two page numbers are removed.  - The file must be opened."
     },

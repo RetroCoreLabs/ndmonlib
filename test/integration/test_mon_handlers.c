@@ -2000,6 +2000,47 @@ static void test_nd100_252B_backup_close(void) {
     }
 }
 
+/* 272B DeletePage, ND-100 form (nd-lang probe M272D, MON lane low's boot 40, on lane 2; carve DELPG): T the file, A and
+ * X the addresses of the first and the last page as double words. A number that is no open file: 132B at P+1 (case
+ * 03); a last page before the first: 174B at P+1 (case 04). The delete itself (case 02: skip, A 0, D 1, 2 pages, the
+ * byte count kept) cannot be kept in ndmonlib's files, whose byte count is the host file's size: it stops by name. */
+static int dp_call(uint16_t t, uint32_t first, uint32_t last, MonContext* ctx, MonNd100* c) {
+    for (int i = 0; i < 4096; i++) m50_mem[i] = 0;
+    m50_mem[0100] = (uint16_t)(first >> 16);
+    m50_mem[0101] = (uint16_t)first;
+    m50_mem[0102] = (uint16_t)(last >> 16);
+    m50_mem[0103] = (uint16_t)last;
+    memset(c, 0, sizeof *c);
+    memset(ctx, 0, sizeof *ctx);
+    c->read_word = m50_read;
+    c->write_word = m50_write;
+    c->skip = -1;
+    c->t = t;
+    c->a = 0100;
+    c->x = 0102;
+    c->d = 0;
+    ctx->mon_number = 0272;
+    return (int)mon_nd100_dispatch(ctx, c);
+}
+static void test_nd100_272B_delete_page(void) {
+    printf("== 272B DeletePage, ND-100 form (M272D) ==\n");
+    MonContext ctx;
+    MonNd100 c;
+    (void)dp_call(0150, 0, 0, &ctx, &c);
+    check(!ctx.halt_requested && c.skip == 0 && c.a == 0132,
+          "272B with a number that is no open file: 132B at P+1 (M272D 03)");
+    make_file("ZQDPA.DATA", 6144);
+    const int fd = mon_file_open_ex("ZQDPA", "DATA", 2, 0);
+    (void)dp_call((uint16_t)fd, 1, 0, &ctx, &c);
+    check(fd > 0 && !ctx.halt_requested && c.skip == 0 && c.a == 0174,
+          "272B with the last page before the first: 174B at P+1 (M272D 04)");
+    (void)dp_call((uint16_t)fd, 2, 2, &ctx, &c);
+    check(ctx.halt_requested && strstr(ctx.halt_reason, "272B") != NULL,
+          "272B of the last page: the byte count cannot be kept, stops by name (M272D 02)");
+    mon_file_table_close_all_for_exit(NULL);
+    check(size_of("ZQDPA.DATA") == 6144, "272B: the stop leaves the file as it was");
+}
+
 static void test_nd100_251B_copy_page(void) {
     printf("== 251B CopyPage, ND-100 form (CPDLB) ==\n");
     char path[1024];
@@ -16539,6 +16580,7 @@ int main(void) {
     test_50B_colon_own_directory();
     test_236B_set_permanent_open();
     test_nd100_251B_copy_page();
+    test_nd100_272B_delete_page();
     test_nd100_252B_backup_close();
     test_in8andflag_310B_nd100();
     test_own_terminal_number_310B_313B();
