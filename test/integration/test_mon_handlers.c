@@ -15599,6 +15599,49 @@ static void test_nd100_77B_set_start_block(void) {
           "77B through mon_dispatch (ND-500 form): stops by name in the handler");
 }
 
+/* 144B function 0 from an ND-100 program on a file opened with 50B access 3, as lane 2 answered probe M144U (new-planc
+ * tools/image/nd100-probes/M144U.MAC, boot 43, 2026-12-25) on "ZQ144":DATA, 16 bytes: 0 words gave P+1, A 0, PARA2 0,
+ * the pointer and the buffer unchanged. 24B words from byte 0 (past the end) gave P+1, A 0, PARA2 10B (the words in
+ * the file), the pointer 50B, and all 24B words written: the file, then the page's old bytes after its end. This host
+ * cuts the file at its end, so those bytes are not here: the read stops by name. COBOL-100's PAPPKB reads so. */
+static void test_nd100_144B_access3_m144u(void) {
+    MonContext ctx; MonNd100 c;
+    static const uint16_t words[8] = {040502, 041504, 042506, 043510, 023400, 0, 0, 0};
+    printf("== 144B DeviceFunction, ND-100 form, access 3 (M144U) ==\n");
+    memset(m50_mem, 0, sizeof m50_mem);
+    char path[700];
+    snprintf(path, sizeof path, "%s/%s/ZQ144U.DATA", root, mon_config_get_current_user());
+    FILE* f = fopen(path, "wb");
+    check(f != NULL, "144B M144U: the 16-byte test file is made");
+    if (!f) return;
+    for (size_t i = 0; i < 8; i++) { fputc(words[i] >> 8, f); fputc(words[i] & 0377, f); }
+    fclose(f);
+    check(nd100_open(&ctx, &c, "ZQ144U'", "DATA'", 3) == MON_SUCCESS && c.skip == 1, "144B M144U: 50B access 3 opens it");
+    const uint16_t fno = (uint16_t)c.a;
+    static const uint16_t list[5] = {03100, 04000, 03101, 03102, 03103};
+    for (size_t i = 0; i < 5; i++) m50_mem[03000 + i] = list[i];
+    m50_mem[03101] = fno;
+    for (size_t i = 0; i < 030; i++) m50_mem[04000 + i] = 0177777;
+    /* 03: 74B 0, 0 words */
+    (void)nd100_call4(&ctx, &c, 074, 0, 0, fno, 0);
+    m50_mem[03100] = 0; m50_mem[03102] = 0; m50_mem[03103] = 052525;
+    MonResult r = nd100_call4(&ctx, &c, 0144, 03000, 0, 0, 0);
+    check(r == MON_SUCCESS && c.skip == 0 && c.a == 0 && m50_mem[03103] == 0 && m50_mem[04000] == 0177777 &&
+              !ctx.halt_requested,
+          "144B function 0, 0 words, access 3: P+1, A 0, PARA2 0, the buffer untouched (M144U 03)");
+    (void)nd100_call4(&ctx, &c, 075, 0, 0, fno, 0);
+    check(c.skip == 1 && c.a == 0 && c.d == 0, "144B M144U 03: 75B gives byte 0");
+    /* 02: 74B 0, 24B words, past the end: the page's bytes after the end are not on this host */
+    (void)nd100_call4(&ctx, &c, 074, 0, 0, fno, 0);
+    m50_mem[03102] = 024; m50_mem[03103] = 052525;
+    (void)nd100_call4(&ctx, &c, 0144, 03000, 0, 0, 0);
+    check(ctx.halt_requested && ctx.halt_reason && strstr(ctx.halt_reason, "past the end") != NULL &&
+              m50_mem[04000] == 0177777,
+          "144B function 0 past the end, access 3: stops by name, nothing written (M144U 02: the page's old bytes)");
+    (void)nd100_call4(&ctx, &c, 043, 0, 0, fno, 0);
+    remove(path);
+}
+
 /* 144B DeviceFunction from an ND-100 program on a file opened with access 2, as lane 2 answered probe M144B
  * (new-planc tools/image/nd100-probes/M144B.MAC, boot 12, 2026-12-25), on "ZQ144":DATA, a new file. A the list FUNC,
  * BUFF, DEVNO, PARA1, PARA2; PARA1 a count of words; PARA2 052525 before each call. Steps 02, 03, 05 and 06 are built;
@@ -16572,6 +16615,7 @@ int main(void) {
     test_41B_object_entry_221B_file();
     test_nd100_77B_set_start_block();
     test_nd100_144B_access2_m144b();
+    test_nd100_144B_access3_m144u();
     test_fullfilename_256B_abbreviation();
     test_gtypr_45B_as_sintran();
     test_guioi_217B();

@@ -440,8 +440,8 @@ static MonResult nd100_144B_access2(MonContext* ctx, MonArgs_144B* a, OpenFileEn
  * with access 3, byte pointer 0 (74B): PARA1 20B read 20B WORDS (75B then gave 40B bytes) and
  * PARA1 3 read 3 words (75B 46B); PARA2 got PARA1; P+1 with A 0 each time. On the ND-500 PARA1
  * is a count of bytes (probes MC33 to MC35). Every case not measured from an ND-100 program
- * stops by name: another function, a device that is not an open file, another access, a count
- * of 0, a read that does not fit in the file. */
+ * stops by name: another function, a device that is not an open file, another access, a read
+ * that does not fit in the file (its page's bytes after the end, M144U 02). A count of 0: M144U 03. */
 MonResult mon_work_144B_DeviceFunction(MonContext* ctx, MonArgs_144B* a) {
     {
         OpenFileEntry* open2 = mon_file_table_get((int)a->DeviceNo);
@@ -467,9 +467,19 @@ MonResult mon_work_144B_DeviceFunction(MonContext* ctx, MonArgs_144B* a) {
     }
     const uint32_t n = 2u * (a->DeviceParam1 & 0177777u);   /* a count of words (MONPY) */
     uint32_t size = 0;
-    if (n == 0u || mon_file_size(entry, &size) != 0 || entry->current_position + n > size) {
-        mon_request_halt(ctx, "DeviceFunction (144B) function 0 from an ND-100 program with a "
-                              "count of 0 or a read past the end of the file was not measured");
+    if (n == 0u) {
+        /* 0 words (lane 2 probe M144U 03, boot 43): P+1, A 0, PARA2 0; the pointer and the buffer as they were */
+        static const uint8_t none[2] = {0u, 0u};
+        mon_area_put(&a->DeviceParam2, none, 2u);
+        mon_set_success(ctx);
+        return MON_SUCCESS;
+    }
+    if (mon_file_size(entry, &size) != 0 || entry->current_position + n > size) {
+        /* M144U 02 (boot 43): 24B words from byte 0 of a 16-byte file gave P+1, A 0, PARA2 10B (the words in the
+         * file), the pointer moved by all 24B words, and every asked word written: the file, then the old bytes of
+         * its page after the end. This host cuts a file at its end, so those bytes are not kept (Q103). */
+        mon_request_halt(ctx, "DeviceFunction (144B) function 0 from an ND-100 program past the end of the file: "
+                              "SINTRAN gives the page's bytes after the end, which this host does not keep");
         return MON_ERROR;
     }
     uint8_t* buf = (uint8_t*)malloc(n);

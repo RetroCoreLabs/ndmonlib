@@ -10992,7 +10992,8 @@
     "test_devicefunction_144B_fsmty_327B_100B_M8",
     "test_devicefunction_144B_read_M8",
     "test_devicefunction_144B_write_G144W",
-    "test_nd100_144B_access2_m144b"
+    "test_nd100_144B_access2_m144b",
+    "test_nd100_144B_access3_m144u"
    ],
    "variants": null,
    "changes": [
