@@ -6693,6 +6693,80 @@ int mon_file_object_entry_at(unsigned dir_index, unsigned user_index, unsigned o
     return 0;
 }
 
+/* MON 216B SetObjectEntry, as SINTRAN III's DWOBJ does it (L07 006-S3FS 104410B-104753B, read 2026-12-25), for the
+ * caller and the files measured: nd-lang probe M2SOE on lane 2 (MON lane low's boot 41, as SYSTEM, a new empty file
+ * made with CREATE-FILE): each word of the entry 215B gave, raised by one and written back, came back from 215B
+ * raised in words 15B, 17B, 23B-31B, 34B and 35B, and as it was in words 0 and 13B-37B else; a name raised by one
+ * gave 056B. DWOBJ, read:
+ * - the name (bytes 2-17) and the type (bytes 18-21) are compared with the file's, each up to its apostrophe
+ *   (104636B-104711B): another one is 056B (104766B);
+ * - the file's current opens (word 22B, ,X 50B at 104632B) not 0: 105B (carved; M2SOE's open did not reach it);
+ * - copied from the caller: word 15B (,X 43B), word 17B (,X 45B), the 7 words 23B-31B (104722B-104730B) and the
+ *   double word 34B-35B (,X 62B); of word 0 only bit 020000B, and the caller's bit 010000B clears that bit
+ *   (104735B-104753B, mask 157777B).
+ * ndmonlib keeps the access (the rights word, mon_rights_set) and the open count and three dates (the side file),
+ * and those are written. It cannot keep word 17B, the bytes (the host file's size), word 0's bit 020000B, or a
+ * modified bit (010000B) other than its last write date gives: a change to any of them stops by name, nothing
+ * written. Not measured, so stopped by name: a caller other than SYSTEM, a directory other than 0, an index past
+ * 377B, no file at the index, and a remote file. */
+int mon_file_set_object_entry_at(unsigned dir_index, unsigned user_index, unsigned object_index, const uint8_t in[64],
+                                 char* why, size_t why_max) {
+    char me_upper[SINTRAN_MAX_USER + 1], owner[SINTRAN_MAX_USER + 1];
+    char path[1024], found[100], text[400];
+    uint8_t old[64];
+    int r = current_user_upper(me_upper, why, why_max);
+    if (r) return r;
+    if (strcmp(me_upper, "SYSTEM") != 0) return delete_stop(why, why_max, "216B by a user other than SYSTEM: not measured");
+    if (dir_index != 0u) return delete_stop(why, why_max, "216B of a directory index other than 0: not measured");
+    if (object_index > 0377u) return delete_stop(why, why_max, "216B of an object index past 377B: not measured");
+    r = file_at_index(user_index, object_index, owner, found, "216B", why, why_max);
+    if (r == MON_FILE_DELETE_STOP) return r;
+    if (r) return delete_stop(why, why_max, "216B of an index with no file: not measured");
+    if (info_host_path(owner, found, path, sizeof path) != 0)
+        return delete_stop(why, why_max, "216B: the host file went away");
+    if (share_of_path(path) != NULL) return MON_ERR_FILE_ALREADY_OPEN;   /* 105B, DWOBJ 104632B-104635B */
+    if (closed_entry_open(owner, found, 0, 0u, NULL, old, text, sizeof text) != 0) {
+        snprintf(why, why_max, "216B of (%s)%s: %s", owner, found, text);
+        return MON_FILE_DELETE_STOP;
+    }
+    /* the name, then the type, each up to its apostrophe (or the end of its field) */
+    for (int f = 0; f < 2; f++) {
+        const int at = f == 0 ? 2 : 18, len = f == 0 ? 16 : 4;
+        for (int k = 0; k < len; k++) {
+            if (in[at + k] != old[at + k]) return MON_ERR_NO_SUCH_FILE_NAME;   /* 056B, DWOBJ 104766B */
+            if (old[at + k] == SINTRAN_STRING_END) break;
+        }
+    }
+    const uint16_t h_old = (uint16_t)((old[0] << 8) | old[1]), h_in = (uint16_t)((in[0] << 8) | in[1]);
+    if ((h_old ^ h_in) & 020000u)
+        return delete_stop(why, why_max, "216B changing bit 020000B of the header: not kept here");
+    if (memcmp(&in[30], &old[30], 2) != 0) return delete_stop(why, why_max, "216B changing word 17B: not kept here");
+    if (memcmp(&in[56], &old[56], 4) != 0)
+        return delete_stop(why, why_max, "216B changing the bytes in the file: the host file holds them");
+    const uint32_t written = ((uint32_t)in[48] << 24) | ((uint32_t)in[49] << 16) | ((uint32_t)in[50] << 8) | in[51];
+    const bool modified = (h_old & HEADER_MODIFIED) && !(h_in & HEADER_MODIFIED);
+    if (modified != (written != 0u))
+        return delete_stop(why, why_max, "216B: the header's modified bit SINTRAN keeps and the last write date "
+                                         "would differ here");
+    if (memcmp(&in[26], &old[26], 2) != 0) {
+        const unsigned word = (unsigned)((in[26] << 8) | in[27]);
+        if (mon_rights_set(path, word, text, sizeof text) != 0)
+            return delete_stop(why, why_max, "216B: the access could not be kept");
+    }
+    static const char* const keys[4] = {MON_XAT_OPEN_COUNT_KEY, MON_XAT_DATE_CREATED_KEY, MON_XAT_LAST_READ_KEY,
+                                        MON_XAT_LAST_WRITE_KEY};
+    for (int k = 0; k < 4; k++) {
+        const int at = k == 0 ? 38 : 40 + 4 * (k - 1);
+        const uint32_t v = k == 0 ? (uint32_t)((in[38] << 8) | in[39])
+                                  : ((uint32_t)in[at] << 24) | ((uint32_t)in[at + 1] << 16) |
+                                        ((uint32_t)in[at + 2] << 8) | in[at + 3];
+        if (memcmp(&in[at], &old[at], k == 0 ? 2 : 4) == 0) continue;
+        if (mon_xat_set_u32(path, keys[k], v, text, sizeof text) != 0)
+            return delete_stop(why, why_max, "216B: a date or the open count could not be kept");
+    }
+    return 0;
+}
+
 /* MON 273B GetFileName, measured on lane 2 as SYSTEM (nd-lang probes MPAZ, MONRK, MONRL,
  * docs/measurements/round31-lane2-2026-12-14.md and round32-lane2-2026-12-14.md): the file of the
  * index is found as 215B finds it (file_at_index), also another user's file SYSTEM has no access

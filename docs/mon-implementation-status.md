@@ -14,8 +14,8 @@ Status is taken from the authoritative registration table in `src/core/mon_regis
 | Status | Count | Share |
 |--------|-------|-------|
 | Validated | 32 | 13.1% |
-| In progress | 117 | 48.0% |
-| Stub | 95 | 38.9% |
+| In progress | 118 | 48.4% |
+| Stub | 94 | 38.5% |
 | **Total** | **244** | 100% |
 
 Status values:
@@ -80,7 +80,7 @@ Calls with an ND-100 calling form (`src/core/mon_calling_gen.c`) and no registry
 | `503B` | InputString (DVINST) | Validated | 320 | `mon_503B_InputString` |  |
 | `504B` | OutputString (DVOUTS) | Validated | 159 | `mon_504B_OutputString` |  |
 
-## In progress - 117
+## In progress - 118
 
 | MON | Name | Status | Code lines | Handler | Notes |
 |-----|------|--------|------------|---------|-------|
@@ -154,6 +154,7 @@ Calls with an ND-100 calling form (`src/core/mon_calling_gen.c`) and no registry
 | `213B` | GetDirUserIndexes (MUIDI) | In progress | 88 | `mon_213B_GetDirUserIndexes` |  |
 | `214B` | GetUserName (GUSNA) | In progress | 81 | `mon_214B_GetUserName` |  |
 | `215B` | GetObjectEntry (DROBJ) | In progress | 29 | `mon_215B_GetObjectEntry` |  |
+| `216B` | SetObjectEntry (DWOBJ) | In progress | 29 | `mon_216B_SetObjectEntry` |  |
 | `217B` | GetAllFileIndexes (GUIOI) | In progress | 63 | `mon_217B_GetAllFileIndexes` |  |
 | `220B` | DirectOpen (DOPEN) | In progress | 36 | `mon_220B_DirectOpen` |  |
 | `221B` | CreateFile (CRALF) | In progress | 82 | `mon_221B_CreateFile` |  |
@@ -202,7 +203,7 @@ Calls with an ND-100 calling form (`src/core/mon_calling_gen.c`) and no registry
 | `512B` | XMSGCallA (A5XMSG) | In progress | 6 | `mon_512B_XMSGCallA` |  |
 | `513B` | XMSGCallB (B5XMSG) | In progress | 6 | `mon_513B_XMSGCallB` |  |
 
-## Stub - 95
+## Stub - 94
 
 | MON | Name | Status | Code lines | Handler | Notes |
 |-----|------|--------|------------|---------|-------|
@@ -252,7 +253,6 @@ Calls with an ND-100 calling form (`src/core/mon_calling_gen.c`) and no registry
 | `176B` | UserDef6 (US6) | Stub | 5 | `mon_176B_UserDef6` |  |
 | `177B` | UserDef7 (US7) | Stub | 5 | `mon_177B_UserDef7` |  |
 | `207B` | GetErrorInfo (RERRP) | Stub | 5 | `mon_207B_GetErrorInfo` |  |
-| `216B` | SetObjectEntry (DWOBJ) | Stub | 10 | `mon_216B_SetObjectEntry` |  |
 | `222B` | GetAddressArea (GBSIZ) | Stub | 12 | `mon_222B_GetAddressArea` |  |
 | `231B` | ExpandFile (EXPFI) | Stub | 7 | `mon_231B_ExpandFile` |  |
 | `234B` | SetPeripheralName (SPEFI) | Stub | 7 | `mon_234B_SetPeripheralName` |  |

@@ -461,6 +461,19 @@ file's size at every open and close, so a file whose bytes reach past its pages 
 byte count kept apart from the host size (in the side file, say), read by every place that now takes the size; that
 is a change to the file model, and it is the same need as Q100's page missing in the middle. Test
 test_nd100_272B_delete_page (the two error exits failed first).
+Built 2026-12-25, 216B's ND-100 form (MON lane high; NDInsight 27f0b990): A the entry (40B words as 215B gives it),
+T the directory and user index, X the object index. DWOBJ read in full for what it takes (104632B-104753B): the name
+and the type compared, each up to its apostrophe (056B); the current opens (word 22B) not 0: 105B; then word 15B
+(access), word 17B, the 7 words 23B-31B (times opened and the three dates), the double word 34B-35B (bytes less one),
+and of word 0 bit 020000B, with the caller's bit 010000B clearing that bit (mask 157777B). That matches boot 41
+word for word. ndmonlib writes the access (rights word) and the open count and dates (side file), as SYSTEM, on a
+closed file (mon_file_set_object_entry_at). It stops by name, writing nothing, on what it cannot keep: word 17B,
+the bytes (the host file's size, as for 272B), header bit 020000B, and a modified bit other than its last write date
+gives. That last one is measured: in boot 41 a last write date written onto a never-written file left word 0 as it
+was, while ndmonlib takes the bit from the date. Also stopped by name: a caller other than SYSTEM, a directory other
+than 0, an index past 377B or with no file, a remote file, and the ND-500 entry. 105B is carved, not measured. Tests
+in test_command_line set_object_entry (the dispatch check failed first, and the file-layer checks did not link
+before the code).
 ## M218 - 323B reads ClearFlag (the sixth word of the list) and never uses it (open, 2026-12-24)
 
 SPLRE's OVFI step (RP-P2-SEGADM.NPL 071210B, L07 carve 071210B-071226B: LDA ,B 25; JAZ) runs when the sixth

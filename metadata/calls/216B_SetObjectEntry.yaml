@@ -159,3 +159,32 @@ extraction:
   version: '1.0'
   validated: false
   ocr_corrected: false
+emulation:
+  last_updated: '2026-12-25'
+  verified:
+    - claim: 'ND-100, as SYSTEM, a closed file: the entry as 215B gives it, back with words changed: SINTRAN takes words 15B (access), 17B, 23B (times opened), 24B-31B (dates created, last read, last written) and 34B-35B (bytes less one); words 0 and 13B-37B else stay as they were; the skip return.'
+      evidence: 'nd-lang probe M2SOE, MON lane low''s boot 41, on lane 2 (SINTRAN III VSX/500 L on nd100x, base8, SYSTEM), 2026-12-25: each word raised by one, read back with 215B; carve DWOBJ 104410B in 006-S3FS (ndmonlib docs/BUGS.md M219)'
+    - claim: 'A name other than the file''s: 056B at P+1.'
+      evidence: 'M2SOE case 100; DWOBJ 104636B-104711B and 104766B'
+  unverified:
+    - 'A file that is open: 105B by the carve (DWOBJ 104632B, the current opens word 22B); M2SOE''s open did not reach it.'
+    - 'Of word 0 only bit 020000B is taken, and the caller''s bit 010000B clears that bit (DWOBJ 104735B-104753B): read, not measured.'
+    - 'A caller other than SYSTEM, a directory other than 0, a remote file (X bit 15, D the remote id): not measured.'
+    - 'ndmonlib keeps the access, the open count and the dates; word 17B, the bytes, header bit 020000B and a modified bit other than its last write date gives cannot be kept there and stop by name.'
+    - The ND-500 form.
+calling:
+  nd100:
+    available: true
+    params:
+      - {name: Buffer, loc: reg_addr, regs: [A], kind: buffer, bytes: 64, io: I, source: {doc: manual, example: mac, note: 'LDA (BUFF: the entry, 40B words as 215B gives it'}}
+      - {name: DirUserIndex, loc: reg, regs: [T], kind: int16, source: {doc: manual, example: mac, note: 'LDT INDEX: directory index left byte, user index right'}}
+      - {name: ObjectIndex, loc: reg, regs: [X], kind: int16, source: {doc: manual, example: mac, note: 'LDX OBJIX; bit 15 a remote file, D its id'}}
+    result: []
+    return: {form: skip_on_ok, error_reg: A, source: {doc: measured, note: 'M2SOE (boot 41): the skip on every word case; 056B at P+1 for another name'}}
+# Every change to this file since 2026-11-30: the field, the old and the new text, and why.
+changes:
+  - date: '2026-12-25'
+    field: emulation, calling.nd100
+    old: '(none)'
+    new: 'the ND-100 form and the answers as measured and carved'
+    why: 'nd-lang probe M2SOE on lane 2 (boot 41) and the carve DWOBJ; ndmonlib docs/BUGS.md M219'

@@ -4387,6 +4387,77 @@ static void count_index(void *arg, const char *name_type, unsigned object_index)
     (*(unsigned *)arg)++;
 }
 
+/* 216B SetObjectEntry (DWOBJ, L07 006-S3FS 104410B; nd-lang probe M2SOE, MON lane low's boot 41, as SYSTEM): the
+ * entry as 215B gives it, back with some words changed. SINTRAN takes words 15B (access), 17B, 23B (times opened),
+ * 24B-31B (the three dates) and 34B-35B (bytes less one), and of word 0 bit 020000B; the rest it keeps. A name or
+ * type other than the file's: 056B. Kept here: the access and the open count and dates (side file). Not keepable,
+ * so stopped by name: word 17B, the bytes, word 0's bit 020000B or 010000B, and a last write date that would turn
+ * the header's modified bit (which ndmonlib takes from that date) other than SINTRAN keeps it. */
+static uint16_t w16(const uint8_t* e, int w) { return (uint16_t)((e[2 * w] << 8) | e[2 * w + 1]); }
+static void p16(uint8_t* e, int w, uint16_t v) { e[2 * w] = (uint8_t)(v >> 8); e[2 * w + 1] = (uint8_t)v; }
+static uint16_t s_216_mem[0400];
+static uint16_t m216_read(void* cpu, uint16_t addr) { (void)cpu; return s_216_mem[addr & 0377u]; }
+static void m216_write(void* cpu, uint16_t addr, uint16_t v) { (void)cpu; s_216_mem[addr & 0377u] = v; }
+static void set_object_entry(void)
+{
+    char why[400];
+    uint8_t e[64], n[64], g[64];
+    unsigned di = 0, ui = 0, oi = 0;
+    check(mon_session_set_user(NULL, "SYSTEM") == MON_PASSWORD_OK, "SYSTEM");
+    told("CREATE-FILE Z216:DATA,0", NULL, NULL, "");
+    check(mon_config_get_object_index("SYSTEM", "Z216:DATA", &di, &ui, &oi), "Z216:DATA has an object index");
+    check(mon_file_object_entry_at(0, ui, oi, e, why, sizeof why) == 0, "215B of Z216:DATA");
+    memcpy(n, e, 64);
+    p16(n, 015, (uint16_t)(w16(e, 015) + 1u));   /* access, as M2SOE word 15B: 002367B to 002370B */
+    p16(n, 023, (uint16_t)(w16(e, 023) + 1u));   /* times opened */
+    p16(n, 025, (uint16_t)(w16(e, 025) + 1u));   /* created, low word */
+    p16(n, 027, 1u);                              /* last read 0 0 to 0 1 */
+    p16(n, 01, (uint16_t)(w16(e, 01)));           /* the name as it is */
+    p16(n, 013, (uint16_t)(w16(e, 013) + 1u));   /* word 13B, not taken by SINTRAN (M2SOE) */
+    check(mon_file_set_object_entry_at(0, ui, oi, n, why, sizeof why) == 0, "M2SOE: 216B of the entry back, changed");
+    check(mon_file_object_entry_at(0, ui, oi, g, why, sizeof why) == 0 && w16(g, 015) == w16(n, 015) &&
+              w16(g, 023) == w16(n, 023) && w16(g, 024) == w16(n, 024) && w16(g, 025) == w16(n, 025) &&
+              w16(g, 026) == 0u && w16(g, 027) == 1u && w16(g, 013) == w16(e, 013) && w16(g, 0) == w16(e, 0),
+          "M2SOE: 215B after: access, times opened, created and last read as given; word 13B and word 0 kept");
+    memcpy(n, g, 64);
+    n[2] = (uint8_t)(n[2] + 1u);
+    check(mon_file_set_object_entry_at(0, ui, oi, n, why, sizeof why) == MON_ERR_NO_SUCH_FILE_NAME,
+          "M2SOE 100: 216B with the name changed: 056B");
+    memcpy(n, g, 64);
+    p16(n, 035, (uint16_t)(w16(g, 035) + 1u));
+    check(mon_file_set_object_entry_at(0, ui, oi, n, why, sizeof why) == MON_FILE_DELETE_STOP && strstr(why, "216B"),
+          "216B of another byte count: the host file holds the bytes, stops by name");
+    memcpy(n, g, 64);
+    p16(n, 031, 1u);
+    check(mon_file_set_object_entry_at(0, ui, oi, n, why, sizeof why) == MON_FILE_DELETE_STOP && strstr(why, "216B"),
+          "216B giving a never-written file a write date: SINTRAN keeps the modified bit clear (M2SOE), stops by name");
+    check(mon_file_object_entry_at(0, ui, oi, g, why, sizeof why) == 0 && w16(g, 031) == 0u,
+          "216B: a stop leaves the entry as it was");
+    /* Through the ND-100 form (M2SOE: A the buffer, T 0, X the object): the skip, and 215B shows the new access */
+    {
+        MonContext ctx;
+        MonNd100 c;
+        memcpy(n, g, 64);
+        p16(n, 015, (uint16_t)(w16(g, 015) + 1u));
+        for (int w = 0; w < 32; w++) s_216_mem[0100 + w] = w16(n, w);
+        memset(&ctx, 0, sizeof ctx);
+        memset(&c, 0, sizeof c);
+        c.read_word = m216_read;
+        c.write_word = m216_write;
+        c.skip = -1;
+        c.a = 0100;
+        c.t = (uint16_t)ui;
+        c.x = (uint16_t)oi;
+        ctx.mon_number = 0216;
+        (void)mon_nd100_dispatch(&ctx, &c);
+        check(!ctx.halt_requested && c.skip == 1 && mon_file_object_entry_at(0, ui, oi, g, why, sizeof why) == 0 &&
+                  w16(g, 015) == w16(n, 015),
+              "M2SOE: ND-100 216B, A the buffer, T 0, X the object: skip, and 215B gives the new access");
+        if (ctx.halt_requested) printf("216B stopped: %s\n", ctx.halt_reason);
+    }
+    check(mon_session_set_user(NULL, "LANE2") == MON_PASSWORD_OK, "LANE2 again");
+}
+
 static void object_blocks(void)
 {
     char line[64], why[300];
@@ -4868,6 +4939,7 @@ int main(void)
     binary_short_block();
     binary_program();
     object_blocks();
+    set_object_entry();
     termination();
     termination_after_job();
     segment_table_size();

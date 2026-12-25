@@ -454,6 +454,13 @@ int mon_file_walk_entry(const char* user, const char* name_type, uint8_t out[64]
 int mon_file_object_entry_at(unsigned dir_index, unsigned user_index, unsigned object_index, uint8_t out[64],
                              char* why, size_t why_max);
 
+/* MON 216B SetObjectEntry of the file at an index, from an entry as 215B gives it (L07 DWOBJ; nd-lang probe M2SOE).
+ * 0 when taken; MON_ERR_NO_SUCH_FILE_NAME (056B) for a name or type other than the file's; MON_ERR_FILE_ALREADY_OPEN
+ * (105B) for a file open now (carved, not measured); MON_FILE_DELETE_STOP with why for what is not measured or cannot
+ * be kept here. */
+int mon_file_set_object_entry_at(unsigned dir_index, unsigned user_index, unsigned object_index, const uint8_t in[64],
+                                 char* why, size_t why_max);
+
 /* MON 273B GetFileName: "NAME:TYPE;1'" of the file with object_index of user_index in directory
  * dir_index, found as 215B finds it (nd-lang probes MONRK, MONRL as SYSTEM). 0 with out and *out_len
  * set; MON_ERR_OBJECT_INDEX_TOO_LARGE (305B) above 377B; MON_ERR_OBJECT_ENTRY_NOT_USED (247B) for no

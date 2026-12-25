@@ -1173,7 +1173,7 @@ void mon_register_all_handlers(void) {
         "Changes the description of a file. An object entry describes each file. It contains the file name, t",  /* Description */
         "[I] Buffer (INTEGER2[32]): The 64 byte object entry. See appendix C.\\n[I] DirIndex (INTEGER2): The directory index. See GetAllFileIndexes.\\n[I] UserIndex (INTEGER2): The user index. See GetAllFileIndexes.\\n[I] ObjectIndex (INTEGER2): The object index. See GetAllFileIndexes.\\n[I] SystemId (STRING): Remote system identification if bit 7 in DirIndex is set.",  /* Parameter details */
         mon_216B_SetObjectEntry,  /* Handler */
-        MON_STATUS_NOT_IMPLEMENTED,    /* Status */
+        MON_STATUS_IN_PROGRESS,    /* Status: ND-100 form built as measured (M2SOE) and carved (DWOBJ); what the host cannot keep and the ND-500 form stop by name (BUGS M219) */
         5             /* Param count */
     );
     mon_register_ex(

@@ -5,8 +5,8 @@
   "total": 244,
   "counts": {
     "VALIDATED": 32,
-    "IN_PROGRESS": 117,
-    "NOT_IMPLEMENTED": 95
+    "IN_PROGRESS": 118,
+    "NOT_IMPLEMENTED": 94
   },
   "mismatch_count": 0,
   "handlers": [
@@ -2216,14 +2216,14 @@
       "decimal": 142,
       "short_name": "DWOBJ",
       "long_name": "SetObjectEntry",
-      "status": "NOT_IMPLEMENTED",
-      "registry_status": "NOT_IMPLEMENTED",
+      "status": "IN_PROGRESS",
+      "registry_status": "IN_PROGRESS",
       "param_count": null,
       "handler": "mon_216B_SetObjectEntry",
       "source_file": "src/handlers/mon_216B_SetObjectEntry.c",
-      "loc": 10,
-      "has_stub_marker": true,
-      "is_stub_body": true,
+      "loc": 29,
+      "has_stub_marker": false,
+      "is_stub_body": false,
       "has_evidence": false,
       "notes": [],
       "description": "Changes the description of a file. An object entry describes each file. It contains the file name, t"

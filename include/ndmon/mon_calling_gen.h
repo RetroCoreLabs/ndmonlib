@@ -4302,6 +4302,54 @@ static inline MonResult mon_nd100_215B(MonContext *ctx, MonNd100 *c)
     return r;
 }
 
+/* ---- MON 216B SetObjectEntry (metadata/calls/216B_SetObjectEntry.yaml) ------------------------------------------ */
+typedef struct MonArgs_216B {
+    uint8_t  Buffer[64];
+    uint32_t Buffer_len;
+    uint32_t DirUserIndex;
+    uint32_t ObjectIndex;
+} MonArgs_216B;
+MonResult mon_work_216B_SetObjectEntry(MonContext *ctx, MonArgs_216B *a);
+
+static inline int mon_fetch_nd100_216B(MonNd100 *c, MonArgs_216B *a)
+{
+    for (uint32_t k = 0; k < 32u; k++) {   /* Buffer: 32 words from the address in A, left byte first */
+        const uint16_t word = mon_nd100_list_word(c, (uint16_t)(c->a + k));
+        a->Buffer[2u * k] = (uint8_t)(word >> 8);  a->Buffer[2u * k + 1u] = (uint8_t)word;
+    }
+    a->Buffer_len = 64u;
+    a->DirUserIndex = c->t;
+    a->ObjectIndex = c->x;
+    return 0;
+}
+static inline void mon_return_nd100_216B(MonContext *ctx, MonNd100 *c, const MonArgs_216B *a, MonResult r)
+{
+    (void)a;
+    if (r == MON_SUCCESS) {
+        c->skip = 1;                       /* success: P+2 */
+    } else {
+        c->skip = 0;                       /* error: P+1, the code in A */
+        c->a = (uint16_t)ctx->error_code;
+    }
+}
+static inline MonResult mon_nd100_216B(MonContext *ctx, MonNd100 *c)
+{
+    MonArgs_216B a;
+    a.Buffer_len = 0;
+    a.DirUserIndex = 0;
+    a.ObjectIndex = 0;
+    const int e = mon_fetch_nd100_216B(c, &a);
+    if (e != 0) {
+        mon_set_error(ctx, e);
+        mon_return_nd100_216B(ctx, c, &a, MON_ERROR);
+        return MON_ERROR;
+    }
+    const MonResult r = mon_work_216B_SetObjectEntry(ctx, &a);
+    if (ctx->wait_requested) return r;   /* not committed: made again after the wait */
+    mon_return_nd100_216B(ctx, c, &a, r);
+    return r;
+}
+
 /* ---- MON 217B GetAllFileIndexes (metadata/calls/217B_GetAllFileIndexes.yaml) --------------------------------------- */
 typedef struct MonArgs_217B {
     uint32_t FileNo;
