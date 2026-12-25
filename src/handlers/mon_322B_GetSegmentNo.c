@@ -53,6 +53,10 @@ MonResult mon_work_322B_GetSegmentNo(MonContext* ctx, MonArgs_322B* a) {
     for (uint32_t i = 0; i < n; i++) name[i] = (char)(a->SegmentName[i] & 0177u);
     name[n] = '\0';
     const int number = mon_segment_number_sixbit(name, n);
+    if (number == MON_SEGMENT_TABLE_NOT_READ) {
+        mon_request_halt(ctx, mon_segments_problem());   /* never "no such segment" from a table read in part */
+        return MON_ERROR;
+    }
     if (number >= 0) {
         mon_log(MON_LOG_INFO, "322B: segment '%s' is %oB", name, (unsigned)number);
         a->SegmentNumber = (uint16_t)number;

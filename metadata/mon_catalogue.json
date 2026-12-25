@@ -20998,7 +20998,7 @@
    },
    "state": "validated",
    "handler_file": "src/handlers/mon_322B_GetSegmentNo.c",
-   "stop_sites": 1,
+   "stop_sites": 2,
    "forms": {
     "nd100": {
      "has_form": true,
@@ -21074,7 +21074,7 @@
    ],
    "variant_summary": null,
    "validated_problems": [],
-   "complexity": 6
+   "complexity": 7
   },
   {
    "octal": "323B",

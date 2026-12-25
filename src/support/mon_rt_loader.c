@@ -974,7 +974,7 @@ static bool to_capitals_if_named(char* name) {
     size_t i = 0;
     for (; name[i] && i + 1u < sizeof up; i++) up[i] = (char)toupper((unsigned char)name[i]);
     up[i] = '\0';
-    if (mon_segment_number(up, strlen(up)) < 0) return false;
+    if (mon_segment_number(up, strlen(up)) < 0) return false;   /* the table not read: the caller's lookup stops */
     memcpy(name, up, i + 1u);
     return true;
 }
@@ -1022,6 +1022,7 @@ static MonRtLoaderNext delete_segment_name(const char* params, char* why, size_t
     if (kind == 2) return stop(why, why_max, "DELETE-SEGMENT-NAME of a segment of the RT LOADER's table (not measured)");
     if (kind != 4) return stop(why, why_max, "DELETE-SEGMENT-NAME of a segment number (only names were measured)");
     const int rs = mon_segment_number(f[0], strlen(f[0]));
+    if (rs == MON_SEGMENT_TABLE_NOT_READ) return stop(why, why_max, mon_segments_problem());
     if (rs < 0) return refuse("SEGMENT NAME NOT DEFINED");
     if (mon_segment_delete_name((unsigned)rs, why, why_max) != 0) return MON_RT_LOADER_STOP;
     prompt();
@@ -1042,6 +1043,7 @@ static MonRtLoaderNext clear_segment(MonRtLoader* l, const char* params, char* w
     const int kind = segment_field(f[0], &seg);
     if (kind == 4) {
         const int rs = mon_segment_number(f[0], strlen(f[0]));
+        if (rs == MON_SEGMENT_TABLE_NOT_READ) return stop(why, why_max, mon_segments_problem());
         if (rs >= 0) return clear_reentrant(l, (unsigned)rs, why, why_max);
         return refuse("SEGMENT NAME NOT DEFINED");
     }

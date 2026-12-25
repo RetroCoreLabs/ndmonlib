@@ -3616,7 +3616,12 @@ static int segment_checks(const char* cmd, const char* file, const char* seg, bo
                                      MON_SEGMENT_NAME_MAX);
         return -1;
     }
-    if (seg[0] != '\0' && mon_segment_number(seg, strlen(seg)) >= 0) {
+    const int taken = seg[0] != '\0' ? mon_segment_number(seg, strlen(seg)) : -1;
+    if (taken == MON_SEGMENT_TABLE_NOT_READ) {
+        if (why && why_max) snprintf(why, why_max, "%s: %s", cmd, mon_segments_problem());
+        return -1;
+    }
+    if (taken >= 0) {
         if (why && why_max) snprintf(why, why_max, "%s to segment name %s, which a segment has (not measured)",
                                      cmd, seg);
         return -1;
@@ -3704,6 +3709,7 @@ static int run_clear_reentrant_segment(const Fields *f, const char *text, char *
         return no(why, why_max,
                   "CLEAR-REENTRANT-SEGMENT of a segment the RT LOADER made (not measured)");
     const int n = mon_segment_number(seg, strlen(seg));
+    if (n == MON_SEGMENT_TABLE_NOT_READ) return no(why, why_max, mon_segments_problem());
     if (n < 0)
         return refuse_framed(MON_ERR_ILLEGAL_SEGMENT_NAME);
     for (size_t i = 0; mon_reentrant_at(i); i++)
@@ -3742,6 +3748,7 @@ static int run_define_reentrant_program(const Fields* f, const char* text, char*
                                 "(not measured)");
     const char* seg = field(f, 3);
     const int number = mon_segment_number(seg, strlen(seg));
+    if (number == MON_SEGMENT_TABLE_NOT_READ) return no(why, why_max, mon_segments_problem());
     if (number < 0) return refuse_framed(MON_ERR_ILLEGAL_SEGMENT_NAME);
     if (mon_reentrant_define(field(f, 0), start, restart, (unsigned)number, why, why_max) != 0)
         return MON_COMMAND_NOT_SUPPORTED;
@@ -3809,8 +3816,9 @@ static int run_dump_reentrant(const Fields* f, const char* text, char* why, size
         return no(why, why_max, "DUMP-REENTRANT with a start or restart that is not octal digits or -1 (not measured)");
     if (strlen(seg) > MON_SEGMENT_NAME_MAX)
         return no(why, why_max, "DUMP-REENTRANT with a segment name longer than 16 (not measured)");
-    if (seg[0] && mon_segment_number(seg, strlen(seg)) >= 0)
-        return no(why, why_max, "DUMP-REENTRANT to a segment name a segment has (not measured)");
+    const int taken = seg[0] ? mon_segment_number(seg, strlen(seg)) : -1;
+    if (taken == MON_SEGMENT_TABLE_NOT_READ) return no(why, why_max, mon_segments_problem());
+    if (taken >= 0) return no(why, why_max, "DUMP-REENTRANT to a segment name a segment has (not measured)");
     if (mon_segment_dump_binary(name, start, restart, field(f, 3), seg, &n, why, why_max) != 0)
         return MON_COMMAND_NOT_SUPPORTED;
     return MON_COMMAND_DONE;   /* DR1 to DR8: nothing of its own (the empty line before @ is the prompt's) */
@@ -4571,7 +4579,10 @@ static int run_unfix(const Fields* f, const char* text, char* why, size_t why_ma
     for (const char* p = field(f, 0); *p && len + 1u < sizeof name; p++, len++)
         name[len] = (*p >= 'a' && *p <= 'z') ? (char)(*p - 'a' + 'A') : *p;
     name[len] = '\0';
-    if (mon_rt_segment_named(name) || mon_segment_number_sixbit(name, len) >= 0) return MON_COMMAND_DONE;
+    if (mon_rt_segment_named(name)) return MON_COMMAND_DONE;
+    const int known = mon_segment_number_sixbit(name, len);
+    if (known == MON_SEGMENT_TABLE_NOT_READ) return no(why, why_max, mon_segments_problem());
+    if (known >= 0) return MON_COMMAND_DONE;
     return refuse_framed(MON_ERR_ILLEGAL_SEGMENT_NAME);
 }
 

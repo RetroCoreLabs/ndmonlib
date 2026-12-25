@@ -4593,6 +4593,49 @@ static void termination_after_job(void)
     mon_session()->bg_term = 0;
 }
 
+/* Writes a SEGMENTS.JSON of `count` segments SG0.. numbered from 132B, in place of the test's own (put back after). */
+static void write_segments(unsigned count, unsigned first) {
+    char path[sizeof s_root + 32];
+    snprintf(path, sizeof path, "%s/SEGMENTS.JSON", s_root);
+    FILE* f = fopen(path, "w");
+    if (!f) return;
+    fputs("{\"first_free\": 90, \"segments\": [", f);
+    for (unsigned i = 0; i < count; i++)
+        fprintf(f, "%s{\"name\": \"SG%u\", \"number\": %u, \"file\": \"\"}", i ? ", " : "", i, first + i);
+    fputs("], \"reentrant\": []}", f);
+    fclose(f);
+}
+
+/* The segment table holds as many segments as SINTRAN III's: SGMAX (DPIT 004015B) is the highest segment number, 3261B
+ * (1713) on the live L07 system (NDInsight SINTRAN/OS/22-READING-RT-AND-SEGMENT-TABLES-FROM-MEMORY.md 3.1). The lane-2
+ * pack wp1w-dsid-rg names 111 segments; WP-PRINT-N09's 322B for WPMAINN, the 98th, answered "no such segment" when the
+ * table kept 64 (instruction lane, sintranx m10). A file SINTRAN could not hold stops by name, never in part. */
+static void segment_table_size(void) {
+    char path[sizeof s_root + 32], kept[sizeof s_root + 40];
+    snprintf(path, sizeof path, "%s/SEGMENTS.JSON", s_root);
+    snprintf(kept, sizeof kept, "%s/SEGMENTS.KEPT", s_root);
+    const bool had = rename(path, kept) == 0;
+    write_segments(111u, 0132u);
+    mon_segments_forget();
+    check(mon_segment_number_sixbit("SG110", 5) == 0132 + 110, "322B finds the 111th segment of SEGMENTS.JSON");
+    check(mon_segment_number("SG97", 4) == 0132 + 97, "the 98th segment is found by its name");
+    check(mon_segments_problem() == NULL, "111 segments: the table took the whole file");
+    write_segments(2u, 03261u);   /* 3261B is SGMAX, 3262B is past it */
+    mon_segments_forget();
+    check(mon_segment_number("SG0", 3) == MON_SEGMENT_TABLE_NOT_READ && mon_segments_problem() != NULL &&
+              strstr(mon_segments_problem(), "3262B") != NULL,
+          "a segment number past SGMAX: the table is not read, the lookup says so by name");
+    write_segments(MON_SEGMENTS_MAX + 1u, 2u);
+    mon_segments_forget();
+    check(mon_segment_number_sixbit("SG0", 3) == MON_SEGMENT_TABLE_NOT_READ && mon_segments_problem() != NULL,
+          "more segments than SINTRAN III's table holds: stopped by name, not cut short");
+    stops("CLEAR-REENTRANT-SEGMENT SG0", NULL);   /* a lookup while the table is not read */
+    check(strstr(s_step.why, "SEGMENTS.JSON") != NULL, "the stop names SEGMENTS.JSON");
+    remove(path);
+    if (had) (void)rename(kept, path);
+    mon_segments_forget();
+}
+
 int main(void)
 {
     setup();
@@ -4644,6 +4687,7 @@ int main(void)
     object_blocks();
     termination();
     termination_after_job();
+    segment_table_size();
     mon_file_table_set_console(NULL);
     (void)nftw(s_root, rm_entry, 16, FTW_DEPTH | FTW_PHYS);
     printf("command_line: %d failed\n", s_failed);

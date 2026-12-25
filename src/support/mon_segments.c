@@ -72,10 +72,21 @@ static MonSegmentTable* ready(void) {
     cJSON_ArrayForEach(e, cJSON_GetObjectItemCaseSensitive(doc, "segments")) {
         const char* name = json_text(e, "name");
         /* an empty name: a segment of DUMP-REENTRANT with no name typed */
-        if (t->segment_count >= MON_SEGMENTS_MAX || strlen(name) > MON_SEGMENT_NAME_MAX) continue;
+        const unsigned number = json_number(e, "number", 0u);
+        if (t->problem[0]) break;
+        if (t->segment_count >= MON_SEGMENTS_MAX)
+            snprintf(t->problem, sizeof t->problem, "%s holds more than %u segments, more than SINTRAN III's segment "
+                     "table (SGMAX %oB)", MON_SEGMENTS_FILE, (unsigned)MON_SEGMENTS_MAX, MON_SEGMENT_NUMBER_MAX);
+        else if (number > MON_SEGMENT_NUMBER_MAX)
+            snprintf(t->problem, sizeof t->problem, "%s gives segment %s the number %oB, past SGMAX %oB",
+                     MON_SEGMENTS_FILE, name, number, MON_SEGMENT_NUMBER_MAX);
+        else if (strlen(name) > MON_SEGMENT_NAME_MAX)
+            snprintf(t->problem, sizeof t->problem, "%s has a segment name longer than %d characters (not measured)",
+                     MON_SEGMENTS_FILE, MON_SEGMENT_NAME_MAX);
+        if (t->problem[0]) break;
         MonSegment* s = &t->segments[t->segment_count++];
         copy(s->name, sizeof s->name, name);
-        s->number = json_number(e, "number", 0u);
+        s->number = number;
         copy(s->file, sizeof s->file, json_text(e, "file"));
         s->pages = json_number(e, "pages", 0u);
         s->logad = json_number(e, "logad", 0u);
@@ -83,7 +94,13 @@ static MonSegmentTable* ready(void) {
     }
     cJSON_ArrayForEach(e, cJSON_GetObjectItemCaseSensitive(doc, "reentrant")) {
         const char* name = json_text(e, "name");
-        if (t->reentrant_count >= MON_REENTRANT_MAX || !name[0] || strlen(name) > MON_REENTRANT_NAME_MAX) continue;
+        if (t->problem[0]) break;
+        if (t->reentrant_count >= MON_REENTRANT_MAX || !name[0] || strlen(name) > MON_REENTRANT_NAME_MAX) {
+            snprintf(t->problem, sizeof t->problem, "%s has more than %d reentrant subsystems, one with no name or "
+                     "one with a name longer than %d characters (not measured)", MON_SEGMENTS_FILE, MON_REENTRANT_MAX,
+                     MON_REENTRANT_NAME_MAX);
+            break;
+        }
         MonReentrant* r = &t->reentrant[t->reentrant_count++];
         copy(r->name, sizeof r->name, name);
         r->start = json_number(e, "start", 0u);
@@ -96,6 +113,7 @@ static MonSegmentTable* ready(void) {
 
 /* Writes the table to SEGMENTS.JSON in one step; 1 when written. */
 static int save(const MonSegmentTable* t) {
+    if (t->problem[0]) return 0;   /* never write back a table that was not read whole */
     char path[sizeof mon_system()->sintran_root + 32];
     char tmp[sizeof path + 8];
     cJSON* doc = cJSON_CreateObject();
@@ -130,8 +148,14 @@ static int save(const MonSegmentTable* t) {
     return ok;
 }
 
+const char* mon_segments_problem(void) {
+    const MonSegmentTable* t = ready();
+    return t->problem[0] ? t->problem : NULL;
+}
+
 int mon_segment_number(const char* name, size_t len) {
     const MonSegmentTable* t = ready();
+    if (t->problem[0]) return MON_SEGMENT_TABLE_NOT_READ;
     if (len == 0u) return -1;   /* a segment DUMP-REENTRANT made with no name has none: no name finds it */
     for (size_t i = 0; i < t->segment_count; i++) {
         if (strlen(t->segments[i].name) == len && memcmp(t->segments[i].name, name, len) == 0)
@@ -251,6 +275,7 @@ int mon_segment_number_sixbit(const char* name, size_t len) {
     if (want < 0) return mon_segment_number(name, len); /* more than 8 characters: matched exactly, as before */
     if (want == 0) return -1;                           /* no characters: a name no segment has (MONSG 4, MONSG4 4) */
     const MonSegmentTable* t = ready();
+    if (t->problem[0]) return MON_SEGMENT_TABLE_NOT_READ;
     for (size_t i = 0; i < t->segment_count; i++) {
         const size_t n = strlen(t->segments[i].name);
         if (n > 0u && sixbit_value(t->segments[i].name, n) == want) return (int)t->segments[i].number;

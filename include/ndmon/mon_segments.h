@@ -64,7 +64,14 @@ extern "C" {
  * load mode file NCALC-DMP-SW-D03) was listed; NOTIS-CALC-SW-D03X (18) gave CR LF "TOO LONG SUBSYSTEM NAME" CR LF CR LF
  * and nothing was made (nd-lang docs/measurements/notis-load-lines-lane2-2026-12-13.md, run NTS). */
 #define MON_REENTRANT_NAME_MAX 17
-#define MON_SEGMENTS_MAX 64
+/* SGMAX (DPIT 004015B): the highest segment number SINTRAN III's segment table has, 3261B (1713) on the live L07
+ * system (NDInsight SINTRAN/OS/22-READING-RT-AND-SEGMENT-TABLES-FROM-MEMORY.md 3.1; set at the start from the table's
+ * size, PH-P2-OPPSTART 055501 "A-1=:SGMAX"). Numbers 0 to SGMAX, so at most SGMAX + 1 segments. The lane-2 pack
+ * wp1w-dsid-rg names 111. */
+#define MON_SEGMENT_NUMBER_MAX 03261u
+#define MON_SEGMENTS_MAX (MON_SEGMENT_NUMBER_MAX + 1u)
+/* A lookup's answer while SEGMENTS.JSON could not be taken whole: mon_segments_problem() says why. */
+#define MON_SEGMENT_TABLE_NOT_READ (-2)
 #define MON_REENTRANT_MAX 64
 #define MON_SEGMENT_FILE_MAX 80
 
@@ -107,6 +114,7 @@ typedef struct MonSegmentTable {
     size_t segment_count;
     MonReentrant reentrant[MON_REENTRANT_MAX];
     size_t reentrant_count;
+    char problem[200];   /* why SEGMENTS.JSON was not taken whole; "" when it was */
     /* The loader's buffer and which of its words are known (set by a load since the start). */
     uint16_t load_buffer[MON_SEGMENT_LOAD_BUFFER_WORDS];
     uint8_t load_known[MON_SEGMENT_LOAD_BUFFER_WORDS / 8u];
@@ -124,6 +132,10 @@ int mon_segment_number_sixbit(const char* name, size_t len);
 /* Gives segment `number` the name, in memory only (a front end's or a test's table); 0, or -1 when
  * the table is full or the name too long. */
 int mon_segment_set(const char* name, unsigned number);
+
+/* Why SEGMENTS.JSON could not be taken whole (more segments than SGMAX allows, a number past SGMAX, a name too long,
+ * too many reentrant subsystems); NULL when it was. While it is set every lookup answers MON_SEGMENT_TABLE_NOT_READ. */
+const char* mon_segments_problem(void);
 
 /* Forgets the table in memory; the next lookup reads SEGMENTS.JSON again (a new start). */
 void mon_segments_forget(void);

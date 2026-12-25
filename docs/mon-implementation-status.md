@@ -73,7 +73,7 @@ Calls with an ND-100 calling form (`src/core/mon_calling_gen.c`) and no registry
 | `312B` | CheckMonCall (MOINF) | Validated | 21 | `mon_312B_CheckMonCall` |  |
 | `313B` | InBufferState (IBRISZ) | Validated | 75 | `mon_313B_InBufferState` |  |
 | `320B` | UELogin (UELOG) | Validated | 13 | `mon_320B_UELogin` |  |
-| `322B` | GetSegmentNo (GSGNO) | Validated | 27 | `mon_322B_GetSegmentNo` |  |
+| `322B` | GetSegmentNo (GSGNO) | Validated | 31 | `mon_322B_GetSegmentNo` |  |
 | `332B` | TerminalLineInfo (TREPP) | Validated | 43 | `mon_332B_TerminalLineInfo` |  |
 | `413B` | FileNotAsSegment (FSCDNT) | Validated | 70 | `mon_413B_FileNotAsSegment` |  |
 | `422B` | GetScratchSegment (GSWSP) | Validated | 41 | `mon_422B_GetScratchSegment` |  |
