@@ -115,6 +115,15 @@ and its access, and gets the source's bytes. Still not measured: the same copy t
 (P+1 or skip) and A, D, T, X afterwards. Boot 1's CFADG gave those only for the failing case. copy_destination keeps
 the stop until a 317B run of this case is measured. It is a boot-4 or boot-5 item for MON lane low: CFADG's steps
 on this set-up.
+Through 317B, MON lane low's boot 4, 2026-12-24 (lane 2, WSL ~/mlow-b4/run/transcript.txt lines 354-431, checked
+by MON lane high). As SYSTEM: COPY-FILE "ADASRC:PROG" PMRVA:PROG, CREATE-USER ADA-COMMON, GIVE-USER-SPACE
+ADA-COMMON,1000. As ADA-COMMON: CREATE-FILE ADA-INST-DD-A00:PROG,, and SET-FILE-ACCESS ...,RWACD,RWACD,RWACD.
+FILE-STATISTICS then gave OPENED 0 TIMES, 0 PAGES, 0 BYTES. As SYSTEM: probe CFADG (A the text, D 1, T 2, X 3).
+- 317B came back on P+1 with A 17B (the text address), D 1, T 2 and X 3, as loaded. Nothing was printed.
+- FILE-STATISTICS after: still (PACK-ONE:ADA-COMMON)ADA-INST-DD-A00:PROG;1, INDEXED FILE, the same access for all
+  three, OPENED 1 TIME, OPENED FOR WRITE, 1 PAGE, 2048 BYTES (the source here was PMRVA:PROG).
+Built (test_mon_handlers.c, the QZADA block, failed first on the stop): copy_destination lets the copy onto another
+user's file with write access go ahead, the return as above. Left open in this entry: LIST-FILES through 317B.
 
 ## M220 - RT-LOADER DUMP-SEGFILE-BITMAP is not built; the NOTIS DS batch job ends there (open, 2026-12-24)
 
@@ -549,6 +558,18 @@ So for a floppy: words 0 to 4 are SINTRAN's own (running count, unit and device 
 2500B, the unit's data-field address), words 5 to 20 come from the disc, and A from the device-name entry's word 13B.
 So a record the host reads from the disc would not give words 0 and 4: part of the answer is SINTRAN's own running
 state.
+
+Lane 2, MON lane low's boot 4, 2026-12-24 (probe MONRJ, the registers INST-RG-100-C02 uses: D 27B, A and X the buffer;
+WSL ~/mlow-b4/run/transcript.txt lines 300-327, checked by MON lane high). As SYSTEM, LIST-DIRECTORIES-ENTERED gave
+DIR INDEX 0 PACK-ONE and DIR INDEX 40 FLOPPY-DISC-1 UNIT 0 210193C02-EN-01D. Printed as T, N or S, then A D T X after,
+then the 21 words:
+- T 050B: skip, A 3, D 27B, T 050B, X the buffer. 100000 001145 022001 002620 117732, the name 210193C02-EN-01D in
+  words 5-12, then 040000 000774 040000 000776 000000 000462 000000 000001.
+- T 0: skip, A 1, D 27B, T 0, X the buffer. 150001 001100 000000 002500 000000, PACK-ONE' and zeros in words 5-12,
+  then 040000 044374 040000 044376 000000 044044 000000 011572.
+Words 0-4 of the floppy are the same as APPGB's 210518C03-SW-01D at 050B; words 13-20 match APPGB's 051B floppy,
+not its 050B one (word 14 is 000774B here, 001146B there), so they come from the floppy, as noted above. The pack's
+word 0 is 150001B again. Building still waits on the host-interface question above.
 
 ## M206 - Making a host path made the user's folder: a look-up made folders (closed, 2026-12-24)
 

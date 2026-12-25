@@ -10356,6 +10356,34 @@ static void test_callcommand_70B_create_file_M10(void) {
                       access(qfile, F_OK) != 0,
                   "70B from an ND-100 program, COPY-FILE onto (QZADA)QZI:PROG, not there: the name in quotes, NO SUCH "
                   "FILE NAME (M221)");
+            /* The installer's own case: QZADA makes the file and opens it to everyone, then SYSTEM copies onto it.
+             * Lane 2: at @ (application lane, ~/app-keep/l2cf) and through 317B (probe CFADG, MON lane low's boot 4,
+             * ~/mlow-b4/run): nothing printed, P+1 with A D T X as loaded, the file holds the source's bytes and keeps
+             * its owner, name and access. */
+            snprintf(mon_session()->user, sizeof mon_session()->user, "%s", "QZADA");
+            rq = nd100_70B_at(&c70, &r70, "CREATE-FILE QZI:PROG,,'", 0);
+            check(rq == MON_SUCCESS && !c70.halt_requested && access(qfile, F_OK) == 0,
+                  "70B CREATE-FILE QZI:PROG,, as QZADA: made (M221)");
+            rq = nd100_70B_at(&c70, &r70, "SET-FILE-ACCESS QZI:PROG RWACD,RWACD,RWACD'", 0);
+            check(rq == MON_SUCCESS && !c70.halt_requested, "70B SET-FILE-ACCESS QZI:PROG RWACD x3 as QZADA (M221)");
+            snprintf(mon_session()->user, sizeof mon_session()->user, "%s", "SYSTEM");
+            {
+                FILE* sf = fopen(src, "wb"); if (sf) { fputs("QZBYTES", sf); fclose(sf); }
+            }
+            out_len = 0; out_text[0] = '\0';
+            mon_file_table_set_console(&capture_console);
+            rq = nd100_70B_at(&c70, &r70, "COPY-FILE (QZADA)QZI:PROG (SYSTEM)QZSRC:PROG'", 0);
+            mon_file_table_set_console(NULL);
+            {
+                char got[32] = {0};
+                FILE* df = fopen(qfile, "rb");
+                if (df) { size_t n = fread(got, 1, sizeof got - 1u, df); got[n] = '\0'; fclose(df); }
+                if (c70.halt_requested) printf("     stop: %s\n", c70.halt_reason ? c70.halt_reason : "");
+                check(rq == MON_SUCCESS && !c70.halt_requested && r70.skip == 0 && out_text[0] == '\0' &&
+                          strcmp(got, "QZBYTES") == 0,
+                      "70B COPY-FILE as SYSTEM onto QZADA's QZI:PROG open to all: nothing printed, P+1, the source's "
+                      "bytes (M221, CFADG)");
+            }
             unlink(src);
         }
         snprintf(mon_session()->user, sizeof mon_session()->user, "%s", was);

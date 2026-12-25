@@ -5493,14 +5493,16 @@ static int copy_destination(const char* spec, int dest_new, const char* me_upper
                                "(not measured)");
         if (fn.user[0] && strcmp(fn.user, me_upper) != 0) {
             /* (RO)TE, RONNY's TEST:SYMB, as SYSTEM: NOT WRITE ACCESS (lane 2, nd-lang
-             * docs/measurements/short-names-lane2-2026-12-19.md). With write access: not measured. */
+             * docs/measurements/short-names-lane2-2026-12-19.md). With write access the copy goes
+             * ahead: SYSTEM onto ADA-COMMON's ADA-INST-DD-A00:PROG, RWACD for all, through 317B
+             * gave P+1, nothing printed, the file holding the source's 1 page and 2048 bytes,
+             * opened once for write, owner and access as before (BUGS.md M221, probe CFADG,
+             * MON lane low's boot 4). */
             unsigned tier;
             char rwhy[200];
             if (mon_rights_for_user(path, me_upper, &tier, rwhy, sizeof rwhy) != 0)
                 return delete_stop(why, why_max, rwhy);
             if (!(tier & MON_RIGHT_W)) return MON_ERR_NOT_WRITE_ACCESS;
-            return delete_stop(why, why_max, "COPY-FILE to another user's file that is there, with "
-                               "write access (not measured)");
         }
         return 0;
     }
