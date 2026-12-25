@@ -1008,8 +1008,21 @@ static int termination_from_program(const char* params, char* why, size_t why_ma
     if (*p != '\0') return no(why, why_max, "TERMINATION-HANDLING through 70B with more than three parameters");
     if (termination_kind(f[0]) != 1 || f[1][0] != '\0' || (f[2][0] != '\0' && strcmp(f[2], "U") != 0))
         return no(why, why_max, "TERMINATION-HANDLING through 70B other than B,,U: not measured");
-    if (mon_system()->term_count != 0u)
-        return no(why, why_max, "ENABLE-TERMINATION-HANDLING through 70B with a termination defined: not measured");
+    if (mon_system()->term_count != 0u) {
+        /* With a termination defined (nd-lang probe M317T through 317B, lane 2 base8, SYSTEM, MON lane low boot 18
+         * 2026-12-25, bytes from ND100X_INPUT_TRACE): BACKGROUND,,, and ,B,,, and ,B,,,, each printed the two ENABLED
+         * lines, the shape DISABLE gives (below), and DISABLE afterwards gave the DISABLED lines, so the flags were
+         * set (ENTRM puts 1 where DITRM puts 0). Only SYSTEM and the U third parameter empty were measured. */
+        if (strcmp(mon_session()->user, "SYSTEM") != 0)
+            return no(why, why_max, "ENABLE-TERMINATION-HANDLING through 70B with a termination defined by another "
+                                    "user than SYSTEM: not measured");
+        if (f[2][0] != '\0')
+            return no(why, why_max, "ENABLE-TERMINATION-HANDLING through 70B with a termination defined and U: not "
+                                    "measured");
+        mon_session()->bg_term = (uint16_t)(mon_session()->bg_term | 3u);
+        mon_command_put_text("\r\nUSER-BREAK TERMINATION ENABLED\r\n\r\nFATAL-ERROR TERMINATION ENABLED\r\n");
+        return MON_COMMAND_DONE;
+    }
     mon_command_put_text("\r\n\r\nNO TERMINATION DEFINED!\r\n");
     return MON_COMMAND_DONE;
 }
@@ -1071,8 +1084,7 @@ static int list_termination_from_program(const char* params, char* why, size_t w
     const char* p = params ? params : "";
     if (strcmp(mon_session()->user, "SYSTEM") != 0)
         return no(why, why_max, "LIST-TERMINATION-HANDLING through 70B by another user than SYSTEM: not measured");
-    if (mon_system()->term_count != 0u)
-        return no(why, why_max, "LIST-TERMINATION-HANDLING through 70B with a termination defined: not measured");
+    const size_t defined = mon_system()->term_count;
     /* a comma or a space after the name: SIBAS's 'LIST-TERMINATION-HANDLING BACKGROUND (SYSTEM)TEMP-FILE-36D:TEMP'
      * through 317B gave what the comma form gives (nd-lang probe MSLU, lane 2, 2026-12-23) */
     /* the parameters given again after OUTPUT FILE: (command_ask) start with the first one itself */
@@ -1099,9 +1111,24 @@ static int list_termination_from_program(const char* params, char* why, size_t w
         if (out[0] == '\0' && strcmp(kind, "RT") == 0)
             return no(why, why_max, "LIST-TERMINATION-HANDLING through 70B with no output file after RT: "
                                     "not measured");
+        if (defined != 0u) {
+            /* One command defined, ,B,TERMINAL through 317B (nd-lang probe M317T case 6, lane 2 base8, SYSTEM, MON
+             * lane low boot 18 2026-12-25, bytes from ND100X_INPUT_TRACE): CR LF CR LF and the command, with no line
+             * end after it (at the @ prompt a CR LF follows, run_list_termination). More lines, RT and the other
+             * forms with a termination defined were not measured. */
+            if (defined != 1u || strcmp(kind, "RT") == 0 || out[0] == '\0')
+                return no(why, why_max, "LIST-TERMINATION-HANDLING through 70B with a termination defined, other "
+                                        "than B,TERMINAL with one command: not measured");
+            mon_command_put_text("\r\n\r\n");
+            mon_command_put_text(mon_system()->term_commands[0]);
+            return MON_COMMAND_DONE;
+        }
         mon_command_put_text(none);
         return MON_COMMAND_DONE;
     }
+    if (defined != 0u)
+        return no(why, why_max, "LIST-TERMINATION-HANDLING through 70B to a file with a termination defined: the "
+                                "bytes it writes there were not measured");
     if (strcmp(kind, "RT") == 0)
         return no(why, why_max, "LIST-TERMINATION-HANDLING through 70B to a file after RT: not measured");
     MonCommandLines lines;

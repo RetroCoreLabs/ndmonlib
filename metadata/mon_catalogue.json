@@ -20655,6 +20655,10 @@
       {
        "what": "As SYSTEM, D T X loaded 1 2 3, A the text: LIST-DIRECTORIES-ENTERED,,,, (the line INSTALL-UNIQ gives: an empty directory name and an empty output file): on the terminal CR LF CR LF, DIR INDEX 0 : DISC-75MB-1 UNIT 0 : PACK-ONE, CR LF, P+1; LIST-DIRECTORIES-ENTERED,,TERMINAL: the same; LIST-DIRECTORIES-ENTERED,, (no output file): printed OUTPUT FILE: and nothing after it (what it read as the answer not known), P+1; each with A D T X as loaded. Built (ndmonlib, 2026-12-18): ,,,, and ,,TERMINAL with the device name and unit from the host's directory list (a host that gives none stops by name, BUGS M153); ,, (the question) stops by name",
        "evidence": "nd-lang tools/image/nd100-probes/MPEJ.MAC, lane 2, one run, 2026-12-18 (nd-lang docs/measurements/317b-lane2-2026-12-17.md)"
+      },
+      {
+       "what": "As SYSTEM, D T X loaded 1 2 3, A the text, one after the other: DEFINE-TERMINATION-HANDLING BACKGROUND (SYSTEM)BRF-LINKER-C01:PROG ?/CONT: nothing printed; ENABLE-TERMINATION-HANDLING BACKGROUND,,, and ENABLE-TERMINATION-HANDLING,B,,, and ENABLE-TERMINATION-HANDLING,B,,,,: each CR LF USER-BREAK TERMINATION ENABLED CR LF CR LF FATAL-ERROR TERMINATION ENABLED CR LF; LIST-TERMINATION-HANDLING BACKGROUND (SYSTEM)TEMP-FILE-1D:TEMP: nothing printed (COPY TERMINAL of the file then showed the command); LIST-TERMINATION-HANDLING,B,TERMINAL: CR LF CR LF and the command with no line end after it; each at P+1 with A D T X as loaded. The same run twice (boots 15 and 18). A later fatal error of the program (104B with an illegal time) started (SYSTEM)BRF-LINKER-C01.",
+       "evidence": "nd-lang tools/image/nd100-probes/M317T.MAC with tools/image/lane2-commands/MLB15.cmds and MLB18.cmds, SINTRAN III VSX/500 L on nd100x (lane 2, a private copy of the base8 pack, 2026-12-25), the bytes from ND100X_INPUT_TRACE"
       }
      ],
      "note": null
@@ -20744,7 +20748,7 @@
    ],
    "variant_summary": null,
    "validated_problems": [],
-   "complexity": 12
+   "complexity": 13
   },
   {
    "octal": "320B",

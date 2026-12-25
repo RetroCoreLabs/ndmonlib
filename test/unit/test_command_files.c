@@ -1203,6 +1203,39 @@ static void test_capitals(void) {
             mon_session()->bg_term = 0;
         }
     }
+    /* With a termination defined, through 317B (one body with 70B) from an ND-100 program (nd-lang probe M317T, the
+     * installers 210733C00-IN, 210636C00-IN-EN and COS-BAS-IN-E04; lane 2 base8, SYSTEM, MON lane low boot 18
+     * 2026-12-25, the bytes from ND100X_INPUT_TRACE): after DEFINE-TERMINATION-HANDLING BACKGROUND
+     * (SYSTEM)BRF-LINKER-C01:PROG ?/CONT, ENABLE BACKGROUND,,, and ,B,,, and ,B,,,, each printed CR LF USER-BREAK
+     * TERMINATION ENABLED CR LF CR LF FATAL-ERROR TERMINATION ENABLED CR LF; LIST ,B,TERMINAL printed CR LF CR LF and
+     * the command with no line end after it; P+1, A D T X as loaded each time. */
+    {
+        const MonCommandFn et = mon_command_at_door("ENABLE-TERMINATION-HANDLING", MON_DOOR_70B_ND100);
+        const MonCommandFn lt = mon_command_at_door("LIST-TERMINATION-HANDLING", MON_DOOR_70B_ND100);
+        static const char enabled[] =
+            "\r\nUSER-BREAK TERMINATION ENABLED\r\n\r\nFATAL-ERROR TERMINATION ENABLED\r\n";
+        check(et != NULL && lt != NULL, "M317T: ENABLE and LIST have a 70B door");
+        check(mon_session_set_user(NULL, "SYSTEM") == MON_PASSWORD_OK, "M317T: SYSTEM");
+        mon_config_set_current_user("SYSTEM");
+        if (et && lt)
+        {
+            snprintf(mon_system()->term_commands[0], sizeof mon_system()->term_commands[0], "%s",
+                     "(SYSTEM)BRF-LINKER-C01:PROG ?/CONT");
+            mon_system()->term_count = 1;
+            mon_session()->bg_term = 0;
+            expect_text(et, " BACKGROUND,,,", MON_COMMAND_DONE, enabled, "M317T 2: ENABLE BACKGROUND,,, defined");
+            check(mon_session()->bg_term == 3, "M317T 2: ENABLE sets both flags (ENTRM puts 1 where DITRM puts 0)");
+            expect_text(et, ",B,,,", MON_COMMAND_DONE, enabled, "M317T 3: ENABLE ,B,,, defined");
+            expect_text(et, ",B,,,,", MON_COMMAND_DONE, enabled, "M317T 4: ENABLE ,B,,,, defined");
+            expect_text(lt, ",B,TERMINAL", MON_COMMAND_DONE, "\r\n\r\n(SYSTEM)BRF-LINKER-C01:PROG ?/CONT",
+                        "M317T 6: LIST ,B,TERMINAL defined: no line end after the command");
+            char why3[200];
+            check(run(lt, " BACKGROUND (SYSTEM)TEMP-FILE-1D:TEMP", why3, sizeof why3) == MON_COMMAND_NOT_SUPPORTED,
+                  "M317T 5: LIST to a file with a termination defined: the bytes not read, stops by name");
+            mon_system()->term_count = 0;
+            mon_session()->bg_term = 0;
+        }
+    }
     /* LIST-TERMINATION-HANDLING through 70B from an ND-100 program (nd-lang probe MSLT, lane 2, SYSTEM,
      * docs/measurements/list-termination-70b-lane2-2026-12-20.md; sintranx BUGS S117, the UE installer's
      * 'LIST-TERMINATION-HANDLING,B,(SYSTEM)TEMP-FILE-36D:TEMP'): no termination defined. To the terminal (B,TERMINAL,
