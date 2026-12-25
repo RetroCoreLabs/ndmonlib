@@ -4497,6 +4497,41 @@ static inline MonResult mon_nd100_221B(MonContext *ctx, MonNd100 *c)
     return r;
 }
 
+/* ---- MON 222B GetAddressArea (metadata/calls/222B_GetAddressArea.yaml) ------------------------------------------ */
+typedef struct MonArgs_222B {
+    uint32_t SegmentSize;
+} MonArgs_222B;
+MonResult mon_work_222B_GetAddressArea(MonContext *ctx, MonArgs_222B *a);
+
+static inline int mon_fetch_nd100_222B(MonNd100 *c, MonArgs_222B *a)
+{
+    (void)c; (void)a;
+    return 0;
+}
+static inline void mon_return_nd100_222B(MonContext *ctx, MonNd100 *c, const MonArgs_222B *a, MonResult r)
+{
+    (void)ctx;
+    c->skip = 0;                           /* P+1 */
+    if (r == MON_SUCCESS) {
+        c->a = (uint16_t)a->SegmentSize;  /* SegmentSize */
+    }
+}
+static inline MonResult mon_nd100_222B(MonContext *ctx, MonNd100 *c)
+{
+    MonArgs_222B a;
+    a.SegmentSize = 0;
+    const int e = mon_fetch_nd100_222B(c, &a);
+    if (e != 0) {
+        mon_set_error(ctx, e);
+        mon_return_nd100_222B(ctx, c, &a, MON_ERROR);
+        return MON_ERROR;
+    }
+    const MonResult r = mon_work_222B_GetAddressArea(ctx, &a);
+    if (ctx->wait_requested) return r;   /* not committed: made again after the wait */
+    mon_return_nd100_222B(ctx, c, &a, r);
+    return r;
+}
+
 /* ---- MON 227B SetEscLocalChars (metadata/calls/227B_SetEscLocalChars.yaml) ---------------------------------------- */
 typedef struct MonArgs_227B {
     uint32_t DeviceNo;

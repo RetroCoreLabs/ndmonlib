@@ -16,7 +16,7 @@
   "open_bugs": 92,
   "cpu": {
    "nd100": {
-    "calls_with_form": 129,
+    "calls_with_form": 130,
     "calls_running": 126,
     "variant_rows": 59,
     "built": 54,
@@ -15331,12 +15331,17 @@
    },
    "state": "stub",
    "handler_file": "src/handlers/mon_222B_GetAddressArea.c",
-   "stop_sites": 0,
+   "stop_sites": 1,
    "forms": {
     "nd100": {
-     "has_form": false,
-     "available": null,
-     "measured": [],
+     "has_form": true,
+     "available": true,
+     "measured": [
+      {
+       "what": "Back at P+1 with A 200B and D T X as loaded: case 01 with A D T X all 0 before the call (as SIMULA N10-SIMULA-O calls it), case 02 with 1111B 2222B 3333B 4444B. The L07 worker GBGSZ 051453B (003-S3CP) gives word 3 (SEGLE) of the background segment's segment-table entry, so 200B is that system's background segment size",
+       "evidence": "nd-lang tools/image/nd100-probes/M222A.MAC, SINTRAN III VSX/500 L on nd100x (lane 2), boot 8a, 2026-12-25, as SYSTEM; carve: NDInsight ae4f7179 (222B-GetAddressArea)"
+      }
+     ],
      "note": null
     },
     "nd500": {
@@ -15347,7 +15352,7 @@
     },
     "snx": "follows ND-500: the .snx door (sintranx src/subsys/snx/snx.c step_call) sends a registered call through ndmonlib's ND-500 path and refuses a number with no registry entry"
    },
-   "no_nd100_form": true,
+   "no_nd100_form": false,
    "limits": {
     "manual": {
      "nd100": true,
@@ -15365,12 +15370,20 @@
     "shell_mode_only": null
    },
    "bugs": [],
-   "tests": [],
+   "tests": [
+    "test_nd100_222B_follow_up"
+   ],
    "variants": null,
-   "changes": [],
+   "changes": [
+    {
+     "date": "2026-12-25",
+     "what": null,
+     "by": null
+    }
+   ],
    "variant_summary": null,
    "validated_problems": [],
-   "complexity": 1
+   "complexity": 3
   },
   {
    "octal": "227B",

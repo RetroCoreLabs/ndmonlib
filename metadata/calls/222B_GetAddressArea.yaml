@@ -76,3 +76,21 @@ extraction:
   version: '1.0'
   validated: true
   ocr_corrected: false
+calling:
+  nd100:
+    measured:
+      - what: 'Back at P+1 with A 200B and D T X as loaded: case 01 with A D T X all 0 before the call (as SIMULA N10-SIMULA-O calls it), case 02 with 1111B 2222B 3333B 4444B. The L07 worker GBGSZ 051453B (003-S3CP) gives word 3 (SEGLE) of the background segment''s segment-table entry, so 200B is that system''s background segment size'
+        evidence: 'nd-lang tools/image/nd100-probes/M222A.MAC, SINTRAN III VSX/500 L on nd100x (lane 2), boot 8a, 2026-12-25, as SYSTEM; carve: NDInsight ae4f7179 (222B-GetAddressArea)'
+    available: true
+    params: []
+    result:
+      - {name: SegmentSize, reg: A, source: {doc: manual, example: mac, note: 'MON 222; STA SIZE'}}
+    return:
+      form: no_skip
+      source: {doc: measured, note: 'M222A cases 01 and 02 came back at P+1'}
+changes:
+  - date: '2026-12-25'
+    field: calling
+    old: (none)
+    new: 'The ND-100 calling block, measured (M222A: P+1, A 200B, D T X as loaded)'
+    why: 'SIMULA N10-SIMULA-O stopped at its second MON call, 222B'

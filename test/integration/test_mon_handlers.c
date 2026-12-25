@@ -15134,6 +15134,22 @@ static MonResult nd100_call4(MonContext* ctx, MonNd100* c, uint32_t mon, uint16_
     return mon_nd100_dispatch(ctx, c);
 }
 
+/* 222B GetAddressArea from an ND-100 program, the follow-up the carve gives (silent lane, NDInsight ae4f7179):
+ * back at P+1, D and T the caller's saved ZDREG and ZTREG, X kept; only A changes (the page count, SEGLE). The
+ * page count is 200B on lane 2 (probe M222A, boot 8a, cases 01 and 02: A 200B, D T X as loaded). */
+static void test_nd100_222B_follow_up(void) {
+    MonContext ctx; MonNd100 c;
+    printf("== 222B GetAddressArea, ND-100 form (carve) ==\n");
+    memset(m50_mem, 0, sizeof m50_mem);
+    const MonResult r = nd100_call4(&ctx, &c, 0222, 0, 0111111, 0122222, 0133333);
+    check(r == MON_SUCCESS && c.skip == 0 && !ctx.halt_requested && c.a == 0200 && c.d == 0111111 &&
+              c.t == 0122222 && c.x == 0133333,
+          "ND-100 222B: back at P+1, A 200B, D T X kept (M222A 02)");
+    check(nd100_call4(&ctx, &c, 0222, 0, 0, 0, 0) == MON_SUCCESS && c.skip == 0 && c.a == 0200 && c.d == 0 &&
+              c.t == 0 && c.x == 0,
+          "ND-100 222B with all registers 0 (as SIMULA): A 200B, P+1 (M222A 01)");
+}
+
 /* 164B SaveSegment from an ND-100 program: DMAC-1915E's )9TSS on lane 2 saved segment 7 (S3DMAC) and came
  * back at P+1 with the registers as loaded (BUGS.md M181); sintranx has no S3DMAC, nothing is written. */
 static void test_nd100_164B(void) {
@@ -15908,6 +15924,7 @@ int main(void) {
     test_nd100_151B();
     test_nd100_217B_67B_325B();
     test_nd100_143B_16B_kinds();
+    test_nd100_222B_follow_up();
     test_nd100_315B();
     test_nd100_batch4();
     test_nd100_215B();
