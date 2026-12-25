@@ -86,6 +86,14 @@ MonResult mon_work_143B_ExecutionInfo(MonContext* ctx, MonArgs_143B* a) {
     unsigned dir_idx = 0, usr_idx = 0;
     const char* user = mon_config_get_current_user();
 
+    /* An RT program first: its answer is A 3 and D T X as loaded (MEXA, below), with no owner index in it, so a
+     * current user USERS.JSON does not name does not stop it (UEXPS, the UE profile server, on sintranx m10). */
+    if (mon_session()->rt_program != NULL) {
+        a->ExecutionMode = 3;
+        mon_log(MON_LOG_INFO, MON_ID_143B ": OUT: mode=3 (RT program), D T X as loaded");
+        mon_set_success(ctx);
+        return MON_SUCCESS;
+    }
     if (!mon_config_get_user_index(user, &dir_idx, &usr_idx)) {
         mon_log(MON_LOG_WARN, MON_ID_143B ": user %s has no index in %s/" MON_CONFIG_USER_FILE,
                 user, mon_config_get_sintran_root());
@@ -104,12 +112,6 @@ MonResult mon_work_143B_ExecutionInfo(MonContext* ctx, MonArgs_143B* a) {
      *     output file's), X the index;
      *   - a batch job: A 1, T the batch-input file (101B), D the output file (102B), X the index; a MODE inside
      *     it: A 1 still, T and D that MODE's files (103B, 104B). */
-    if (mon_session()->rt_program != NULL) {
-        a->ExecutionMode = 3;
-        mon_log(MON_LOG_INFO, MON_ID_143B ": OUT: mode=3 (RT program), D T X as loaded");
-        mon_set_success(ctx);
-        return MON_SUCCESS;
-    }
     int job_in = 0, job_out = 0;
     const int job = mon_mode_job_files(&job_in, &job_out);
     if (job != 0) {

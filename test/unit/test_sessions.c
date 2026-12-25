@@ -1002,6 +1002,22 @@ static void rt_programs(void)
     check(con->terminal_no == 1u, "the console is terminal 1");
     con->logged_in = true;
 
+    /* 143B in an RT program: A 3 and D T X as loaded (nd-lang probe MEXA, docs/measurements/
+     * execution-info-kinds-lane2-2026-12-19.md); the owner's index is not part of that answer, so a current user
+     * USERS.JSON does not name does not stop it (UEXPS, the UE profile server, on sintranx m10) */
+    {
+        FILE *uf = fopen(s_path, "w");
+        if (uf != NULL)
+        {
+            (void)fputs("{\"users\":[]}", uf);
+            (void)fclose(uf);
+        }
+        call(&r, 0143, "", 0, 3);
+        check(!s_ctx.halt_requested && s_cpu.a == 3u && s_cpu.t == 3u && s_cpu.x == 0100u,
+              "143B in an RT program, user not in USERS.JSON: A 3, T X as loaded (MEXA)");
+        users_file();
+    }
+
     s_n = 0;
     call(&r, 2, "", 0101, 1);
     check(answered(1, 0101) && s_n == 1 && told("A"), "2B to device 1 from an RT program: the byte, skip, A kept (DEV1A)");
@@ -1283,6 +1299,18 @@ static void user_entry(void)
     check(mon_session_set_user(&b, "SYSTEM") == MON_PASSWORD_OK, "44B: SYSTEM logs in");
     call(&b, 044, "SYSTEM", 0300, 0);
     check(answered(1, 0300) && entry_is(system_entry, now), "44B SYSTEM by SYSTEM: byte 1 is 2 (case A)");
+    /* A ':' with nothing before it (nd-lang probe M44C on lane 2, boot 8a 2026-12-25, as SYSTEM; the NOTIS ID
+     * install's :SYSTEM', BUGS M222): :SYSTEM gave SYSTEM's entry, skip; ':' alone 045B; :NOSUCH and :LANE2 (no such
+     * user on that pack) 047B. The carve's FLPAR passes ':' in a user name. "::SYSTEM" gave 021B and XX:SYSTEM 026B:
+     * not built, they stop by name. */
+    call(&b, 044, ":SYSTEM", 0300, 0);
+    check(answered(1, 0300) && entry_is(system_entry, now), "44B :SYSTEM: SYSTEM's entry (M44C 0)");
+    call(&b, 044, ":", 0300, 0);
+    check(answered(0, 045), "44B ':' alone: 045B (M44C 6)");
+    call(&b, 044, ":NOSUCH", 0300, 0);
+    check(answered(0, 047), "44B :NOSUCH: 047B (M44C 5)");
+    call(&b, 044, "::SYSTEM", 0300, 0);
+    check(s_ctx.halt_requested, "44B ::SYSTEM: stops by name (lane 2 gave 021B, not built)");
 
     /* A 16-character user name (nd-lang probe UE44 on lane 2, docs/measurements/user-entry-16-characters-lane2-
      * 2026-12-21.md section 2): the name fills words 1 to 8, all 16 bytes, with no apostrophe; word 9 is 0. Upper or

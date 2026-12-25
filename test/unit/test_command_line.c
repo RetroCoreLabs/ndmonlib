@@ -637,6 +637,11 @@ static void command_class(void)
     told("RT XYZ", NULL, NULL, NL "ILLEGAL PARAMETER" NL NL);
     asked("LIST-SERVERS", NULL, NULL, "OUTPUT FILE: ");   /* SYSTEM passes class 2: the question (bak corpus fourth) */
     told("CREATE-USER", "", NULL, "USER NAME: " NL);
+    /* UE-AUTOMATIC-LOGIN Y 0 as SYSTEM at @: nothing printed, the @ back (nd-lang lane B section 5.25, runs MUAL1T to
+     * MUAL3T; the empty line before the @ in the transcript, as for CC). Turning it on (1) is not built and stops by
+     * name: what log-in does with the bit (5UEAL, datafield word 25B) is not carved. */
+    told("UE-AUTOMATIC-LOGIN Y,0", NULL, NULL, NL);
+    check(type("UE-AUTOMATIC-LOGIN Y,1", NULL, NULL, NULL) != MON_COMMAND_DONE, "UE-AUTOMATIC-LOGIN Y,1 stops by name");
     batch_and_start();
     check(mon_session_set_user(NULL, "LANE2") == MON_PASSWORD_OK, "LANE2");
 }

@@ -1154,6 +1154,13 @@ static int user_match(const char* text, size_t len, char* name, size_t size, cha
     char fit[128] = "";
     unsigned fits = 0;
     size_t i = 0;
+    /* A ':' with no directory name before it is the user name alone (44B on lane 2, nd-lang probe M44C, boot 8a
+     * 2026-12-25: :SYSTEM gave SYSTEM's entry, ':' alone 045B, :NOSUCH 047B; BUGS M222). "::" (021B on lane 2) is
+     * not taken here: it goes on to the directory check below and stops by name. */
+    if (len > 0u && text[0] == ':' && (len == 1u || text[1] != ':')) {
+        text++;
+        len--;
+    }
     if (memchr(text, ':', len)) {
         if (len <= sizeof dir - 1u || strncasecmp(text, dir, sizeof dir - 1u) != 0) {
             snprintf(why, why_max, "a user name with another directory than PACK-ONE before it");

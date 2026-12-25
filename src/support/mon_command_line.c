@@ -5619,22 +5619,44 @@ static int prls_from_program(const char* params, char* why, size_t why_max) {
  * log-in at that terminal go into user USER-ENVIRONMENT. ndmonlib never logs in into UE by itself, so turning it
  * off for all terminals (the UE installer's Y 0, probe MUAL: nothing printed, P+1) leaves nothing to change. Turning
  * it on, one terminal, and the other forms were not built and stop by name. */
+/* The one check both doors share: two fields, Y and 0, is built; anything else stops by name. */
+static int ue_automatic_login_off(const Fields *f, const char *door, char *why, size_t why_max)
+{
+    if (f->n != 2)
+    {
+        (void)snprintf(why, why_max, "UE-AUTOMATIC-LOGIN %s with other than two parameters (one terminal) is not built",
+                       door);
+        return MON_COMMAND_NOT_SUPPORTED;
+    }
+    if (strcasecmp(field(f, 0), "Y") != 0 || strcmp(field(f, 1), "0") != 0)
+    {
+        (void)snprintf(why, why_max,
+                       "UE-AUTOMATIC-LOGIN %s: only Y 0 (all terminals, off) is built; turning the log-in into UE on is "
+                       "not carried out",
+                       door);
+        return MON_COMMAND_NOT_SUPPORTED;
+    }
+    return MON_COMMAND_DONE;
+}
+
 static int ue_automatic_login_from_program(const char *params, char *why, size_t why_max)
 {
     Fields f;
     memset(&f, 0, sizeof f);
-    if (cut(params ? params : "", &f) != 0 || f.n != 2)
-        return no(why, why_max,
-                  "UE-AUTOMATIC-LOGIN through 70B with other than two parameters (one terminal) is "
-                  "not built");
-    const char *all = field(&f, 0);
-    const char *on = field(&f, 1);
-    if (strcasecmp(all, "Y") != 0 || strcmp(on, "0") != 0)
-        return no(why, why_max,
-                  "UE-AUTOMATIC-LOGIN through 70B: only Y 0 (all terminals, off) is built; turning "
-                  "the log-in into "
-                  "UE on is not carried out");
-    return MON_COMMAND_DONE;
+    if (cut(params ? params : "", &f) != 0)
+        return no(why, why_max, "UE-AUTOMATIC-LOGIN through 70B: the parameters could not be split (not built)");
+    return ue_automatic_login_off(&f, "through 70B", why, why_max);
+}
+
+/* UE-AUTOMATIC-LOGIN at @ (lane B section 5.25, runs MUAL1T to MUAL3T as SYSTEM): Y 0 prints nothing of its own and
+ * gives the @ back - the empty line before the @ as CC gives it. */
+static int run_ue_automatic_login(const Fields *f, const char *text, char *why, size_t why_max)
+{
+    (void)text;
+    const int r = ue_automatic_login_off(f, "at @", why, why_max);
+    if (r == MON_COMMAND_DONE)
+        mon_command_put_text("\r\n");
+    return r;
 }
 
 long long mon_command_hold_wait_ms(void) {
@@ -6039,7 +6061,7 @@ static const Row rows[] = {
     {"DELETE-REENTRANT", PROMPT, NULL, run_delete_reentrant, {"NAME: "}, false, false, NULL, JOB_NOT_MEASURED, false},
     {"HOLD", PROMPT | MON_DOOR_70B_ND100, hold_from_program, run_hold, {"NO. OF UNITS: ", "TIME UNIT: "}, false, false, NULL, JOB_ASKS, false},
     {"PRLS", MON_DOOR_70B_ND100, prls_from_program, NULL, {NULL}, false, false, NULL, JOB_NOT_MEASURED, false},
-    {"UE-AUTOMATIC-LOGIN", MON_DOOR_70B_ND100, ue_automatic_login_from_program, NULL, {NULL}, false, false, NULL,
+    {"UE-AUTOMATIC-LOGIN", PROMPT | MON_DOOR_70B_ND100, ue_automatic_login_from_program, run_ue_automatic_login, {NULL}, false, false, NULL,
      JOB_NOT_MEASURED, false},
     {"TERMINAL-STATUS", MON_DOOR_70B_ND100, terminal_status_from_program, NULL, {NULL}, false, false, NULL,
      JOB_NOT_MEASURED, false},

@@ -126,6 +126,12 @@ way's RSEGM write, and build the measured answer with a test that fails first.
 
 ## M222 - 44B GetUserEntry with a user name that starts with ":" stops by name; the carve reads ":SYSTEM" as "SYSTEM" (open, 2026-12-24)
 
+Measured and built for a single leading ":" (2026-12-25): nd-lang probe M44C on lane 2 (MON lane low's boot 8a, as
+SYSTEM, plain pack) gave `:SYSTEM'` SYSTEM's entry with the skip, the same words as `SYSTEM'`; `:` alone 045B;
+`:NOSUCH` 047B; `PACK-ONE:SYSTEM` the entry. `user_match` now drops one leading ":" (test_sessions, the 44B M44C
+checks). Still open, and stopping by name: `::SYSTEM` (lane 2: 021B) and `XX:SYSTEM` (lane 2: 026B), a directory
+name that is not PACK-ONE.
+
 The NOTIS ID install (IN-DS-ID-EN-A00 on sintranx, NOTIS lane, WSL
 `~/notis-lane/sx/sid7/monlog/IN-DS-ID-EN-A00-20261224-233855-T1-4.LOG` line 7347, call #522, back to 103216B) gives
 44B the name `:SYSTEM'`. `user_match` in `src/support/mon_config.c` takes any ":" as a directory before the user
