@@ -1016,20 +1016,28 @@ int mon_file_host_path(const char* spec, const char* default_type, char* path, s
                          path_max, why, why_max);
 }
 
-static int host_path_read(const char* spec, const char* default_type, bool system_lookup, char* path,
-                          size_t path_max, char* why, size_t why_max);
+static int host_path_read(const char* spec, const char* default_type, bool system_lookup, int open_code,
+                          char* path, size_t path_max, char* why, size_t why_max);
 
 int mon_file_host_path_read(const char* spec, const char* default_type, char* path, size_t path_max,
                             char* why, size_t why_max) {
-    return host_path_read(spec, default_type, false, path, path_max, why, why_max);
+    return host_path_read(spec, default_type, false, -1, path, path_max, why, why_max);
 }
 
 int mon_file_host_path_read_lookup(const char* spec, const char* default_type, char* path, size_t path_max,
                                    char* why, size_t why_max) {
-    return host_path_read(spec, default_type, true, path, path_max, why, why_max);
+    return host_path_read(spec, default_type, true, -1, path, path_max, why, why_max);
 }
 
-static int host_path_read(const char* spec, const char* default_type, bool system_lookup, char* path,
+int mon_file_host_path_open_lookup(const char* spec, const char* default_type, unsigned access_code, char* path,
+                                   size_t path_max, char* why, size_t why_max) {
+    return host_path_read(spec, default_type, true, (int)access_code, path, path_max, why, why_max);
+}
+
+/* open_code < 0: another user's file without R answers 070B (the older form, kept for its callers); otherwise the
+ * refusal MON 50B gives for that access code (mon_rights_open_error), as LOAD-BINARY's open with access 1 gave
+ * NOT READ ACCESS on lane 2 (MON lane low boot 19, 2026-12-25). */
+static int host_path_read(const char* spec, const char* default_type, bool system_lookup, int open_code, char* path,
                           size_t path_max, char* why, size_t why_max) {
     SintranFileName fn;
     char me_upper[SINTRAN_MAX_USER + 1];
@@ -1043,6 +1051,11 @@ static int host_path_read(const char* spec, const char* default_type, bool syste
     if (mon_rights_of_file(path, &word, owner, sizeof owner, rwhy, sizeof rwhy) != 0 ||
         mon_rights_for_user(path, me_upper, &tier, rwhy, sizeof rwhy) != 0)
         return delete_stop(why, why_max, rwhy);
+    if (open_code >= 0) {
+        const int e = mon_rights_open_error((unsigned)open_code, tier, -1);
+        if (e == MON_RIGHTS_NOT_MEASURED) return delete_stop(why, why_max, "this open of another user's file");
+        return e;
+    }
     return (tier & MON_RIGHT_R) ? 0 : MON_ERR_NOT_DIRECTORY_ACCESS;
 }
 

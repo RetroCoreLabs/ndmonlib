@@ -4033,6 +4033,12 @@ static void binary_commands(void)
      * run bp53). PLACE-BINARY of such a name was not measured and stops by name. */
     bpun("SYSTEM/LBY.BPUN", PRE("000200"), 0100u, 'Y', false);
     binary("LOAD-BINARY LBY", NULL, "", true, 0100u, true, 0200u);
+    /* Another user's file with no read right for the one who types it: NOT READ ACCESS, as MON 50B with access 1
+     * refuses it (lane 2 base8, SYSTEM typed LOAD-BINARY (RONNY)FS with FS:BPUN public NONE and SYSTEM no friend:
+     * CR LF CR LF NOT READ ACCESS CR LF CR LF @, MON lane low boot 19, 2026-12-25). */
+    bpun("UTILITY/LBP.BPUN", PRE("000100"), 0100u, 'P', false);
+    write_text("UTILITY/LBP.BPUN.xat", "{\"rights\": 31, \"rights.owner\": \"UTILITY\"}");
+    told("LOAD-BINARY (UTILITY)LBP", NULL, NULL, NL "NOT READ ACCESS" NL NL);
     stops("PLACE-BINARY LBY", NULL);
     binary("PLACE-BINARY LBA", NULL, NL, true, 0100u, false, 0u);
     binary("PLACE-BINARY LBA,X", NULL, NL, true, 0100u, false, 0u);

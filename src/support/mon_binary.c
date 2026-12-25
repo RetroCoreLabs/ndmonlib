@@ -102,10 +102,12 @@ int mon_binary_read(const char* spec, bool load, char* why, size_t why_max) {
      * (LANE2)LBA. */
     /* LOAD-BINARY: a name only SYSTEM has loads SYSTEM's file (lane 2, bp53); PLACE-BINARY of such a
      * name was not measured, so it keeps the stop by name. */
-    const int r = load ? mon_file_host_path_read_lookup(spec, "BPUN", path, sizeof path, why, why_max)
+    const int r = load ? mon_file_host_path_open_lookup(spec, "BPUN", 1u, path, sizeof path, why, why_max)
                        : mon_file_host_path_read(spec, "BPUN", path, sizeof path, why, why_max);
     if (r == MON_FILE_DELETE_STOP) return MON_COMMAND_NOT_SUPPORTED;
     if (r == MON_ERR_NO_SUCH_FILE_NAME || r == MON_ERR_AMBIGUOUS_FILE_NAME) return refuse_framed((uint32_t)r);
+    /* LOAD-BINARY (RONNY)FS as SYSTEM, FS public NONE: CR LF NOT READ ACCESS CR LF CR LF (lane 2, boot 19) */
+    if (load && r == 0111) return refuse_framed((uint32_t)r);
     if (r != 0) {
         snprintf(why, why_max, "a file name with SINTRAN error %oB at MON 50B (not measured)", (unsigned)r);
         return MON_COMMAND_NOT_SUPPORTED;

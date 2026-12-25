@@ -662,6 +662,10 @@ int mon_file_host_path_read(const char* spec, const char* default_type, char* pa
  * have is taken from SYSTEM when SYSTEM has that whole name (GFILI, measured for LOAD-BINARY). */
 int mon_file_host_path_read_lookup(const char* spec, const char* default_type, char* path, size_t path_max,
                                    char* why, size_t why_max);
+/** As mon_file_host_path_read_lookup, but another user's file is refused as MON 50B refuses that access code
+ *  (mon_rights_open_error): LOAD-BINARY opens with access 1 and got NOT READ ACCESS (111B) on lane 2. */
+int mon_file_host_path_open_lookup(const char* spec, const char* default_type, unsigned access_code, char* path,
+                                   size_t path_max, char* why, size_t why_max);
 
 /* A new file of `pages` pages, the checks in SINTRAN III's order (CreateFile, 006-S3FS MCRFI
  * 115430B; nd-lang docs/measurements/moncall-221b-pages-2026-12-02.md):
