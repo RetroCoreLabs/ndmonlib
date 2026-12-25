@@ -1491,10 +1491,11 @@ static int list_entered(MonCommandLines* lines, const SintranFileName* owner, co
         snprintf(path, sizeof path, "%s/%s", folder, host);
         const int g = mon_xat_get_number(path, "ndfs.file_number", &number, fwhy, sizeof fwhy);
         if (g != 1 || number < 0) {
-            free(files);
-            mon_hf_names_free(hn);
+            /* the text first: host points into hn */
             snprintf(line, sizeof line, "LIST-FILES of an entered directory: the host gives no file number for "
                      "%s (%s)", host, g < 0 ? fwhy : "no ndfs.file_number");
+            free(files);
+            mon_hf_names_free(hn);
             return not_measured(why, why_max, line);
         }
         files[n].number = number;
