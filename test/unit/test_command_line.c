@@ -3394,6 +3394,52 @@ static void hold_files_batch(void)
     check(mon_session_set_user(NULL, "LANE2") == MON_PASSWORD_OK, "LANE2 again");
 }
 
+/* What the host's console window got from another terminal (mon_set_terminal_output). */
+static char s_op_out[400];
+static size_t s_op_len;
+static uint16_t s_op_terminal;
+
+static void op_console(void *host, uint16_t terminal_no, const uint8_t *bytes, size_t count)
+{
+    (void)host;
+    s_op_terminal = terminal_no;
+    for (size_t i = 0; i < count && s_op_len + 1u < sizeof s_op_out; i++)
+    {
+        s_op_out[s_op_len++] = (char)bytes[i];
+    }
+    s_op_out[s_op_len] = '\0';
+}
+
+/* OPERATOR from terminal 39 (lane 2 boots 30 and 32, SYSTEM): the block goes to the console with one CR LF after
+ * the text, the typed form gives the caller an empty line (the 70B form gave the caller nothing: not tested here). */
+static void operator_other_terminal(void)
+{
+    static MonSession s39;
+    MonSession *before = mon_session();
+    const MonCommandFn op = mon_command_at_door("OPERATOR", MON_DOOR_70B_ND100);
+    char why[160] = "";
+    mon_session_init(&s39);
+    s39.console = mon_file_table_get_console(); /* the test's own window is 47B's too */
+    check(mon_session_add(&s39, 39) == 39, "OPERATOR: terminal 47B");
+    s39.logged_in = true;
+    (void)mon_session_serve(&s39);
+    check(mon_session_set_user(NULL, "SYSTEM") == MON_PASSWORD_OK, "SYSTEM at 47B");
+    mon_set_terminal_output(op_console, NULL);
+    s_op_len = 0;
+    s_op_out[0] = '\0';
+    told("OPERATOR ZQ TYPED ON TERMINAL 2", NULL, NULL, NL);
+    check(s_op_terminal == 1u && strcmp(s_op_out, NL "***12.00.00 TERMINAL     39:" NL "ZQ TYPED ON TERMINAL 2" NL) == 0,
+          "boot 32: OPERATOR typed at 47B: the block at the console, one CR LF after the text");
+    s_op_len = 0;
+    s_op_out[0] = '\0';
+    check(op != NULL && op("ZQ FROM 70B", why, sizeof why) == MON_COMMAND_DONE &&
+              strcmp(s_op_out, NL "***12.00.00 TERMINAL     39:" NL "ZQ FROM 70B" NL) == 0,
+          "boot 32: OPERATOR through 70B at 47B: the block at the console, one CR LF after the text");
+    mon_set_terminal_output(NULL, NULL);
+    (void)mon_session_serve(before);
+    mon_session_remove(&s39);
+}
+
 /* OPERATOR, SET-AVAILABLE, SET-UNAVAILABLE, typed by SYSTEM on terminal 1 of lane 2 (nd-lang
  * docs/measurements/operator-available-schedule-2026-12-09.md); the clock is pinned at 12.00.00 */
 static void operator_available(void)
@@ -4790,6 +4836,7 @@ int main(void)
     hold_files_batch();
     rt_open_files();
     operator_available();
+    operator_other_terminal();
     schedule();
     clear_device();
     rt_on_off();

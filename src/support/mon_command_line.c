@@ -5954,26 +5954,42 @@ static const char* own_text(const char* text) {
 
 /* OPERATOR <text> (L07 OPERA 074752B): to the error device an empty line, "***hh.mm.ss TERMINAL nnnnnnn:", the
  * text, an empty line. Lane 2: OPERATOR HELLO THERE on terminal 1, error device not set, printed it on terminal 1.
- * OPERATOR alone asks "MESSAGE: " and prints the answer the same way. Not measured, so stopped by name: another
- * terminal or an error device other than 1 (where the lines go), no text inside a MODE job, an empty answer.
- * Through 70B from an ND-100 program (operator_from_program) the text ends with one CR LF, not two. */
+ * OPERATOR alone asks "MESSAGE: " and prints the answer the same way. Through 70B from an ND-100 program
+ * (operator_from_program) the text ends with one CR LF, not two.
+ * From another terminal (lane 2 boots 30 and 32, terminal 39, SYSTEM, both forms, nothing typed on the console in
+ * between in boot 32): the console got CR LF, "***09.36.55 TERMINAL     39:", CR LF, the text, CR LF - one CR LF
+ * after the text for both forms; the typed form gave the caller's own terminal an empty line, 70B gave it nothing.
+ * So the block is the error device's and the second CR LF of the terminal-1 form is the caller's empty line.
+ * Not measured, so stopped by name: an error device other than 1, no text inside a MODE job, an empty answer. */
 static int operator_print(const char* text, bool from_program, char* why, size_t why_max) {
-    char line[96];
+    char block[320];
     struct tm t;
     uint16_t dev = 1u;
-    if (mon_session()->terminal_no != 1u) return no(why, why_max, "OPERATOR on another terminal than 1 (not measured)");
+    int n;
+    size_t len;
     if (mon_error_device_get(&dev) && dev != 1u)
         return no(why, why_max, "OPERATOR with an error device other than 1 (not measured)");
     if (!mon_date_host_to_sintran(mon_clock_now(), &t)) return no(why, why_max, "OPERATOR: no time of day");
-    snprintf(line, sizeof line, "\r\n***%02d.%02d.%02d TERMINAL%7u:\r\n", t.tm_hour, t.tm_min, t.tm_sec,
-             (unsigned)mon_session()->terminal_no);
-    mon_command_put_text(line);
+    n = snprintf(block, sizeof block, "\r\n***%02d.%02d.%02d TERMINAL%7u:\r\n", t.tm_hour, t.tm_min, t.tm_sec,
+                 (unsigned)mon_session()->terminal_no);
+    if (n < 0 || (size_t)n + strlen(text) + 3u > sizeof block)
+        return no(why, why_max, "OPERATOR: the text is longer than this build keeps");
+    len = (size_t)n;
     /* the text in capitals, spaces as typed: "OPERATOR  two  spaces " printed "TWO  SPACES " (lane 2) */
-    for (const char* p = text; *p; p++) {
-        const char one[2] = {(char)toupper((unsigned char)*p), '\0'};
-        mon_command_put_text(one);
+    for (const char* p = text; *p; p++) block[len++] = (char)toupper((unsigned char)*p);
+    block[len++] = '\r';
+    block[len++] = '\n';
+    block[len] = '\0';
+    if (mon_session()->terminal_no == 1u) {
+        mon_command_put_text(block);
+    } else {
+        /* device 2 from a terminal other than 1 is the console (mon_terminal_put_other) */
+        MonContext c;
+        memset(&c, 0, sizeof c);
+        if (mon_terminal_put_other(&c, 2u, (const uint8_t*)block, len) != MON_OUT_DONE)
+            return no(why, why_max, c.halt_reason ? c.halt_reason : "OPERATOR: the console took no output");
     }
-    mon_command_put_text(from_program ? "\r\n" : "\r\n\r\n");
+    if (!from_program) mon_command_put_text("\r\n"); /* the caller's empty line */
     return MON_COMMAND_DONE;
 }
 
