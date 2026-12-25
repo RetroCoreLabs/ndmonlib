@@ -741,6 +741,21 @@ static void test_program_names(void) {
                   strcmp(out, "\"(QQNOUSER)ABC\"\r\nNO SUCH USER NAME IN MAIN DIRECTORY\r\n") == 0,
               "317B (QQNOUSER)ABC from an ND-100 program: the text, P+1, nothing started (M2CU)");
         mon_set_start_program(NULL);
+        /* SET-FIL-ACC through 317B on a file of a user with no pages: nd-lang probe SFA317 on lane 2 (MON lane low's
+         * boot 147, 2026-12-25, as SYSTEM, after CREATE-USER BPUN; new-planc tools/image/nd100-probes/SFA317.MAC): "SET-FIL-ACC
+         * (BPUN)BACKUP-E:BPUN RWD,RWD,RWD", the line INST-BASY-I05 gives, printed CR LF, NO SPACE IN DEFAULT
+         * DIRECTORIES, CR LF, and came back at P+1 with A D T X as loaded. Here RT has no pages (M170). */
+        memset(&ctx, 0, sizeof ctx);
+        out_len = 0;
+        out[0] = '\0';
+        mon_file_table_set_console(&console);
+        const MonResult rf = mon_command_line_nd100(&ctx, "SET-FIL-ACC (RT)BACKUP-E:BPUN RWD,RWD,RWD", 1,
+                                                    "ExecuteCommand (317B)");
+        mon_file_table_set_console(NULL);
+        if (strcmp(out, "\r\nNO SPACE IN DEFAULT DIRECTORIES\r\n") != 0 || ctx.halt_requested)
+            printf("     got %d '%s' %s\n", (int)rf, out, ctx.halt_requested ? ctx.halt_reason : "");
+        check(rf == MON_SUCCESS && !ctx.halt_requested && strcmp(out, "\r\nNO SPACE IN DEFAULT DIRECTORIES\r\n") == 0,
+              "317B SET-FIL-ACC (RT)... from an ND-100 program, RT with no pages: the text, P+1 (SFA317, boot 147)");
         /* 317B of an empty :PROG (BUGS M42; nd-lang probe M2CE, lane2-commands/M2C.cmds, lane 2 as SYSTEM, rerun
          * 2026-12-22, session log): "EMPTYP", made by CREATE-FILE EMPTYP:PROG,0, printed CR LF, NO SUCH PAGE, CR LF;
          * 317B came back at P+1 and the caller went on; the next program after its MON 0 read 0 0 with 321B function

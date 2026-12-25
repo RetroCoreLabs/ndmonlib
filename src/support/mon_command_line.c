@@ -1320,6 +1320,10 @@ static int set_file_access(const Fields* f, char* why, size_t why_max) {
     r = mon_file_set_access_letters(name, letters, MON_SET_ACCESS_COMMAND, why, why_max);
     if (r == 0) return MON_COMMAND_DONE;
     if (r == MON_FILE_DELETE_STOP) return MON_COMMAND_NOT_SUPPORTED;
+    /* A file of a user with no pages, from an ND-100 program: CR LF, NO SPACE IN DEFAULT DIRECTORIES, CR LF, P+1 (nd-lang
+     * probe SFA317 through 317B, MON lane low's boot 147, 2026-12-25, as SYSTEM: "SET-FIL-ACC (BPUN)BACKUP-E:BPUN
+     * RWD,RWD,RWD" after CREATE-USER BPUN, the line INST-BASY-I05 gives). At the @ prompt it was not measured. */
+    if (r == MON_ERR_NO_SPACE_DEFAULT_DIR && s_door_now == MON_DOOR_70B_ND100) return refuse((uint32_t)r);
     return print_measured(r, seen, "SET-FILE-ACCESS", why, why_max);
 }
 
