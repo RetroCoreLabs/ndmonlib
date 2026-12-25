@@ -2822,6 +2822,13 @@ MONPC, MONUA), and ndmonlib does that for every code, so for 41102B it gives D 4
 loaded. Which codes above 377B keep D and why was not read in the ERMSG/QERMS carve. The text and the return are
 built (metadata/sintran_error_texts_high.txt); the test leaves D out and names this entry.
 
+Second measurement, 2026-12-26: 64B with A 2102B, called by the ND-500 monitor on a second DEFINE-STANDARD-DOMAIN
+of the same name (lane 2 boot 138), printed "ND-500(0) error:      Name already used" and came back at P+1 with
+A D T X as loaded (D 24B in and out). So both codes above 377B measured so far (41102B, 2102B) keep D, from two
+different callers, and every code 1 to 377B measured (MONPC, MONUA) puts the code in D. That points at the code range,
+not the caller, but no code above 377B has been measured with D changed or kept on purpose, and the carve has not
+been read for it, so the rule is still not known and ndmonlib still puts the code in D for every code.
+
 ## M133 - ESCAPE in MONED with a 300B handler: the bytes typed before it (open, 2026-12-13)
 
 ESCAPE while MONED reads device 0 (1B) with a 300B handler on now goes to the handler with A 4, T 4214B, X the

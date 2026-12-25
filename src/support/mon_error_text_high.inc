@@ -329,6 +329,7 @@
     {01700, "ND-500(0) error:      ND-500(0) open file table is full"},
     {02000, "ND-500(0) error:      ND-500(0) timeout"},
     {02100, "ND-500(0) error:      Not sufficient access to the segment"},
+    {02102, "ND-500(0) error:      Name already used"},
     {02200, "Microprogram error:   Memory error (Hardware fault)"},
     {02300, "ND-500(0) error:      Unknown"},
     {02400, ""},

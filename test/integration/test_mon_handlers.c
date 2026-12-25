@@ -7465,6 +7465,23 @@ static void test_nd100_50B(void) {
                   "ND-100 64B A 41102B: an empty text, back with A D T X as loaded (MPAL)");
         }
 
+        /* 64B A 2102B from an ND-100 program: the ND-500 monitor's report of a second DEFINE-STANDARD-DOMAIN of a
+         * name already defined (lane 2 boot 138, row DOCQ2B, SINTRAN III VSX/500 L: 60B gave 2102B, then 64B
+         * at P=176516 with A=2102B printed CR LF, the text, CR LF through 2B, back at P+1 with A D T X as loaded) */
+        {
+            memset(&c, 0, sizeof c); c.read_word = m50_read; c.write_word = m50_write; c.skip = -1;
+            c.a = 02102; c.d = 024; c.t = 3; c.x = 01413;
+            memset(&ctx, 0, sizeof ctx); ctx.mon_number = 064;
+            out_len = 0; out_text[0] = '\0';
+            mon_file_table_set_console(&capture_console);
+            const MonResult r = mon_nd100_dispatch(&ctx, &c);
+            mon_file_table_set_console(NULL);
+            check(r == MON_SUCCESS && !ctx.halt_requested &&
+                      strcmp(out_text, "\r\nND-500(0) error:      Name already used\r\n") == 0 && c.a == 02102 &&
+                      c.t == 3 && c.x == 01413,   /* D: boot 138 gave 24B, as loaded; ndmonlib gives the code (BUGS.md M134) */
+                  "ND-100 64B A 2102B: ND-500(0) error: Name already used (boot 138)");
+        }
+
         /* 65B from an ND-500 program (nd-lang probes G65A to G65F on lane 2) */
         {
             static const struct { uint32_t no; const char *out; const char *what; } g[] = {
