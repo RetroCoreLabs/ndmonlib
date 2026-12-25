@@ -2722,6 +2722,12 @@ holds at a 70B question (a live read of CMDFF and word 22 at the ESCAPE on lane 
 Also open: an empty answer to NO. OF UNITS:, a comma in the answer of any command but OPERATOR and HOLD,
 and how long HOLD waits after an answer with a comma (the body's 104B with the two numbers, not timed).
 
+2026-12-25, MON lane high: 317B "HOLD 0,2" (COS-BAS-IN-E04's line, at P=076672 on sintranx m13) measured with
+nd-lang probe M317H (MON lane low's boot 33, SYSTEM, WSL ~/mlow-keep/b33-emulator.err): the body's 104B got 0 and 2,
+both calls came back at P+1, A D T X as loaded, nothing printed, 1 basic time unit gone. L07 S3CP 052017B-052025B has
+no range test, nor has the parameter reader's common part (035723B-035777B). Built for a count of 0 with unit 2 only
+(test_command_files, 1 check failed first); a count of 0 with another unit still stops by name.
+
 ## M135 - 315B LAMUFunction: function 12 octal (create temporary system LAMU) from an ND-100 program (open, 2026-12-13)
 
 Lane 2, 2026-12-25 (MON lane low's boots 21 and 23, base8, SYSTEM, background programs; nd-lang probes M2LB, M2LC,

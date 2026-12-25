@@ -1099,6 +1099,11 @@ static void test_capitals(void) {
             check(run(hd, " 2,2", why2, sizeof why2) == MON_COMMAND_WAIT && out_len == 0 &&
                       mon_command_hold_wait_ms() == mon_clock_hold_ms(2, 2),
                   "MPAF 3: 70B HOLD 2,2 prints nothing and waits two seconds");
+            /* M317H on lane 2 (MON lane low's boot 33, SYSTEM, WSL ~/mlow-keep/b33-emulator.err): 317B "HOLD 0,2"
+             * went to 104B with 0 and 2, both back at P+1 with A D T X as loaded, nothing printed, 1 basic time
+             * unit gone */
+            check(run(hd, " 0,2", why2, sizeof why2) == MON_COMMAND_DONE && out_len == 0,
+                  "M317H: 317B HOLD 0,2 prints nothing and comes back at once (lane 2, boot 33)");
             check(run(hd, " 0,1", why2, sizeof why2) == MON_COMMAND_NOT_SUPPORTED && out_len == 0,
                   "70B HOLD 0,1: not measured from a program, stops by name");
             check(run(hd, " 1", why2, sizeof why2) == MON_COMMAND_ASK && strcmp(why2, "TIME UNIT: ") == 0,

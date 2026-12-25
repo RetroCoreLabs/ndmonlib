@@ -5710,8 +5710,9 @@ static int terminal_status_from_program(const char* params, char* why, size_t wh
  * HOLD 2,2 printed nothing (the @ prompt prints an empty line first) and came back at P+1 with A D T X as
  * loaded. The wait is the command body's MON 104B with the two numbers (L07 carve 052017B, as at the @ prompt);
  * how long it lasted was not timed in that probe. The program waits in the call (mon_command_line_nd100).
- * Only decimal counts 1 to 32767 with units 1 to 4 are taken; a count of 0, an octal or negative count, a third
- * parameter and a unit out of range were not measured from a program and stop by name. */
+ * Only decimal counts 1 to 32767 with units 1 to 4 are taken, and a count of 0 with unit 2 (M317H, below); another
+ * count of 0, an octal or negative count, a third parameter and a unit out of range were not measured from a
+ * program and stop by name. */
 static int hold_from_program(const char* params, char* why, size_t why_max) {
     Fields f;
     memset(&f, 0, sizeof f);
@@ -5729,6 +5730,12 @@ static int hold_from_program(const char* params, char* why, size_t why_max) {
     }
     if (!decimal(field(&f, 0), &count) || !decimal(field(&f, 1), &unit))
         return no(why, why_max, "HOLD through 70B with a parameter that is not a decimal number (not measured)");
+    /* HOLD 0,2 through 317B (nd-lang probe M317H, MON lane low's boot 33, lane 2, SYSTEM; WSL
+     * ~/mlow-keep/b33-emulator.err): the command body passed 0 and 2 to its MON 104B unchanged (L07 S3CP 052017B-
+     * 052025B, no range test in the body or in the parameter reader's common part 035723B-035777B), 104B came back
+     * at P+1, then 317B at P+1 with A D T X as loaded, nothing printed, 1 basic time unit gone. Only unit 2 was
+     * measured with a count of 0; other units stop by name below. */
+    if (count == 0 && unit == 2) return MON_COMMAND_DONE;
     if (count < 1 || count > 32767)
         return no(why, why_max, "HOLD through 70B with a count outside 1 to 32767 (not measured)");
     if (unit < 1 || unit > 4) return no(why, why_max, "HOLD through 70B with time unit 0 or above 4 (not measured)");
