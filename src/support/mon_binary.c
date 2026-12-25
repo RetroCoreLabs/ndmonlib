@@ -126,9 +126,15 @@ static int binary_read_host(const char* path, bool load, char* why, size_t why_m
     Bytes b;
     uint16_t w, start = 0, address, count, sum = 0, checksum;
     /* A FIFO, socket or device on the host has no SINTRAN III form: refused by name, as 50B refuses
-     * one (mon_50B_OpenFile.c), before anything tries to read it. */
-    struct stat st;
-    if (stat(path, &st) != 0 || !S_ISREG(st.st_mode))
+     * one (mon_50B_OpenFile.c), before anything tries to read it. Asked through the host's file entry
+     * (mon_hf_stat), as the read below is: a file the host serves from a disc image (an entered floppy in
+     * sintranx) has no copy in the host's own file system, and a raw stat() refused it (application lane,
+     * sintranx m10, N10-SIMULA-O from ND-10058O). */
+    MonHostStat st;
+    if (mon_hf_stat(path, &st) != 0)
+        return not_measured(why, why_max, "the host could not tell what the :BPUN file is");
+    if (!st.exists) return not_measured(why, why_max, "the :BPUN file the lookup found is not there on the host");
+    if (!st.is_plain)
         return not_measured(why, why_max, "the :BPUN file is not a plain file on the host (a FIFO, a socket or a device)");
     if (mon_file_host_load(path, 1u << 20, &data, &n) != 0)
         return not_measured(why, why_max, "a :BPUN file the file layer could not read");

@@ -17,6 +17,8 @@
 #include "ndmon/mon_file_table.h"
 #include "ndmon/mon_password.h"
 #include "ndmon/mon_segments.h"
+#include "ndmon/mon_host_services.h"
+#include "ndmon/mon_host_files.h"
 #include "ndmon/mon_calling_gen.h"
 #include "ndmon/mon_session.h"
 #include "ndmon/mon_terminal_input.h"
@@ -4020,6 +4022,52 @@ static void binary_commands(void)
 #undef PRE
 }
 
+/* A host that keeps a file the host's own file system does not have (a file on a disc image, as sintranx serves an
+ * entered floppy): LANE2's LBV.BPUN is served from the bytes of LBA.BPUN, and listed beside it. */
+static const char* virtual_bpun(const char* path, char* real, size_t size) {
+    const char* tail = "/LANE2/LBV.BPUN";
+    const size_t n = strlen(path), t = strlen(tail);
+    if (n < t || strcmp(path + n - t, tail) != 0) return path;
+    (void)snprintf(real, size, "%.*s/LANE2/LBA.BPUN", (int)(n - t), path);
+    return real;
+}
+static int vb_stat(void* ctx, const char* path, MonHostStat* out) {
+    char real[512];
+    return mon_host_files_builtin()->stat(ctx, virtual_bpun(path, real, sizeof real), out);
+}
+static int vb_open(void* ctx, const char* path, const char* mode, MonHostFile** out) {
+    char real[512];
+    return mon_host_files_builtin()->open(ctx, virtual_bpun(path, real, sizeof real), mode, out);
+}
+typedef struct { MonHostListFn fn; void* user; } VbList;
+static int vb_name(void* user, const char* name) {
+    VbList* l = (VbList*)user;
+    const int r = l->fn(l->user, name);
+    if (r == 0 && strcmp(name, "LBA.BPUN") == 0) return l->fn(l->user, "LBV.BPUN");
+    return r;
+}
+static int vb_list(void* ctx, const char* dir, MonHostListFn fn, void* user) {
+    VbList l = {fn, user};
+    return mon_host_files_builtin()->list(ctx, dir, vb_name, &l);
+}
+
+/* LOAD-BINARY reads its :BPUN through the host's file entry, as every other read does: a file the host serves that
+ * the host's file system has no copy of loads (the application lane, sintranx m10: LOAD-BINARY
+ * (ND-10058O:SYSTEM)N10-SIMULA-O from an entered floppy said "not a plain file on the host"). */
+static void binary_through_host(void)
+{
+    static MonDirectoryHost vb;
+    vb = *mon_host_files_builtin();
+    vb.stat = vb_stat;
+    vb.open = vb_open;
+    vb.list = vb_list;
+    MonHostServices hs = {0};
+    hs.directories = &vb;
+    mon_host_services_set(&hs);
+    binary("LOAD-BINARY LBV", NULL, "", true, 0100u, true, 0100u);
+    mon_host_services_set(NULL);
+}
+
 /* A :BPUN whose file ends before its block does: the block head says count words, the file holds the first
  * n of the letter program (bpun above) and then, when odd is set, one byte more; no checksum, no action word. */
 static void short_bpun(const char *host, const char *preamble, uint16_t address, uint16_t count, char ch, int n,
@@ -4682,6 +4730,7 @@ int main(void)
     friends();
     list_rt_commands();
     binary_commands();
+    binary_through_host();
     binary_short_block();
     binary_program();
     object_blocks();
