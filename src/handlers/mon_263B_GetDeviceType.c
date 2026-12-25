@@ -87,7 +87,15 @@ static MonResult gdevt_answer(MonContext* ctx, uint32_t device_no, uint32_t io_f
     if (is_mass_storage_file(device_no)) {
         OpenFileEntry* entry = mon_file_table_get((int)device_no);
         if (!entry || !entry->in_use) {
-            mon_request_halt(ctx, "GetDeviceType (263B) on a file number that is not open was not measured on SINTRAN III");
+            /* From an ND-100 program: 033B at P+1, D T X kept (nd-lang probe M2DN, MON lane low boot 76, lane 2:
+             * 105B with IOFlag 0 and 1, 150B, 177B). The L07 carve says why: GDEVT (025-S3IRPIT 107104B) gives 033B
+             * at 107262B when the device lookup finds no datafield, and a closed file number has none. From an
+             * ND-500 program not measured. */
+            if (nd100) {
+                mon_set_error(ctx, MON_ERR_NO_SUCH_LOGICAL_UNIT);
+                return MON_ERROR;
+            }
+            mon_request_halt(ctx, "GetDeviceType (263B) from an ND-500 program on a file number that is not open was not measured on SINTRAN III");
             return MON_ERROR;
         }
         *dev_type = GDEVT_MASS_FILE;

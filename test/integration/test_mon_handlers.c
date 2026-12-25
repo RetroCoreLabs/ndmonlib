@@ -7771,6 +7771,10 @@ static void test_nd100_50B(void) {
                 {1, 2, 1, 0, 045, 1, "ND-100 263B T 1 A 2: skip, as A 1 (MONQK 5)"},
                 {0, 0, 0, 033, 7, 0, "ND-100 263B T 0: 33B in A at P+1, D and T kept (MONQK 3)"},
                 {0777, 0, 0, 033, 7, 0777, "ND-100 263B T 777B: 33B in A at P+1, D and T kept (MONQK 4)"},
+                {0105, 0, 0, 033, 7, 0105, "ND-100 263B T 105B, no file open on it, A 0: 33B in A at P+1 (M2DN 1)"},
+                {0105, 1, 0, 033, 7, 0105, "ND-100 263B T 105B, no file open on it, A 1: 33B in A at P+1 (M2DN 2)"},
+                {0150, 0, 0, 033, 7, 0150, "ND-100 263B T 150B, no file open on it: 33B in A at P+1 (M2DN 3)"},
+                {0177, 0, 0, 033, 7, 0177, "ND-100 263B T 177B, no file open on it: 33B in A at P+1 (M2DN 4)"},
                 /* the lane-2 pack's terminal lines (nd-lang probes M2DT and M2DU): an MTAD line, whose
                  * datafield's word -2 is one of the two MTAD driver addresses (CHMTA 016063B), gives
                  * DevAttr bit 1000B, IOFlag 0 and 1 alike; 44B to 47B and 60B to 62B are not MTAD lines */
