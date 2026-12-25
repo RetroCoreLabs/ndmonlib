@@ -89,6 +89,8 @@ extraction:
 calling:
   nd100:
     measured:
+      - what: 'With UEFLG bit 2 set first (321B function 3, T 0, X the address of 000004B; skip), 65B with A 46B: nothing on the own terminal, and the program ended to @, on the console and on terminal 39 alike. The console''s report was written the same, with the text ("ERROR   * 15B:35B * ... * BAK01.37B", "SINTRAN III Runtime System", "File-system error", "No such user name"; BAK02.37B for terminal 39). Without the bit (M65UE) the own terminal printed NO SUCH USER NAME, with the same reports.'
+        evidence: 'nd-lang tools/image/nd100-probes/M65UF.MAC and M65UE.MAC, tools/image/lane2-commands/MLB52.cmds and MLB50.cmds, SYSTEM on terminals 1 and 39, SINTRAN III VSX/500 L on nd100x (lane 2), boots 50 and 52, 2026-12-25 (the console log session.log)'
       - what: 'D T X loaded 2 3 4. A 56B: CR LF, NO SUCH FILE NAME, CR LF, and the program ended (back at @). A 0 and A 177777B: CR LF, CR LF (an empty text, as 64B prints for them), and the program ended. In each case SINTRAN then printed on the console, which was also the login terminal, a report "ERROR   * 15B:35B * <date and time> * BAK01.12B", "SINTRAN III Runtime System", "File-system error", then the text (No such file name; SINTRAN for 0; 177777B for 177777B). The call did not come back.'
         evidence: 'nd-lang tools/image/nd100-probes/MONQR.MAC, MONQS.MAC, MONQT.MAC, SINTRAN III VSX/500 L on nd100x (lane 2), one run, 2026-12-01 (nd-lang docs/measurements/nd100-compilers-shell-2026-11-30.md section 13)'
       - what: 'From an RT program (RTP65, loaded with RT-LOADER), A 10066B: the program ended at the call (PASSIVE after, saved A 010066) and the console printed "ERROR   * 15B:35B * <date and time> * RTP65.2B", "SINTRAN III Runtime System", "File-system error", "10066B": the RT program''s name in place of BAKnn, and the address after the MON.'
@@ -136,3 +138,8 @@ changes:
     old: 'ErrorMessage with error number 10066B stopped the program by name (not measured).'
     new: 'CR LF, an empty text, CR LF, then the program ends; SINTRAN printed its console report File-system error 10066B. Measured on lane 2 with nd-lang probe MB6C (A 10066B, SYSTEM). The code is in metadata/sintran_error_texts_high.txt.'
     why: 'UE-FUNC-NO-B01 and UE-PMAN-NO-B00 (test system round 14) make 65B with 10066B; nd-lang docs/measurements/monb6-2026-12-14.md section 6'
+  - date: '2026-12-25'
+    field: calling.nd100.measured
+    old: '(not there)'
+    new: '65B with UEFLG bit 2: nothing on the own terminal, the console report with the text (M65UF, M65UE)'
+    why: 'UE-INSTALL-C01 sets UEFLG bit 2 before its calls (BUGS M192); whether 65B prints and reports with it was not measured'

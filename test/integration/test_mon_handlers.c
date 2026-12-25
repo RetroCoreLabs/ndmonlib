@@ -7281,6 +7281,30 @@ static void test_nd100_50B(void) {
                 check(r == MON_SUCCESS && ctx.program_ended && shape, g[k].what);
                 check(mon_error_report_take(report, sizeof report) == 0u, "the report is taken once");
             }
+            /* UEFLG bit 2 (321B function 3 with 4, as UE-INSTALL-C01 sets it): 65B with 46B printed NOTHING on the own
+             * terminal and the program ended, while the console's report was written the same, with the text (nd-lang
+             * probe M65UF, lane 2 boot 52, MLB52.cmds, 2026-12-25: "BAK01.37B" ... "No such user name", on the console
+             * and from terminal 39 alike; the control M65UE without the bit printed NO SUCH USER NAME). This passed as
+             * soon as it was written: the handler already went through mon_print_error_text; it pins the measurement. */
+            {
+                static const char tail[] = ".37B\r\n          SINTRAN III Runtime System\r\n          File-system error\r\n"
+                                           "          No such user name\r\n";
+                char report[512];
+                memset(&c, 0, sizeof c); c.read_word = m50_read; c.write_word = m50_write; c.skip = -1;
+                c.a = 046; c.d = 1; c.t = 01747; c.x = 020362;
+                memset(&ctx, 0, sizeof ctx); ctx.mon_number = 065; ctx.return_address = 037;
+                out_len = 0; out_text[0] = '\0';
+                (void)mon_error_report_take(report, sizeof report);
+                mon_session()->ue_flags = 04u;
+                mon_file_table_set_console(&capture_console);
+                const MonResult r = mon_nd100_dispatch(&ctx, &c);
+                mon_file_table_set_console(NULL);
+                mon_session()->ue_flags = 0u;
+                const size_t n = mon_error_report_take(report, sizeof report);
+                check(r == MON_SUCCESS && ctx.program_ended && out_len == 0 && n > sizeof tail &&
+                          strcmp(report + n - (sizeof tail - 1u), tail) == 0,
+                      "65B A 46B with UEFLG bit 2: nothing on the own terminal, the console report with the text (M65UF)");
+            }
             /* not measured: the report's text for a code above 377B that has a text (1000B: MONRG measured the
              * text through 64B, not the error device's report); stopped by name first */
             {
