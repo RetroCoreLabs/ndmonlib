@@ -2160,6 +2160,79 @@ static int delete_user_files_ask(const char* user, bool system, const char* name
     return ask_text(why, why_max, text);
 }
 
+/* DELETE-USER-FILES NAME[:TYPE] A1 A2 ... with the answers on the line, separated by spaces, as NEW-SYSTEM gives it
+ * ("DELETE-USER-FILES FMAC:PROG Y Y Y Y Y Y Y Y"). Measured as SYSTEM only (nd-lang probe M317D through 317B, MON lane
+ * low's boot 21, 2026-12-25): each matching file in the order of its object index gets its line
+ * "FILE n : (PACK-ONE:SYSTEM)NAME:TYPE;1" with no "? " and no line end, and the next answer on the line decides it:
+ * Y deletes it, N keeps it (QQH:PROG Y N Y kept QQH2). Answers left over after the last file are taken with no
+ * message (QQJ:PROG with five answers and two files). Back at P+1. Not measured, so stopped by name: another user,
+ * fewer answers than files, an answer other than Y, YES, N or NO, and no file matching. */
+static int delete_user_files_line_answers(const char* line, char* why, size_t why_max) {
+    if (strcasecmp(mon_config_get_current_user(), "SYSTEM") != 0)
+        return no(why, why_max, "DELETE-USER-FILES through 70B by a user other than SYSTEM with answers on the line: "
+                                "not measured");
+    char name[FIELD_MAX], type[FIELD_MAX] = "", text[240], dwhy[200], word[FIELD_MAX];
+    int answers[64];
+    size_t n_answers = 0;
+    bool first_word = true;
+    name[0] = '\0';
+    for (const char* p = line;;) {
+        while (*p == ' ') p++;
+        if (*p == '\0') break;
+        size_t k = 0;
+        while (*p && *p != ' ') {
+            if (k + 1u >= sizeof word)
+                return no(why, why_max, "DELETE-USER-FILES through 70B with a word on the line this long");
+            word[k++] = *p++;
+        }
+        word[k] = '\0';
+        if (first_word) {
+            upper(word, name, sizeof name);
+            first_word = false;
+            continue;
+        }
+        if (n_answers >= sizeof answers / sizeof answers[0])
+            return no(why, why_max, "DELETE-USER-FILES through 70B with this many answers on the line");
+        answers[n_answers] = delete_user_files_answer(word, k);
+        if (answers[n_answers] < 0)
+            return no(why, why_max, "DELETE-USER-FILES through 70B with an answer on the line other than Y, YES, N "
+                                    "or NO: not measured");
+        n_answers++;
+    }
+    if (name[0] == '\0' || strpbrk(name, "();\"!") != NULL)
+        return no(why, why_max, "DELETE-USER-FILES through 70B with answers on the line and a user, directory, "
+                                "version, quotes or '!' in the name: not measured");
+    char* colon = strchr(name, ':');
+    if (colon != NULL) {
+        if (strchr(colon + 1, ':') != NULL || colon == name || colon[1] == '\0')
+            return no(why, why_max, "DELETE-USER-FILES through 70B with a type in the name: measured only as "
+                                    "NAME:TYPE");
+        (void)snprintf(type, sizeof type, "%s", colon + 1);
+        *colon = '\0';
+    }
+    MonFileListEntry list[256];
+    size_t count = 0;
+    if (mon_file_list("SYSTEM", name, type, list, sizeof list / sizeof list[0], &count, why, why_max) != 0)
+        return MON_COMMAND_NOT_SUPPORTED;
+    if (count == 0)
+        return no(why, why_max, "DELETE-USER-FILES through 70B with answers on the line and no file matching: not "
+                                "measured");
+    if (count > n_answers)
+        return no(why, why_max, "DELETE-USER-FILES through 70B with fewer answers on the line than files: not "
+                                "measured");
+    for (size_t i = 0; i < count; i++) {
+        (void)snprintf(text, sizeof text, "FILE %u : (PACK-ONE:SYSTEM)%.99s;1", list[i].object_index,
+                       list[i].name_type);
+        mon_command_put_text(text);
+        if (answers[i] == 1) {
+            (void)snprintf(text, sizeof text, "(SYSTEM)%.99s", list[i].name_type);
+            if (mon_file_delete(text, dwhy, sizeof dwhy) != 0)
+                return no(why, why_max, "DELETE-USER-FILES through 70B: a file the delete refused: not measured");
+        }
+    }
+    return MON_COMMAND_DONE;
+}
+
 static int delete_user_files_from_program(const char* params, char* why, size_t why_max) {
     Fields f;
     char name[FIELD_MAX], answer[FIELD_MAX], path[600], text[200], head[200];
@@ -2177,6 +2250,19 @@ static int delete_user_files_from_program(const char* params, char* why, size_t 
     /* Only a file name on the line (no comma): the manual check left out. mon_command_ask_params_nd100 keeps such a
      * line with an empty field after the name, so the answers typed later come after a second comma. */
     const bool name_only = c1 == NULL;
+    /* Spaces with no comma and more than two words: the answers on the line (NEW-SYSTEM's form). Read on its own,
+     * since NEW-SYSTEM gives more words (eight answers) than a Fields holds. */
+    if (name_only && typed == NULL) {
+        const char* w = head;
+        int words = 0;
+        while (*w) {
+            while (*w == ' ') w++;
+            if (*w == '\0') break;
+            words++;
+            while (*w && *w != ' ') w++;
+        }
+        if (words > 2) return delete_user_files_line_answers(head, why, why_max);
+    }
     if (cut(head, &f) != 0 || f.n < 1 || f.n > 2 || (f.n == 1 && !name_only) || f.f[0][0] == '\0')
         return no(why, why_max, "DELETE-USER-FILES through 70B with other than a file name and an answer: not "
                                 "measured");

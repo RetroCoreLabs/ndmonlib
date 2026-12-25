@@ -2141,6 +2141,15 @@ Measured on lane 2 as SYSTEM (nd-lang probe MPEC, docs/measurements/lane-b-round
 Still stopped by name: an empty field after a comma, no manual check and no file matching, a type for a user other
 than SYSTEM, a user, directory, version or quotes in the name.
 
+The answers on the line, separated by spaces, as NEW-SYSTEM gives them ("DELETE-USER-FILES FMAC:PROG Y Y Y Y Y Y Y
+Y"), built 2026-12-25 (nd-lang probe M317D through 317B as SYSTEM, MON lane low's boot 21, WSL
+~/mlow-keep/b21-transcript.txt): each file's line `FILE n : (PACK-ONE:SYSTEM)NAME:TYPE;1` with no "? " and no line
+end, one after the other; the next answer decides each file (QQF:PROG Y Y Y deleted all three, QQH:PROG Y N Y kept
+QQH2); answers left after the last file taken with no message (QQJ:PROG, five answers, two files); P+1, registers as
+loaded. The same boot, typed at @ as SYSTEM: no MANUAL CHECK? question (the silent lane's carve, TUSSY). Test
+test_command_files M317D (3 checks failed first). Still stopped by name: another user with answers on the line, fewer
+answers than files, an answer other than Y, YES, N or NO, no file matching.
+
 TERMINAL-STATUS through 70B (INSTALL-FH-C01, probe MPEB, same page section 2): built for the own row (mode COMMAND,
 the 70B line as last command, MonSession.last_command) with under a minute of CPU time and of time logged on, and
 for the header alone (a known terminal nobody uses). Still stopped by name:

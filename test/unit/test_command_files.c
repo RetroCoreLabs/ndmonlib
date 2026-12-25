@@ -1908,6 +1908,42 @@ static void test_capitals(void) {
                 check(run(du, " QQD,Y,N", why, sizeof why) == MON_COMMAND_DONE && exists("SYSTEM", "QQD2.TEMP"),
                       "MPCD 04 as SYSTEM: N kept QQD2, done");
             }
+            /* SYSTEM with the answers on the line, separated by spaces, as NEW-SYSTEM gives them (nd-lang probe
+             * M317D through 317B, MON lane low's boot 21, 2026-12-25, ~/mlow-keep/b21-transcript.txt): QQF:PROG Y Y Y
+             * printed each file's line "FILE n : (PACK-ONE:SYSTEM)QQF1:PROG;1" with no "? " and no line end, one
+             * after the other, and deleted all three; QQH:PROG Y N Y deleted QQH1 and QQH3 and kept QQH2; QQJ:PROG
+             * Y Y Y Y Y with two files deleted both, the extra answers with no message; P+1 each time. Fewer
+             * answers than files was not measured and stops by name. */
+            {
+                file("SYSTEM", "QQK1.PROG", "");
+                file("SYSTEM", "QQK2.PROG", "");
+                file("SYSTEM", "QQK3.PROG", "");
+                file("SYSTEM", "QQK1.TEMP", "");
+                MonFileListEntry le[4];
+                size_t lc = 0;
+                char lwhy[200], want[400];
+                check(mon_file_list("SYSTEM", "QQK", "PROG", le, 4, &lc, lwhy, sizeof lwhy) == 0 && lc == 3,
+                      "QQK1-3:PROG of SYSTEM listed");
+                (void)snprintf(want, sizeof want,
+                               "FILE %u : (PACK-ONE:SYSTEM)QQK1:PROG;1FILE %u : (PACK-ONE:SYSTEM)QQK2:PROG;1"
+                               "FILE %u : (PACK-ONE:SYSTEM)QQK3:PROG;1",
+                               le[0].object_index, le[1].object_index, le[2].object_index);
+                check(run(du, " QQK:PROG Y N Y", why, sizeof why) == MON_COMMAND_DONE && strcmp(out, want) == 0 &&
+                          !exists("SYSTEM", "QQK1.PROG") && exists("SYSTEM", "QQK2.PROG") &&
+                          !exists("SYSTEM", "QQK3.PROG") && exists("SYSTEM", "QQK1.TEMP"),
+                      "M317D 11: QQK:PROG Y N Y as SYSTEM: three lines, no question, 1 and 3 deleted, 2 kept");
+                (void)snprintf(want, sizeof want, "FILE %u : (PACK-ONE:SYSTEM)QQK2:PROG;1", le[1].object_index);
+                check(run(du, " QQK:PROG Y Y Y Y Y", why, sizeof why) == MON_COMMAND_DONE && strcmp(out, want) == 0 &&
+                          !exists("SYSTEM", "QQK2.PROG"),
+                      "M317D 14: more answers than files: the extra answers taken with no message");
+                file("SYSTEM", "QQK4.PROG", "");
+                file("SYSTEM", "QQK5.PROG", "");
+                file("SYSTEM", "QQK6.PROG", "");
+                check(run(du, " QQK:PROG Y N", why, sizeof why) == MON_COMMAND_NOT_SUPPORTED,
+                      "fewer answers than files on the line: not measured, stops by name");
+                check(run(du, " QQK:PROG Y Q", why, sizeof why) == MON_COMMAND_NOT_SUPPORTED,
+                      "an answer on the line other than Y or N: not measured, stops by name");
+            }
             /* SYSTEM, NAME:TYPE and a line with no manual-check field (nd-lang probe MPEC, lane B round 12,
              * docs/measurements/lane-b-round12-2026-12-14.md section 3): QQE1:TEMP,N printed QQE1's line with no
              * "? " and kept it, P+1; QQE alone asked every file, the first one too ("FILE 99 : ...QQE1:TEMP;1? "),
