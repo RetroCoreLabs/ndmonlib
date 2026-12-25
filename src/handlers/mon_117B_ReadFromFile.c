@@ -313,7 +313,21 @@ MonResult mon_work_117B_ReadFromFile(MonContext* ctx, MonArgs_117B* a) {
     const uint32_t bs = entry->block_size;   /* 0 after 76B 0 (M18C case 07) */
     const uint64_t at = ((int32_t)a->BlockNo == -1) ? (uint64_t)entry->current_position
                                                     : (uint64_t)a->BlockNo * bs;
-    const uint64_t pages_end = ((uint64_t)size + 2047u) / 2048u * 2048u;
+    uint64_t pages_end = ((uint64_t)size + 2047u) / 2048u * 2048u;
+    /* A contiguous file holds the pages 221B made it with, written or not (MON lane high probe M117R on lane 2,
+     * boot 9b, 2026-12-25: a file of 62B pages never written read A 0 and words 0 at blocks 0, 2 and 61B of one
+     * page each, and 022B at block 62B). mon_file_host_pages gives the side file's ndfs.pages_in_file for it, and
+     * for an indexed file its bytes rounded up to pages, the same end as above. */
+    uint32_t host_pages = 0;
+    char pwhy[200] = "";
+    if (mon_file_host_pages(entry->host_path, &host_pages, pwhy, sizeof pwhy) != 0) {
+        free(buf);
+        static char stop[260];
+        snprintf(stop, sizeof stop, "ReadFromFile (117B): the pages of the file are not known (%s)", pwhy);
+        mon_request_halt(ctx, stop);
+        return MON_ERROR;
+    }
+    if ((uint64_t)host_pages * 2048u > pages_end) pages_end = (uint64_t)host_pages * 2048u;
     if (at >= pages_end) {
         free(buf);
         mon_set_error(ctx, MON_ERR_NO_SUCH_PAGE);   /* 022B, MONPO cases 02 and 03 */

@@ -349,6 +349,8 @@ calling:
         evidence: "nd-lang tools/image/nd100-probes/MONPT.MAC, SINTRAN III VSX/500 L on nd100x (lane 2), one run, 2026-12-01 (nd-lang docs/measurements/nd100-compilers-shell-2026-11-30.md section 9)"
       - what: "A file opened with access 0 (sequential write): a new file \"MRC-A\":DATA, 445B bytes written with MON 2 and left open; then closed and opened again with access 0. Block 0 count 20B words on each, then block -1 count 20B: every one P+1 with A 126B, the buffer not written, the list words (count 20B) as they were, T and X 0, D as before the call. PICASSO-COMPILER does this with its work file PICASSO-01:WORK."
         evidence: "nd-lang tools/image/nd100-probes/MONRC.MAC, SINTRAN III VSX/500 L on nd100x (lane 2), one run, 2026-12-01 (nd-lang docs/measurements/nd100-compilers-shell-2026-11-30.md section 19)"
+      - what: "A contiguous file made by 221B with 62B pages and never written, opened with access 2, 76B 2000B words (one page), count 2000B words, the buffer filled with 052525B before each call: blocks 0, 2 and 61B gave P+1 with A 0 and the words 0; block 62B, the page after the file's last, gave A 022B with the buffer untouched."
+        evidence: "new-planc tools/image/nd100-probes/M117R.MAC, SINTRAN III VSX/500 L on nd100x (lane 2), boot 9b, 2026-12-25"
     available: true
     list_reg: A
     params:
@@ -386,3 +388,8 @@ changes:
     old: 'A transfer through a file opened with access 10 stopped the program by name.'
     new: 'Access 10 reads as access 2 (random read or write): FORTRAN-500-K02 read block 0 (2048 bytes) of a file it had opened with access 10 and written with 120B; the bytes came back as written (lane-2 MON log and the file taken off the pack). Access 11 still stops by name.'
     why: 'nd-lang docs/measurements/fortran500-2026-12-02.md'
+  - date: '2026-12-25'
+    field: calling (ND-100 work part)
+    old: 'The end of a file for 117B was its bytes rounded up to pages: a contiguous file never written gave 022B at block 0'
+    new: 'A contiguous file ends at the pages 221B made it with (ndfs.pages_in_file), written or not (probe M117R)'
+    why: "NOTIS-IR's REGISTRERA-DOKUMENT reads block 2 of its IR-SDB-TX, made by 221B with 62B pages; sintranx gave 022B"

@@ -7909,6 +7909,55 @@ static void test_nd100_50B(void) {
 }
 
 static void write_user_list(const char* text);
+/* 117B random reads of a contiguous file made by 221B with 62B pages and never written (MON lane high probe M117R
+ * on lane 2, boot 9b, 2026-12-25; NOTIS-IR's REGISTRERA-DOKUMENT reads block 2 of its IR-SDB-TX made so). Block
+ * size 2000B words (one page), count 2000B words, the buffer filled with 052525B first: blocks 0, 2 and 61B gave
+ * P+1 with A 0 and the words 0; block 62B, the page after the file's last, gave A 022B with the buffer untouched. */
+static void test_117B_contiguous_never_written(void) {
+    MonContext ctx;
+    MonNd100 c;
+    printf("== 117B on a contiguous file never written (M117R) ==\n");
+    write_user_list("{ \"users\": [\n"
+                    "  { \"name\": \"TESTUSER\", \"directory_index\": 0, \"user_index\": 11,\n"
+                    "    \"ndfs.pages_reserved\": 1000, \"ndfs.pages_used\": 0 }\n"
+                    "] }\n");
+    check(call_m23_221(&ctx, "ZQRP", 0u, 062u) == MON_SUCCESS && size_of("ZQRP.DATA") == 0,
+          "221B ZQRP, 0, 62B pages: made, 0 bytes (M117R 01)");
+    check(call_open(&ctx, 0, ACCESS_RAND_RDWR, "ZQRP", "DATA") == MON_SUCCESS, "50B access 2 (M117R 02)");
+    const uint32_t fn = mock_read_word(NULL, 0x100);
+    OpenFileEntry* e = mon_file_table_get((int)fn);
+    check(e != NULL, "the file is open");
+    if (!e) return;   /* the check above has failed */
+    e->block_size = 2048u;   /* 76B 2000B words, one page (M117R 03) */
+    static const uint32_t blocks[4] = {0u, 2u, 061u, 062u};
+    for (int i = 0; i < 4; i++) {
+        memset(&c, 0, sizeof c);
+        c.read_word = m50_read; c.write_word = m50_write;
+        for (uint32_t w = 0; w < 02000u; w++) m50_mem[04000u + w] = 052525u;
+        MonArgs_117B a;
+        memset(&a, 0, sizeof a);
+        memset(&ctx, 0, sizeof ctx);
+        a.FileNo = fn; a.WaitFlag = 0u; a.BlockNo = blocks[i]; a.Count = 2048u;
+        a.Buff.c = &c; a.Buff.addr = 04000u;
+        const MonResult r = mon_work_117B_ReadFromFile(&ctx, &a);
+        int all = 1;
+        for (uint32_t w = 0; w < 02000u; w++)
+            if (m50_mem[04000u + w] != (i < 3 ? 0u : 052525u)) all = 0;
+        if (i < 3)
+            check(r == MON_SUCCESS && !ctx.halt_requested && all,
+                  "117B inside the 62B pages: A 0, every word 0 (M117R 04-06)");
+        else
+            check(r == MON_ERROR && ctx.error_code == MON_ERR_NO_SUCH_PAGE && all,
+                  "117B block 62B, after the last page: 022B, the buffer untouched (M117R 07)");
+    }
+    (void)mon_file_close((int)fn);
+    {
+        char p[1024];   /* the user list was this test's own, as test_m23_50B_221B_as_sintran's */
+        snprintf(p, sizeof p, "%s/%s", root, MON_CONFIG_USER_FILE);
+        unlink(p);
+    }
+}
+
 static void test_m23_50B_221B_as_sintran(void) {
     MonContext ctx;
     uint32_t fa, fb;
@@ -15945,6 +15994,7 @@ int main(void) {
     test_terminal_scratch_file_lasts();
     test_m21_3B_as_sintran();
     test_m23_50B_221B_as_sintran();
+    test_117B_contiguous_never_written();
     test_open_twice_50B_as_sintran();
     test_hold_104B_as_sintran();
     test_hold_104B_waits_outside();

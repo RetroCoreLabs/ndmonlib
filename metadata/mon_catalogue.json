@@ -8833,7 +8833,7 @@
    },
    "state": "in progress",
    "handler_file": "src/handlers/mon_117B_ReadFromFile.c",
-   "stop_sites": 3,
+   "stop_sites": 4,
    "forms": {
     "nd100": {
      "has_form": true,
@@ -8854,6 +8854,10 @@
       {
        "what": "A file opened with access 0 (sequential write): a new file \"MRC-A\":DATA, 445B bytes written with MON 2 and left open; then closed and opened again with access 0. Block 0 count 20B words on each, then block -1 count 20B: every one P+1 with A 126B, the buffer not written, the list words (count 20B) as they were, T and X 0, D as before the call. PICASSO-COMPILER does this with its work file PICASSO-01:WORK.",
        "evidence": "nd-lang tools/image/nd100-probes/MONRC.MAC, SINTRAN III VSX/500 L on nd100x (lane 2), one run, 2026-12-01 (nd-lang docs/measurements/nd100-compilers-shell-2026-11-30.md section 19)"
+      },
+      {
+       "what": "A contiguous file made by 221B with 62B pages and never written, opened with access 2, 76B 2000B words (one page), count 2000B words, the buffer filled with 052525B before each call: blocks 0, 2 and 61B gave P+1 with A 0 and the words 0; block 62B, the page after the file's last, gave A 022B with the buffer untouched.",
+       "evidence": "new-planc tools/image/nd100-probes/M117R.MAC, SINTRAN III VSX/500 L on nd100x (lane 2), boot 9b, 2026-12-25"
       }
      ],
      "note": null
@@ -8884,7 +8888,9 @@
     "shell_mode_only": null
    },
    "bugs": [],
-   "tests": [],
+   "tests": [
+    "test_117B_contiguous_never_written"
+   ],
    "variants": null,
    "changes": [
     {
@@ -8906,11 +8912,16 @@
      "date": "2026-12-02",
      "what": null,
      "by": null
+    },
+    {
+     "date": "2026-12-25",
+     "what": null,
+     "by": null
     }
    ],
    "variant_summary": null,
    "validated_problems": [],
-   "complexity": 12
+   "complexity": 14
   },
   {
    "octal": "120B",
