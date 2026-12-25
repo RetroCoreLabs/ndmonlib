@@ -1838,6 +1838,51 @@ static int list_dirs_from_program(const char* params, char* why, size_t why_max)
     return MON_COMMAND_NOT_SUPPORTED;
 }
 
+/* LIST-MASS-STORAGE-UNITS <output file> through 70B from an ND-100 program (COS-BAS-IN-E04 gives
+ * "LIST-MASS-STORAGE-UNITS (SYSTEM)TEMP-FILE-1D:TEMP" through 317B). The L07 carve (006-S3FS 142614B-143032B, the
+ * command record 245): it walks the directory table's 24-word entries, an index counted from 0, an entry with word 1
+ * 0 printing nothing, and prints for each "DIR INDEX <n> : <device> UNIT <u>", then " FIXED CARTRIDGE" or
+ * " REMOVABLE CARTRIDGE" and " SUBUNIT <s>" by bits of word 2, and CR LF; no directory name. Lane 2 (MON lane low
+ * boot 71, SYSTEM, only the main pack entered): nothing on the terminal, the file holds CR LF CR LF,
+ * "DIR INDEX 0 : DISC-75MB-1 UNIT 0", CR LF, even parity, 38 bytes, and a second run writes the same 38 bytes again.
+ * Not measured, each stops by name: more than one entered directory (the cartridge and subunit parts, and whether a
+ * unit with no directory entered is listed), no parameter (OUTPUT FILE: asked), the terminal as the output. */
+static int list_mass_from_program(const char* params, char* why, size_t why_max) {
+    Fields f;
+    char out[FIELD_MAX];
+    MonDirectoryInfo d;
+    const char* p = params ? params : "";
+    while (*p == ' ') p++;
+    if (*p == ',') p++; /* the comma that ends the command word, as LIST-DIRECTORIES-ENTERED takes it */
+    memset(&f, 0, sizeof f);
+    if (cut(p, &f) != 0 || f.n != 1 || f.f[0][0] == '\0')
+        return no(why, why_max, "LIST-MASS-STORAGE-UNITS through 70B with other than an output file: not measured");
+    upper(field(&f, 0), out, sizeof out);
+    if (output_is_terminal(out))
+        return no(why, why_max, "LIST-MASS-STORAGE-UNITS through 70B to the terminal: not measured");
+    const int n = mon_hf_dir_count();
+    if (n < 0) return no(why, why_max, "LIST-MASS-STORAGE-UNITS: the host cannot list the directories");
+    if (n != 1)
+        return no(why, why_max, "LIST-MASS-STORAGE-UNITS with more than the main pack entered: not measured");
+    if (mon_hf_dir_entry(0, &d) != 0) return no(why, why_max, "LIST-MASS-STORAGE-UNITS: a directory entry not read");
+    if (d.device[0] == '\0')
+        return no(why, why_max, "LIST-MASS-STORAGE-UNITS: no device name is known for the main pack");
+    if (d.index < 0 || d.unit < 0)
+        return no(why, why_max, "LIST-MASS-STORAGE-UNITS: the host gave a negative directory index or unit");
+    static char text[128];
+    const int w = snprintf(text, sizeof text, "\r\n\r\nDIR INDEX %d : %s UNIT %d\r\n", d.index, d.device, d.unit);
+    if (w < 0 || (size_t)w >= sizeof text) return no(why, why_max, "LIST-MASS-STORAGE-UNITS: a line this long");
+    MonCommandLines lines;
+    memset(&lines, 0, sizeof lines);
+    lines.buf = text; /* output_write adds the parity bit in place */
+    lines.n = (size_t)w;
+    lines.cap = sizeof text;
+    const int r = output_write(out, &lines, why, why_max);
+    if (r == 0) return MON_COMMAND_DONE;
+    if (r > 0) return refuse((uint32_t)r);
+    return MON_COMMAND_NOT_SUPPORTED;
+}
+
 /* The pages a directory takes for itself, by the L07 carve (NDInsight file-system-s3fs routines/141531-DIRST/
  * README.md): CREATE-DIRECTORY page 0 and the bit file (3 pages for lane 2's 36945), WUSER the user file's index and
  * data page, WOBJE the object file's index page. Taken off both counts below; the owner's decision 2026-12-21. */
@@ -6260,6 +6305,8 @@ static const Row rows[] = {
      JOB_NOT_MEASURED, false},
     {"LIST-DIRECTORIES-ENTERED", PROMPT | MON_DOOR_70B_ND100, list_dirs_from_program, run_list_dirs, {NULL}, false,
      false, NULL,
+     JOB_NOT_MEASURED, false},
+    {"LIST-MASS-STORAGE-UNITS", MON_DOOR_70B_ND100, list_mass_from_program, NULL, {NULL}, false, false, NULL,
      JOB_NOT_MEASURED, false},
     {"DIRECTORY-STATISTICS", MON_DOOR_70B_ND100, dirstat_from_program, NULL, {NULL}, false, false, NULL,
      JOB_NOT_MEASURED, false},

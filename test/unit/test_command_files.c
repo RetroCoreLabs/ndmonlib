@@ -1437,6 +1437,36 @@ static void test_capitals(void) {
                 check(run(ld, ",,", why4, sizeof why4) == MON_COMMAND_NOT_SUPPORTED && why4[0],
                       "MPEJ 02: ,, (OUTPUT FILE: asked): not built, stops by name");
             }
+            /* LIST-MASS-STORAGE-UNITS <output file> through 70B/317B, COS-BAS-IN-E04's line
+             * "LIST-MASS-STORAGE-UNITS (SYSTEM)TEMP-FILE-1D:TEMP" (MON lane low boot 71, lane 2, SYSTEM, the main pack
+             * only): nothing on the terminal, the file holds CR LF CR LF, "DIR INDEX 0 : DISC-75MB-1 UNIT 0", CR LF,
+             * even parity, 38 bytes; a second run gives the same 38 bytes (the file is written again, not added to).
+             * No parameter asked OUTPUT FILE: (not built). The L07 carve (006-S3FS 142614B) prints no directory name. */
+            {
+                const MonCommandFn lm = mon_command_at_door("LIST-MASS-STORAGE-UNITS", MON_DOOR_70B_ND100);
+                check(lm != NULL, "LIST-MASS-STORAGE-UNITS has a 70B form");
+                if (lm != NULL) {
+                    file("LANE2", "QQMS.TEMP", "OLD TEXT THAT IS LONGER THAN THE LIST ITSELF, SO A REWRITE SHOWS");
+                    static const char mwant[] = "\r\n\r\nDIR INDEX 0 : DISC-75MB-1 UNIT 0\r\n";
+                    int msame = 1;
+                    for (int k = 0; k < 2; k++) {
+                        expect_text(lm, "QQMS:TEMP", MON_COMMAND_DONE, "", "boot 71: LIST-MASS-STORAGE-UNITS to a file: nothing printed");
+                        (void)snprintf(host, sizeof host, "%s/LANE2/QQMS.TEMP", root);
+                        fp = fopen(host, "rb");
+                        unsigned char mb[128];
+                        const size_t mgot = fp ? fread(mb, 1, sizeof mb, fp) : 0;
+                        if (fp) fclose(fp);
+                        msame = msame && mgot == sizeof mwant - 1u;
+                        for (size_t i = 0; msame && i < mgot; i++)
+                            msame = (mb[i] & 0177) == (unsigned char)mwant[i] && !(__builtin_parity(mb[i] & 0377) & 1);
+                    }
+                    check(msame, "boot 71: the file holds CR LF CR LF, DIR INDEX 0 : DISC-75MB-1 UNIT 0, CR LF, even "
+                                 "parity, 38 bytes, the same after a second run");
+                    char why5[300];
+                    check(run(lm, "", why5, sizeof why5) == MON_COMMAND_NOT_SUPPORTED && why5[0],
+                          "boot 71: LIST-MASS-STORAGE-UNITS with no parameter (OUTPUT FILE: asked): not built, stops by name");
+                }
+            }
             /* The UE installer's FIND_DIR: LIST-DIRECTORIES <directory start>,<file> through 70B, LIST-DIRECTORIES
              * being the short form of LIST-DIRECTORIES-ENTERED (no other command starts so). nd-lang probe MUE1 on
              * lane 2, SYSTEM, the UE floppy entered at index 40 (docs/measurements/
