@@ -74,6 +74,11 @@ MonResult mon_413B_FileNotAsSegment(MonContext* ctx) {
 
     /* If the caller named a segment, it must be the one the file is mapped to.
      * If the caller omitted it, disconnect whichever segment that is. */
+    /* The file number given as the segment (LINKAGE-LOADER H.02's COPY-DOMAIN gives 413B(105B,105B)): measured on
+     * lane 2 as the file's own segment, whichever it is (nd-lang probe M2G4X, boot 22, 2026-12-25: normal return,
+     * error 0, the segment free again). By the L07 carve (030-S3SM5 MO413 133020B, NDInsight 352af3f8) a second
+     * parameter equal to the file number means "whichever"; -1 means the same there but was not measured. */
+    if (have_segment_no && log_segment_no == file_no) have_segment_no = false;
     if (have_segment_no && entry->mapped_segment_no != log_segment_no) {
         mon_request_halt(
             ctx, "FileNotAsSegment (413B) naming another segment than the file's was not measured");

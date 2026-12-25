@@ -72,7 +72,7 @@
    {
     "octal": "50B",
     "name": "OpenFile",
-    "score": 28
+    "score": 27
    },
    {
     "octal": "60B",
@@ -4465,7 +4465,7 @@
    },
    "state": "in progress",
    "handler_file": "src/handlers/mon_50B_OpenFile.c",
-   "stop_sites": 15,
+   "stop_sites": 14,
    "forms": {
     "nd100": {
      "has_form": true,
@@ -4657,7 +4657,7 @@
    ],
    "variant_summary": null,
    "validated_problems": [],
-   "complexity": 28
+   "complexity": 27
   },
   {
    "octal": "51B",
@@ -14404,7 +14404,7 @@
    },
    "state": "in progress",
    "handler_file": "src/handlers/mon_213B_GetDirUserIndexes.c",
-   "stop_sites": 5,
+   "stop_sites": 6,
    "forms": {
     "nd100": {
      "has_form": true,
@@ -14462,7 +14462,7 @@
    ],
    "variant_summary": null,
    "validated_problems": [],
-   "complexity": 10
+   "complexity": 11
   },
   {
    "octal": "214B",

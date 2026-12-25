@@ -103,6 +103,12 @@ way's RSEGM write, and build the measured answer with a test that fails first.
 
 ## M223 - 213B GetDirUserIndexes with an entered floppy directory before the colon gives 026B (open, 2026-12-25)
 
+Built 2026-12-25, the empty directory: ":SYSTEM'" (the FORTRAN-500 installer IN-FORT-XX-K02's _files_left, which
+then printed "It has only 0 object entries") gave on lane 2 the skip with A 11 D 22 T 0, as "SYSTEM'" (nd-lang probe
+MONFQ case q, MON lane low's boot 22). The handler now takes a colon with nothing before it as no directory (L07
+carve: MUIDI 105012B in 006-S3FS calls GMUSI when the directory part is empty, NDInsight 0eb093b0). A second colon
+stops by name. The floppy directory before the colon is measured by probe M2DUI (base8 boot) and stays open.
+
 - **What happens.** BACKUP-SYSTEM-B's COPY (application lane, m7 sintranx md5 51259a3e, WSL
   ~/app-keep/bks-m7/BACKUP-SYSTEM-B-20261225-000229-T36-1.LOG #708, line 2856) asks 213B for
   "211093A00-EN-01D:FLOPPY-USER'" after ENTER-DIRECTORY ,FLOPPY-DISC-1,0 of that floppy. ndmonlib takes only PACK-ONE
@@ -2010,8 +2016,9 @@ program's registers (nd100x trace, core lane).
   refuses a comma whatever the call, so by the carve a comma gives 021B at P+1 through 220B as through 50B
   (measured for 50B, MR50C). The same loop also explains the 0 bytes (021B through both, M2ZN). Not built: the
   order is carve, measure, build, and MR50D (boot 7) measures exactly this. The change and its test (the three
-  MR50C names through 220B; 3 checks failed first and pass with it) wait as a patch until MR50D agrees. Until then
-  220B with a comma still stops by name. Also open: a comma in a name read from the terminal (X 0). By the carve
+  MR50C names through 220B; 3 checks failed first and pass with it) waited as a patch until MR50D agreed.
+  Built 2026-12-25: MR50D (MON lane low's boot 23) gave 021B at P+1 for all four names with a comma, D 17 T 1,
+  and 056B for ZZQ:SYMB. Also open: a comma in a name read from the terminal (X 0). By the carve
   it gets 021B too, but that path is not built (50B stops for it by name), and the run as NOTIS is not measured.
   220B's SYSTEM and RT path, 103213B-103233B, read 2026-12-25 (MON lane high; names from FILSYS-SYMBOLS and
   SINTRAN/NPL-SOURCE/SYMBOLS/L07, LOCK=010500, UNLOC=010506):
@@ -2696,6 +2703,16 @@ Also open: an empty answer to NO. OF UNITS:, a comma in the answer of any comman
 and how long HOLD waits after an answer with a comma (the body's 104B with the two numbers, not timed).
 
 ## M135 - 315B LAMUFunction: function 12 octal (create temporary system LAMU) from an ND-100 program (open, 2026-12-13)
+
+Lane 2, 2026-12-25 (MON lane low's boots 21 and 23, base8, SYSTEM, background programs; nd-lang probes M2LB, M2LC,
+M2LD; NDInsight 315B-LAMUFunction README, section "Lane 2, 2026-12-25"): Func 12B, Para2 0, Para3 1 and Para4 100B,
+200B or 272B. Each time MON 61 gave the skip with A 577B, and 315B gave the skip with A 0 and D T X as loaded;
+Para2 came back 177774B and Para4 577B (the first physical page). With Para4 100B the program then ended with
+"  ERROR 31 AT     13; PERMIT VIOLATION" at the call's return address; with 200B and 272B it ran on. The call
+itself refuses nothing (the silent lane's carve finds no user, ring or RT check); the fault comes from the new
+memory area (write and read, no fetch) being put over the program's own code page. Not built, and not buildable
+from this alone: ndmonlib has no physical pages to give Para4, and the new area's pages would have to appear in the
+program's page table at the next segment set-up. Whether to model that is Ronny's question Q97.
 
 TELNET-SERV-B05 gives function 12B with 0, 6, 272B. Lane 2, nd-lang probe MPAR (round 24): the skip return with A 0,
 D T X as loaded; Para2 177774B, Para3 6 (as it was), Para4 500B written. With Para3 and Para4 0: 277B (MONLC, M116).

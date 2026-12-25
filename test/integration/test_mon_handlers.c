@@ -906,6 +906,35 @@ static void test_413B_after_412B(void)
               "M2G43: 413B the file and segment 2: normal return, error 0, the file no longer a "
               "segment");
     }
+    /* The file number as both parameters, as LINKAGE-LOADER H.02's COPY-DOMAIN gives it (nd-lang probe M2G4X, MON
+     * lane low's boot 22, 2026-12-25): with two variables of the same value (case 1) and with one variable passed
+     * twice (case 2): the normal return, error 0, and the next 412B got segment 2 again. */
+    for (int k = 0; k < 2; k++)
+    {
+        init_ctx(&ctx);
+        ctx.connect_file_as_segment = counting_connect;
+        ctx.set_error_code = mock_set_w1;
+        mock_write_word(NULL, 0x100, 0101u);
+        mock_write_word(NULL, 0x104, 0u);
+        mock_write_word(NULL, 0x108, 1u);
+        mock_write_word(NULL, 0x10C, 0xFFFFFFFFu);
+        ctx.arg_count = 4;
+        for (int i = 0; i < 4; i++)
+            ctx.arg_addresses[i] = 0x100u + 4u * (uint32_t)i;
+        ctx.mon_number = 0412u;
+        check(mon_dispatch(&ctx) == MON_SUCCESS && mock_read_word(NULL, 0x10C) == 2u,
+              "M2G4X: 412B segment 0, type 1: segment 2 again");
+        init_ctx(&ctx);
+        mock_write_word(NULL, 0x200, 0101u);
+        mock_write_word(NULL, 0x204, 0101u);
+        ctx.arg_count = 2;
+        ctx.arg_addresses[0] = 0x200;
+        ctx.arg_addresses[1] = k == 0 ? 0x204u : 0x200u;
+        ctx.mon_number = 0413u;
+        check(mon_dispatch(&ctx) == MON_SUCCESS && !ctx.halt_requested && ctx.error_code == 0 &&
+                  !mon_file_table_get(0101)->mapped_as_segment,
+              "M2G4X: 413B with the file number as both parameters: normal return, error 0, disconnected");
+    }
     init_ctx(&ctx);
     mock_write_word(NULL, 0x200, 0101u);
     mock_write_word(NULL, 0x204, 2u);
@@ -2501,8 +2530,9 @@ static void test_nd100_220B_zero_bytes(void) {
         }
     /* A comma in a name from an ND-100 program's memory (nd-lang probe MR50C, lane 2, as SYSTEM, A the type 'SYMB'',
      * T 1, D 17B as NOTIS-BG-SW-B02, 2026-12-23, WSL ~/laneB-keep/qmr50c): "LIST-FILES:PLOTG,TERMINAL", "ZZQ,R:SYMB",
-     * "ZZQ:SY,MB" and "ZZQ," each gave 021B at P+1, D T as loaded; "ZZQ:SYMB" gave 056B. 50B only (220B not
-     * measured). */
+     * "ZZQ:SY,MB" and "ZZQ," each gave 021B at P+1, D T as loaded; "ZZQ:SYMB" gave 056B. 220B DirectOpen gets the
+     * same by the L07 carve (BUGS.md M156): 220B and 50B share one body, and every mode passes the name through
+     * FLPAR (006-S3FS 103176B), whose character loop sends a comma to 021B at 047031B with no skip. */
     static const struct
     {
         uint16_t w[7];
@@ -2512,14 +2542,16 @@ static void test_nd100_220B_zero_bytes(void) {
         {{055132, 050472, 051531, 026115, 041047, 0, 0}, "ZZQ:SY,MB"},
         {{055132, 050454, 023400, 0, 0, 0, 0}, "ZZQ,"},
     };
-    for (size_t i = 0; i < sizeof cm / sizeof cm[0]; i++)
+    for (size_t i = 0; i < 2u * (sizeof cm / sizeof cm[0]); i++)
     {
         MonContext ctx;
         MonNd100 c;
         char what[120];
+        const uint16_t mon = i < sizeof cm / sizeof cm[0] ? 050u : 0220u;
+        const size_t ci = i % (sizeof cm / sizeof cm[0]);
         memset(m50_mem, 0, sizeof m50_mem);
         for (unsigned w = 0; w < 7; w++)
-            m50_mem[0100 + w] = cm[i].w[w];
+            m50_mem[0100 + w] = cm[ci].w[w];
         m50_mem[0200] = 051531;
         m50_mem[0201] = 046502;
         m50_mem[0202] = 023400; /* 'SYMB'' */
@@ -2532,12 +2564,12 @@ static void test_nd100_220B_zero_bytes(void) {
         c.t = 1;
         c.d = 017;
         memset(&ctx, 0, sizeof ctx);
-        ctx.mon_number = 050;
+        ctx.mon_number = mon;
         const MonResult r = mon_nd100_dispatch(&ctx, &c);
         const int ok = r == MON_ERROR && !ctx.halt_requested && c.skip == 0 && c.a == 021 && c.d == 017 && c.t == 1;
         if (!ok)
             printf("     got r %d skip %d A %o halt %d\n", (int)r, c.skip, c.a, ctx.halt_requested);
-        snprintf(what, sizeof what, "MR50C 50B: %s gives 021B at P+1", cm[i].what);
+        snprintf(what, sizeof what, "MR50C %s: %s gives 021B at P+1", mon == 050u ? "50B" : "220B", cm[ci].what);
         check(ok, what);
     }
     mon_config_set_current_user("TESTUSER");
@@ -13331,6 +13363,14 @@ static void test_nd100_243B_213B(void) {
     m50_text(0100, "(RONNY)'");
     check(nd100_x(&ctx, &c, 0213, 0100) == MON_ERROR && !ctx.halt_requested && c.skip == 0 && c.a == 021,
           "ND-100 213B (RONNY): 021B (MONFH p)");
+    /* ":SYSTEM'" (nd-lang probe MONFQ case q, MON lane low's boot 22, 2026-12-25, as SYSTEM): skip, A 11 D 22 T 0,
+     * as "SYSTEM'" (case g). IN-FORT-XX-K02's _files_left asks 213B this name. */
+    m50_text(0100, ":SYSTEM'");
+    check(nd100_x(&ctx, &c, 0213, 0100) == MON_SUCCESS && !ctx.halt_requested && c.skip == 1 && c.t == 0 &&
+              c.a == 011 && c.d == 022, "ND-100 213B :SYSTEM: skip, T 0, as SYSTEM (MONFQ q)");
+    m50_text(0100, "::SYSTEM'");
+    check(nd100_x(&ctx, &c, 0213, 0100) == MON_ERROR && ctx.halt_requested, "ND-100 213B ::SYSTEM: not measured, stops");
+    ctx.halt_requested = false;
 
     console->logged_in = console_in;
     snprintf(hp, sizeof hp, "%s/%s", root, MON_CONFIG_USER_FILE);

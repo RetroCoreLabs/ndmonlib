@@ -70,6 +70,19 @@ MonResult mon_work_213B_GetDirUserIndexes(MonContext* ctx, MonArgs_213B* a) {
     /* A directory before a colon: PACK-ONE, the root's one directory, is taken off; any other gave
      * 026B DIRECTORY NOT ENTERED (NODIR:RONNY). */
     const char* colon = strchr(text, ':');
+    /* A colon with nothing before it (":SYSTEM'", nd-lang probe MONFQ q, boot 22): the same answer as the name
+     * alone. By the L07 carve (MUIDI 105012B in 006-S3FS, NDInsight 0eb093b0) SEPST leaves an empty directory part
+     * and MUIDI then takes GMUSI, the look-up with no directory name. A second colon was not measured. */
+    if (colon == text) {
+        if (strchr(text + 1, ':') != NULL) {
+            snprintf(reason, sizeof reason, "GetDirUserIndexes (213B) '%.34s': a second colon (not measured)", text);
+            mon_request_halt(ctx, reason);
+            return MON_ERROR;
+        }
+        memmove(text, text + 1, n);
+        n--;
+        colon = NULL;
+    }
     if (colon && (colon - text != 8 || strncasecmp(text, "PACK-ONE", 8) != 0)) {
         mon_set_error(ctx, 026);
         return MON_ERROR;
