@@ -5000,4 +5000,33 @@ static void indexed_pages_kept(void) {
     }
     r = type("FILE-STATISTICS ZQHOLE:DATA,TERMINAL", NULL, NULL, NULL);
     check(r != MON_COMMAND_DONE, "FILE-STATISTICS of an indexed file with a page left out stops by name");
+    {
+        /* the side file says so with its own key; ndfs.pages_in_file holds no text, for every other reader (the
+         * 244B walk stopped on "is not a whole number": m16 test 45, PAPPBE:PROG made by BRF-LINKER-C01) */
+        char host[300], why[300];
+        uint32_t v = 0;
+        (void)snprintf(host, sizeof host, "%s/SYSTEM/ZQHOLE.DATA", s_root);
+        check(mon_xat_get_u32(host, MON_XAT_PAGES_IN_FILE_KEY, &v, why, sizeof why) == 0,
+              "a page left out: ndfs.pages_in_file is taken out, not set to a text");
+        check(mon_xat_get_bool(host, MON_XAT_PAGE_LEFT_OUT_KEY, why, sizeof why) == 1,
+              "a page left out: ndmon.page_left_out is true");
+    }
+    /* pages written out of order (page 1, then page 0) leave no page out: 2 PAGES, as the bytes fill */
+    file("SYSTEM/ZQORD.DATA");
+    {
+        static uint8_t page[SINTRAN_PAGE_SIZE];
+        static const uint8_t four[4] = {1, 2, 3, 4};
+        const int no = mon_file_open("ZQORD", "DATA", ACCESS_RAND_RDWR);
+        OpenFileEntry* e = mon_file_table_get(no);
+        check(no >= FILE_NUMBER_MIN && e != NULL, "ZQORD:DATA opens for random write");
+        if (e != NULL) {
+            check(mon_file_write_at(e, 1, SINTRAN_PAGE_SIZE, four, 4u) == 0, "a write at page 1 of an empty file");
+            check(mon_file_write_at(e, 0, SINTRAN_PAGE_SIZE, page, SINTRAN_PAGE_SIZE) == 0, "then page 0");
+            check(mon_file_close(no) == 0, "ZQORD:DATA closes");
+        }
+    }
+    r = type("FILE-STATISTICS ZQORD:DATA,TERMINAL", NULL, NULL, NULL);
+    if (r != MON_COMMAND_DONE || !strstr(s_out, "2 PAGES , ")) printf("got %d [%s]\n", r, s_out);
+    check(r == MON_COMMAND_DONE && strstr(s_out, "2 PAGES , "),
+          "FILE-STATISTICS of an indexed file written page 1 then page 0: 2 PAGES");
 }

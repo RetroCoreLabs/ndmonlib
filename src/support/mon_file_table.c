@@ -316,8 +316,13 @@ static bool temporary_emptied_at_close(const OpenFileEntry* entry, const char* p
  * FILE-STATISTICS can show them. Lane 2 (SYSTEM, MON lane low boots 25 and 26, WSL ~/mlow-keep): new indexed files
  * of 113, 22 and 50 bytes showed 1 PAGE; an indexed file keeps the pages it has had (FIVE:DATA, its 5000 bytes set
  * to 0 by an open with W, stayed 3 PAGES; sintran-commands-2026-12-02.md r2), so the count never goes down. A write
- * that left a page out (page_skipped) needs a record of each page, which is not kept: the count is then marked as
- * not known, and FILE-STATISTICS stops by name. A file that is not indexed keeps the pages it was made with. */
+ * that left a page out needs a record of each page, which is not kept: when a page is still left out at the close
+ * (hole_count, or page_skipped when more runs were left out than the entry keeps), ndmon.page_left_out is set and
+ * ndfs.pages_in_file taken out, and FILE-STATISTICS stops by name from then on. ndfs.pages_in_file only ever holds
+ * a number: every reader takes it as one (an earlier build wrote a text there, and the 244B walk stopped on it). A
+ * page left out and written later in the same open (a linker writes its blocks out of order) is no hole: the
+ * file's pages are then its bytes rounded up, as for any file written without one. A file that is not indexed
+ * keeps the pages it was made with. */
 static void store_written_pages(const OpenFileEntry* entry, const char* path) {
     char why[1200];
     uint32_t flags = 0, old = 0;
@@ -325,12 +330,14 @@ static void store_written_pages(const OpenFileEntry* entry, const char* path) {
     const int rf = mon_xat_get_u32(path, MON_XAT_FILE_TYPE_FLAGS_KEY, &flags, why, sizeof why);
     if (rf < 0) { mon_log(MON_LOG_WARN, "MON CLOSE: the pages of '%s' not kept: %s", path, why); return; }
     if (rf == 1 && !(flags & FILETYPE_INDEXED)) return;
-    if (entry->page_skipped) {
-        if (mon_xat_set_string(path, MON_XAT_PAGES_IN_FILE_KEY, "not kept: a write left a page out", why,
-                               sizeof why) != 0)
+    if (entry->page_skipped || entry->hole_count != 0u) {
+        if (mon_xat_set_bool(path, MON_XAT_PAGE_LEFT_OUT_KEY, 1, why, sizeof why) != 0 ||
+            mon_xat_set_string(path, MON_XAT_PAGES_IN_FILE_KEY, NULL, why, sizeof why) != 0)
             mon_log(MON_LOG_WARN, "MON CLOSE: the pages of '%s' not marked: %s", path, why);
         return;
     }
+    const int left = mon_xat_get_bool(path, MON_XAT_PAGE_LEFT_OUT_KEY, why, sizeof why);
+    if (left != 0) return; /* a page left out at an earlier close: the pages stay not known */
     const int ro = mon_xat_get_u32(path, MON_XAT_PAGES_IN_FILE_KEY, &old, why, sizeof why);
     if (ro < 0) return; /* marked as not known before: it stays so */
     if (mon_hf_stat(path, &st) != 0 || !st.exists || st.size > UINT32_MAX) {
@@ -5246,8 +5253,13 @@ size_t mon_file_host_read(OpenFileEntry* entry, uint8_t* buf, size_t n) {
     return got;
 }
 
+static void pages_noted(OpenFileEntry* entry, uint64_t size, uint64_t offset, uint64_t n);
+
 size_t mon_file_host_write(OpenFileEntry* entry, const uint8_t* buf, size_t n) {
     if (!entry || !entry->host_file) return 0;
+    uint64_t hsize = 0;
+    if (mon_hf_size(entry->host_file, &hsize) != 0) return 0;
+    pages_noted(entry, hsize, entry->host_pos, n);
     return file_put(entry, buf, n);
 }
 
@@ -5356,6 +5368,53 @@ void mon_file_set_bytes_in_file(OpenFileEntry* entry, uint32_t count) {
     entry->max_bytes_set = true;   /* the close applies this length to the host file */
 }
 
+/* The runs of whole pages left out of an open file (OpenFileEntry hole_count): a write that starts on a page past
+ * the last one the file holds leaves the pages between out; a later write that reaches one of them gives it back.
+ * More runs than the entry keeps: page_skipped, the pages not known. */
+static void hole_keep(OpenFileEntry* entry, uint32_t first, uint32_t last) {
+    if (entry->hole_count >= sizeof entry->hole_first / sizeof entry->hole_first[0]) {
+        entry->page_skipped = true;
+        return;
+    }
+    entry->hole_first[entry->hole_count] = first;
+    entry->hole_last[entry->hole_count] = last;
+    entry->hole_count++;
+}
+
+static void holes_written(OpenFileEntry* entry, uint32_t a, uint32_t b) {
+    uint8_t i = 0;
+    while (i < entry->hole_count) {
+        const uint32_t f = entry->hole_first[i], l = entry->hole_last[i];
+        if (b < f || a > l) {
+            i++;
+            continue;
+        }
+        /* the run loses [a, b]: what is left before it stays here, what is left after it is kept as a new run */
+        const bool before = a > f, after = b < l;
+        if (before) {
+            entry->hole_last[i] = a - 1u;
+            i++;
+        } else {
+            entry->hole_count--;
+            entry->hole_first[i] = entry->hole_first[entry->hole_count];
+            entry->hole_last[i] = entry->hole_last[entry->hole_count];
+        }
+        if (after) hole_keep(entry, b + 1u, l);
+    }
+}
+
+/* A write of n bytes at offset into a file that held size bytes before it: the pages it leaves out and gives back */
+static void pages_noted(OpenFileEntry* entry, uint64_t size, uint64_t offset, uint64_t n) {
+    const uint64_t held = (size + SINTRAN_PAGE_SIZE - 1u) / SINTRAN_PAGE_SIZE;
+    const uint64_t a = offset / SINTRAN_PAGE_SIZE;
+    if (a > UINT32_MAX || (n != 0u && (offset + n - 1u) / SINTRAN_PAGE_SIZE > UINT32_MAX)) {
+        entry->page_skipped = true;
+        return;
+    }
+    if (a > held) hole_keep(entry, (uint32_t)held, (uint32_t)(a - 1u));
+    if (n != 0u) holes_written(entry, (uint32_t)a, (uint32_t)((offset + n - 1u) / SINTRAN_PAGE_SIZE));
+}
+
 int mon_file_write_at(OpenFileEntry* entry, int32_t block, uint32_t block_size, const uint8_t* buf,
                       uint32_t n) {
     if (!entry->host_file) return MON_ERR_FILE_NOT_OPEN;
@@ -5369,8 +5428,9 @@ int mon_file_write_at(OpenFileEntry* entry, int32_t block, uint32_t block_size, 
      * of the write even when nothing is written, nd-lang probe MONPR case 03) */
     static const uint8_t zeros[512];
     /* A page between the end and the start of the write: SINTRAN III gives an indexed file only the pages written
-     * (a file with holes has fewer pages than its bytes fill), so the count kept at the close would be wrong */
-    if (offset / SINTRAN_PAGE_SIZE > (size + SINTRAN_PAGE_SIZE - 1) / SINTRAN_PAGE_SIZE) entry->page_skipped = true;
+     * (a file with holes has fewer pages than its bytes fill), so the count kept at the close would be wrong unless
+     * a later write gives the page back (pages_noted). The bytes 0 below are not counted as a write of the page. */
+    pages_noted(entry, (uint64_t)size, (uint64_t)offset, n);
     while (size < offset) {
         const size_t k = (size_t)((offset - size) < (long long)sizeof zeros ? (offset - size) : (long long)sizeof zeros);
         if (file_put(entry, zeros, k) != k) return MON_ERR_TRANSFER_ERROR;
@@ -5387,6 +5447,9 @@ int mon_file_write_at(OpenFileEntry* entry, int32_t block, uint32_t block_size, 
 int mon_file_write_block(OpenFileEntry* entry, uint32_t block, const uint8_t* buf, uint32_t n) {
     if (!entry->host_file) return MON_ERR_FILE_NOT_OPEN;
     const long long offset = (long long)block * n;
+    uint64_t hsize = 0;
+    if (mon_hf_size(entry->host_file, &hsize) != 0) return MON_ERR_TRANSFER_ERROR;
+    pages_noted(entry, hsize, (uint64_t)offset, n);
     entry->host_pos = (uint64_t)offset;
     if (file_put(entry, buf, n) != n) return MON_ERR_TRANSFER_ERROR;
     mon_hf_flush(entry->host_file);

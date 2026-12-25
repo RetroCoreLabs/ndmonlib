@@ -65,6 +65,10 @@ extern "C" {
  * pages of 2048 bytes, any file type. Read only. Its presence marks the file as one whose pages the disc knows:
  * ndmonlib takes them from here and writes no ndmon.no_page_yet for it. */
 #define MON_XAT_DISC_PAGES_KEY "ndfs.disc_pages_in_file"
+/* ndmonlib's own: true when a write left a whole page out of the file and no write gave it back before the close.
+ * The file's pages are then not its bytes rounded up, and no record of which pages it holds is kept, so
+ * ndfs.pages_in_file is taken out and the pages stay not known from then on (store_written_pages). */
+#define MON_XAT_PAGE_LEFT_OUT_KEY "ndmon.page_left_out"
 
 /* True for a host file name (with or without a folder part) that ends in .xat, .xat.bad or
  * .xat.tmp, in any case. */
