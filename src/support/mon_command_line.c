@@ -29,6 +29,7 @@
 #include "mon_s3cp.h"
 #include "mon_s3cp_cmdtable_gen.h"
 #include "ndmon/mon_session.h"
+#include "ndmon/mon_standard_domains.h" /* LIST-REENTRANT's ND-500 lines */
 #include "ndmon/mon_segments.h"
 #include "ndmon/mon_terminal_state.h"
 #include "ndmon/mon_xmsg.h"
@@ -4704,22 +4705,49 @@ static int run_unfix(const Fields* f, const char* text, char* why, size_t why_ma
     return refuse_framed(MON_ERR_ILLEGAL_SEGMENT_NAME);
 }
 
+/* LIST-REENTRANT. ND-100 subsystems: MON lane low boot 4, lane 2, SYSTEM: BACKUP-SYSTEM and the start BACKUP gave the
+ * heading and BACKUP-SYSTEM-I's line only; ZZNOSUB, a name nothing has, printed nothing of its own. ND-500 standard
+ * domains are records of the same table (S3CP 044002, word 1 177777B; LIREE 043037, NDInsight 77244796
+ * re/command-processor/REENTRANT-TABLE.md) and print as "ND-500 STANDARD DOMAIN:" and the name, with no numbers:
+ * LIST-REENTRANT LINKAGE-LOADER on the FORTRAN500 pack gave the heading and
+ * "        ND-500 STANDARD DOMAIN:    LINKAGE-LOADER" (MON lane low boot 17, 2026-12-25), and the shortened LINK the same
+ * (boot 22). With no name the two kinds came mixed, in the table's order (boot 22). Not measured, each stops by
+ * name: a name that fits more than one entry, and the list with no name while
+ * any standard domain is defined (the order of the two kinds in the one table is the order they were made, which
+ * ndmonlib does not keep across its two stores). */
 static int run_list_reentrant(const Fields* f, const char* text, char* why, size_t why_max) {
     char line[96];
+    MonStandardDomain d;
+    char dwhy[200];
     (void)text;
-    /* With a name (MON lane low boot 4, lane 2, SYSTEM): BACKUP-SYSTEM and the start BACKUP gave the heading and
-     * BACKUP-SYSTEM-I's line only, no standard domain lines; ZZNOSUB, a name no subsystem has, printed nothing of its
-     * own. A name two subsystems fit, more than one parameter, and a name a standard domain has were not measured. */
     const char* want = f->n > 0 ? field(f, 0) : "";
     if (f->n > 1) return no(why, why_max, "LIST-REENTRANT with more than one parameter (not measured)");
+    size_t fit = 0, dfit = 0;
+    const char* domain = NULL;
+    char dname[sizeof d.name];
+    for (size_t i = 0;; i++) {
+        const int r = mon_standard_domain_at(i, &d, dwhy, sizeof dwhy);
+        if (r < 0) return no(why, why_max, dwhy);
+        if (r == 0) break;
+        if (!want[0]) return no(why, why_max, "LIST-REENTRANT with no name while ND-500 standard domains are defined "
+                                              "(the order of the two kinds was not measured)");
+        if (mon_sintran_comps(want, d.name) == 0) continue;
+        dfit++;
+        snprintf(dname, sizeof dname, "%s", d.name);
+        domain = dname;
+    }
     if (want[0]) {
-        size_t fit = 0;
         for (size_t i = 0; mon_reentrant_at(i); i++)
             if (mon_sintran_comps(want, mon_reentrant_at(i)->name) != 0) fit++;
-        if (fit == 0) return MON_COMMAND_DONE;
-        if (fit > 1) return no(why, why_max, "LIST-REENTRANT with a name more than one subsystem fits (not measured)");
+        if (fit + dfit == 0) return MON_COMMAND_DONE;
+        if (fit + dfit > 1) return no(why, why_max, "LIST-REENTRANT with a name more than one entry fits (not measured)");
     }
     mon_command_put_line(NULL, "           START RESTART SEGMENT   NAME\r\n");
+    if (domain != NULL) {
+        snprintf(line, sizeof line, "        ND-500 STANDARD DOMAIN:    %s\r\n", domain);
+        mon_command_put_line(NULL, line);
+        return MON_COMMAND_DONE;
+    }
     for (size_t i = 0; mon_reentrant_at(i); i++) {
         const MonReentrant* r = mon_reentrant_at(i);
         if (want[0] && mon_sintran_comps(want, r->name) == 0) continue;

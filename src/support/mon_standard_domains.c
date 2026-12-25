@@ -40,8 +40,10 @@ static int number(const cJSON *e, const char *key, uint32_t *v)
     return 1;
 }
 
-int mon_standard_domain_find(const char *name, MonStandardDomain *out, char *why, size_t whyn)
+/* One walk of the table for both look-ups: by name (name not NULL) or the index-th entry in the file's order. */
+static int walk(const char *name, size_t index, MonStandardDomain *out, char *why, size_t whyn)
 {
+    size_t at = 0;
     char path[MON_ROOT_PATH_MAX + 64];
     int missing = 0;
     snprintf(path, sizeof path, "%s/SINTRANX/" MON_STANDARD_DOMAINS_FILE,
@@ -77,7 +79,7 @@ int mon_standard_domain_find(const char *name, MonStandardDomain *out, char *why
             goto done;
         }
         d.dom = cJSON_IsTrue(dm);
-        if (!same_name(n->valuestring, name))
+        if (name != NULL ? !same_name(n->valuestring, name) : at++ != index)
             continue;
         snprintf(d.name, sizeof d.name, "%s", n->valuestring);
         snprintf(d.file, sizeof d.file, "%s", f->valuestring);
@@ -88,6 +90,16 @@ int mon_standard_domain_find(const char *name, MonStandardDomain *out, char *why
 done:
     cJSON_Delete(root);
     return rc;
+}
+
+int mon_standard_domain_find(const char *name, MonStandardDomain *out, char *why, size_t whyn)
+{
+    return walk(name, 0, out, why, whyn);
+}
+
+int mon_standard_domain_at(size_t index, MonStandardDomain *out, char *why, size_t whyn)
+{
+    return walk(NULL, index, out, why, whyn);
 }
 
 int mon_standard_domain_define(const MonStandardDomain *d, char *why, size_t whyn)

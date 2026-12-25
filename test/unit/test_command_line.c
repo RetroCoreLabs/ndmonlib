@@ -38,6 +38,7 @@
 
 static int s_failed = 0;
 static char s_root[64];
+static void list_reentrant_domains(void); /* LIST-REENTRANT with ND-500 standard domains, below */
 static char s_out[32768];
 static size_t s_n = 0;
 
@@ -2610,6 +2611,10 @@ static void segments(void)
     told("LIST-REENTRANT NOTIS", NULL, NULL,
          "           START RESTART SEGMENT   NAME" NL "              0B      1B    134B   NOTIS-DS" NL);
     told("LIST-REENTRANT ZZNOSUB", NULL, NULL, "");
+    /* ND-500 standard domains (MON lane low boots 17 and 22, FORTRAN500 pack, SYSTEM): LIST-REENTRANT LINKAGE-LOADER and
+     * LIST-REENTRANT LINK gave the heading and "        ND-500 STANDARD DOMAIN:    LINKAGE-LOADER"; with no name the
+     * domains came mixed with the subsystems in the table's order, which is not kept here, so that stops by name. */
+    list_reentrant_domains();
     mon_segments_forget();
     check(mon_segment_number("DSD", 3) == 0134, "after a new start DSD is still segment 134B (SEGMENTS.JSON)");
     told("LIST-REENTRANT", NULL, NULL,
@@ -2699,6 +2704,24 @@ static void write_text(const char *host, const char *text)
     if (f == NULL) exit(2);
     (void)fputs(text, f);
     (void)fclose(f);
+}
+
+static void list_reentrant_domains(void)
+{
+    write_text("SINTRANX/STANDARD-DOMAINS.json",
+               "{\"domains\": [{\"name\": \"LINKAGE-LOADER\", \"file\": \"(DOMAIN-USER)LINKAGE-LOAD-H02\", "
+               "\"p\": 0, \"tha\": 0}]}");
+    told("LIST-REENTRANT LINKAGE-LOADER", NULL, NULL,
+         "           START RESTART SEGMENT   NAME" NL "        ND-500 STANDARD DOMAIN:    LINKAGE-LOADER" NL);
+    told("LIST-REENTRANT LINK", NULL, NULL,
+         "           START RESTART SEGMENT   NAME" NL "        ND-500 STANDARD DOMAIN:    LINKAGE-LOADER" NL);
+    told("LIST-REENTRANT NOTIS-DS", NULL, NULL,
+         "           START RESTART SEGMENT   NAME" NL "              0B      1B    134B   NOTIS-DS" NL);
+    told("LIST-REENTRANT ZZNOSUB", NULL, NULL, "");
+    stops("LIST-REENTRANT", NULL);
+    char path[600];
+    snprintf(path, sizeof path, "%s/SINTRANX/STANDARD-DOMAINS.json", s_root);
+    check(remove(path) == 0, "the standard domains file is gone again");
 }
 
 static void reentrant_other_user(void)

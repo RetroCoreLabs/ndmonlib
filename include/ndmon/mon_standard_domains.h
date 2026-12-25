@@ -35,6 +35,10 @@ typedef struct MonStandardDomain {
  * is there but cannot be read as the table, why says why. */
 int mon_standard_domain_find(const char* name, MonStandardDomain* out, char* why, size_t whyn);
 
+/* The index-th standard domain in the table's order (0 first). 1: *out filled; 0: no such entry (also when the file
+ * is not there); -1: the file cannot be read as the table, why says why. */
+int mon_standard_domain_at(size_t index, MonStandardDomain* out, char* why, size_t whyn);
+
 /* Adds d to the table (60B 127B). 1: added; 0: a standard domain of that name is there already (nothing changed);
  * -1: the table could not be read or written, why says why. */
 int mon_standard_domain_define(const MonStandardDomain* d, char* why, size_t whyn);
