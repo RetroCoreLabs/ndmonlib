@@ -1063,6 +1063,15 @@ static void test_capitals(void) {
             char why2[200];
             check(run(et, " RT,1", why2, sizeof why2) == MON_COMMAND_NOT_SUPPORTED && out_len == 0,
                   "70B ENABLE-TERM-HAND RT,1: not measured, stops by name");
+            /* The comma right after the command name (210733C00-IN's line ENABLE-TERMINATION-HANDLING,B,,,) is a
+             * separator, as DISABLE's ,B,,, (M2DTH); with nothing defined ,B,,,, printed NO TERMINATION DEFINED!
+             * through 70B (lane B, probe METH, 2026-12-22). */
+            expect_text(et, ",B,,,", MON_COMMAND_DONE, "\r\n\r\nNO TERMINATION DEFINED!\r\n",
+                        "70B ENABLE-TERM-HAND ,B,,,: the comma after the name is a separator");
+            expect_text(et, ",B,,,,", MON_COMMAND_DONE, "\r\n\r\nNO TERMINATION DEFINED!\r\n",
+                        "70B ENABLE-TERM-HAND ,B,,,, with nothing defined (METH)");
+            check(run(et, ",B,,,X", why2, sizeof why2) == MON_COMMAND_NOT_SUPPORTED && out_len == 0,
+                  "70B ENABLE-TERM-HAND ,B,,,X: a fourth parameter not empty, stops by name");
         }
     }
     /* OPERATOR, HOLD and SET-TEMPORARY-FILE through 70B from an ND-100 program (nd-lang probes MPAF and MPAE on

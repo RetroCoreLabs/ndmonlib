@@ -990,6 +990,8 @@ static int termination_from_program(const char* params, char* why, size_t why_ma
     size_t k = 0;
     const char* p = params ? params : "";
     while (*p == ' ') p++;
+    if (*p == ',')
+        p++; /* the comma after the command name: ENABLE-TERMINATION-HANDLING,B,,, (as DISABLE's twin below) */
     for (; *p && n < 3; p++) {
         if (*p == ',') {
             n++;
@@ -1000,6 +1002,9 @@ static int termination_from_program(const char* params, char* why, size_t why_ma
         f[n][k++] = (char)toupper((unsigned char)*p);
         f[n][k] = '\0';
     }
+    /* Parameters after the third: empty ones were measured with nothing defined (,B,,,, through 70B, lane B probe
+     * METH, 2026-12-22); one that is not empty was not. */
+    while (*p == ',' || *p == ' ') p++;
     if (*p != '\0') return no(why, why_max, "TERMINATION-HANDLING through 70B with more than three parameters");
     if (termination_kind(f[0]) != 1 || f[1][0] != '\0' || (f[2][0] != '\0' && strcmp(f[2], "U") != 0))
         return no(why, why_max, "TERMINATION-HANDLING through 70B other than B,,U: not measured");
