@@ -854,6 +854,10 @@ bool is_character_device(uint32_t dev);
 /* 200B to 3777B: a number that answered 2B with 5 DEVICE NOT RESERVED on lane 2 (BUGS.md M10). */
 bool mon_lane2_device_not_reserved(uint32_t dev);
 bool is_mass_storage_file(uint32_t dev);
+
+/* 117B and 120B from an ND-100 program on a number below 100B that is no file: P+1 with 174B Illegal parameter
+ * (nd-lang probes MF117, MF119 and MF120 on lane 2). Sets the error and gives true when it is such a number. */
+bool mon_file_number_refused_below_100(MonContext* ctx, uint32_t file_no);
 bool is_terminal(uint32_t dev);   /* on the system's terminal list, 1 and the TADs too (mon_session.h) */
 
 /* True for a logical device number 0 to 77B that SINTRAN III VSX/500 L has on the lane-2

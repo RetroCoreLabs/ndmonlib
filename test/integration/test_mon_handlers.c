@@ -5552,6 +5552,23 @@ static void test_nd100_50B(void) {
                 check(mon_nd100_dispatch(&ctx, &c) == MON_ERROR && c.skip == 0 && c.a == 0174 &&
                           c.d == 0412 && c.x == 03000 && !ctx.halt_requested,
                       "ND-100 117B on 0, 1 and 73B: P+1, 174B in A (MF117, MF119)");
+                /* 120B the same (nd-lang probe MF120 on lane 2, MON lane low's boot 8b 2026-12-25: MF117 with MON 120 in
+                 * place of 117, the same list; NORA-FRANZ-LINK's 120B on a file that never opened) */
+                for (size_t i = 0; i < 5; i++)
+                    m50_mem[03000 + i] = list[i];
+                m50_mem[03010] = below[k];
+                memset(&c, 0, sizeof c);
+                c.read_word = m50_read;
+                c.write_word = m50_write;
+                c.skip = -1;
+                c.a = 03000;
+                c.d = 0412;
+                c.x = 03000;
+                memset(&ctx, 0, sizeof ctx);
+                ctx.mon_number = 0120;
+                check(mon_nd100_dispatch(&ctx, &c) == MON_ERROR && c.skip == 0 && c.a == 0174 &&
+                          c.d == 0412 && c.x == 03000 && !ctx.halt_requested,
+                      "ND-100 120B on 0, 1 and 73B: P+1, 174B in A (MF120)");
             }
         }
         /* A file opened with access 0, sequential write (nd-lang probe MONRC on lane 2, as

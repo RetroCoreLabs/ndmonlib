@@ -52,6 +52,10 @@ MonResult mon_work_120B_WriteToFile(MonContext* ctx, MonArgs_120B* a) {
      * and the buffer behind page table 2 and takes the write (lane B, probe LBWA and UE-INSTALL-C01 at P=103626B on
      * lane 2, 2026-12-22; BUGS.md M183). The fetch and mon_area_get read them so through read_list_word. The 174B of
      * the earlier probe M2SGY came from the probe: its file number was stored where SINTRAN does not read it. */
+    /* A number below 100B that is no file: P+1 with 174B, as 117B (nd-lang probe MF120 on lane 2, MON lane low's boot
+     * 8b 2026-12-25: 0, 1 and 73B) */
+    if (mon_file_number_refused_below_100(ctx, a->FileNo))
+        return MON_ERROR;
     OpenFileEntry* entry = mon_file_for_transfer(ctx, a->FileNo);
     if (!entry) return MON_ERROR;
     MON_FILE_ACCESS_UNMEASURED_BUT_10(ctx, entry, "WriteToFile (120B)");

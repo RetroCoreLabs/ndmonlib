@@ -5074,6 +5074,12 @@ void mon_session_end(MonSession* session) {
     (void)mon_session_serve(before);
 }
 
+bool mon_file_number_refused_below_100(MonContext* ctx, uint32_t file_no) {
+    if (file_no >= 0100u || is_mass_storage_file(file_no)) return false;
+    mon_set_error(ctx, MON_ERR_ILLEGAL_PARAMETER); /* 174B Illegal parameter */
+    return true;
+}
+
 OpenFileEntry* mon_file_for_transfer(MonContext* ctx, uint32_t file_no) {
     if (file_no > 0177777u) {
         mon_set_error(ctx, MON_ERR_FILE_NUMBER_RANGE);  /* 127B File number out of range */
