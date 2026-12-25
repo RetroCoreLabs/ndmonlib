@@ -6739,8 +6739,8 @@ int mon_file_set_object_entry_at(unsigned dir_index, unsigned user_index, unsign
     }
     const uint16_t h_old = (uint16_t)((old[0] << 8) | old[1]), h_in = (uint16_t)((in[0] << 8) | in[1]);
     if ((h_old ^ h_in) & 020000u)
-        return delete_stop(why, why_max, "216B changing bit 020000B of the header: not kept here");
-    if (memcmp(&in[30], &old[30], 2) != 0) return delete_stop(why, why_max, "216B changing word 17B: not kept here");
+        return delete_stop(why, why_max, "216B changing the reserved flag of a file (bit 020000B of word 0): not kept here");
+    if (memcmp(&in[30], &old[30], 2) != 0) return delete_stop(why, why_max, "216B changing the device number of a peripheral file (word 17B): not kept here");
     if (memcmp(&in[56], &old[56], 4) != 0)
         return delete_stop(why, why_max, "216B changing the bytes in the file: the host file holds them");
     const uint32_t written = ((uint32_t)in[48] << 24) | ((uint32_t)in[49] << 16) | ((uint32_t)in[50] << 8) | in[51];

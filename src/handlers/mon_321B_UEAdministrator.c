@@ -148,10 +148,22 @@ MonResult mon_321B_UEAdministrator(MonContext* ctx) {
         return MON_ERROR;
     }
     const uint32_t user = ctx->read_word(ctx->cpu, ctx->arg_addresses[1]);
+    if (user == 0xFFFFFFFFu) {
+        mon_set_error(ctx, 0127); /* 127B FILE NUMBER OUT OF RANGE, nothing read or written (lane 2, BUGS.md M42) */
+        return MON_ERROR;
+    }
     if (user > 1u) {
-        mon_request_halt(ctx, "UEAdministrator (321B) from an ND-500 program for a user other than "
-                              "0 and 1 (a logical device number on SINTRAN III: 2 and 3 gave 311B, "
-                              "-1 gave 127B) is not built"); /* BUGS.md M42 */
+        /* The same rule as the ND-100 worker's T (ue_other_device): a number that is no terminal but a device
+         * ndmonlib knows gives 311B THE SPECIFIED DEVICE IS NOT A TERMINAL. Lane 2 gave it for 2 and 3, nothing
+         * read or written (BUGS.md M42). A terminal's UE area, and any other number, were not measured from the
+         * ND-500 and stop by name. */
+        if (user <= 0177777u && !is_terminal(user) &&
+            (mon_logical_device_defined(user) || mon_lane2_device_not_reserved(user))) {
+            mon_set_error(ctx, 0311);
+            return MON_ERROR;
+        }
+        mon_request_halt(ctx, "UEAdministrator (321B) from an ND-500 program for a terminal or a number that "
+                              "is no known device, as the user: not measured"); /* BUGS.md M42 */
         return MON_ERROR;
     }
     const uint32_t desc = ctx->arg_addresses[2];

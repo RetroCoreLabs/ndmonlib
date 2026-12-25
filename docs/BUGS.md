@@ -7239,6 +7239,8 @@ gives -1 in A for an invalid one, but cannot be told apart from the RT programs 
 
 ## M42 - 321B functions 1 and 2 from an ND-500 program did nothing (fixed 2026-12-02, parts open)
 
+**2026-12-25, another user from an ND-500 program built (MON lane high).** The lane-2 answers already in this entry are now given: -1 gives 127B FILE NUMBER OUT OF RANGE; a number that is no terminal but a device ndmonlib knows (2 and 3, as measured) gives 311B THE SPECIFIED DEVICE IS NOT A TERMINAL, by the same rule as the ND-100 worker. Nothing is read or written. A terminal number as the user, and any other number, still stop by name: not measured from the ND-500. Test: test_mon_handlers "ND-500 321B for user 2 and 3 (function 1)".
+
 **2026-12-25, function 8 carved in the L07 bytes (MON lane high). This corrects the 2026-12-24 note.** That note
 put the worker in 006-S3FS at 065453B. That was wrong: the code that matches the lane-2 traces is in 003-S3CP. The
 JPL I at S3CP 065643B returns to 065644B, which is the L of the 341B that every traced 321B function 3 and 4 makes

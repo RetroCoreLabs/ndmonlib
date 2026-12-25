@@ -7099,6 +7099,29 @@ static void test_nd100_50B(void) {
             check(ok, "ND-500 321B function 1, descriptor form: count 48 gives the 24 halfwords of "
                       "UEDAT (0 without a UE log-in), count 10 gives 10 bytes, the rest untouched (G321J)");
 
+            /* Another user from the ND-500 is a logical device number (G321J, G321K, lane 2): 2 and 3 gave
+             * ERRCODE 311B THE SPECIFIED DEVICE IS NOT A TERMINAL, -1 gave 127B FILE NUMBER OUT OF RANGE, and
+             * nothing was read or written. BUGS.md M42. */
+            {
+                static const uint32_t users[3] = {2u, 3u, 0xFFFFFFFFu};
+                static const uint32_t errs[3] = {0311u, 0311u, 0127u};
+                int dk = 1;
+                for (int n = 0; n < 3; n++) {
+                    init_ctx(&x);
+                    for (uint32_t a = 0x500; a < 0x540; a += 4u) mock_write_word(NULL, a, 0x5A5A5A5Au);
+                    mock_write_word(NULL, 0x300, n == 2 ? 2u : 1u);
+                    mock_write_word(NULL, 0x304, users[n]);
+                    mock_write_word(NULL, 0x400, 48u);
+                    mock_write_word(NULL, 0x404, 0x500u);
+                    x.arg_count = 3; x.arg_addresses[0] = 0x300; x.arg_addresses[1] = 0x304;
+                    x.arg_addresses[2] = 0x400;
+                    x.mon_number = 0321;
+                    dk = dk && mon_dispatch(&x) == MON_ERROR && !x.halt_requested && x.error_code == errs[n];
+                    for (uint32_t b = 0; b < 0x40u; b++) dk = dk && mock_read_byte(NULL, 0x500 + b) == 0x5Au;
+                }
+                check(dk, "ND-500 321B for user 2 and 3 (function 1): 311B, for -1 (function 2): 127B, the area untouched (G321K, G321L)");
+            }
+
             /* Function 1, the edges (nd-lang probe G321L, lane 2): the count is unsigned and
              * cut at 48; count 0 writes nothing; count 9 writes 9 bytes; all without an error
              * return. The record here is UEDAT holding 0x1200 + k in halfword k. */
@@ -7173,14 +7196,10 @@ static void test_nd100_50B(void) {
                 mon_ue_data_put(none);
             }
 
-            /* A user other than 0 and 1 (SINTRAN III takes it as a logical device number: 2 and
-             * 3 gave 311B THE SPECIFIED DEVICE IS NOT A TERMINAL, -1 gave 127B FILE NUMBER OUT OF
-             * RANGE, nothing read or written; G321K H, G321L G, K, L), and functions 3 to 8 (no
-             * ND-500 program found calls them): each stops by name. */
+            /* Functions 3 to 8 (no ND-500 program found calls them) stop by name. A user other than 0 and 1
+             * (2, 3 and -1, G321K H, G321L G, K, L) is checked above: 311B and 127B. */
             {
                 static const struct { uint32_t fn, user; const char *what; } g[] = {
-                    {1u, 2u, "ND-500 321B function 1, user 2: stops by name (311B on lane 2 for this device)"},
-                    {2u, 0xFFFFFFFFu, "ND-500 321B function 2, user -1: stops by name (127B on lane 2)"},
                     {3u, 0u, "ND-500 321B function 3: not measured, stops by name"},
                     {8u, 0u, "ND-500 321B function 8: not measured, stops by name"},
                 };
