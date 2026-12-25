@@ -2896,6 +2896,37 @@ static void notis_load_lines(void)
     (void)snprintf(mon_session()->user, sizeof mon_session()->user, "%s", was);
 }
 
+/* DEFINE-ESCAPE-CHARACTER and LIST-FILES ,,,, from an ND-100 program, the cases the L07 carve answers
+ * (NDInsight re/command-processor DEFES and LIFIL pages, 2026-12-25). DEFES 075506B: an empty first field is the
+ * own terminal, an empty second field is 33B, nothing is printed. CLPAR: a parameter that starts at a comma is
+ * empty and is not asked, so ",,,," lists the user's files to the terminal. The other forms wait for probes
+ * MDEC and MLF1 on lane 2. */
+static void program_forms_from_carve(void)
+{
+    char why[200] = "";
+    check(mon_session_set_user(NULL, "SYSTEM") == MON_PASSWORD_OK, "SYSTEM");
+    mon_set_escape_char(1u, 002u);
+    {
+        const MonCommandFn fn = mon_command_at_door("DEFINE-ESCAPE-CHARACTER", MON_DOOR_70B_ND100);
+        s_n = 0;
+        s_out[0] = '\0';
+        const int r = fn ? fn(",,", why, sizeof why) : -99;
+        if (r != MON_COMMAND_DONE) printf("got %d [%s] %s\n", r, s_out, why);
+        check(r == MON_COMMAND_DONE && s_out[0] == '\0' && mon_get_escape_char(1u) == 033u,
+              "from a program: DEFINE-ESCAPE-CHARACTER,, sets 33B, prints nothing (carve DEFES)");
+    }
+    mon_set_escape_char(1u, 033u);
+    {
+        const MonCommandFn fn = mon_command_at_door("LIST-FILES", MON_DOOR_70B_ND100);
+        why[0] = '\0';
+        s_n = 0;
+        s_out[0] = '\0';
+        const int r = fn ? fn(",,,,", why, sizeof why) : -99;
+        if (r != MON_COMMAND_DONE) printf("got %d [%s] %s\n", r, s_out, why);
+        check(r == MON_COMMAND_DONE, "from a program: LIST-FILES,,,, lists to the terminal, asks nothing (carve CLPAR)");
+    }
+}
+
 /* DISABLE- and ENABLE-ESCAPE-FUNCTION, typed by SYSTEM on terminal 1 of lane 2 (nd-lang
  * create-user-entry-and-escape-function-2026-12-09.md section 3) */
 static void escape_function(void)
@@ -4593,6 +4624,7 @@ int main(void)
     two_piece_bank();
     notis_load_lines();
     escape_function();
+    program_forms_from_carve();
     hold_files_batch();
     rt_open_files();
     operator_available();

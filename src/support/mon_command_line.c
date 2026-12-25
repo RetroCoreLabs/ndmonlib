@@ -1434,7 +1434,12 @@ static int list_files_from_program(const char* params, char* why, size_t why_max
      * SYSTEM, docs/measurements/moncall-70b-list-files-find-file-lane2-2026-12-22.md): listed to the terminal at
      * once, the same lines as MOYP, and back at P+1; a name no file fits printed nothing. Two fields with the
      * second empty (MOYN) waited for a key: that one still stops below. Why the two differ was not followed. */
-    if (f.n == 3 && f.f[1][0] == '\0' && f.f[2][0] == '\0') {
+    /* Three fields or more, all after the first empty: the L07 carve's parameter reader CLPAR asks only for a
+     * parameter missing at the CR; one that starts at a comma is empty and is not asked (NDInsight
+     * re/command-processor LIFIL page, 2026-12-25), so "LIST-FILES,,,," lists as ",," does. */
+    bool rest_empty = f.n >= 3;
+    for (int k = 1; rest_empty && k < f.n; k++) rest_empty = f.f[k][0] == '\0';
+    if (rest_empty) {
         /* "()NAME": the empty user part listed the logged-in user's own files there (M70LF case 04, SYSTEM's
          * M70LF:MAC and :BRF). It is taken off only in this form; "()" at the @ prompt was not measured. */
         if (f.f[0][0] == '(' && f.f[0][1] == ')') memmove(f.f[0], f.f[0] + 2, strlen(f.f[0] + 2) + 1u);
@@ -5735,6 +5740,19 @@ static int escape_from_program(const char* params, bool enable, char* why, size_
     return escape_function(number, enable, "", false, why, why_max);
 }
 
+/* DEFINE-ESCAPE-CHARACTER from an ND-100 program. The L07 carve, S3CP routine DEFES 075506B (command table row
+ * 102; NDInsight re/command-processor DEFES page, 2026-12-25): the terminal number is read as for
+ * DISABLE-ESCAPE-FUNCTION (empty: the own terminal), then the character; an empty character is 33B. The
+ * character goes into the right byte of the datafield word -16, the left byte kept (ndmonlib holds the escape
+ * character only, so there is no left byte here). Nothing is printed. Only ",," (the own terminal, the
+ * character left empty) is built; every other form waits for probe MDEC on lane 2 and stops by name. */
+static int define_escape_from_program(const char* params, char* why, size_t why_max) {
+    if (!params || strcmp(params, ",,") != 0)
+        return no(why, why_max, "DEFINE-ESCAPE-CHARACTER from a program in another form than \",,\" (not measured)");
+    mon_set_escape_char(1u, 033u);   /* the own terminal's datafield, device 1 here as in 71B */
+    return MON_COMMAND_DONE;
+}
+
 static int disable_escape_from_program(const char* params, char* why, size_t why_max) {
     return escape_from_program(params, false, why, why_max);
 }
@@ -5996,6 +6014,8 @@ static const Row rows[] = {
     {"DISABLE-ESCAPE-FUNCTION", PROMPT | MON_DOOR_70B_ND100, disable_escape_from_program, run_disable_escape, {"TERMINAL NUMBER: "}, false, false, NULL,
      JOB_NOT_MEASURED, false},
     {"ENABLE-ESCAPE-FUNCTION", PROMPT | MON_DOOR_70B_ND100, enable_escape_from_program, run_enable_escape, {"TERMINAL NUMBER: "}, false, false, NULL,
+     JOB_NOT_MEASURED, false},
+    {"DEFINE-ESCAPE-CHARACTER", MON_DOOR_70B_ND100, define_escape_from_program, NULL, {NULL}, false, false, NULL,
      JOB_NOT_MEASURED, false},
     {"LIST-BATCH-PROCESS", PROMPT, NULL, run_list_batch_process, {NULL}, false, false, NULL, JOB_NOT_MEASURED, false},
     {"ABORT-BATCH", PROMPT, NULL, run_abort_batch, {"BATCH NUMBER: "}, false, false, NULL, JOB_NOT_MEASURED, false},
