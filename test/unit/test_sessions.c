@@ -724,6 +724,24 @@ static void user_calls(void)
           "241B to SYSTEM by RT after a NewUser to RT: skip, 2 (M2NU E then F)");
     call(&s, 0242, "", 5, 0);
     check(answered(1, 0) && strcmp(s.user, "SYSTEM") == 0, "242B: SYSTEM again");
+    /* A second 241B after a 242B (new-planc lane2-commands/M2NV.cmds, probe M2NU, lane-2 boot 15, 2026-12-25), as
+     * SYSTEM, RONNY there being LANE2 here: RT skip 1, RONNY skip 0, 242B skip 0, RONNY skip 0, RT 025B, 242B skip 0.
+     * The answers only: which user each 242B went back to was not read (the probe's 214B was given the buffer as the
+     * user index and answered 250B), so the user after a 242B is not checked here. */
+    call(&s, 0241, "RT", 0, 0200);
+    check(answered(1, 1), "M2NV E: 241B to RT: skip, 1");
+    call(&s, 0241, "LANE2", 0, 0200);
+    check(answered(1, 0), "M2NV H: 241B to LANE2 by RT after a NewUser to RT: skip, 0");
+    call(&s, 0242, "", 5, 0);
+    check(answered(1, 0), "M2NV O: 242B: skip, 0");
+    call(&s, 0241, "LANE2", 0, 0200);
+    check(answered(1, 0), "M2NV H: 241B to LANE2 after the 242B: skip, 0");
+    call(&s, 0241, "RT", 0, 0200);
+    check(answered(0, 025), "M2NV E: 241B to RT by LANE2: 025B");
+    call(&s, 0242, "", 5, 0);
+    check(answered(1, 0), "M2NV O: 242B: skip, 0");
+    check(mon_session_set_user(&s, "SYSTEM") == MON_PASSWORD_OK, "SYSTEM for the cases below");
+    s.old_user[0] = '\0';
     /* logged in as RT (nd-lang lane2-commands/M2NUR.cmds, probe M2NU on lane 2): LANE2 and RT taken, SYSTEM 025B */
     check(mon_session_set_user(&s, "RT") == MON_PASSWORD_OK, "logged in as RT");
     s.old_user[0] = '\0';
