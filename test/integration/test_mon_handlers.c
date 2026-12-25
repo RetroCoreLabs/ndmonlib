@@ -4804,6 +4804,68 @@ static void test_nd100_215B(void) {
                 if (fk > 0) (void)mon_file_close(fk);
             }
         }
+        /* A file open for sequential writing (access 0) and written since the open (lane 2, probe M215D, boot 11b
+         * 2026-12-25, as SYSTEM, indexed MW1:SYMB): pages (words 32B-33B) and bytes less one (34B-35B). A new
+         * file: 0 pages and 177777B 177777B at the open; after 3, 2048 and 2049 bytes 1 page and still 177777B
+         * 177777B; after the close 2 pages and 2048 (2049 bytes). Opened again with access 0 and 3 bytes
+         * written: 2 pages and 2048 still. Past those sizes: a stop by name. */
+        {
+            uint8_t bytes[4096];
+            unsigned oi_w = 9;
+            memset(bytes, 0101, sizeof bytes);
+            snprintf(path, sizeof path, "%s/SYSTEM/MW215.SYMB", root);
+            f = fopen(path, "wb");
+            if (f) fclose(f);
+            check(mon_config_get_object_index("SYSTEM", "MW215:SYMB", &di, &ui, &oi_w) && oi_w < 0200u,
+                  "215B M215D: the new file has an object index");
+            int fw0 = mon_file_open("MW215", "SYMB", 0);
+            OpenFileEntry* ew = fw0 > 0 ? mon_file_table_get(fw0) : NULL;
+            r = nd100_215(&ctx, &c, 0, (uint16_t)oi_w);
+            check(ew != NULL && r == MON_SUCCESS && !ctx.halt_requested && m50_mem[0432] == 0 && m50_mem[0433] == 0 &&
+                      m50_mem[0434] == 0177777 && m50_mem[0435] == 0177777,
+                  "ND-100 215B M215D 01: new file open for write, 0 pages, 0 bytes");
+            static const size_t steps[3] = {3u, 2045u, 1u};
+            for (int k = 0; k < 3 && ew != NULL; k++) {
+                /* as MON 2B OutByte does: the bytes, the position, then the count */
+                check(mon_file_host_write(ew, bytes, steps[k]) == steps[k], "215B M215D: the bytes written");
+                ew->current_position += (uint32_t)steps[k];
+                mon_file_note_write(ew);
+                r = nd100_215(&ctx, &c, 0, (uint16_t)oi_w);
+                char name[120];
+                snprintf(name, sizeof name, "ND-100 215B M215D %02o: written since the open, 1 page, bytes as at the open",
+                         k + 2);
+                check(r == MON_SUCCESS && !ctx.halt_requested && c.skip == 1 && m50_mem[0432] == 0 &&
+                          m50_mem[0433] == 1 && m50_mem[0434] == 0177777 && m50_mem[0435] == 0177777,
+                      name);
+            }
+            check(fw0 > 0 && mon_file_close(fw0) == 0, "215B M215D: closed");
+            r = nd100_215(&ctx, &c, 0, (uint16_t)oi_w);
+            check(r == MON_SUCCESS && !ctx.halt_requested && m50_mem[0433] == 2 && m50_mem[0434] == 0 &&
+                      m50_mem[0435] == 04000,
+                  "ND-100 215B M215D 05: after the close 2 pages, 2049 bytes");
+            fw0 = mon_file_open("MW215", "SYMB", 0);
+            ew = fw0 > 0 ? mon_file_table_get(fw0) : NULL;
+            check(ew != NULL && mon_file_host_write(ew, bytes, 3u) == 3u, "215B M215D 06: 3 bytes written");
+            if (ew != NULL) {
+                ew->current_position += 3u;
+                mon_file_note_write(ew);
+            }
+            r = nd100_215(&ctx, &c, 0, (uint16_t)oi_w);
+            check(r == MON_SUCCESS && !ctx.halt_requested && c.skip == 1 && m50_mem[0433] == 2 &&
+                      m50_mem[0434] == 0 && m50_mem[0435] == 04000,
+                  "ND-100 215B M215D 06: opened again and 3 bytes written, 2 pages, 2049 bytes as at the open");
+            if (ew != NULL) {
+                (void)mon_file_host_write(ew, bytes, sizeof bytes);
+                ew->current_position += (uint32_t)sizeof bytes;
+                mon_file_note_write(ew);
+            }
+            r = nd100_215(&ctx, &c, 0, (uint16_t)oi_w);
+            check(r == MON_ERROR && ctx.halt_requested,
+                  "ND-100 215B of a file written past its pages at the open: not measured, stops by name");
+            if (fw0 > 0) (void)mon_file_close(fw0);
+            snprintf(path, sizeof path, "%s/SYSTEM/MW215.SYMB", root);
+            (void)unlink(path);
+        }
         mon_clock_clear_deterministic();
     }
 

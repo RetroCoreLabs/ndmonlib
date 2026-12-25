@@ -14675,6 +14675,10 @@
       {
        "what": "A file that is open, SYSTEM, the probe's own new file QQ215:DATA (object 143B): open with OPEN T 2: skip, the entry as after the close but header 150001B (closed 110000B: bits 14 and 0 more), word 18 (current opens) 1 (closed 0), word 19 (times opened) 1; closed: 110000B, 0, 1; open again with T 1: header 110001B (bit 0 more), word 18 1, word 19 2. Bytes (words 28-29) 177777 177777 in all three (an empty file). The other words were the same.",
        "evidence": "nd-lang tools/image/nd100-probes/MPEG.MAC, SINTRAN III VSX/500 L on nd100x (lane 2), user SYSTEM, one run, 2026-12-17 (nd-lang docs/measurements/215b-lane2-2026-12-17.md)"
+      },
+      {
+       "what": "A file open for writing and written since the open, SYSTEM, the probe's own new indexed file MW1:SYMB (50B with T 0, sequential write): pages (words 26-27) and bytes less one (words 28-29). At the open 0 pages, 177777 177777, header 150001B. After 3, 2048 and 2049 bytes written with MON 2: 1 page, still 177777 177777 (the bytes at the open), pointer 040000 043125. After 43B: header 110000B, 0 opens, 2 pages, 000000 004000 (2049 bytes). 50B again with T 0: 150001B, opened 2 times, 2 pages, 000000 004000, the same after 3 more bytes; FILE-STATISTICS after the close: 2 pages, 3 bytes.",
+       "evidence": "new-planc tools/image/nd100-probes/M215D.MAC, SINTRAN III VSX/500 L on nd100x (lane 2), user SYSTEM, boot 11b, 2026-12-25 (MON lane low, transcript b11b-transcript.txt)"
       }
      ],
      "note": null
@@ -14750,11 +14754,16 @@
      "date": "2026-12-18",
      "what": null,
      "by": null
+    },
+    {
+     "date": "2026-12-25",
+     "what": null,
+     "by": null
     }
    ],
    "variant_summary": null,
    "validated_problems": [],
-   "complexity": 11
+   "complexity": 12
   },
   {
    "octal": "216B",

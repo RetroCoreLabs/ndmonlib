@@ -6361,11 +6361,39 @@ static int closed_entry_open(const char* user, const char* name_type, int check_
     /* A file open for writing: the bytes from before the open, as FILE-STATISTICS gave them (file_info); 215B on
      * lane 2 gave 0 for a new empty file open for writing (probe MPEG). A file grown since the open was not
      * measured for 215B: a stop by name. */
+    /* Written since the open (lane 2, probe M215D, boot 11b 2026-12-25, as SYSTEM, access 0, indexed MW1:SYMB):
+     * the bytes word stays the bytes at the open (177777B 177777B, 0 bytes, after 3, 2048 and 2049 bytes written
+     * to a new file; 2049 after a new open of that file and 3 more bytes), and the pages are 1 after the first
+     * bytes of a file that had none (still 1 at 2049 bytes; the close gave 2), the pages at the open while the
+     * bytes stay inside them (2 pages, 3 bytes). Other sizes and a file that is not indexed: a stop by name. */
+    bool open_pages_set = false;
+    uint32_t open_pages = 0;
     if (inf.bytes.state != MON_FACT_KNOWN && may_be_open && (open_entry->object_entry.header & HEADER_WRITE_OPEN)) {
         MonHostStat hs;
-        if (mon_hf_stat(path, &hs) != 0 || hs.size != (uint64_t)open_entry->bytes_at_open)
-            return delete_stop(why, why_max, "215B of a file open for writing whose bytes changed since the open: "
-                                             "not measured");
+        uint32_t now = 0;
+        if (mon_hf_stat(path, &hs) != 0)
+            return delete_stop(why, why_max, "215B of a file open for writing: the host file's size is not known");
+        if (mon_file_bytes_in_file((OpenFileEntry*)open_entry, &now) != 0)
+            return delete_stop(why, why_max, "215B of a file open for writing: its bytes are not known");
+        if (hs.size != (uint64_t)open_entry->bytes_at_open || now != open_entry->bytes_at_open) {
+            uint32_t ff = 0, at_open = 0;
+            const int rf = mon_xat_get_u32(path, MON_XAT_FILE_TYPE_FLAGS_KEY, &ff, text, sizeof text);
+            if (rf < 0) return delete_stop(why, why_max, text);
+            if (rf == 1 && !(ff & FILETYPE_INDEXED))
+                return delete_stop(why, why_max, "215B of a file that is not indexed, open for writing and written "
+                                                 "since the open: not measured");
+            const int rp = mon_xat_get_u32(path, MON_XAT_PAGES_IN_FILE_KEY, &at_open, text, sizeof text);
+            if (rp < 0) return delete_stop(why, why_max, text);
+            if (rp == 0) at_open = (open_entry->bytes_at_open + SINTRAN_PAGE_SIZE - 1u) / SINTRAN_PAGE_SIZE;
+            if (at_open == 0u && now >= 1u && now <= SINTRAN_PAGE_SIZE + 1u)
+                open_pages = 1u;
+            else if (at_open != 0u && (uint64_t)now <= (uint64_t)at_open * SINTRAN_PAGE_SIZE)
+                open_pages = at_open;
+            else
+                return delete_stop(why, why_max, "215B of a file open for writing and written past the sizes "
+                                                 "measured on SINTRAN III: not measured");
+            open_pages_set = true;
+        }
         inf.bytes = fact_known(open_entry->bytes_at_open);
     }
     if (inf.bytes.state != MON_FACT_KNOWN) {
@@ -6389,6 +6417,7 @@ static int closed_entry_open(const char* user, const char* name_type, int check_
      * an empty one holds none (an empty file owns no page, measured with ndtool on a
      * SINTRAN-written pack). mon_file_host_pages has the rule. */
     if (mon_file_host_pages(path, &pages, text, sizeof text) != 0) return delete_stop(why, why_max, text);
+    if (open_pages_set) pages = open_pages;
     /* The pointer's high 16 bits: 4000h on an indexed file with pages, 0000h otherwise (above;
      * 215B on lane 2 the same: 040000B on the indexed TEST:SYMB, BACKUP-SERV-I05:PROG and
      * MONWH:MAC, 0 on the contiguous SINTRAN:DATA and MACM-AREA:DATA, probes MONWE and MONWH).
