@@ -86,14 +86,20 @@ What ndmonlib and sintranx do today:
   subsystem from its segment's pages through mon_nd100_reentrant_enter (323B handler file): every segment page entered,
   RSEGM's low byte := the segment, its high byte kept.
 - mon_program_load (src/support/mon_session.c, the last lines) sets RSEGM := 0 at every program start, with the comment
-  "the shells' loaders load no reentrant segment with it". That rests on no carve and no measurement. For a :PROG file
-  started after a reentrant subsystem ran on the same terminal, SINTRAN III may leave RSEGM as the subsystem set it;
-  if it does, these stubs go on there and loop here. Not known.
+  "the shells' loaders load no reentrant segment with it". That rests on no carve and no measurement.
 
-Next: the silent lane measures on lane 2 (a) a probe that prints 27B's U20 when started as a :PROG file at @, first on a
-fresh terminal and then just after a reentrant subsystem (ORDER, NOTIS-DS) ran and ended; (b) OR-JULIE-C00 typed just
-after ORDER ran and ended. Then, if it is needed, carve L07's MON 167B worker and the file way's RSEGM write, and build
-the measured answer in mon_program_load with a test that fails first.
+These :PROG files are subsystem parts that are never meant to be typed at @ (MON lane high, 2026-12-25, read in the
+root's own install files, parity bit stripped): (SYSTEM)OR-DUMP-EN-C00:MODE gives a name only to ORDER (DUMP-PROGRAM-
+REENTRANT ORDER (SYSTEM)OR-MAIN-EN-C ORMAIEN) and AD-PRODUCTION, and loads OR-EDITOR-C, OR-UTILITY-C, OR-JULIE-C,
+OR-ADUTILITY-C, OR-DISPLAY-C and OR-COMMAND-C with LOAD-REENTRANT-SEGMENT, as segments only; (NOTIS)WP-100-DUMP-N:MODE
+does the same for NOTIS-WP and WP-PRINT, with WP-EDITOR-N, WP-CMD-N, WP-RES-N, WP-IO-N and WP-SPOL-N as segments. A part
+runs only when its main program puts the part's segment over its pages. Typed alone it loops on real SINTRAN too
+(PG-BATCH-2-K66 above), so the loop is not a defect for these rows, and whether RSEGM is kept from one program to the
+next does not decide them. The core lane counts 29 round-60 rows as such parts (~/ts60-work/res-r60-kinds2.json).
+
+Still open: mon_program_load's RSEGM := 0 is not measured for a main program started from its :PROG file. Next: a
+lane-2 probe that prints 27B's U20 when started at @; then, if it differs, carve L07's MON 167B worker and the file
+way's RSEGM write, and build the measured answer with a test that fails first.
 
 ## M223 - 213B GetDirUserIndexes with an entered floppy directory before the colon gives 026B (open, 2026-12-25)
 
@@ -2112,8 +2118,7 @@ program's registers (nd100x trace, core lane).
       open is expected to go ahead, but the access check itself was not read.
     - 03 (QQNOUSER)ZQP1: 047B from GMUSI, as measured on lane 2 for "(NOUSER)X" through 50B.
     - 04 (PACK-ONE:SYSTEM)ZQP1: as 01 if lane 2's pack directory is called PACK-ONE, otherwise 26B from GDIRI.
-    - 05 (A:B:SYSTEM)ZQP1: 21B from SEPST (the second colon). If directory A is looked up first, the code says SEPST
-      gives its error before any lookup.
+    - 05 (A:B:SYSTEM)ZQP1: 21B from SEPST, which refuses the second colon before any directory is looked up.
     - 06 ()ZQP1: LANE2's own ZQP1. The set-up creates ZQP1 only under SYSTEM, so 56B "No such file name" is expected,
       unless the open creates the file, which was not read.
   As SYSTEM, 02 and 06 both open SYSTEM's own ZQP1 on this way.
