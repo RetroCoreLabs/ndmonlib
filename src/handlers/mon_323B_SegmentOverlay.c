@@ -42,6 +42,7 @@
  */
 
 #include "mon.h"
+#include "mon_illegal_call.h"
 #include "mon_calling_gen.h"
 #include "mon_session.h"
 #include "mon_segments.h"
@@ -362,10 +363,13 @@ static MonResult spl_work(MonContext* ctx, MonArgs_323B* a) {
          * LEGSEG and SPLRE (SGSTA 0 or 5INHB: ERROR 16; FLAG without 5SREEP, ring not 0, page table not 1 or 2:
          * ERROR 15) are on segment-table words the shells' segments do not differ in (LOGAD 100B-105B, SGSTA
          * 160000B; mon_segments.c), see the page in nd-lang. */
-        snprintf(why, sizeof why, "323B SegmentOverlay: SINTRAN III stops the program with ERROR 15 ILLEGAL SEGMENT "
-                                  "NUMBER, SEGMENT NO. %o",
+        /* Measured on lane 2 (MON lane low boots 68 and 69, nd-lang probe M2E15, BUGS M184): the run-time error
+         * end, and ESCAPE stays off (mon_work_323B_SegmentOverlay does not turn it on again for an error) until the
+         * log-out. */
+        snprintf(why, sizeof why, "323B SegmentOverlay: ERROR 15 ILLEGAL SEGMENT NUMBER, SEGMENT NO. %o, the program "
+                                  "ends",
                  (unsigned)seg);
-        mon_request_halt(ctx, why);
+        mon_nd100_illegal_segment_number(ctx, seg, why);
         return MON_ERROR;
     }
     if (seg != 0u && mon_segment_by_number(seg) == NULL)

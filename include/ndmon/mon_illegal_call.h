@@ -38,4 +38,11 @@ void mon_nd100_illegal_monitor_call(struct MonContext* ctx, unsigned number, con
  * failed: the program's own (104B) or the HOLD command body's in S3CP (052024B, HOLD through 70B). */
 void mon_nd100_illegal_time_parameter(struct MonContext* ctx, unsigned address, const char* reason);
 
+/* 323B SegmentOverlay with SegmentNo 1 (LEGSEG to R15ERRD, 9ERRA #15), from an ND-100 background program. Lane 2
+ * (MON lane low boots 68 and 69, nd-lang probe M2E15, ndmonlib BUGS M184): CR LF, "  ERROR 15 AT <address>;
+ * ILLEGAL SEGMENT NUMBER", CR LF, "SEGMENT NO.:<segment, octal, 8 wide>", CR LF, CR LF on terminal 1; the error
+ * device's report "ERROR   * 15B:17B * <date> * BAKnn.<address>B", "SINTRAN III Runtime System", "Illegal segment
+ * number", "Segment...............<segment>B"; and the program ends. address is the address after the MON. */
+void mon_nd100_illegal_segment_number(struct MonContext* ctx, unsigned segment, const char* reason);
+
 #endif

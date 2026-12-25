@@ -1019,6 +1019,8 @@ with 057B AMBIGUOUS FILE NAME, the type in A or in the name alike. Built (ndmonl
 
 ## M184 - 323B: the exits that leave ESCAPE off, read in the NPL; ERROR 15 and 16 measured (open, 2026-12-22)
 
+**2026-12-25, ERROR 15 built (MON lane high), from MON lane low boots 68 and 69 (WSL ~/mlow-keep/b68-session.log, b69; rows M184A and M184B).** SegmentNo 1 now ends the program as lane 2 does: CR LF, "  ERROR 15 AT      4; ILLEGAL SEGMENT NUMBER", CR LF, "SEGMENT NO.:       1" (the segment 8 wide), CR LF, CR LF; the error device's report "ERROR   * 15B:17B * <date> * BAK01.4B", "SINTRAN III Runtime System", "Illegal segment number", "Segment...............1B" (mon_nd100_illegal_segment_number, the report builder shared with ILLEGAL MONITOR CALL). ESCAPE stays off after it: boot 68 typed WHO-IS-ON and LIST-FILES at @ and ESCAPE still gave nothing in the next program; boot 69 logged out and in, and ESCAPE gave USER BREAK. That is the rule ndmonlib had (mon_session_logout). NOT VALIDATED: the next program's 321B function 7 after ERROR 15 ("15", 2, the address) follows the rule measured for ERROR 00, 12 and 24 through the same 9ERRA path; ERROR 15's own was not read. Still stops by name: ERROR 15 for an area above page 200B (text not measured), and ERROR 16. Test test_mon_handlers "323B SegmentNo 1".
+
 **Measured on lane 2 (2026-12-22, as SYSTEM on terminal 1, nd-lang probes M2E15, M2E16 and M2EZL):**
 - 323B with SegmentNo 1: "ERROR 15 AT 4; ILLEGAL SEGMENT NUMBER", "SEGMENT NO.: 1", the program ended, @. The
   error log: 15B:17B "Illegal segment number".

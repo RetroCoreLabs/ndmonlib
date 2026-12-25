@@ -3181,6 +3181,52 @@ static void test_nd100_323B(void) {
                 c.t == 02222 && c.x == 03333;
     check(good, "ND-100 323B SegmentNo 0, areas inside 0..200B: P+1, A T X as loaded (MONSO cases 1-5)");
     check(mon_session_rt(mon_session())->w[MON_RT_RSEGM] == 0, "ND-100 323B: RSEGM 0");
+    /* SegmentNo 1 (LEGSEG: A = 1 goes to ERRIL, R15ERRD, 9ERRA #15). Lane 2 (MON lane low boot 68, probe M2E15, MON
+     * lane high's M184A row, 2026-12-25): "  ERROR 15 AT      4; ILLEGAL SEGMENT NUMBER", "SEGMENT NO.:       1", an
+     * empty line, @, then on the console "ERROR   * 15B:17B * <date> * BAK01.4B", "SINTRAN III Runtime System",
+     * "Illegal segment number", "Segment...............1B". The program ends, and ESCAPE stays off until the
+     * log-out (boots 68 and 69, ndmonlib BUGS M184). */
+    {
+        MonSession* sv = mon_session();
+        const bool in_was = sv->logged_in;
+        sv->logged_in = true;
+        mon_set_escape_enabled(1u, true);
+        static const uint16_t one[6] = { 1, 0, 1, 0, 0, 0 };
+        memset(&c, 0, sizeof c);
+        c.read_word = m50_read; c.write_word = m50_write; c.skip = -1;
+        memset(m50_mem, 0, sizeof m50_mem);
+        for (unsigned i = 0; i < 6u; i++) { m50_mem[0100 + i] = (uint16_t)(0300 + i); m50_mem[0300 + i] = one[i]; }
+        c.a = 0100;
+        memset(&ctx, 0, sizeof ctx);
+        ctx.mon_number = 0323;
+        ctx.nd100_swap_write = splre_swap_write;
+        ctx.return_address = 4;
+        out_len = 0; out_text[0] = '\0';
+        mon_file_table_set_console(&capture_console);
+        const MonResult r1 = mon_nd100_dispatch(&ctx, &c);
+        mon_file_table_set_console(NULL);
+        /* MON_ERROR: the program has ended; a success would let mon_work_323B_SegmentOverlay turn ESCAPE on */
+        check(r1 == MON_ERROR && ctx.program_ended &&
+                  strcmp(out_text, "\r\n  ERROR 15 AT      4; ILLEGAL SEGMENT NUMBER\r\nSEGMENT NO.:       1\r\n\r\n") == 0,
+              "ND-100 323B SegmentNo 1: ERROR 15 AT 4; ILLEGAL SEGMENT NUMBER / SEGMENT NO.: 1, the program ends (M2E15)");
+        check(!mon_get_escape_enabled(1u), "ND-100 323B ERROR 15: ESCAPE stays off after the end (M184A)");
+        char rep[512];
+        const size_t n = mon_error_report_take(rep, sizeof rep);
+        static const char head[] = "\r\nERROR   * 15B:17B * ";
+        static const char tail[] = "\r\n          SINTRAN III Runtime System\r\n          Illegal segment number\r\n"
+                                   "          Segment...............1B\r\n";
+        char bak[24];
+        snprintf(bak, sizeof bak, " * BAK%02u.4B", (unsigned)mon_session()->background_no);
+        const size_t hl = sizeof head - 1u, bl = strlen(bak), tl = sizeof tail - 1u;
+        check(n == hl + 19u + bl + tl && strncmp(rep, head, hl) == 0 && strncmp(rep + hl + 19u, bak, bl) == 0 &&
+                  strcmp(rep + n - tl, tail) == 0,
+              "ND-100 323B ERROR 15: the error device's report, 15B:17B, BAKnn.4B, Segment...............1B (M2E15)");
+        check(mon_session()->last_error.code == 030465u && mon_session()->last_error.rerpr == 4u,
+              "ND-100 323B ERROR 15: the next program's 321B function 7 gets \"15\" and the address");
+        mon_set_escape_enabled(1u, true);
+        sv->logged_in = in_was;
+        mon_program_load(MON_CPU_ND100, "PLANC-100-A-I01:PROG", 0);
+    }
     static const uint16_t e15[6] = { 0, 0201, 0, 0, 0, 0 };
     check(nd100_splre(&ctx, &c, e15) == MON_ERROR, "ND-100 323B first page 201B: stops (ERROR 15 on lane 2)");
     static const uint16_t seg[6] = { 5, 0, 1, 0, 0, 0 };
