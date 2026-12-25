@@ -742,6 +742,17 @@ static void user_calls(void)
     check(answered(1, 0), "M2NV O: 242B: skip, 0");
     check(mon_session_set_user(&s, "SYSTEM") == MON_PASSWORD_OK, "SYSTEM for the cases below");
     s.old_user[0] = '\0';
+    /* Two 241B and one 242B as SYSTEM (nd-lang probe M2NW, MON lane low's boot 23, 2026-12-25, WSL
+     * ~/mlow-keep/b23-*): 241B RT skip, 241B RONNY skip, then 242B went back to SYSTEM, not to RT (LIST-FILES
+     * printed SYSTEM's QQNW1 again only after it). LANE2 stands in for RONNY, a user the test root has. */
+    call(&s, 0241, "RT", 0, 0200);
+    check(answered(1, 1) && strcmp(s.user, "RT") == 0, "M2NW 2: 241B RT as SYSTEM");
+    call(&s, 0241, "LANE2", 0, 0200);
+    check(answered(1, 0) && strcmp(s.user, "LANE2") == 0, "M2NW 4: a second 241B");
+    call(&s, 0242, "", 5, 0);
+    check(answered(1, 0) && strcmp(s.user, "SYSTEM") == 0, "M2NW 6: 242B goes back to SYSTEM, the user logged in");
+    check(mon_session_set_user(&s, "SYSTEM") == MON_PASSWORD_OK, "SYSTEM again");
+    s.old_user[0] = '\0';
     /* logged in as RT (nd-lang lane2-commands/M2NUR.cmds, probe M2NU on lane 2): LANE2 and RT taken, SYSTEM 025B */
     check(mon_session_set_user(&s, "RT") == MON_PASSWORD_OK, "logged in as RT");
     s.old_user[0] = '\0';

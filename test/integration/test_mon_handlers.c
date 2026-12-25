@@ -1944,6 +1944,54 @@ static void test_236B_set_permanent_open(void) {
     check(ea && !ea->in_use, "43B -2: the marked file is closed too (FCL1 070003B: only -1 skips it)");
 }
 
+/* 251B CopyPage from an ND-100 program (nd-lang probe CPDLB, MON lane low's boot 23, 2026-12-25, WSL ~/mlow-keep/b23-*;
+ * carve COPAG, NDInsight 391aa710): T the source ZQSRB (3 pages, opened for read), A the destination ZQDSB (new), D a
+ * buffer, X the address of the double word 0,0. Back at P+2 (the source's end) with A 3, T 0, X 3 (the page after the
+ * last copied), D as loaded; ZQDSB then read back all 3 pages of ZQSRB. The buffer at D is not written here: what it
+ * holds after the call is not measured (BUGS M219). The ND-500 entries of 251B and 272B stop by name. */
+extern MonResult mon_251B_CopyPage(MonContext* ctx);   /* the ND-500 entries (mon_registry.c) */
+extern MonResult mon_272B_DeletePage(MonContext* ctx);
+static void test_nd100_251B_copy_page(void) {
+    printf("== 251B CopyPage, ND-100 form (CPDLB) ==\n");
+    char path[1024];
+    host_path_of(path, sizeof path, "ZQSRB.DATA");
+    FILE* f = fopen(path, "wb");
+    for (int b = 0; f && b < 12; b++)
+        for (int w = 0; w < 256; w++) { fputc(0125, f); fputc(b, f); }   /* every word of block n 052500B + n */
+    if (f) fclose(f);
+    make_file("ZQDSB.DATA", 0);
+    const int fs = mon_file_open_ex("ZQSRB", "DATA", 3, 0);
+    const int fd = mon_file_open_ex("ZQDSB", "DATA", 2, 0);
+    check(fs > 0 && fd > 0, "251B: source opened for read, destination for write (CPDLB 01-04)");
+    MonContext ctx;
+    MonArgs_251B a;
+    memset(&ctx, 0, sizeof ctx);
+    memset(&a, 0, sizeof a);
+    a.SourceFile = (uint32_t)fs;
+    a.DestFile = (uint32_t)fd;
+    a.Buffer = 01677u;
+    a.FirstPage = 0;
+    check(mon_work_251B_CopyPage(&ctx, &a) == MON_SUCCESS && !ctx.halt_requested && a.Skip == 1 && a.Status == 3 &&
+              a.PageHigh == 0 && a.PageLow == 3,
+          "251B from page 0: P+2, A 3, T 0, X 3 (CPDLB 05)");
+    mon_file_table_close_all_for_exit(NULL);
+    check(size_of("ZQDSB.DATA") == 6144, "251B: the destination holds the source's 3 pages");
+    char dpath[1024];
+    host_path_of(dpath, sizeof dpath, "ZQDSB.DATA");
+    FILE* g = fopen(dpath, "rb");
+    int same = g != NULL;
+    for (int b = 0; g && b < 12 && same; b++)
+        for (int w = 0; w < 256 && same; w++) same = fgetc(g) == 0125 && fgetc(g) == b;
+    if (g) fclose(g);
+    check(same, "251B: block n of the destination reads 052500B + n (CPDLB 05 read-back)");
+    memset(&ctx, 0, sizeof ctx);
+    (void)mon_251B_CopyPage(&ctx);
+    check(ctx.halt_requested, "251B from an ND-500 program: not measured, stops by name (not error -1)");
+    memset(&ctx, 0, sizeof ctx);
+    (void)mon_272B_DeletePage(&ctx);
+    check(ctx.halt_requested, "272B from an ND-500 program: not measured, stops by name (not error -1)");
+}
+
 /* 50B of "(:)NAME" (the NOTIS lane, RG install, lane 2 run ~/notis-lane/l2/nrg1, call at 103325B):
  * (:)INST-RG-100-C:PROG, not there, gave P+1 with A 56B (NO SUCH FILE NAME) and the install went on. "(:)" is the
  * logged-in user's own directory (mon_path.c, L07 carve SEPOB). A file that is there is opened, as by its plain name
@@ -13225,6 +13273,17 @@ static void test_nd100_243B_entered_floppy(void)
     check(nd100_x(&ctx, &c, 0243, 0100) == MON_ERROR && !ctx.halt_requested && c.skip == 0 &&
               c.a == 026 && c.d == 022 && c.t == 033 && c.x == 0100,
           "ND-100 243B QQNONE: 026B, D T X as loaded (MONFJ d)");
+    /* 213B with the entered floppy before the colon (nd-lang probe M2DUI, MON lane low's boot 23, 2026-12-25):
+     * lane 2 gave 210518C03-SW-01D:FLOPPY-USER the skip with T 024000B (directory 050B, user 0) and the floppy's
+     * SYSTEM 046B. The host gives no user indexes for another directory (Q99), so it stops by name rather than
+     * answering 026B; a directory that is not entered keeps 026B (M2DUI 07). */
+    m50_text(0100, "210518C03-SW-01D:FLOPPY-USER'");
+    check(nd100_x(&ctx, &c, 0213, 0100) == MON_ERROR && ctx.halt_requested,
+          "ND-100 213B an entered floppy before the colon: stops by name, not 026B (M2DUI 01)");
+    ctx.halt_requested = false;
+    m50_text(0100, "QQNODIR:SYSTEM'");
+    check(nd100_x(&ctx, &c, 0213, 0100) == MON_ERROR && !ctx.halt_requested && c.a == 026,
+          "ND-100 213B a directory not entered with a floppy entered: 026B (M2DUI 07)");
     fj_dev2 = 1;
     m50_text(0100, "210518C03-SW'");
     check(nd100_x(&ctx, &c, 0243, 0100) == MON_ERROR && ctx.halt_requested,
@@ -16349,6 +16408,7 @@ int main(void) {
     test_clearinbuffer_13B_keeps_a_script();
     test_50B_colon_own_directory();
     test_236B_set_permanent_open();
+    test_nd100_251B_copy_page();
     test_in8andflag_310B_nd100();
     test_own_terminal_number_310B_313B();
     test_nd100_242B();

@@ -103,6 +103,13 @@ way's RSEGM write, and build the measured answer with a test that fails first.
 
 ## M223 - 213B GetDirUserIndexes with an entered floppy directory before the colon gives 026B (open, 2026-12-25)
 
+Measured 2026-12-25 (nd-lang probe M2DUI, MON lane low's boot 23, SYSTEM, 210518C03-SW-01D entered on FLOPPY-DISC-1
+unit 0): 210518C03-SW-01D:FLOPPY-USER and the short 210518C03-SW:FLOPPY-USER the skip with T 024000B (directory
+050B, user 0); 210518C03-SW-01D:QQNOUSER and 210518C03-SW-01D:SYSTEM 046B at P+1; PACK-ONE:SYSTEM T 0; FLOPPY-USER
+(no directory) T 1; QQNODIR:SYSTEM 026B; :SYSTEM T 0. A user of an entered directory other than the main one now stops
+by name instead of the wrong 026B: the host gives no user indexes for such a directory (Ronny's question Q99). A
+directory not entered keeps 026B. Test test_nd100_243B_entered_floppy (1 check failed first).
+
 Built 2026-12-25, the empty directory: ":SYSTEM'" (the FORTRAN-500 installer IN-FORT-XX-K02's _files_left, which
 then printed "It has only 0 object entries") gave on lane 2 the skip with A 11 D 22 T 0, as "SYSTEM'" (nd-lang probe
 MONFQ case q, MON lane low's boot 22). The handler now takes a colon with nothing before it as no directory (L07
@@ -255,6 +262,17 @@ byte. Until then it stops by name.
   segfile_bitmap_3_4 (failed before the code).
 
 ## M219 - 216B, 251B, 252B and 272B have no ND-100 form; the NOTIS ID install makes all four (open, 2026-12-24)
+
+Built 2026-12-25, 251B's ND-100 form for the measured case (nd-lang probe CPDLB, MON lane low's boot 23, WSL
+~/mlow-keep/b23-*; carve COPAG, NDInsight 391aa710): T the source, A the destination, D a buffer, X the address of
+the first page. From page 0 of a 3-page source: P+2 with A 3 (the source ran out of pages), T 0, X 3 (the page after
+the last one copied), D as loaded, and all 3 pages in the destination. Test test_nd100_251B_copy_page (3 checks
+failed first). Still stopped by name: the P+1 and P+3 returns, a first page past the end, a number that is no open
+file. Not measured, and so not written: what the buffer at D holds after the call (asked of MON lane low for the
+next base8 boot, CPDLB with the buffer dumped after 251B). 272B: lane 2 deleted page 1 (blocks 4-7) out of the middle
+of ZQDSB (skip, A 0, D 1 the pages deleted; the blocks then read 022B, the rest kept, FILE-STATISTICS 2 pages, 0
+bytes). A page missing in the middle of a file has no place in ndmonlib's flat host files: Ronny's question Q100, not
+built. The ND-500 entries of 251B and 272B answered a made-up error -1; they now stop by name (1 check failed first).
 
 Lane 2's call list for the NOTIS ID install after today's stop point (nd-lang bbd92f9fe,
 docs/measurements/notis-lane-calls-2026-12-24/id-program-calls.txt) holds 7 SetObjectEntry (216B), 19 CopyPage (251B),

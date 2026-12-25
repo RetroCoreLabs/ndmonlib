@@ -21,6 +21,7 @@
 #include "mon.h"
 #include "mon_log.h"
 #include "mon_config.h"
+#include "mon_host_files.h"
 #include "mon_calling_gen.h"
 #include <stdio.h>
 #include <string.h>
@@ -84,6 +85,20 @@ MonResult mon_work_213B_GetDirUserIndexes(MonContext* ctx, MonArgs_213B* a) {
         colon = NULL;
     }
     if (colon && (colon - text != 8 || strncasecmp(text, "PACK-ONE", 8) != 0)) {
+        /* An entered directory other than the main one (nd-lang probe M2DUI, boot 23: the floppy's names gave
+         * T 024000B, its SYSTEM and QQNOUSER 046B): the host gives no user indexes for it (Ronny's question Q99),
+         * so it stops by name instead of the wrong 026B. */
+        char dname[35];
+        MonDirectoryInfo d;
+        const size_t dl = (size_t)(colon - text);
+        memcpy(dname, text, dl);
+        dname[dl] = '\0';
+        if (mon_directory_find(dname, &d) == 0 && !d.is_main) {
+            snprintf(reason, sizeof reason, "GetDirUserIndexes (213B) '%.34s': a user of the entered directory %.34s: "
+                     "the host gives no user indexes for it (not built)", text, dname);
+            mon_request_halt(ctx, reason);
+            return MON_ERROR;
+        }
         mon_set_error(ctx, 026);
         return MON_ERROR;
     }

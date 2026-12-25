@@ -14,8 +14,8 @@ Status is taken from the authoritative registration table in `src/core/mon_regis
 | Status | Count | Share |
 |--------|-------|-------|
 | Validated | 32 | 13.1% |
-| In progress | 114 | 46.7% |
-| Stub | 98 | 40.2% |
+| In progress | 115 | 47.1% |
+| Stub | 97 | 39.8% |
 | **Total** | **244** | 100% |
 
 Status values:
@@ -75,12 +75,12 @@ Calls with an ND-100 calling form (`src/core/mon_calling_gen.c`) and no registry
 | `320B` | UELogin (UELOG) | Validated | 13 | `mon_320B_UELogin` |  |
 | `322B` | GetSegmentNo (GSGNO) | Validated | 31 | `mon_322B_GetSegmentNo` |  |
 | `332B` | TerminalLineInfo (TREPP) | Validated | 43 | `mon_332B_TerminalLineInfo` |  |
-| `413B` | FileNotAsSegment (FSCDNT) | Validated | 70 | `mon_413B_FileNotAsSegment` |  |
+| `413B` | FileNotAsSegment (FSCDNT) | Validated | 71 | `mon_413B_FileNotAsSegment` |  |
 | `422B` | GetScratchSegment (GSWSP) | Validated | 41 | `mon_422B_GetScratchSegment` |  |
 | `503B` | InputString (DVINST) | Validated | 320 | `mon_503B_InputString` |  |
 | `504B` | OutputString (DVOUTS) | Validated | 159 | `mon_504B_OutputString` |  |
 
-## In progress - 114
+## In progress - 115
 
 | MON | Name | Status | Code lines | Handler | Notes |
 |-----|------|--------|------------|---------|-------|
@@ -107,7 +107,7 @@ Calls with an ND-100 calling form (`src/core/mon_calling_gen.c`) and no registry
 | `42B` | OpenFromBuffer (-) | In progress | 42 | `mon_42B_OpenFromBuffer` |  |
 | `43B` | CloseFile (CLOSE) | In progress | 64 | `mon_43B_CloseFile` |  |
 | `44B` | GetUserEntry (RUSER) | In progress | 61 | `mon_44B_GetUserEntry` |  |
-| `50B` | OpenFile (OPEN) | In progress | 229 | `mon_50B_OpenFile` |  |
+| `50B` | OpenFile (OPEN) | In progress | 224 | `mon_50B_OpenFile` |  |
 | `52B` | TerminalMode (TERMO) | In progress | 52 | `mon_52B_TerminalMode` |  |
 | `54B` | DeleteFile (MDLFI) | In progress | 67 | `mon_54B_DeleteFile` |  |
 | `56B` | SetUserParam (PASET) | In progress | 13 | `mon_56B_SetUserParam` |  |
@@ -125,7 +125,7 @@ Calls with an ND-100 calling form (`src/core/mon_calling_gen.c`) and no registry
 | `74B` | SetStartByte (SETBT) | In progress | 63 | `mon_74B_SetStartByte` |  |
 | `75B` | GetStartByte (REABT) | In progress | 23 | `mon_75B_GetStartByte` |  |
 | `76B` | SetBlockSize (SETBS) | In progress | 42 | `mon_76B_SetBlockSize` |  |
-| `77B` | SetStartBlock (SETBL) | In progress | 38 | `mon_77B_SetStartBlock` |  |
+| `77B` | SetStartBlock (SETBL) | In progress | 36 | `mon_77B_SetStartBlock` |  |
 | `104B` | SuspendProgram (HOLD) | In progress | 107 | `mon_104B_SuspendProgram` |  |
 | `105B` | StopRTProgram (ABORT) | In progress | 45 | `mon_105B_StopRTProgram` |  |
 | `111B` | SetClock (UPDAT) | In progress | 34 | `mon_111B_SetClock` |  |
@@ -142,7 +142,7 @@ Calls with an ND-100 calling form (`src/core/mon_calling_gen.c`) and no registry
 | `137B` | DisableRTStart (RTOFF) | In progress | 18 | `mon_137B_DisableRTStart` |  |
 | `140B` | ReservationInfo (WHDEV) | In progress | 85 | `mon_140B_ReservationInfo` |  |
 | `142B` | ToErrorDevice (ERMON) | In progress | 31 | `mon_142B_ToErrorDevice` |  |
-| `144B` | DeviceFunction (MAGTP) | In progress | 248 | `mon_144B_DeviceFunction` |  |
+| `144B` | DeviceFunction (MAGTP) | In progress | 324 | `mon_144B_DeviceFunction` |  |
 | `151B` | GetRTAddress (GRTDA) | In progress | 50 | `mon_151B_GetRTAddress` |  |
 | `152B` | GetRTName (GRTNA) | In progress | 59 | `mon_152B_GetRTName` |  |
 | `162B` | OutString (OUTST) | In progress | 104 | `mon_162B_OutString` |  |
@@ -151,7 +151,7 @@ Calls with an ND-100 calling form (`src/core/mon_calling_gen.c`) and no registry
 | `200B` | XMSGFunction (XMSG) | In progress | 939 | `mon_200B_XMSGFunction` |  |
 | `201B` | HDLCfunction (MHDLC) | In progress | 34 | `mon_201B_HDLCfunction` | stale 'AUTO-GENERATED STUB' header comment (handler is implemented; comment can be removed) |
 | `212B` | ReentrantSegment (SREEN) | In progress | 15 | `mon_212B_ReentrantSegment` |  |
-| `213B` | GetDirUserIndexes (MUIDI) | In progress | 66 | `mon_213B_GetDirUserIndexes` |  |
+| `213B` | GetDirUserIndexes (MUIDI) | In progress | 88 | `mon_213B_GetDirUserIndexes` |  |
 | `214B` | GetUserName (GUSNA) | In progress | 81 | `mon_214B_GetUserName` |  |
 | `215B` | GetObjectEntry (DROBJ) | In progress | 29 | `mon_215B_GetObjectEntry` |  |
 | `217B` | GetAllFileIndexes (GUIOI) | In progress | 63 | `mon_217B_GetAllFileIndexes` |  |
@@ -168,6 +168,7 @@ Calls with an ND-100 calling form (`src/core/mon_calling_gen.c`) and no registry
 | `244B` | GetDirEntry (GDIEN) | In progress | 57 | `mon_244B_GetDirEntry` |  |
 | `245B` | GetNameEntry (GNAEN) | In progress | 79 | `mon_245B_GetNameEntry` |  |
 | `250B` | GetDefaultDir (FDFDI) | In progress | 48 | `mon_250B_GetDefaultDir` |  |
+| `251B` | CopyPage (COPAG) | In progress | 46 | `mon_251B_CopyPage` |  |
 | `254B` | GetErrorDevice (GERDV) | In progress | 38 | `mon_254B_GetErrorDevice` |  |
 | `263B` | GetDeviceType (GDEVT) | In progress | 85 | `mon_263B_GetDeviceType` |  |
 | `267B` | TimeOut (TMOUT) | In progress | 112 | `mon_267B_TimeOut` |  |
@@ -199,7 +200,7 @@ Calls with an ND-100 calling form (`src/core/mon_calling_gen.c`) and no registry
 | `512B` | XMSGCallA (A5XMSG) | In progress | 6 | `mon_512B_XMSGCallA` |  |
 | `513B` | XMSGCallB (B5XMSG) | In progress | 6 | `mon_513B_XMSGCallB` |  |
 
-## Stub - 98
+## Stub - 97
 
 | MON | Name | Status | Code lines | Handler | Notes |
 |-----|------|--------|------------|---------|-------|
@@ -256,7 +257,6 @@ Calls with an ND-100 calling form (`src/core/mon_calling_gen.c`) and no registry
 | `240B` | AppendSpooling (APSPE) | Stub | 9 | `mon_240B_AppendSpooling` |  |
 | `246B` | ReserveDir (REDIR) | Stub | 6 | `mon_246B_ReserveDir` |  |
 | `247B` | ReleaseDir (RLDIR) | Stub | 6 | `mon_247B_ReleaseDir` |  |
-| `251B` | CopyPage (COPAG) | Stub | 9 | `mon_251B_CopyPage` |  |
 | `252B` | BackupClose (BCLOS) | Stub | 7 | `mon_252B_BackupClose` |  |
 | `253B` | NewFileVersion (CRALN) | Stub | 8 | `mon_253B_NewFileVersion` |  |
 | `270B` | ReadDiskPage (RDPAG) | Stub | 8 | `mon_270B_ReadDiskPage` |  |

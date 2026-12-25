@@ -1481,7 +1481,7 @@ void mon_register_all_handlers(void) {
         "Copies file pages between two opened files. One of the files may be a magnetic tape or floppy disk w",  /* Description */
         "[I] SourceFile (INTEGER): File number of source file. In the T register. Use logical device number for magnetic tape and floppy disks.\\n[I] DestFile (INTEGER): File number of destination file. In the A register. Use logical device number for magnetic tapes and floppy disks.\\n[I] FirstPage (INTEGER): Address of 32-bit word with page address of first page to copy. The page address is the same for the source and destination files.\\n[I] DestBuffer (INTEGER): Address of buffer to receive short magnetic tape record. If source file is magnetic tape. Use -1 if you do not want the short record returned.\\n[O] FirstPageMiss (INTEGER): Page number of the missing page (double skip return). In the A&D register. Unless the source is magnetic tape, a page is missing.\\n[O] LastPageMiss (INTEGER): Last page number missing in a hole (double skip return). A set of contiguous pages can be missing. The T and X register contains the last page number missing in such a hole. This is only returned if the source is a directory.\\n[O] NoOfWord (INTEGER): Number of 16-bit integers returned (double skip return). If a short magnetic tape record is found. Only for magnetic tape as source and the D register different from -1.",  /* Parameter details */
         mon_251B_CopyPage,  /* Handler */
-        MON_STATUS_NOT_IMPLEMENTED,    /* Status */
+        MON_STATUS_IN_PROGRESS,    /* Status: ND-100 form built as measured (CPDLB); the other returns and the ND-500 form stop by name (BUGS M219) */
         7             /* Param count */
     );
     mon_register_ex(

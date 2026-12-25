@@ -5321,6 +5321,63 @@ static inline MonResult mon_nd100_250B(MonContext *ctx, MonNd100 *c)
     return r;
 }
 
+/* ---- MON 251B CopyPage (metadata/calls/251B_CopyPage.yaml) ------------------------------------------------ */
+typedef struct MonArgs_251B {
+    uint32_t SourceFile;
+    uint32_t DestFile;
+    uint32_t Buffer;
+    uint32_t FirstPage;
+    uint32_t Status;
+    uint32_t PageHigh;
+    uint32_t PageLow;
+    uint32_t Skip;
+} MonArgs_251B;
+MonResult mon_work_251B_CopyPage(MonContext *ctx, MonArgs_251B *a);
+
+static inline int mon_fetch_nd100_251B(MonNd100 *c, MonArgs_251B *a)
+{
+    a->SourceFile = c->t;
+    a->DestFile = c->a;
+    a->Buffer = c->d;
+    a->FirstPage = ((uint32_t)mon_nd100_list_word(c, c->x) << 16) |
+            mon_nd100_list_word(c, (uint16_t)(c->x + 1u));   /* FirstPage: the double word at the address in X */
+    return 0;
+}
+static inline void mon_return_nd100_251B(MonContext *ctx, MonNd100 *c, const MonArgs_251B *a, MonResult r)
+{
+    (void)ctx;
+    if (r == MON_SUCCESS) {
+        c->skip = a->Skip != 0u ? 1 : 0;   /* the work part says which return */
+        c->a = (uint16_t)a->Status;  /* Status */
+        c->t = (uint16_t)a->PageHigh;  /* PageHigh */
+        c->x = (uint16_t)a->PageLow;  /* PageLow */
+    } else {
+        c->skip = 0;                       /* error: P+1, the registers as they were */
+    }
+}
+static inline MonResult mon_nd100_251B(MonContext *ctx, MonNd100 *c)
+{
+    MonArgs_251B a;
+    a.SourceFile = 0;
+    a.DestFile = 0;
+    a.Buffer = 0;
+    a.FirstPage = 0;
+    a.Status = 0;
+    a.PageHigh = 0;
+    a.PageLow = 0;
+    a.Skip = 0;
+    const int e = mon_fetch_nd100_251B(c, &a);
+    if (e != 0) {
+        mon_set_error(ctx, e);
+        mon_return_nd100_251B(ctx, c, &a, MON_ERROR);
+        return MON_ERROR;
+    }
+    const MonResult r = mon_work_251B_CopyPage(ctx, &a);
+    if (ctx->wait_requested) return r;   /* not committed: made again after the wait */
+    mon_return_nd100_251B(ctx, c, &a, r);
+    return r;
+}
+
 /* ---- MON 254B GetErrorDevice (metadata/calls/254B_GetErrorDevice.yaml) ------------------------------------------ */
 typedef struct MonArgs_254B {
     uint32_t ErrorDevice;
