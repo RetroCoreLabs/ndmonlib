@@ -11884,8 +11884,8 @@ static void test_fullfilename_256B_after_241B(void)
         }
     }
     check(m2_regs(&ctx, &c100, 0242, 047, 021, 0224, 0254) == MON_SUCCESS && c100.skip == 1 &&
-              c100.a == 0 && strcmp(s->user, "SYSTEM") == 0,
-          "242B OldUser from the ND-100: skip, A 0, back to SYSTEM (M2NF 10)");
+              c100.a == 047 && strcmp(s->user, "SYSTEM") == 0,
+          "242B OldUser from the ND-100: skip, A as loaded, back to SYSTEM (M2NF 10; A: boot 33)");
     check(call_fullfilename_256B(&ctx, "BACKUP-SERV", "") == MON_ERROR &&
               ctx.error_code == MON_ERR_NO_SUCH_FILE_NAME,
           "after 242B: BACKUP-SERV 056B again (M2NF 11)");
@@ -13828,9 +13828,9 @@ static void test_nd100_242B(void)
     MonContext ctx;
     MonNd100 c;
     printf("== 242B OldUser from an ND-100 program (MONUS) ==\n");
-    check(m2_regs(&ctx, &c, 0242, 047, 021, 0224, 0254) == MON_SUCCESS && c.skip == 1 && c.a == 0 &&
+    check(m2_regs(&ctx, &c, 0242, 047, 021, 0224, 0254) == MON_SUCCESS && c.skip == 1 && c.a == 047 &&
               c.d == 021 && c.t == 0224 && c.x == 0254 && !ctx.halt_requested,
-          "MONUS: ND-100 242B: skip, A 0, D T X kept");
+          "MONUS: ND-100 242B: skip, A D T X kept (A as loaded: lane 2, boot 33)");
 }
 
 /* 230B GetEscLocalChars: P+1 with A 33B (local 0, ESCAPE 33B), T as it was, for T 1, 0, 200B (probe ELOCA) and

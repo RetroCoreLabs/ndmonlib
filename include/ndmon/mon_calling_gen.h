@@ -5093,7 +5093,7 @@ static inline MonResult mon_nd500_241B(MonContext *ctx)
 
 /* ---- MON 242B OldUser (metadata/calls/242B_OldUser.yaml) ------------------------------------------------- */
 typedef struct MonArgs_242B {
-    uint32_t ReturnStatus;
+    uint32_t no_parameters;  /* the call has none; C has no empty struct */
 } MonArgs_242B;
 MonResult mon_work_242B_OldUser(MonContext *ctx, MonArgs_242B *a);
 
@@ -5104,9 +5104,9 @@ static inline int mon_fetch_nd100_242B(MonNd100 *c, MonArgs_242B *a)
 }
 static inline void mon_return_nd100_242B(MonContext *ctx, MonNd100 *c, const MonArgs_242B *a, MonResult r)
 {
+    (void)a;
     if (r == MON_SUCCESS) {
         c->skip = 1;                       /* success: P+2 */
-        c->a = (uint16_t)a->ReturnStatus;  /* ReturnStatus */
     } else {
         c->skip = 0;                       /* error: P+1, the code in A */
         c->a = (uint16_t)ctx->error_code;
@@ -5115,7 +5115,7 @@ static inline void mon_return_nd100_242B(MonContext *ctx, MonNd100 *c, const Mon
 static inline MonResult mon_nd100_242B(MonContext *ctx, MonNd100 *c)
 {
     MonArgs_242B a;
-    a.ReturnStatus = 0;
+    a.no_parameters = 0;
     const int e = mon_fetch_nd100_242B(c, &a);
     if (e != 0) {
         mon_set_error(ctx, e);

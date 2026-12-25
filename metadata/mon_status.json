@@ -1675,7 +1675,7 @@
       "param_count": null,
       "handler": "mon_144B_DeviceFunction",
       "source_file": "src/handlers/mon_144B_DeviceFunction.c",
-      "loc": 324,
+      "loc": 325,
       "has_stub_marker": false,
       "is_stub_body": false,
       "has_evidence": false,

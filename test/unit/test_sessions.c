@@ -657,7 +657,9 @@ static void user_calls(void)
     check(answered(0, 025), "241B by LANE2: 025B");
     check(mon_session_set_user(&s, "SYSTEM") == MON_PASSWORD_OK, "SYSTEM");
     call(&s, 0242, "", 5, 0);
-    check(answered(1, 0) && strcmp(s.user, "SYSTEM") == 0, "242B with no 241B: skip, A 0");
+    check(answered(1, 5) && strcmp(s.user, "SYSTEM") == 0, "242B with no 241B: skip, A as loaded");
+    call(&s, 0242, "", 047, 0);
+    check(answered(1, 047), "242B leaves A as loaded on the skip (lane 2, boot 33: A 047 in, 047 out; the 2026-12-02 \"A 0\" had A 0 in)");
     call(&s, 0241, "NOSUCH", 0, 0200);
     check(answered(0, 047), "241B, no such user: 047B");
     /* nd-lang probe M2NU on lane 2 (2026-12-22), as SYSTEM: RON' gave RONNY and SYS' SYSTEM (skip, A 0 and 2),
@@ -682,7 +684,7 @@ static void user_calls(void)
     call(&s, 0241, "RT", 0, 0200);
     check(answered(1, 1) && strcmp(s.user, "RT") == 0, "241B to RT: 1");
     call(&s, 0242, "", 5, 0);
-    check(answered(1, 0) && strcmp(s.user, "SYSTEM") == 0, "242B: SYSTEM again");
+    check(answered(1, 5) && strcmp(s.user, "SYSTEM") == 0, "242B: SYSTEM again");
     call(&s, 0241, "SYSTEM", 0, 0200);
     check(answered(1, 2), "241B to SYSTEM: 2");
     call(&s, 0241, "lane2", 0, 0200);
@@ -690,7 +692,7 @@ static void user_calls(void)
     call(&s, 0241, "LANE2", 0, 0200);
     check(answered(0, 025), "241B after a NewUser to LANE2: 025B");
     call(&s, 0242, "", 5, 0);
-    check(answered(1, 0) && strcmp(s.user, "SYSTEM") == 0, "242B after two 241B: the user logged in");
+    check(answered(1, 5) && strcmp(s.user, "SYSTEM") == 0, "242B after two 241B: the user logged in");
 
     /* A project password, no background accounting: nd-lang
      * docs/measurements/moncall-241b-project-password-2026-12-09.md, probe MONNP */
@@ -713,7 +715,7 @@ static void user_calls(void)
     call_241_project(&s, "LANE2", 0, "ABCDEFGHIJABCDEFGHIJABCDEFGHIJABCDEFGHIJ", 0200);
     check(answered(1, 0) && strcmp(s.user, "LANE2") == 0, "241B LANE2, a project password of 40 letters: 0");
     call(&s, 0242, "", 5, 0);
-    check(answered(1, 0) && strcmp(s.user, "SYSTEM") == 0, "242B after the project-password calls");
+    check(answered(1, 5) && strcmp(s.user, "SYSTEM") == 0, "242B after the project-password calls");
     call_241_project(&s, "RT", 0, "XYZ", 0200);
     call_241_project(&s, "LANE2", 0, "XYZ", 0200);
     check(answered(1, 0) && strcmp(s.user, "LANE2") == 0, "241B by RT after a NewUser to RT: 0, the user is LANE2");
@@ -723,7 +725,7 @@ static void user_calls(void)
     check(answered(1, 2) && strcmp(s.user, "SYSTEM") == 0,
           "241B to SYSTEM by RT after a NewUser to RT: skip, 2 (M2NU E then F)");
     call(&s, 0242, "", 5, 0);
-    check(answered(1, 0) && strcmp(s.user, "SYSTEM") == 0, "242B: SYSTEM again");
+    check(answered(1, 5) && strcmp(s.user, "SYSTEM") == 0, "242B: SYSTEM again");
     /* A second 241B after a 242B (new-planc lane2-commands/M2NV.cmds, probe M2NU, lane-2 boot 15, 2026-12-25), as
      * SYSTEM, RONNY there being LANE2 here: RT skip 1, RONNY skip 0, 242B skip 0, RONNY skip 0, RT 025B, 242B skip 0.
      * The answers only: which user each 242B went back to was not read (the probe's 214B was given the buffer as the
@@ -733,13 +735,13 @@ static void user_calls(void)
     call(&s, 0241, "LANE2", 0, 0200);
     check(answered(1, 0), "M2NV H: 241B to LANE2 by RT after a NewUser to RT: skip, 0");
     call(&s, 0242, "", 5, 0);
-    check(answered(1, 0), "M2NV O: 242B: skip, 0");
+    check(answered(1, 5), "M2NV O: 242B: skip, A as loaded");
     call(&s, 0241, "LANE2", 0, 0200);
     check(answered(1, 0), "M2NV H: 241B to LANE2 after the 242B: skip, 0");
     call(&s, 0241, "RT", 0, 0200);
     check(answered(0, 025), "M2NV E: 241B to RT by LANE2: 025B");
     call(&s, 0242, "", 5, 0);
-    check(answered(1, 0), "M2NV O: 242B: skip, 0");
+    check(answered(1, 5), "M2NV O: 242B: skip, A as loaded");
     check(mon_session_set_user(&s, "SYSTEM") == MON_PASSWORD_OK, "SYSTEM for the cases below");
     s.old_user[0] = '\0';
     /* Two 241B and one 242B as SYSTEM (nd-lang probe M2NW, MON lane low's boot 23, 2026-12-25, WSL
@@ -750,7 +752,7 @@ static void user_calls(void)
     call(&s, 0241, "LANE2", 0, 0200);
     check(answered(1, 0) && strcmp(s.user, "LANE2") == 0, "M2NW 4: a second 241B");
     call(&s, 0242, "", 5, 0);
-    check(answered(1, 0) && strcmp(s.user, "SYSTEM") == 0, "M2NW 6: 242B goes back to SYSTEM, the user logged in");
+    check(answered(1, 5) && strcmp(s.user, "SYSTEM") == 0, "M2NW 6: 242B goes back to SYSTEM, the user logged in");
     check(mon_session_set_user(&s, "SYSTEM") == MON_PASSWORD_OK, "SYSTEM again");
     s.old_user[0] = '\0';
     /* logged in as RT (nd-lang lane2-commands/M2NUR.cmds, probe M2NU on lane 2): LANE2 and RT taken, SYSTEM 025B */
@@ -766,7 +768,7 @@ static void user_calls(void)
     check(answered(1, 0) && strcmp(s.user, "LANE2") == 0,
           "241B to LANE2, logged in as RT: skip, 0 (M2NUR H)");
     call(&s, 0242, "", 5, 0);
-    check(answered(1, 0) && strcmp(s.user, "RT") == 0, "242B: RT again");
+    check(answered(1, 5) && strcmp(s.user, "RT") == 0, "242B: RT again");
     check(mon_session_set_user(&s, "LANE2") == MON_PASSWORD_OK, "back to LANE2");
 
     call(&s, 0330, "", 0300, 62);
@@ -1398,7 +1400,7 @@ static void user_entry(void)
     check(set_user_key("SYSTEM", "ndfs.last_entered", 2602604685L),
           "SYSTEM's time set to an old one");
     call(&b, 0242, "", 5, 0);
-    check(answered(1, 0) && user_key("LANE2", "ndfs.enter_count") == 0 &&
+    check(answered(1, 5) && user_key("LANE2", "ndfs.enter_count") == 0 &&
               user_key("SYSTEM", "ndfs.enter_count") == 2,
           "242B OldUser moves it back: SYSTEM 2, LANE2 0 (ENTA)");
     check(user_key("SYSTEM", "ndfs.last_entered") == 2602604685L,
