@@ -5,8 +5,8 @@
   "total": 244,
   "counts": {
     "VALIDATED": 32,
-    "IN_PROGRESS": 115,
-    "NOT_IMPLEMENTED": 97
+    "IN_PROGRESS": 116,
+    "NOT_IMPLEMENTED": 96
   },
   "mismatch_count": 0,
   "handlers": [
@@ -1675,7 +1675,7 @@
       "param_count": null,
       "handler": "mon_144B_DeviceFunction",
       "source_file": "src/handlers/mon_144B_DeviceFunction.c",
-      "loc": 325,
+      "loc": 331,
       "has_stub_marker": false,
       "is_stub_body": false,
       "has_evidence": false,
@@ -2624,14 +2624,14 @@
       "decimal": 170,
       "short_name": "BCLOS",
       "long_name": "BackupClose",
-      "status": "NOT_IMPLEMENTED",
-      "registry_status": "NOT_IMPLEMENTED",
+      "status": "IN_PROGRESS",
+      "registry_status": "IN_PROGRESS",
       "param_count": null,
       "handler": "mon_252B_BackupClose",
       "source_file": "src/handlers/mon_252B_BackupClose.c",
-      "loc": 7,
-      "has_stub_marker": true,
-      "is_stub_body": true,
+      "loc": 19,
+      "has_stub_marker": false,
+      "is_stub_body": false,
       "has_evidence": false,
       "notes": [],
       "description": "Closes a file. The version number and the last date accessed are unchanged. The number of pages in t"

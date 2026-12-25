@@ -14,8 +14,8 @@ Status is taken from the authoritative registration table in `src/core/mon_regis
 | Status | Count | Share |
 |--------|-------|-------|
 | Validated | 32 | 13.1% |
-| In progress | 115 | 47.1% |
-| Stub | 97 | 39.8% |
+| In progress | 116 | 47.5% |
+| Stub | 96 | 39.3% |
 | **Total** | **244** | 100% |
 
 Status values:
@@ -80,7 +80,7 @@ Calls with an ND-100 calling form (`src/core/mon_calling_gen.c`) and no registry
 | `503B` | InputString (DVINST) | Validated | 320 | `mon_503B_InputString` |  |
 | `504B` | OutputString (DVOUTS) | Validated | 159 | `mon_504B_OutputString` |  |
 
-## In progress - 115
+## In progress - 116
 
 | MON | Name | Status | Code lines | Handler | Notes |
 |-----|------|--------|------------|---------|-------|
@@ -142,7 +142,7 @@ Calls with an ND-100 calling form (`src/core/mon_calling_gen.c`) and no registry
 | `137B` | DisableRTStart (RTOFF) | In progress | 18 | `mon_137B_DisableRTStart` |  |
 | `140B` | ReservationInfo (WHDEV) | In progress | 85 | `mon_140B_ReservationInfo` |  |
 | `142B` | ToErrorDevice (ERMON) | In progress | 31 | `mon_142B_ToErrorDevice` |  |
-| `144B` | DeviceFunction (MAGTP) | In progress | 325 | `mon_144B_DeviceFunction` |  |
+| `144B` | DeviceFunction (MAGTP) | In progress | 331 | `mon_144B_DeviceFunction` |  |
 | `151B` | GetRTAddress (GRTDA) | In progress | 50 | `mon_151B_GetRTAddress` |  |
 | `152B` | GetRTName (GRTNA) | In progress | 59 | `mon_152B_GetRTName` |  |
 | `162B` | OutString (OUTST) | In progress | 104 | `mon_162B_OutString` |  |
@@ -169,6 +169,7 @@ Calls with an ND-100 calling form (`src/core/mon_calling_gen.c`) and no registry
 | `245B` | GetNameEntry (GNAEN) | In progress | 79 | `mon_245B_GetNameEntry` |  |
 | `250B` | GetDefaultDir (FDFDI) | In progress | 48 | `mon_250B_GetDefaultDir` |  |
 | `251B` | CopyPage (COPAG) | In progress | 46 | `mon_251B_CopyPage` |  |
+| `252B` | BackupClose (BCLOS) | In progress | 19 | `mon_252B_BackupClose` |  |
 | `254B` | GetErrorDevice (GERDV) | In progress | 38 | `mon_254B_GetErrorDevice` |  |
 | `263B` | GetDeviceType (GDEVT) | In progress | 85 | `mon_263B_GetDeviceType` |  |
 | `267B` | TimeOut (TMOUT) | In progress | 112 | `mon_267B_TimeOut` |  |
@@ -200,7 +201,7 @@ Calls with an ND-100 calling form (`src/core/mon_calling_gen.c`) and no registry
 | `512B` | XMSGCallA (A5XMSG) | In progress | 6 | `mon_512B_XMSGCallA` |  |
 | `513B` | XMSGCallB (B5XMSG) | In progress | 6 | `mon_513B_XMSGCallB` |  |
 
-## Stub - 97
+## Stub - 96
 
 | MON | Name | Status | Code lines | Handler | Notes |
 |-----|------|--------|------------|---------|-------|
@@ -257,7 +258,6 @@ Calls with an ND-100 calling form (`src/core/mon_calling_gen.c`) and no registry
 | `240B` | AppendSpooling (APSPE) | Stub | 9 | `mon_240B_AppendSpooling` |  |
 | `246B` | ReserveDir (REDIR) | Stub | 6 | `mon_246B_ReserveDir` |  |
 | `247B` | ReleaseDir (RLDIR) | Stub | 6 | `mon_247B_ReleaseDir` |  |
-| `252B` | BackupClose (BCLOS) | Stub | 7 | `mon_252B_BackupClose` |  |
 | `253B` | NewFileVersion (CRALN) | Stub | 8 | `mon_253B_NewFileVersion` |  |
 | `270B` | ReadDiskPage (RDPAG) | Stub | 8 | `mon_270B_ReadDiskPage` |  |
 | `271B` | WriteDiskPage (WDPAG) | Stub | 9 | `mon_271B_WriteDiskPage` |  |

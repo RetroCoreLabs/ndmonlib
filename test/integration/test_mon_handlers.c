@@ -1951,6 +1951,55 @@ static void test_236B_set_permanent_open(void) {
  * holds after the call is not measured (BUGS M219). The ND-500 entries of 251B and 272B stop by name. */
 extern MonResult mon_251B_CopyPage(MonContext* ctx);   /* the ND-500 entries (mon_registry.c) */
 extern MonResult mon_272B_DeletePage(MonContext* ctx);
+/* 252B BackupClose, ND-100 form (nd-lang probes CPDLA, MON lane low's boot 3, cases 10 and 11, and M252C, boot 35,
+ * case 04, on lane 2): T a file open for write, A 0 or 1: skip, A and T as loaded, the file closed. A number that is
+ * no open file is not measured and stops by name; so does the ND-500 entry. */
+extern MonResult mon_252B_BackupClose(MonContext* ctx);   /* the ND-500 entry (mon_registry.c) */
+static void test_nd100_252B_backup_close(void) {
+    printf("== 252B BackupClose, ND-100 form (CPDLA, M252C) ==\n");
+    static const uint16_t flags[] = {0, 1};
+    for (int k = 0; k < 2; k++) {
+        make_file(k == 0 ? "ZQBC0.DATA" : "ZQBC1.DATA", 0);
+        const int fd = mon_file_open_ex(k == 0 ? "ZQBC0" : "ZQBC1", "DATA", 2, 0);
+        MonNd100 c;
+        MonContext ctx;
+        memset(&c, 0, sizeof c);
+        memset(&ctx, 0, sizeof ctx);
+        c.read_word = m50_read;
+        c.write_word = m50_write;
+        c.skip = -1;
+        c.t = (uint16_t)fd;
+        c.a = flags[k];
+        c.d = 1;
+        c.x = 076;
+        ctx.mon_number = 0252;
+        const MonResult r = mon_nd100_dispatch(&ctx, &c);
+        const OpenFileEntry* e = mon_file_table_get(fd);
+        check(fd > 0 && r == MON_SUCCESS && !ctx.halt_requested && c.skip == 1 && c.a == flags[k] &&
+                  c.t == (uint16_t)fd && c.d == 1 && c.x == 076 && (e == NULL || !e->in_use),
+              k == 0 ? "252B T the file, A 0: skip, A 0, T kept, the file closed (CPDLA 10, M252C 04)"
+                     : "252B T the file, A 1: skip, A 1, T kept, the file closed (CPDLA 11)");
+    }
+    {
+        MonNd100 c;
+        MonContext ctx;
+        memset(&c, 0, sizeof c);
+        memset(&ctx, 0, sizeof ctx);
+        c.read_word = m50_read;
+        c.write_word = m50_write;
+        c.skip = -1;
+        c.t = 0150;
+        ctx.mon_number = 0252;
+        (void)mon_nd100_dispatch(&ctx, &c);
+        check(ctx.halt_requested && strstr(ctx.halt_reason, "252B") != NULL,
+              "252B with a number that is no open file: not measured, stops by name");
+        memset(&ctx, 0, sizeof ctx);
+        (void)mon_252B_BackupClose(&ctx);
+        check(ctx.halt_requested && strstr(ctx.halt_reason, "ND-500") != NULL,
+              "252B from an ND-500 program: no ND-500 form, stops by name");
+    }
+}
+
 static void test_nd100_251B_copy_page(void) {
     printf("== 251B CopyPage, ND-100 form (CPDLB) ==\n");
     char path[1024];
@@ -16490,6 +16539,7 @@ int main(void) {
     test_50B_colon_own_directory();
     test_236B_set_permanent_open();
     test_nd100_251B_copy_page();
+    test_nd100_252B_backup_close();
     test_in8andflag_310B_nd100();
     test_own_terminal_number_310B_313B();
     test_nd100_242B();

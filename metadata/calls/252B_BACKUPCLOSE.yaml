@@ -103,3 +103,30 @@ extraction:
   version: '1.0'
   validated: false
   ocr_corrected: false
+emulation:
+  last_updated: '2026-12-25'
+  verified:
+    - claim: 'ND-100: a file open under T is closed and the call skips, with A and T as loaded (A 0 and A 1 both). LIST-OPEN-FILES afterwards no longer shows the file.'
+      evidence: 'nd-lang probe CPDLA, MON lane low''s boot 3, cases 10 and 11 (T 102B A 0, T 101B A 1), and probe M252C, boot 35, case 04 (A 0), on lane 2 (SINTRAN III VSX/500 L on nd100x, base8, SYSTEM), 2026-12-24 and 2026-12-25; ndmonlib docs/BUGS.md M219'
+    - claim: 'FILE-STATISTICS of a file closed with 252B is the same as of one closed with 43B (indexed, OPENED 1 TIME, 1 PAGE, 2048 BYTES), and the object entries (274B and 215B) are the same but for their last word (043133B after 252B, 043135B after 43B).'
+      evidence: 'nd-lang probe M252C, MON lane low''s boot 35, cases 03 to 06'
+  unverified:
+    - 'D and X after the call: no probe printed them before it (CPDLA gave D 1 X 76B, M252C D 3777B X 0); ndmonlib leaves them as loaded.'
+    - 'What the last word of the object entry stands for, and so what 252B leaves out that 43B does.'
+    - 'A number that is no open file, -1 and -2: not measured (they stop by name).'
+    - The ND-500 form.
+calling:
+  nd100:
+    available: true
+    params:
+      - {name: FileNumber, loc: reg, regs: [T], kind: int16, source: {doc: manual, example: mac, note: 'LDT FILNO: the file number from an earlier open'}}
+      - {name: Flag, loc: reg, regs: [A], kind: int16, source: {doc: manual, example: mac, note: 'LDA FLAG: the modified flag; A comes back as loaded (CPDLA 10 and 11)'}}
+    result: []
+    return: {form: skip_on_ok, error_reg: A, source: {doc: measured, note: 'CPDLA 10 and 11 (boot 3), M252C 04 (boot 35): skip, A and T as loaded'}}
+# Every change to this file since 2026-11-30: the field, the old and the new text, and why.
+changes:
+  - date: '2026-12-25'
+    field: emulation, calling.nd100
+    old: '(none)'
+    new: 'the ND-100 form and the answers as measured'
+    why: 'nd-lang probes CPDLA (boot 3) and M252C (boot 35) on lane 2; ndmonlib docs/BUGS.md M219'

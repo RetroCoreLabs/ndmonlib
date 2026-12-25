@@ -1492,7 +1492,7 @@ void mon_register_all_handlers(void) {
         "Closes a file. The version number and the last date accessed are unchanged. The number of pages in t",  /* Description */
         "[I] FileNumber (INTEGER): File number of the opened file. See OpenFile.\\n[I] Flag (INTEGER): Modified flag. If 0, the file is not marked as modified.",  /* Parameter details */
         mon_252B_BackupClose,  /* Handler */
-        MON_STATUS_NOT_IMPLEMENTED,    /* Status */
+        MON_STATUS_IN_PROGRESS,    /* Status: ND-100 form built as measured (CPDLA, M252C); a number that is no open file and the ND-500 form stop by name (BUGS M219) */
         2             /* Param count */
     );
     mon_register_ex(

@@ -432,6 +432,27 @@ end (carve: the check at 110120B comes before the first move at 110157B). What t
 not measured, and a form for it would put error results in T and X on the P+2 return. None of the generator's return
 forms (tools/gen_mon_calling.py) does that. It is built once CPDLB (asked of MON lane low for boot 4 or 5) shows the
 destination's pages.
+Built 2026-12-25, 252B's ND-100 form (MON lane high; NDInsight 181101db): T the file, A the flag. A file that is open
+is closed with 43B's close of one file, and the call skips with A and T as loaded. This was measured on lane 2 with
+CPDLA (boot 3, cases 10 and 11: A 0 and A 1, then LIST-OPEN-FILES without either file) and M252C (boot 35, case 04).
+ndmonlib's close writes no date and no version, which is what the manual asks of 252B. After 252B and after 43B the
+object entries (274B and 215B) were the same but for their last word: 043133B after 252B, 043135B after 43B. What that
+word is, and so what 252B leaves out, is not read. D and X after the call: no probe printed them before it, and ndmonlib
+leaves them as loaded (NOT VALIDATED). Still stopped by name: a number that is no open file, -1 and -2, and the ND-500
+entry. Test test_nd100_252B_backup_close (3 of 4 checks failed first; the stop by name held already).
+272B, lane 2, MON lane low's boot 40 (probe M272D, WSL ~/mlow-keep/b40-transcript.txt): the last page of a 3-page file
+(page 2 of pages 0-2) skips with A 0, D 1 (the pages deleted), T and X as loaded. Blocks 0-7 then read as written and
+10B-13B read 022B. FILE-STATISTICS gives 2 PAGES, 6144 BYTES: the byte count is not lowered. A number that is no open file
+gave 132B at P+1, and a last page before the first gave 174B at P+1, both as carved in DELPG. The middle page (cases
+05-06, for Q100) skipped with D 1, blocks 4-7 read 022B and the rest was kept. This is buildable without Q100 and not
+built yet.
+216B, lane 2, boot 41 (probe M2SOE, WSL ~/mlow-keep/b41-transcript.txt): with one word of the entry raised by one, every
+216B (words 0 and 13B-37B) skipped with A 550B, D 3777B, T 0, X 207B (the object). Read back with 215B, only words 15B,
+17B, 23B-31B, 34B and 35B had changed, so those are the words 216B writes. 34B and 35B read back 0, and whether the old
+value was 177777B is not read. A changed name gave 056B at P+1, as the carve's name compare (104645B-104663B) says. The
+case with the file open did not reach 216B's 105B: the 50B open itself gave 076B. After the run FILE-STATISTICS of ZQOE
+shows an empty type line, a broken open date, 0 pages and 1 byte, so the probe's own writes damaged the entry. Which
+field each word is, and the open-file case (word 50B tested at 104632B), are still to read and measure.
 ## M218 - 323B reads ClearFlag (the sixth word of the list) and never uses it (open, 2026-12-24)
 
 SPLRE's OVFI step (RP-P2-SEGADM.NPL 071210B, L07 carve 071210B-071226B: LDA ,B 25; JAZ) runs when the sixth

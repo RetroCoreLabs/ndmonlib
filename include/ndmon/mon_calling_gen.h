@@ -5378,6 +5378,46 @@ static inline MonResult mon_nd100_251B(MonContext *ctx, MonNd100 *c)
     return r;
 }
 
+/* ---- MON 252B BackupClose (metadata/calls/252B_BACKUPCLOSE.yaml) --------------------------------------------- */
+typedef struct MonArgs_252B {
+    uint32_t FileNumber;
+    uint32_t Flag;
+} MonArgs_252B;
+MonResult mon_work_252B_BackupClose(MonContext *ctx, MonArgs_252B *a);
+
+static inline int mon_fetch_nd100_252B(MonNd100 *c, MonArgs_252B *a)
+{
+    a->FileNumber = c->t;
+    a->Flag = c->a;
+    return 0;
+}
+static inline void mon_return_nd100_252B(MonContext *ctx, MonNd100 *c, const MonArgs_252B *a, MonResult r)
+{
+    (void)a;
+    if (r == MON_SUCCESS) {
+        c->skip = 1;                       /* success: P+2 */
+    } else {
+        c->skip = 0;                       /* error: P+1, the code in A */
+        c->a = (uint16_t)ctx->error_code;
+    }
+}
+static inline MonResult mon_nd100_252B(MonContext *ctx, MonNd100 *c)
+{
+    MonArgs_252B a;
+    a.FileNumber = 0;
+    a.Flag = 0;
+    const int e = mon_fetch_nd100_252B(c, &a);
+    if (e != 0) {
+        mon_set_error(ctx, e);
+        mon_return_nd100_252B(ctx, c, &a, MON_ERROR);
+        return MON_ERROR;
+    }
+    const MonResult r = mon_work_252B_BackupClose(ctx, &a);
+    if (ctx->wait_requested) return r;   /* not committed: made again after the wait */
+    mon_return_nd100_252B(ctx, c, &a, r);
+    return r;
+}
+
 /* ---- MON 254B GetErrorDevice (metadata/calls/254B_GetErrorDevice.yaml) ------------------------------------------ */
 typedef struct MonArgs_254B {
     uint32_t ErrorDevice;
