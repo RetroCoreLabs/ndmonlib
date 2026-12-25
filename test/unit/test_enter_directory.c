@@ -152,6 +152,26 @@ int main(void)
     check(type("ENTER-DIRECTORY ,FLOPPY-DISC-1,0") == MON_COMMAND_DONE && s_n == 0, "FLE1: the floppy, nothing printed");
     check(mon_hf_dir_count() == 2 && mon_directory_find("210518", &d) == 0 && d.index == 40,
           "the floppy is entered, found by a short name");
+
+    /* LIST-DIRECTORIES-ENTERED at @ (MON lane low boot 4, lane 2, SYSTEM, ~/mlow-b4/run transcript lines 300-488,
+     * with the floppy 210193C02-EN-01D in FLOPPY-DISC-1 unit 0): ",,TERMINAL" listed both, CR LF CR LF first;
+     * "PACK-ONE,TERMINAL" only the pack; "P--ONE,TERMINAL" and "ZZNO--01D,TERMINAL" the two empty lines alone;
+     * ",(SYSTEM)MLB4-LDE:SYMB", a file that is not there, CR LF NO SUCH FILE NAME CR LF. */
+    check(type("LIST-DIRECTORIES-ENTERED,,TERMINAL") == MON_COMMAND_DONE &&
+              strcmp(s_out, "\r\n\r\nDIR INDEX 0 : DISC-75MB-1 UNIT 0 : PACK-ONE\r\n"
+                            "DIR INDEX 40 : FLOPPY-DISC-1 UNIT 0 : 210518C03-SW-01D\r\n") == 0,
+          "MLB4: LIST-DIRECTORIES-ENTERED,,TERMINAL at @ lists both");
+    check(type("LIST-DIRECTORIES-ENTERED PACK-ONE,TERMINAL") == MON_COMMAND_DONE &&
+              strcmp(s_out, "\r\n\r\nDIR INDEX 0 : DISC-75MB-1 UNIT 0 : PACK-ONE\r\n") == 0,
+          "MLB4: LIST-DIRECTORIES-ENTERED PACK-ONE,TERMINAL at @: the pack only");
+    check(type("LIST-DIRECTORIES-ENTERED P--ONE,TERMINAL") == MON_COMMAND_DONE && strcmp(s_out, "\r\n\r\n") == 0,
+          "MLB4: P--ONE at @: the two empty lines alone");
+    check(type("LIST-DIRECTORIES-ENTERED ZZNO--01D,TERMINAL") == MON_COMMAND_DONE &&
+              strcmp(s_out, "\r\n\r\n") == 0,
+          "MLB4: ZZNO--01D at @: the two empty lines alone");
+    check(type("LIST-DIRECTORIES-ENTERED ,(SYSTEM)MLB4-LDE:SYMB") == MON_COMMAND_DONE &&
+              strcmp(s_out, "\r\nNO SUCH FILE NAME\r\n") == 0,
+          "MLB4: to a file that is not there at @: NO SUCH FILE NAME");
     check(type("ENTER-DIRECTORY ,FLOPPY-DISC-1,0") == MON_COMMAND_DONE &&
               strcmp(s_out, "\r\nUNIT OCCUPIED\r\n") == 0, "the unit again: 034B UNIT OCCUPIED");
     check(type("ENTER-DIRECTORY ,FLOPPY-DISC-1") == MON_COMMAND_NOT_SUPPORTED && s_n == 0,

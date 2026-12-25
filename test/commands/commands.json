@@ -10974,7 +10974,7 @@
     "listed": true,
     "mark": "-"
    },
-   "enabled": false,
+   "enabled": true,
    "help_file": {
     "description": "Lists directories entered",
     "format": "@LIST-DIRECTORIES-ENTERED",

@@ -612,6 +612,23 @@ static int run_release_directory(const Fields* f, const char* text, char* why, s
     return refuse(MON_ERR_DIRECTORY_NOT_ENTERED);
 }
 
+static int list_dirs_from_program(const char* params, char* why, size_t why_max);
+
+/* LIST-DIRECTORIES-ENTERED <directory name>,<output file> at @: what lane 2 printed there (MON lane low boot 4, SYSTEM,
+ * ",,TERMINAL", "PACK-ONE,TERMINAL", "P--ONE,TERMINAL", "ZZNO--01D,TERMINAL" and ",(SYSTEM)MLB4-LDE:SYMB") was what
+ * the same lines print through 70B, so the one body serves both. The questions for a missing parameter were not
+ * measured at @. */
+static int run_list_dirs(const Fields* f, const char* text, char* why, size_t why_max) {
+    char line[2 * FIELD_MAX + 4];
+    (void)text;
+    if (f->n != 2 || field(f, 1)[0] == '\0')
+        return no(why, why_max, "LIST-DIRECTORIES-ENTERED at @ with other than a directory name and an output file: not "
+                                "measured");
+    /* the 70B body takes the comma that ends the command word first */
+    snprintf(line, sizeof line, ",%s,%s", field(f, 0), field(f, 1));
+    return list_dirs_from_program(line, why, why_max);
+}
+
 /* RELEASE-DIRECTORY through 70B from an ND-100 program (INSTALL-GAMES-NO gives "RELEASE-DIRECTORY ND-10624A").
  * Lane 2, SYSTEM (nd-lang probe MPAZ case 02, docs/measurements/round31-lane2-2026-12-14.md): a directory that is
  * not entered printed CR LF, DIRECTORY NOT ENTERED, CR LF, as at the @ prompt, and came back at P+1 with A D T X
@@ -4554,10 +4571,22 @@ static int run_unfix(const Fields* f, const char* text, char* why, size_t why_ma
 static int run_list_reentrant(const Fields* f, const char* text, char* why, size_t why_max) {
     char line[96];
     (void)text;
-    if (f->n > 0 && field(f, 0)[0]) return no(why, why_max, "LIST-REENTRANT with a subsystem name (not measured)");
+    /* With a name (MON lane low boot 4, lane 2, SYSTEM): BACKUP-SYSTEM and the start BACKUP gave the heading and
+     * BACKUP-SYSTEM-I's line only, no standard domain lines; ZZNOSUB, a name no subsystem has, printed nothing of its
+     * own. A name two subsystems fit, more than one parameter, and a name a standard domain has were not measured. */
+    const char* want = f->n > 0 ? field(f, 0) : "";
+    if (f->n > 1) return no(why, why_max, "LIST-REENTRANT with more than one parameter (not measured)");
+    if (want[0]) {
+        size_t fit = 0;
+        for (size_t i = 0; mon_reentrant_at(i); i++)
+            if (mon_sintran_comps(want, mon_reentrant_at(i)->name) != 0) fit++;
+        if (fit == 0) return MON_COMMAND_DONE;
+        if (fit > 1) return no(why, why_max, "LIST-REENTRANT with a name more than one subsystem fits (not measured)");
+    }
     mon_command_put_line(NULL, "           START RESTART SEGMENT   NAME\r\n");
     for (size_t i = 0; mon_reentrant_at(i); i++) {
         const MonReentrant* r = mon_reentrant_at(i);
+        if (want[0] && mon_sintran_comps(want, r->name) == 0) continue;
         char a[16], b[16], c[16];
         snprintf(a, sizeof a, "%oB", r->start);
         snprintf(b, sizeof b, "%oB", r->restart);
@@ -6001,7 +6030,8 @@ static const Row rows[] = {
      JOB_NOT_MEASURED, false},
     {"CLEAR-DEFAULT-DIRECTORY", MON_DOOR_70B_ND100, clear_default_directory_from_program, NULL, {NULL}, false, false, NULL,
      JOB_NOT_MEASURED, false},
-    {"LIST-DIRECTORIES-ENTERED", MON_DOOR_70B_ND100, list_dirs_from_program, NULL, {NULL}, false, false, NULL,
+    {"LIST-DIRECTORIES-ENTERED", PROMPT | MON_DOOR_70B_ND100, list_dirs_from_program, run_list_dirs, {NULL}, false,
+     false, NULL,
      JOB_NOT_MEASURED, false},
     {"DIRECTORY-STATISTICS", MON_DOOR_70B_ND100, dirstat_from_program, NULL, {NULL}, false, false, NULL,
      JOB_NOT_MEASURED, false},

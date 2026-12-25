@@ -2595,6 +2595,14 @@ static void segments(void)
     check(mon_segment_number("DS1D ", 5) == -1, "a blank after the name: no segment (MONSG2 case 4)");
     told("LIST-REENTRANT", NULL, NULL,
          "           START RESTART SEGMENT   NAME" NL "              0B      1B    134B   NOTIS-DS" NL);
+    /* With a name (MON lane low boot 4, lane 2, SYSTEM, ~/mlow-b4/run transcript lines 447-461): BACKUP-SYSTEM and
+     * the start BACKUP gave the heading and BACKUP-SYSTEM-I's line only; ZZNOSUB, a name no subsystem has, printed
+     * nothing of its own (the empty line before @ is the prompt's). */
+    told("LIST-REENTRANT NOTIS-DS", NULL, NULL,
+         "           START RESTART SEGMENT   NAME" NL "              0B      1B    134B   NOTIS-DS" NL);
+    told("LIST-REENTRANT NOTIS", NULL, NULL,
+         "           START RESTART SEGMENT   NAME" NL "              0B      1B    134B   NOTIS-DS" NL);
+    told("LIST-REENTRANT ZZNOSUB", NULL, NULL, "");
     mon_segments_forget();
     check(mon_segment_number("DSD", 3) == 0134, "after a new start DSD is still segment 134B (SEGMENTS.JSON)");
     told("LIST-REENTRANT", NULL, NULL,
