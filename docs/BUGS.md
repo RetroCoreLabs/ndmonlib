@@ -1937,7 +1937,25 @@ program's registers (nd100x trace, core lane).
   user, and what the word at 120027B holds. Not measured: any of it.
   For MR50D: its three names have no ( ), and a comma is refused by FLPAR before TUSRT, so the comma answer is the
   same for SYSTEM and for any other user. A run as SYSTEM is enough for the comma. Measuring the two 220B paths
-  needs other names: a user in ( ) through 220B as SYSTEM and as a user who is not SYSTEM or RT. Not read: what
+  needs other names: a user in ( ) through 220B as SYSTEM and as a user who is not SYSTEM or RT.
+  MENSY and DECTS, read 2026-12-25 (MON lane high; 006-S3FS 114350B-115010B and 101127B-101166B):
+  - MENSY is one of four entries into one body at 114363B: MENSY 114350B, MRENU 114353B, ENSYS 114356B and ENUSE
+    114361B. Each sets SSM and SSK its own way, and the body turns them into a mode in ,B 32; MENSY's is 3.
+  - The body copies the user name (COPYS 030104B, 44B bytes) and looks it up with GMUSI (054527B). If GMUSI refuses
+    with A 43B, the body goes on at 114656B; any other refusal leaves at 114734B with GMUSI's A and no skip.
+  - It checks the directory (left byte of D) with CHDAV (040265B), and a refusal leaves with its A. It then fetches the
+    directory entry (GDIRA) under LOCK and calls GDFKN (054341B).
+  - At 114474B-114506B: when the user entry's word 36B equals the A MENSY was called with, and the mode is odd (MENSY's
+    3 is), it calls RUSEB (053721B) and leaves with A 60B.
+  - Then it counts up word 25B of the directory entry (and word 26B on the way out, 114652B), and returns with a skip
+    (114733B).
+  - DECTS takes 1 off word 26B of one directory entry and word 25B of another, each under LOCK. It never skips. So
+    for a file opened by name with a user part, 220B counts up through MENSY and down again through DECTS.
+  Not read: what GMUSI's 43B and the other codes mean, CHDAV's and GDFKN's checks, and what words 25B and 26B count.
+  So which name MENSY refuses, and with which code, is not known from the code. A user that does not exist is the
+  first candidate, because GMUSI looks the name up. Probe MR22U (new-planc tools/image/nd100-probes, run 8a) sends
+  six names through 220B, as SYSTEM and as LANE2: a user part, none, a user that does not exist, a directory before
+  the user, a second colon, and an empty ( ). Not read: what
   103213B-103233B do for SYSTEM and RT.
 
 ## M155 - 70B DELETE-USERS-FILES as SYSTEM: NAME:TYPE and a line with no manual check built; TERMINAL-STATUS partly built (open, 2026-12-14)
