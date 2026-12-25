@@ -15540,6 +15540,50 @@ static void test_nd100_144B_access2_m144b(void) {
     check(ctx.halt_requested, "144B function 1 inside the file: not measured, stops by name");
     (void)nd100_call4(&ctx, &c, 043, 0, 0, fno, 0);
     remove(path);
+
+    /* COBOL's order (probe M144C, lane 2 boot 14, 2026-12-25), on "ZQ144C":DATA, new: 62B 0, 76B 2000B, 74B 0, then
+     * 2000B words written twice from a buffer of k = k, and 74B 0 and 2000B words read back. On SINTRAN III: each write
+     * P+1, A 0, PARA2 kept (75B 4000B then 10000B, 62B the same); the read P+1, A 0, PARA2 2000B, 75B 4000B, the words
+     * as written. */
+    snprintf(path, sizeof path, "%s/%s/ZQ144C.DATA", root, mon_config_get_current_user());
+    f = fopen(path, "wb");
+    check(f != NULL, "144B: the second empty test file is made");
+    if (!f) return;
+    fclose(f);
+    check(nd100_open(&ctx, &c, "ZQ144C'", "DATA'", 2) == MON_SUCCESS && c.skip == 1, "144B: 50B access 2 opens ZQ144C");
+    const uint16_t fc = (uint16_t)c.a;
+    (void)nd100_call4(&ctx, &c, 076, 02000, 0, fc, 0);
+    check(c.skip == 1 && !ctx.halt_requested, "144B M144C 03: 76B 2000B, the skip");
+    (void)nd100_call4(&ctx, &c, 074, 0, 0, fc, 0);
+    for (size_t i = 0; i < 5; i++) m50_mem[03000 + i] = list[i];
+    m50_mem[03001] = 04000;
+    m50_mem[03101] = fc;
+    for (uint16_t w = 0; w < 02000; w++) m50_mem[04000 + w] = w;
+    m50_mem[03100] = 1; m50_mem[03102] = 02000;
+    for (int k = 1; k <= 2; k++) {
+        char what[120];
+        m50_mem[03103] = 052525;
+        r = nd100_call4(&ctx, &c, 0144, 03000, 0, 0, 0);
+        snprintf(what, sizeof what, "144B M144C 0%d: 2000B words written, P+1, A 0, PARA2 kept", k + 3);
+        check(r == MON_SUCCESS && c.skip == 0 && c.a == 0 && m50_mem[03103] == 052525 && !ctx.halt_requested, what);
+        (void)nd100_call4(&ctx, &c, 075, 0, 0, fc, 0);
+        snprintf(what, sizeof what, "144B M144C 0%d: 75B gives byte %o", k + 3, k * 04000);
+        check(c.skip == 1 && c.a == 0 && c.d == (uint16_t)(k * 04000), what);
+        (void)nd100_call4(&ctx, &c, 062, 0, 0, fc, 0);
+        snprintf(what, sizeof what, "144B M144C 0%d: 62B gives %o bytes", k + 3, k * 04000);
+        check(c.skip == 1 && c.a == 0 && c.d == (uint16_t)(k * 04000), what);
+    }
+    (void)nd100_call4(&ctx, &c, 074, 0, 0, fc, 0);
+    for (uint16_t w = 0; w < 02000; w++) m50_mem[04000 + w] = 07777;
+    m50_mem[03100] = 0; m50_mem[03103] = 052525;
+    r = nd100_call4(&ctx, &c, 0144, 03000, 0, 0, 0);
+    check(r == MON_SUCCESS && c.skip == 0 && c.a == 0 && m50_mem[03103] == 02000 && !ctx.halt_requested &&
+              m50_mem[04000] == 0 && m50_mem[04001] == 1 && m50_mem[05777] == 01777,
+          "144B M144C 06: 2000B words read inside the file, PARA2 2000B, the words as written");
+    (void)nd100_call4(&ctx, &c, 075, 0, 0, fc, 0);
+    check(c.skip == 1 && c.a == 0 && c.d == 04000, "144B M144C 06: 75B gives byte 4000B");
+    (void)nd100_call4(&ctx, &c, 043, 0, 0, fc, 0);
+    remove(path);
 }
 
 /* 222B GetAddressArea from an ND-100 program, the follow-up the carve gives (silent lane, NDInsight ae4f7179):

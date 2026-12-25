@@ -85,13 +85,13 @@
     "score": 25
    },
    {
-    "octal": "327B",
-    "name": "FileSystemFunction",
+    "octal": "144B",
+    "name": "DeviceFunction",
     "score": 18
    },
    {
-    "octal": "336B",
-    "name": "Terminal",
+    "octal": "327B",
+    "name": "FileSystemFunction",
     "score": 18
    }
   ]
@@ -10950,6 +10950,10 @@
       {
        "what": "On a new file opened with access 2 (PARA2 052525 before each call): function 1, 4 words at byte 0: P+1, A 0, PARA2 kept, 75B 10B, 62B 10B bytes; function 0, 0 words at byte 0: P+1, A 0, PARA2 0; function 0, 10B words at byte 0 of the 10B-byte file: P+1, A 0, PARA2 4, 75B 20B, words 4-7 of BUFF the page's bytes after the end; function 0, 4 words at byte 20B: P+1, A 3, PARA2 kept, the pointer kept; function 1, 0 words at byte 0: P+1, A 0, PARA2 kept, 75B 0, 62B 0 bytes, FILE-STATISTICS 1 PAGE, 0 BYTES.",
        "evidence": "new-planc tools/image/nd100-probes/M144B.MAC, SINTRAN III VSX/500 L on nd100x (lane 2), boot 12, one run, 2026-12-25"
+      },
+      {
+       "what": "COBOL's order on a new file opened with access 2: 62B 0 0; 76B 2000B the skip; 74B 0; function 1, 2000B words: P+1, A 0, PARA2 kept, 75B and 62B 4000B; the same again at the end: P+1, A 0, 75B and 62B 10000B; 74B 0, function 0, 2000B words: P+1, A 0, PARA2 2000B, 75B 4000B, the words as written; FILE-STATISTICS 2 PAGES, 4096 BYTES.",
+       "evidence": "new-planc tools/image/nd100-probes/M144C.MAC, SINTRAN III VSX/500 L on nd100x (lane 2), boot 14, one run, 2026-12-25"
       }
      ],
      "note": null
@@ -11016,7 +11020,7 @@
    ],
    "variant_summary": null,
    "validated_problems": [],
-   "complexity": 17
+   "complexity": 18
   },
   {
    "octal": "146B",

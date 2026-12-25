@@ -353,7 +353,10 @@ MonResult mon_144B_DeviceFunction(MonContext* ctx) {
  *      host cannot know those bytes, so a read that crosses the end stops by name.
  *   05 function 0, 4 words at byte 20B (past the end): P+1, A 3, PARA2 kept, the pointer stays.
  *   06 function 1, 0 words at byte 0 of the 10B-byte file: P+1, A 0, PARA2 kept; 75B 0 and 62B 0 bytes after.
- * Any other write (inside the file, or 0 words at another byte) stops by name. */
+ * Probe M144C (boot 14, COBOL's order: 76B 2000B, 74B 0): 2000B words written at byte 0 of the empty file and again at
+ * its end gave P+1, A 0, PARA2 kept, 75B and 62B 4000B then 10000B; 2000B words read from byte 0 of that file gave
+ * P+1, A 0, PARA2 2000B, 75B 4000B, the words as written. Any other write (inside the file, or 0 words at another
+ * byte) stops by name. */
 static MonResult nd100_144B_access2(MonContext* ctx, MonArgs_144B* a, OpenFileEntry* entry) {
     const uint32_t n = 2u * (a->DeviceParam1 & 0177777u);   /* a count of words */
     uint32_t size = 0;
@@ -373,6 +376,26 @@ static MonResult nd100_144B_access2(MonContext* ctx, MonArgs_144B* a, OpenFileEn
             mon_set_success(ctx);
             return MON_SUCCESS;
         }
+        if (n != 0u && at + n <= size) {   /* M144C 06: a read wholly inside the file */
+            uint8_t* rb = (uint8_t*)malloc(n);
+            if (!rb) {
+                mon_request_halt(ctx, "DeviceFunction (144B): no host memory for the read");
+                return MON_ERROR;
+            }
+            uint32_t got = 0;
+            const int re = mon_file_read_at(entry, -1, 0u, rb, n, &got);
+            if (re != 0 || got != n) {
+                free(rb);
+                mon_set_error(ctx, MON_ERR_TRANSFER_ERROR);
+                return MON_ERROR;
+            }
+            mon_area_put(&a->Buffer, rb, n);
+            free(rb);
+            const uint8_t p2[2] = {(uint8_t)(a->DeviceParam1 >> 8), (uint8_t)a->DeviceParam1};
+            mon_area_put(&a->DeviceParam2, p2, 2u);   /* PARA2 the count of words */
+            mon_set_success(ctx);
+            return MON_SUCCESS;
+        }
         mon_request_halt(ctx, "DeviceFunction (144B) function 0 from an ND-100 program on a file opened with "
                               "access 2: a read that reaches the end of the file gives the page's bytes after the "
                               "end, which are not known here; other reads were not measured");
@@ -383,10 +406,9 @@ static MonResult nd100_144B_access2(MonContext* ctx, MonArgs_144B* a, OpenFileEn
         mon_set_success(ctx);
         return MON_SUCCESS;
     }
-    if (n == 0u || at != size || size != 0u) {
+    if (n == 0u || at != size) {
         mon_request_halt(ctx, "DeviceFunction (144B) function 1 from an ND-100 program on a file opened with "
-                              "access 2: only a write at byte 0 of an empty file and 0 words at byte 0 were "
-                              "measured");
+                              "access 2: only a write at the end of the file and 0 words at byte 0 were measured");
         return MON_ERROR;
     }
     uint8_t* buf = (uint8_t*)malloc(n);
@@ -401,7 +423,7 @@ static MonResult nd100_144B_access2(MonContext* ctx, MonArgs_144B* a, OpenFileEn
         mon_set_error(ctx, MON_ERR_TRANSFER_ERROR);
         return MON_ERROR;
     }
-    if (entry->max_bytes_set) mon_file_set_bytes_in_file(entry, n);   /* M144B 02: the file is n bytes */
+    if (entry->max_bytes_set) mon_file_set_bytes_in_file(entry, at + n);   /* the file ends after the write */
     mon_set_success(ctx);
     return MON_SUCCESS;
 }
