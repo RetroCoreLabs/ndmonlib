@@ -4047,6 +4047,7 @@
     }
    ],
    "tests": [
+    "test_252B_numbers_as_43B",
     "test_43B",
     "test_close_all_keeps_scratch_43B",
     "test_m15_43B_16B_71B_72B_as_sintran"
@@ -17318,6 +17319,7 @@
     }
    ],
    "tests": [
+    "test_252B_numbers_as_43B",
     "test_nd100_252B_backup_close"
    ],
    "variants": null,

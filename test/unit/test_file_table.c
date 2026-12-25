@@ -20,6 +20,7 @@
 #include "mon_errors.h"
 #include "mon_config.h"
 #include "mon.h"
+#include "mon_calling_gen.h"
 #include "mon_path.h"
 #include "mon_session.h"
 #include "mon_terminal_state.h"
@@ -675,6 +676,38 @@ static void test_error24_closes_files(void) {
           "ERROR 24 closes it too");
 }
 
+/* 252B BackupClose with T a number that is no open file, -1 and -2: nd-lang probe M252F on lane 2 (MON lane low's boot
+ * 139, 2026-12-25, as SYSTEM; new-planc tools/image/nd100-probes/M252F.MAC), each checked after with 62B (132B when not
+ * open). 377B: the skip, nothing closed. -1: the skip, 101B and 102B closed, 100B (the scratch file) still open. -2: the
+ * skip, all closed. As 43B for the same numbers. */
+static void test_252B_numbers_as_43B(void) {
+    MonContext ctx;
+    MonArgs_252B a;
+    write_seed_file("Q252A.DATA", 10);
+    write_seed_file("Q252B.DATA", 10);
+    int fa = mon_file_open("Q252A", "DATA", ACCESS_SEQ_READ);
+    int fb = mon_file_open("Q252B", "DATA", ACCESS_SEQ_READ);
+    check(fa >= 64 && fb >= 64, "M252F: two files open");
+    memset(&ctx, 0, sizeof ctx);
+    memset(&a, 0, sizeof a);
+    a.FileNumber = 0377u;
+    check(mon_work_252B_BackupClose(&ctx, &a) == MON_SUCCESS && !ctx.halt_requested &&
+              mon_file_table_get(fa)->in_use && mon_file_table_get(fb)->in_use,
+          "M252F 20: 252B T 377B (no open file): success, nothing closed");
+    memset(&ctx, 0, sizeof ctx);
+    a.FileNumber = 0177777u;   /* T -1 as the ND-100 fetch gives it */
+    check(mon_work_252B_BackupClose(&ctx, &a) == MON_SUCCESS && !ctx.halt_requested &&
+              !mon_file_table_get(fa)->in_use && !mon_file_table_get(fb)->in_use,
+          "M252F 30: 252B T -1: success, the files closed");
+    fa = mon_file_open("Q252A", "DATA", ACCESS_SEQ_READ);
+    check(fa >= 64, "M252F 40: a file open again");
+    memset(&ctx, 0, sizeof ctx);
+    a.FileNumber = 0177776u;   /* T -2 */
+    check(mon_work_252B_BackupClose(&ctx, &a) == MON_SUCCESS && !ctx.halt_requested && !mon_file_table_get(fa)->in_use,
+          "M252F 50: 252B T -2: success, the file closed");
+    if (ctx.halt_requested) printf("252B stopped: %s\n", ctx.halt_reason);
+}
+
 int main(void) {
     printf("File table tests\n");
     setup();
@@ -696,6 +729,7 @@ int main(void) {
     test_shortened_user_rule();
     test_read_block_last_page();
     test_error24_closes_files();
+    test_252B_numbers_as_43B();
 
     teardown();
 
