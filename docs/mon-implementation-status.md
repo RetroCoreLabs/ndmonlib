@@ -33,6 +33,14 @@ Table columns:
 - **Handler** - the C function; its source is `src/handlers/<Handler>.c`.
 - **Notes** - problems the generator found by comparing the registered status with the handler source.
 
+## Mismatches (need attention)
+
+Handlers whose registered status disagrees with their source (e.g. real code still registered as a stub, so the dispatcher never runs it):
+
+| MON | Name | Status | Code lines | Handler | Notes |
+|-----|------|--------|------------|---------|-------|
+| `77B` | SetStartBlock (SETBL) | Stub | 38 | `mon_77B_SetStartBlock` | MISMATCH: registered NOT_IMPLEMENTED but handler has real code (38 code lines) - dispatcher skips it, so the code never runs |
+
 ## Built for the ND-100 only, not registered - 3
 
 Calls with an ND-100 calling form (`src/core/mon_calling_gen.c`) and no registry entry, because they have no ND-500 form. The call log names them from the calling table.
@@ -213,7 +221,7 @@ Calls with an ND-100 calling form (`src/core/mon_calling_gen.c`) and no registry
 | `55B` | GetSpoolingEntry (RSQPE) | Stub | 6 | `mon_55B_GetSpoolingEntry` |  |
 | `61B` | MemoryAllocation (FIXC5) | Stub | 6 | `mon_61B_MemoryAllocation` |  |
 | `63B` | In4x2Bytes (B41NW) | Stub | 6 | `mon_63B_In4x2Bytes` |  |
-| `77B` | SetStartBlock (SETBL) | Stub | 7 | `mon_77B_SetStartBlock` |  |
+| `77B` | SetStartBlock (SETBL) | Stub | 38 | `mon_77B_SetStartBlock` | MISMATCH: registered NOT_IMPLEMENTED but handler has real code (38 code lines) - dispatcher skips it, so the code never runs |
 | `101B` | DelayStart (SET) | Stub | 8 | `mon_101B_DelayStart` |  |
 | `102B` | StartupTime (ABSET) | Stub | 9 | `mon_102B_StartupTime` |  |
 | `103B` | StartupInterval (INTV) | Stub | 8 | `mon_103B_StartupInterval` |  |

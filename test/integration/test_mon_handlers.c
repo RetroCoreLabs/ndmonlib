@@ -15417,6 +15417,45 @@ static MonResult nd100_call4(MonContext* ctx, MonNd100* c, uint32_t mon, uint16_
     return mon_nd100_dispatch(ctx, c);
 }
 
+/* 77B SetStartBlock from an ND-100 program (T the file, A the block), as lane 2 answered probe M77A (new-planc
+ * tools/image/nd100-probes/M77A.MAC, boot 11b, 2026-12-25): the probe's own source of 3665 bytes opened with access 1;
+ * blocks 0, 1 and 2 gave the skip with A as loaded, and the next 1B gave the byte at 0, 512 and 1024 (the default
+ * block of 512 bytes); block 0 again gave byte 0 again. A block past the end and a file number below 100B other than
+ * 1 (77B gave 133B there, one point) were not built: they stop by name. */
+static void test_nd100_77B_set_start_block(void) {
+    MonContext ctx;
+    MonNd100 c;
+    char path[700];
+    FILE* hf;
+    printf("== 77B SetStartBlock from an ND-100 program (M77A) ==\n");
+    snprintf(path, sizeof path, "%s/%s/ZQ77A.DATA", root, mon_config_get_current_user());
+    hf = fopen(path, "wb");
+    if (!hf) { check(0, "77B: the test file can be made"); return; }
+    for (int i = 0; i < 3665; i++) fputc(i == 0 ? 0101 : i == 512 ? 0102 : i == 1024 ? 0103 : 040, hf);
+    fclose(hf);
+    check(nd100_open(&ctx, &c, "ZQ77A'", "DATA'", 1) == MON_SUCCESS && c.skip == 1, "77B: 50B access 1 opens the file");
+    const uint16_t fno = (uint16_t)c.a;
+    static const uint16_t blocks[4] = {0, 1, 2, 0};
+    static const uint16_t bytes[4] = {0101, 0102, 0103, 0101};
+    for (int k = 0; k < 4; k++) {
+        char what[160];
+        const MonResult r = nd100_call4(&ctx, &c, 077, blocks[k], 0, fno, 0);
+        snprintf(what, sizeof what, "77B block %u: the skip, A as loaded (M77A access 1)", (unsigned)blocks[k]);
+        check(r == MON_SUCCESS && c.skip == 1 && c.a == blocks[k] && !ctx.halt_requested, what);
+        const MonResult r1 = nd100_call4(&ctx, &c, 001, 0, 0, fno, 0);
+        const uint16_t want = bytes[k];
+        snprintf(what, sizeof what, "77B block %u: the next 1B gives byte %u of the file", (unsigned)blocks[k],
+                 (unsigned)blocks[k] * 512u);
+        check(r1 == MON_SUCCESS && c.skip == 1 && (c.a & 0177) == want, what);
+    }
+    (void)nd100_call4(&ctx, &c, 077, 0177777, 0, fno, 0);
+    check(ctx.halt_requested, "77B block 177777B (past the end): stops by name, not measured as built");
+    (void)nd100_call4(&ctx, &c, 077, 0, 0, 077, 0);
+    check(ctx.halt_requested, "77B on file 77B: stops by name (lane 2 gave 133B, one point)");
+    (void)nd100_call4(&ctx, &c, 043, 0, 0, fno, 0);
+    remove(path);
+}
+
 /* 222B GetAddressArea from an ND-100 program, the follow-up the carve gives (silent lane, NDInsight ae4f7179):
  * back at P+1, D and T the caller's saved ZDREG and ZTREG, X kept; only A changes (the page count, SEGLE). The
  * page count is 200B on lane 2 (probe M222A, boot 8a, cases 01 and 02: A 200B, D T X as loaded). */
@@ -16254,6 +16293,7 @@ int main(void) {
     test_open_own_abbreviation_before_system();
     test_open_empty_directory_with_user();
     test_41B_object_entry_221B_file();
+    test_nd100_77B_set_start_block();
     test_fullfilename_256B_abbreviation();
     test_gtypr_45B_as_sintran();
     test_guioi_217B();

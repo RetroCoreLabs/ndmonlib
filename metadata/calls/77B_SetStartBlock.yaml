@@ -86,6 +86,23 @@ examples:
 
 
     mon_number: 77
+calling:
+  nd100:
+    measured:
+      - what: "T the file, A the block. On the probe's own source (3665 bytes) opened with 50B access 1: blocks 0, 1 and 2 gave the skip with A as loaded, and the next 1B gave the byte at 0, 512 and 1024 (the default block, 512 bytes); block 0 again gave byte 0. Block 177777B gave P+1 with 022B in A (the 1B after it P+1, 3). Opened with access 2 or 3: every block, 177777B too, gave the skip with A as loaded (the 1B after it P+1, 124B). File 77B, not a mass-storage file number: P+1, 133B."
+        evidence: "new-planc tools/image/nd100-probes/M77A.MAC, SINTRAN III VSX/500 L on nd100x (lane 2, base8.img), boot 11b, 2026-12-25 (WSL ~/mlow-keep/b11b-transcript.txt)"
+    available: true
+    params:
+      - {name: FileNumber, loc: reg, regs: [T], kind: int16, source: {doc: manual, example: mac, note: 'LDT FILNO'}}
+      - {name: BlockNumber, loc: reg, regs: [A], kind: int16, source: {doc: manual, example: mac, note: 'LDA BLKNO'}}
+    result: []
+    return:
+      form: skip_on_ok
+      error_reg: A
+      source: {doc: manual, example: mac, note: 'JMP ERROR straight after MON 77; measured, M77A'}
+  nd500:
+    available: false
+    note: 'The ND-500 entry is the hand-written mon_77B_SetStartBlock.'
 compatibility:
   manual_box:     # the manual's compatibility box, exact words
     machines: ND-100 and ND-500

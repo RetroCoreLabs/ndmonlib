@@ -2683,6 +2683,46 @@ static inline MonResult mon_nd500_76B(MonContext *ctx)
     return r;
 }
 
+/* ---- MON 77B SetStartBlock (metadata/calls/77B_SetStartBlock.yaml) -------------------------------------------- */
+typedef struct MonArgs_77B {
+    uint32_t FileNumber;
+    uint32_t BlockNumber;
+} MonArgs_77B;
+MonResult mon_work_77B_SetStartBlock(MonContext *ctx, MonArgs_77B *a);
+
+static inline int mon_fetch_nd100_77B(MonNd100 *c, MonArgs_77B *a)
+{
+    a->FileNumber = c->t;
+    a->BlockNumber = c->a;
+    return 0;
+}
+static inline void mon_return_nd100_77B(MonContext *ctx, MonNd100 *c, const MonArgs_77B *a, MonResult r)
+{
+    (void)a;
+    if (r == MON_SUCCESS) {
+        c->skip = 1;                       /* success: P+2 */
+    } else {
+        c->skip = 0;                       /* error: P+1, the code in A */
+        c->a = (uint16_t)ctx->error_code;
+    }
+}
+static inline MonResult mon_nd100_77B(MonContext *ctx, MonNd100 *c)
+{
+    MonArgs_77B a;
+    a.FileNumber = 0;
+    a.BlockNumber = 0;
+    const int e = mon_fetch_nd100_77B(c, &a);
+    if (e != 0) {
+        mon_set_error(ctx, e);
+        mon_return_nd100_77B(ctx, c, &a, MON_ERROR);
+        return MON_ERROR;
+    }
+    const MonResult r = mon_work_77B_SetStartBlock(ctx, &a);
+    if (ctx->wait_requested) return r;   /* not committed: made again after the wait */
+    mon_return_nd100_77B(ctx, c, &a, r);
+    return r;
+}
+
 /* ---- MON 100B StartRTProgram (metadata/calls/100B_StartRTProgram.yaml) ------------------------------------------ */
 typedef struct MonArgs_100B {
     uint32_t RTProgram;
