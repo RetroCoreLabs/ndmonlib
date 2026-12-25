@@ -2337,10 +2337,26 @@ static int file_open(const char* filename, const char* filetype, uint8_t access_
             char owhy[200];
             memset(&fn, 0, sizeof fn);
             const size_t dl = (size_t)(colon - effective_filename - 1), ul = (size_t)(close - colon - 1);
-            if (dl == 0u || dl >= sizeof fn.dir || ul >= sizeof fn.user) {
+            /* "(:USER)NAME": an empty directory part with a user is that user in the main directory, as "(USER)NAME".
+             * Lane 2 (MON lane low's boot 9c, probe M50E, 2026-12-25, as SYSTEM, T 3, an empty type; INSTALL-UNIQ gives
+             * "(:DIALOG-SYS)DUMMY:"): (:DIALOG-SYS)DUMMY: 047B, (:SYSTEM)ZQNOFILE: 056B, (:SYSTEM)M50E:MAC opened as
+             * M50E:MAC. The name goes on below as "(USER)NAME", where those answers are made. */
+            if (dl == 0u && ul > 0u && ul < sizeof fn.user) {
+                const size_t rest = elen - (size_t)(close + 1 - effective_filename);
+                const int w = snprintf(whole_dir_name, sizeof whole_dir_name, "(%.*s)%.*s", (int)ul, colon + 1,
+                                       (int)rest, close + 1);
+                if (w < 0 || (size_t)w >= sizeof whole_dir_name) {
+                    snprintf(s_open_why, sizeof s_open_why, "a file name this long with the user");
+                    return MON_OPEN_NAME_REFUSED;
+                }
+                effective_filename = whole_dir_name;
+                mon_parse_sintran_name(effective_filename, parsed_user, sizeof(parsed_user), parsed_name,
+                                       sizeof(parsed_name), parsed_ext, sizeof(parsed_ext));
+            } else if (dl == 0u || dl >= sizeof fn.dir || ul >= sizeof fn.user) {
                 snprintf(s_open_why, sizeof s_open_why, "a directory or user part of this length in (DIR:USER)");
                 return MON_OPEN_NAME_REFUSED;
             }
+            if (dl > 0u) {
             for (size_t i = 0; i < dl; i++) fn.dir[i] = (char)toupper((unsigned char)effective_filename[1 + i]);
             for (size_t i = 0; i < ul; i++) fn.user[i] = (char)toupper((unsigned char)colon[1 + i]);
             const int ro = mon_name_owner(&fn, owhy, sizeof owhy);
@@ -2367,6 +2383,7 @@ static int file_open(const char* filename, const char* filetype, uint8_t access_
                 effective_filename = whole_dir_name;
                 snprintf(parsed_user, sizeof parsed_user, "%s", fn.user);
                 dir_named = fn.dir[0] != '\0';
+            }
             }
         }
     }

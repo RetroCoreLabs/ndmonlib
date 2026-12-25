@@ -10943,6 +10943,44 @@ static void test_open_own_abbreviation_before_system(void) {
     e = fno >= 0100 ? mon_file_table_get(fno) : NULL;
     check(e != NULL && strstr(e->host_path, "/SYSTEM/ZQOWN.DATA") != NULL, "(SYSTEM)ZQOWN:DATA still opens SYSTEM's");
     if (fno >= 0100) mon_file_close(fno);
+    /* Two own files fit the name: GFILI then looks in SYSTEM, and an exact SYSTEM name is taken (057405-057455,
+     * NDInsight file-system-s3fs/routines/057173-GFILI/SEARCH-ORDER.md step 4). */
+    make_user_file("SYSTEM", "ZQAMB.DATA");
+    make_file("ZQAMB-A.DATA", 1);
+    make_file("ZQAMB-B.DATA", 1);
+    fno = mon_file_open("ZQAMB", "DATA", 1);
+    e = fno >= 0100 ? mon_file_table_get(fno) : NULL;
+    check(e != NULL && strstr(e->host_path, "/SYSTEM/ZQAMB.DATA") != NULL,
+          "two own files fit ZQAMB: the whole name in SYSTEM is opened");
+    if (fno >= 0100) mon_file_close(fno);
+}
+
+/* "(:USER)NAME", an empty directory part with a user: the main directory's user, as "(USER)NAME". Lane 2 (MON lane
+ * low's boot 9c, probe M50E, 2026-12-25, as SYSTEM, 50B with T 3 and an empty type, as INSTALL-UNIQ gives
+ * "(:DIALOG-SYS)DUMMY:"): a user that does not exist 047B, a file SYSTEM does not have 056B, a file SYSTEM has
+ * opened as without the directory part. */
+static void test_open_empty_directory_with_user(void) {
+    int fno;
+    OpenFileEntry* e;
+    printf("== 50B (:USER)NAME: the user in the main directory ==\n");
+    char ulist[700];
+    FILE* uf;
+    make_user_file("SYSTEM", "ZQ50E.MAC");
+    /* The user list says which users exist; removed again at the end, so later tests see the root as before. */
+    snprintf(ulist, sizeof ulist, "%s/" MON_CONFIG_USER_FILE, root);
+    uf = fopen(ulist, "w");
+    if (!uf) { check(0, "the user list can be made"); return; }
+    fprintf(uf, "{ \"users\": [ { \"name\": \"%s\", \"directory_index\": 0, \"user_index\": 3 }, "
+                "{ \"name\": \"SYSTEM\", \"directory_index\": 0, \"user_index\": 0 } ] }",
+            mon_config_get_current_user());
+    fclose(uf);
+    check(mon_file_open("(:ZQNOUSER)DUMMY:", "", 3) == MON_OPEN_NO_SUCH_USER, "(:ZQNOUSER)DUMMY: 047B, no such user (M50E 0)");
+    check(mon_file_open("(:SYSTEM)ZQNOFILE:", "", 3) == -46, "(:SYSTEM)ZQNOFILE: 056B (M50E 1)");
+    fno = mon_file_open("(:SYSTEM)ZQ50E:MAC", "", 3);
+    e = fno >= 0100 ? mon_file_table_get(fno) : NULL;
+    check(e != NULL && strstr(e->host_path, "/SYSTEM/ZQ50E.MAC") != NULL, "(:SYSTEM)ZQ50E:MAC opens SYSTEM's file (M50E 2)");
+    if (fno >= 0100) mon_file_close(fno);
+    remove(ulist);
 }
 
 static void test_fullfilename_256B_abbreviation(void) {
@@ -16059,6 +16097,7 @@ int main(void) {
     test_412B_segment_above_37B();
     test_open_abbrev_object_name();
     test_open_own_abbreviation_before_system();
+    test_open_empty_directory_with_user();
     test_fullfilename_256B_abbreviation();
     test_gtypr_45B_as_sintran();
     test_guioi_217B();
