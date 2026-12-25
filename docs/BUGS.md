@@ -1913,7 +1913,31 @@ program's registers (nd100x trace, core lane).
   order is carve, measure, build, and MR50D (boot 7) measures exactly this. The change and its test (the three
   MR50C names through 220B; 3 checks failed first and pass with it) wait as a patch until MR50D agrees. Until then
   220B with a comma still stops by name. Also open: a comma in a name read from the terminal (X 0). By the carve
-  it gets 021B too, but that path is not built (50B stops for it by name), and the run as NOTIS is not measured. Not read: what
+  it gets 021B too, but that path is not built (50B stops for it by name), and the run as NOTIS is not measured.
+  220B's SYSTEM and RT path, 103213B-103233B, read 2026-12-25 (MON lane high; names from FILSYS-SYMBOLS and
+  SINTRAN/NPL-SOURCE/SYMBOLS/L07, LOCK=010500, UNLOC=010506):
+  - 103213B-103222B: 44B (36) goes into word ,B 120, the size of a buffer there. Then SEPUS (043100B) is called with
+    the name (B+6) and that buffer.
+  - SEPUS takes the user part out of the name. It skips leading spaces through REMCH and passes over one leading
+    quote. Without a ( next it returns A -1, no skip. Otherwise it copies up to the ) into the buffer and ends it
+    with an apostrophe. At a colon it starts again, so a directory before the user is dropped. It returns:
+    - a skip when the user part was copied;
+    - A 21B for a quote or an apostrophe inside the ( ), or a second colon;
+    - A 44B when the user part reaches 44B bytes;
+    - A -1 for an empty ( ).
+  - Normal return, at 103326B: A negative (no user part) goes to 103267B, the 50B path; 21B or 44B leaves at
+    103313B with that code at P+1.
+  - Skip return, at 103224B-103233B:
+    - LOCK (resident 010500B) on the word at 120027B, then MENSY (114350B, an entry with SSM and SSK set; its body
+      at 114363B is not read).
+    - A normal return from MENSY goes to 103330B: UNLOC, then out at 103313B with MENSY's A.
+    - On a skip: UNLOC, then DECTS (101127B, not read), then 103267B, the 50B path.
+  So for SYSTEM and RT, 220B differs from 50B only for a name that names a user in ( ): the user part is checked
+  and handed to MENSY and DECTS. A name without one goes the 50B way. Not read: what MENSY and DECTS do with the
+  user, and what the word at 120027B holds. Not measured: any of it.
+  For MR50D: its three names have no ( ), and a comma is refused by FLPAR before TUSRT, so the comma answer is the
+  same for SYSTEM and for any other user. A run as SYSTEM is enough for the comma. Measuring the two 220B paths
+  needs other names: a user in ( ) through 220B as SYSTEM and as a user who is not SYSTEM or RT. Not read: what
   103213B-103233B do for SYSTEM and RT.
 
 ## M155 - 70B DELETE-USERS-FILES as SYSTEM: NAME:TYPE and a line with no manual check built; TERMINAL-STATUS partly built (open, 2026-12-14)
