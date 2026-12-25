@@ -855,14 +855,15 @@ static int define_termination_from_program(const char *params, char *why, size_t
     kind[k] = '\0';
     /* RG text 69, "DEFINE-TERMINATION-HANDLING,B," with no command (nd-lang probe TDH, MON lane low boot 3, lane 2 as
      * SYSTEM with no termination defined): P+1, nothing printed, LIST-TERMINATION-HANDLING said NO TERMINATION DEFINED!
-     * before and after. With one already defined, or by another user, it was not measured and stops by name. */
+     * before and after. With one defined (boot 4) the same, and the defined command is gone. By another user it was not
+     * measured and stops by name. */
     if (termination_kind(kind) == 1 && *p == ',' && p[1] == '\0') {
         if (strcmp(mon_session()->user, "SYSTEM") != 0)
             return no(why, why_max,
                       "DEFINE-TERMINATION-HANDLING,B, through 70B by another user than SYSTEM: not measured");
-        if (mon_system()->term_count != 0u)
-            return no(why, why_max,
-                      "DEFINE-TERMINATION-HANDLING,B, through 70B with a termination defined: not measured");
+        /* with one defined it is taken away (MON lane low boot 4, lane 2: LIST-TERMINATION-HANDLING then said NO
+         * TERMINATION DEFINED!) */
+        mon_system()->term_count = 0u;
         return MON_COMMAND_DONE;
     }
     /* B or BACKGROUND, one separator, a command: measured (DTH, MDTB); anything else stops by name */

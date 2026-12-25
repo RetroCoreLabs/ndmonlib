@@ -4486,11 +4486,15 @@ static void termination(void)
             s_out[0] = '\0';
             check(fn(",B,", why, sizeof why) == MON_COMMAND_DONE && s_n == 0 && sys->term_count == 0u,
                   "70B DEFINE ,B, with no command and none defined: nothing printed, nothing defined (TDH)");
+            /* With one defined (MON lane low boot 4, lane 2 as SYSTEM, WSL ~/mlow-b4/run: DEFINE-TERMINATION-HANDLING,
+             * B,LIST-FILES HELLO at @, then TDH): P+1, nothing printed, and LIST-TERMINATION-HANDLING then said NO
+             * TERMINATION DEFINED!, so the empty form takes the defined command away. */
             sys->term_count = 1u;
             snprintf(sys->term_commands[0], sizeof sys->term_commands[0], "%s", "LIST-FILES HELLO");
-            why[0] = '\0';
-            check(fn(",B,", why, sizeof why) == MON_COMMAND_NOT_SUPPORTED && why[0] && sys->term_count == 1u,
-                  "70B DEFINE ,B, with no command and one defined: not measured, stops by name");
+            s_n = 0;
+            s_out[0] = '\0';
+            check(fn(",B,", why, sizeof why) == MON_COMMAND_DONE && s_n == 0 && sys->term_count == 0u,
+                  "70B DEFINE ,B, with no command and one defined: nothing printed, the command removed (boot 4)");
         }
     }
     sys->term_count = 0;
