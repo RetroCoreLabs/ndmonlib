@@ -555,7 +555,13 @@ static int check_name(const char* spec, SintranFileName* out, bool take_dir, cha
     end = spec + mon_strlen_sintran(spec);
     if (p == end) return stop(why, why_max, "an empty file name (not measured)");
 
-    if (*p == '(' && end - p >= 3 && p[1] == ':' && p[2] == ')')
+    /* "()NAME" (no ':') takes the same SEPOB path: both parts empty (lane 2, wp1w as SYSTEM, MON lane low boot 16,
+     * 2026-12-25: DELETE-FILE ()ZQD54:DATA deleted the own file; probe M54E's 54B on ()ZQE54:DATA took the skip and
+     * on ()X-COM-37:SAVE gave 056B; L07 SEPOB 056750B-056765B read in the bytes). Only SYSTEM was measured with
+     * "()"; that another user gets the same as with "(:)" rests on that one code path. */
+    const size_t own_len = (*p == '(' && end - p >= 2 && p[1] == ')') ? 2u
+                           : (*p == '(' && end - p >= 3 && p[1] == ':' && p[2] == ')') ? 3u : 0u;
+    if (own_len != 0u)
     {
         /* "(:)NAME": the logged-in user's own directory. L07 carve (NOTIS lane 2026-12-23, NDInsight
          * re/file-system-s3fs/routines/056645-SEPOB): SEPPA splits "(X)Y", SEPST splits X at ':', and with both
@@ -572,7 +578,7 @@ static int check_name(const char* spec, SintranFileName* out, bool take_dir, cha
             return stop(why, why_max, "(:) with a user name too long");
         for (size_t i = 0; cur[i] != '\0'; i++)
             out->user[i] = to_upper(cur[i]);
-        p += 3;
+        p += own_len;
     }
     else if (*p == '(')
     {

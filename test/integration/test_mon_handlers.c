@@ -12100,6 +12100,15 @@ static void test_delete_file_70B_54B_as_sintran(void) {
     expect_70B_delete("DELETE-FILE (:)M70-S:DATA'", "\r\nNO SUCH FILE NAME\r\n",
                       "70B DELETE-FILE (:)M70-S:DATA, only SYSTEM has it: NO SUCH FILE NAME");
     check(user_file_there("SYSTEM", "M70-S.DATA"), "(:)M70-S:DATA: SYSTEM's file stays");
+    /* "()NAME": the empty user part with no ':' is the own user too (lane 2, wp1w as SYSTEM, MON lane low boot 16,
+     * 2026-12-25: DELETE-FILE ()ZQD54:DATA deleted the file and printed nothing, then NO SUCH FILE NAME; probe M54E
+     * through 54B gave the skip and 056B). L07 SEPOB 056750B-056765B takes CUSER, USDI and USNO when both parts are
+     * empty, the same path as "(:)". */
+    make_file("M70-E.DATA", 0);
+    expect_70B_delete("DELETE-FILE ()M70-E:DATA'", "", "70B DELETE-FILE ()M70-E:DATA: the own file deleted");
+    check(!file_there("M70-E.DATA"), "()M70-E:DATA is gone");
+    expect_70B_delete("DELETE-FILE ()M70-E:DATA'", "\r\nNO SUCH FILE NAME\r\n",
+                      "70B DELETE-FILE ()M70-E:DATA again: NO SUCH FILE NAME");
 
     /* cases 16 to 21: ambiguous, short command, no type, short type */
     make_file("M70-LA.DATA", 0);
