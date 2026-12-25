@@ -15454,6 +15454,16 @@ static void test_nd100_77B_set_start_block(void) {
     check(ctx.halt_requested, "77B on file 77B: stops by name (lane 2 gave 133B, one point)");
     (void)nd100_call4(&ctx, &c, 043, 0, 0, fno, 0);
     remove(path);
+    /* nd100_call4 goes straight to mon_nd100_dispatch, which does not read the registry. mon_dispatch skips a call
+     * registered NOT_IMPLEMENTED with its own stop, so the registry entry and the ND-500 form are checked here too. */
+    check(mon_is_implemented(077), "77B: registered as implemented, so mon_dispatch runs its handler");
+    memset(&ctx, 0, sizeof ctx);
+    ctx.mon_number = 077;
+    ctx.arg_count = 2;
+    (void)mon_dispatch(&ctx);
+    check(ctx.halt_requested &&
+              strstr(ctx.halt_reason, "SetStartBlock (77B) from an ND-500 program was not measured") != NULL,
+          "77B through mon_dispatch (ND-500 form): stops by name in the handler");
 }
 
 /* 222B GetAddressArea from an ND-100 program, the follow-up the carve gives (silent lane, NDInsight ae4f7179):

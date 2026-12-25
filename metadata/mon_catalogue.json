@@ -7,8 +7,8 @@
   "not_started": 25,
   "state": {
    "validated": 32,
-   "in progress": 113,
-   "stub": 99,
+   "in progress": 114,
+   "stub": 98,
    "not started": 25
   },
   "with_variants": 4,
@@ -17,7 +17,7 @@
   "cpu": {
    "nd100": {
     "calls_with_form": 132,
-    "calls_running": 127,
+    "calls_running": 128,
     "variant_rows": 59,
     "built": 54,
     "stops": 5,
@@ -26,7 +26,7 @@
    },
    "nd500": {
     "calls_with_form": 244,
-    "calls_running": 145,
+    "calls_running": 146,
     "variant_rows": 13,
     "built": 10,
     "stops": 3,
@@ -35,7 +35,7 @@
    },
    "snx": {
     "calls_with_form": 244,
-    "calls_running": 145,
+    "calls_running": 146,
     "variant_rows": 13,
     "built": 10,
     "stops": 3,
@@ -7430,12 +7430,12 @@
    "yaml": "metadata/calls/77B_SetStartBlock.yaml",
    "registry": {
     "registered": true,
-    "status": "NOT_IMPLEMENTED",
+    "status": "IN_PROGRESS",
     "handler": "mon_77B_SetStartBlock"
    },
-   "state": "stub",
+   "state": "in progress",
    "handler_file": "src/handlers/mon_77B_SetStartBlock.c",
-   "stop_sites": 2,
+   "stop_sites": 3,
    "forms": {
     "nd100": {
      "has_form": true,
@@ -7481,7 +7481,7 @@
    "changes": [],
    "variant_summary": null,
    "validated_problems": [],
-   "complexity": 5
+   "complexity": 6
   },
   {
    "octal": "100B",

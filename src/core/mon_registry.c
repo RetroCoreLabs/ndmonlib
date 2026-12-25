@@ -2967,7 +2967,7 @@ void mon_register_all_handlers(void) {
         "Sets the next block to be read or written in an opened file. You may access the first bytes in the b",  /* Description */
         "[I] FileNumber (INTEGER): File number. See OpenFile.\\n[I] BlockNumber (INTEGER): Block number. Next block to be read or written. First block is 0.",  /* Parameter details */
         mon_77B_SetStartBlock,  /* Handler */
-        MON_STATUS_NOT_IMPLEMENTED,    /* Status */
+        MON_STATUS_IN_PROGRESS,    /* Status - ND-100: blocks inside the file measured; past the end and files below 100B stop */
         2             /* Param count */
     );
     mon_register_ex(

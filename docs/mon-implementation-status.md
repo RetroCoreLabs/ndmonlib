@@ -14,8 +14,8 @@ Status is taken from the authoritative registration table in `src/core/mon_regis
 | Status | Count | Share |
 |--------|-------|-------|
 | Validated | 32 | 13.1% |
-| In progress | 113 | 46.3% |
-| Stub | 99 | 40.6% |
+| In progress | 114 | 46.7% |
+| Stub | 98 | 40.2% |
 | **Total** | **244** | 100% |
 
 Status values:
@@ -32,14 +32,6 @@ Table columns:
 - **Code lines** - number of lines in the handler's `.c` file that are neither blank nor comment lines. It includes `#include` lines, declarations and braces, so it is only a rough size: the stubs have 5 to 15, and it says nothing about whether the code is correct.
 - **Handler** - the C function; its source is `src/handlers/<Handler>.c`.
 - **Notes** - problems the generator found by comparing the registered status with the handler source.
-
-## Mismatches (need attention)
-
-Handlers whose registered status disagrees with their source (e.g. real code still registered as a stub, so the dispatcher never runs it):
-
-| MON | Name | Status | Code lines | Handler | Notes |
-|-----|------|--------|------------|---------|-------|
-| `77B` | SetStartBlock (SETBL) | Stub | 38 | `mon_77B_SetStartBlock` | MISMATCH: registered NOT_IMPLEMENTED but handler has real code (38 code lines) - dispatcher skips it, so the code never runs |
 
 ## Built for the ND-100 only, not registered - 3
 
@@ -88,7 +80,7 @@ Calls with an ND-100 calling form (`src/core/mon_calling_gen.c`) and no registry
 | `503B` | InputString (DVINST) | Validated | 320 | `mon_503B_InputString` |  |
 | `504B` | OutputString (DVOUTS) | Validated | 159 | `mon_504B_OutputString` |  |
 
-## In progress - 113
+## In progress - 114
 
 | MON | Name | Status | Code lines | Handler | Notes |
 |-----|------|--------|------------|---------|-------|
@@ -133,6 +125,7 @@ Calls with an ND-100 calling form (`src/core/mon_calling_gen.c`) and no registry
 | `74B` | SetStartByte (SETBT) | In progress | 63 | `mon_74B_SetStartByte` |  |
 | `75B` | GetStartByte (REABT) | In progress | 23 | `mon_75B_GetStartByte` |  |
 | `76B` | SetBlockSize (SETBS) | In progress | 42 | `mon_76B_SetBlockSize` |  |
+| `77B` | SetStartBlock (SETBL) | In progress | 38 | `mon_77B_SetStartBlock` |  |
 | `104B` | SuspendProgram (HOLD) | In progress | 107 | `mon_104B_SuspendProgram` |  |
 | `105B` | StopRTProgram (ABORT) | In progress | 45 | `mon_105B_StopRTProgram` |  |
 | `111B` | SetClock (UPDAT) | In progress | 34 | `mon_111B_SetClock` |  |
@@ -206,7 +199,7 @@ Calls with an ND-100 calling form (`src/core/mon_calling_gen.c`) and no registry
 | `512B` | XMSGCallA (A5XMSG) | In progress | 6 | `mon_512B_XMSGCallA` |  |
 | `513B` | XMSGCallB (B5XMSG) | In progress | 6 | `mon_513B_XMSGCallB` |  |
 
-## Stub - 99
+## Stub - 98
 
 | MON | Name | Status | Code lines | Handler | Notes |
 |-----|------|--------|------------|---------|-------|
@@ -221,7 +214,6 @@ Calls with an ND-100 calling form (`src/core/mon_calling_gen.c`) and no registry
 | `55B` | GetSpoolingEntry (RSQPE) | Stub | 6 | `mon_55B_GetSpoolingEntry` |  |
 | `61B` | MemoryAllocation (FIXC5) | Stub | 6 | `mon_61B_MemoryAllocation` |  |
 | `63B` | In4x2Bytes (B41NW) | Stub | 6 | `mon_63B_In4x2Bytes` |  |
-| `77B` | SetStartBlock (SETBL) | Stub | 38 | `mon_77B_SetStartBlock` | MISMATCH: registered NOT_IMPLEMENTED but handler has real code (38 code lines) - dispatcher skips it, so the code never runs |
 | `101B` | DelayStart (SET) | Stub | 8 | `mon_101B_DelayStart` |  |
 | `102B` | StartupTime (ABSET) | Stub | 9 | `mon_102B_StartupTime` |  |
 | `103B` | StartupInterval (INTV) | Stub | 8 | `mon_103B_StartupInterval` |  |

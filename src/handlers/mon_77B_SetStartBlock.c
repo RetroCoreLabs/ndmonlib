@@ -54,16 +54,8 @@ MonResult mon_work_77B_SetStartBlock(MonContext* ctx, MonArgs_77B* a) {
 }
 
 MonResult mon_77B_SetStartBlock(MonContext* ctx) {
-    /* TODO: Implement SetStartBlock (SETBL) */
-
-    /* Log input parameters */
-    MON_LOG_IN_WORD(ctx, 0, "FileNumber");
-    MON_LOG_IN_WORD(ctx, 1, "BlockNumber");
-
-    /* Implementation goes here */
-
-    /* Set error - not yet implemented */
-    mon_set_error(ctx, -1);
-
+    /* The ND-500 form (calling.nd500 available: false in 77B_SetStartBlock.yaml): stopped by name, never a made-up
+     * answer. Registered in progress, so mon_dispatch comes here instead of its own not-implemented stop. */
+    mon_request_halt(ctx, "SetStartBlock (77B) from an ND-500 program was not measured on SINTRAN III");
     return MON_ERROR;
 }
