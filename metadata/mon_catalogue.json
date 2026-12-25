@@ -13,7 +13,7 @@
   },
   "with_variants": 4,
   "validated_mismatches": 0,
-  "open_bugs": 91,
+  "open_bugs": 92,
   "cpu": {
    "nd100": {
     "calls_with_form": 129,
@@ -9413,6 +9413,11 @@
    },
    "bugs": [
     {
+     "id": "M225",
+     "title": "123B ReleaseResource from an ND-100 program of its own terminal (device 37 decimal) stops by name; TPE-MON-100-B00's EXIT ends there (open, 2026-12-25)",
+     "state": "open"
+    },
+    {
      "id": "M14",
      "title": "2B to device -1 gave 123B on the ND-500 (fixed 2026-11-30)",
      "state": "fixed"
@@ -9439,7 +9444,7 @@
    ],
    "variant_summary": null,
    "validated_problems": [],
-   "complexity": 8
+   "complexity": 9
   },
   {
    "octal": "124B",

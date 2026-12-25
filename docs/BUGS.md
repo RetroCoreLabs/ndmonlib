@@ -8,6 +8,39 @@ VSX/500 L on the nd100x emulator with its ND-5000 (both emulators, no real ND ha
 written up in nd-lang `docs/measurements/moncalls-lane2-2026-11-30.md` and
 `docs/measurements/moncalls-lane2-break-2026-11-30.md`.
 
+## M226 - PED-ENG-J's files on sintranx: the host bytes have bit 7 on some bytes in one file and none in another, while both read back in the guest with even parity; what SINTRAN III stores is not measured (open, 2026-12-25)
+
+What happens (documentation lane, sintranx m8 md5 7373c7de, user SYSTEM, terminal 1, no terminal type set,
+2026-12-25; its root is deleted):
+- Run A: "PED-ENG-J", then one send "\rFIRST LINE\rSECOND LINE", then 1DB (TDV HOME), then one send
+  'W "DOC-PED-2"' with RETURN ("2 lines written (25 bytes)"), then E. The host file SYSTEM/DOC-PED-2.SYMB is plain
+  7-bit ASCII with CR LF.
+- Run B: "PED-ENG-J", RETURN, then 11 lines (MODULE SUMMER ... ENDMODULE) with each character sent on its own 20 ms
+  apart, then 1DB, then "W SUM:SYMB", then E. The host file SYSTEM/SUM.SYMB has bit 7 on some bytes.
+- In the guest both read back with even parity on every byte: LOOK-FILE-2244E, OPEN DOC-PED-2,,R, DUMP 0,1,13 gave
+  143311 151123 152240 146311 047305 106412 051705 ("FI" 306B 311B); OPEN SUM:SYMB,,R, DUMP 0,1,7 gave
+  046717 042125 146305 120123 052515 046705 151215.
+So the guest sees the same either way, and only the host copy differs with how the keys arrived. Not known: what
+SINTRAN III stores on disc for a PED file (parity or not), and where sintranx's mix comes from (what 1B gives PED
+for a key alone against a key in a burst, and what the file layer does to the parity bit on write and read).
+
+Next: a lane-2 row (MON lane low, boot 8a): run A and run B as above, then the same LOOK-FILE dumps, with the MON
+trace on so 1B's A shows for each key and 120B/117B words show what goes to and from the disc. Then make sintranx
+store what SINTRAN III stores, with a test that fails first.
+
+## M225 - 123B ReleaseResource from an ND-100 program of its own terminal (device 37 decimal) stops by name; TPE-MON-100-B00's EXIT ends there (open, 2026-12-25)
+
+What happens (documentation lane, sintranx m8 md5 7373c7de, user SYSTEM, the second terminal, 37D / 45B, no
+terminal type set, KERMIT and ACCOUNTS run before in the same window; its root and log are deleted): ESC, an empty
+line, "(ND5000-SEMICS)TPE-MON-100-B00", HELP, RETURN ("All-commands"), RETURN (the command list, TPE>),
+PROGRAM-STATUS, EXIT. EXIT stopped at P=054527B; the MON log's last record (#1261) was 123B with A=054534B, the
+word there 005247B -> 000045B (device 45B, the terminal it runs on) and the next word 0. ndmonlib stops it in
+src/handlers/mon_123B_ReleaseResource.c, "a bad device number or IOFlag not measured". What SINTRAN III does for a
+release of the program's own terminal is not measured.
+
+Next: a lane-2 row (MON lane low, boot 8a) with the same lines on a second terminal, MON trace on: A and the skip
+after the 123B at P=054527B, and what is printed. Then build the measured answer with a test that fails first.
+
 ## M224 - a program started from its :PROG file gets RSEGM 0 in ndmonlib; what SINTRAN III leaves there is not carved, and start-up stubs that read it loop (open, 2026-12-25)
 
 What happens: 8 programs that print nothing, and 55 rows in all, end in a 27B/33B/34B/323B loop on sintranx m8
