@@ -3806,6 +3806,13 @@ Open (kept as before the port, each named):
     SAT 1 before TCI's MON 1 at 027063, B 144200 the S3CP frame. So after a log-in or an error end the block
     holds the background program's registers at TCI's terminal read; why a MON 0 or an ESCAPE end does not
     get them written over by the same read is not carved. sintranx gives 0 in all three of those cases.
+    A second log-in set, which the TCI reading above does not explain (nd-lang docs/measurements/
+    lane-c-round10-2026-12-14.md, lane 2 as LANE2, PREGSA the first program after the log-in, with LIST-BATCH-PROCESS,
+    WHO-IS-ON or LIST-FILES ,, typed before it): 000024 000001 000000 000124 001027 000201 (X T A D L B), the same
+    after each of the three commands. And the first PREGSA after BRF-LINKER-C01 in lane2-nd100.sh's own run got
+    027514 000001 000000 003777 027515 002602 (reentrant-subsystem-start-2026-12-09.md section 5). So the values
+    differ by user or log-in path, and no one set may be written in (checked again 2026-12-25, MON lane low; the S3CP
+    start path is being carved by MON lane high, and only what that carve explains is to be built).
     Not built: a constant would copy the answer, not the mechanism.
     Carved 2026-12-14 (L07 resident common code and S3CP; nd-lang docs/measurements/test-system-layout-2026-12-13.md,
     lane C rounds 2 and 3): the program start (014220) writes only word 0 (P) and bit 0 of word 6 of the block
