@@ -3820,6 +3820,11 @@ Open (kept as before the port, each named):
     differ by user or log-in path, and no one set may be written in (checked again 2026-12-25, MON lane low; the S3CP
     start path is being carved by MON lane high, and only what that carve explains is to be built).
     Not built: a constant would copy the answer, not the mechanism.
+    Programs this is known to change: GRAFS started by LOAD-BINARY as BPUN-FILES on the base pack (instruction
+    lane, new-planc docs/measurements/nd100-instruction-diffs-2026-12-23.md section 31, lane 2 with the guest MON
+    trace): its first MON call (167B at P 167222B) had D 000124 L 001027 B 000201 on lane 2, the set above, and
+    0 on sintranx m10; after it GRAFS prints "- STACK OVERFLOW - L=" with L 055702B on lane 2 and 057327B on
+    m10. NOT VALIDATED: that GRAFS was the first program after the log-in in that lane-2 row.
     Carved 2026-12-14 (L07 resident common code and S3CP; nd-lang docs/measurements/test-system-layout-2026-12-13.md,
     lane C rounds 2 and 3): the program start (014220) writes only word 0 (P) and bit 0 of word 6 of the block
     at 144330 (P X T A D L S B); ESCOP 002170 and XEROP 002165 store the level-1 registers there (SRB 10 at 002175);
