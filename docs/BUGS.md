@@ -8,6 +8,60 @@ VSX/500 L on the nd100x emulator with its ND-5000 (both emulators, no real ND ha
 written up in nd-lang `docs/measurements/moncalls-lane2-2026-11-30.md` and
 `docs/measurements/moncalls-lane2-break-2026-11-30.md`.
 
+## M224 - a program started from its :PROG file gets RSEGM 0 in ndmonlib; what SINTRAN III leaves there is not carved, and start-up stubs that read it loop (open, 2026-12-25)
+
+What happens: 8 programs that print nothing, and 55 rows in all, end in a 27B/33B/34B/323B loop on sintranx m8
+(FILE-MAN-PRI-B00, OR-JULIE-C00, PG-JULIE-K66, UE-MEUTIL-C03 and others). The loop is the program's own start-up
+stub, read in (SYSTEM)OR-JULIE-C00:PROG, bank 1, words 0-320B (MON lane high, 2026-12-25):
+- 012B MON 34B, 014B MON 33B (A 240B); then it fills a 27B list in the second bank (RT program 0 = its own, buffer 26B).
+- 045B MON 27B. A not 0 (connected devices): MON 0B at 047B. Otherwise U20 (RSEGM) is stored as the segment number of a
+  323B list (266B-302B: SegmentNo := RSEGM, areas from words 21B-24B, which come from stub words 6 and 7, clear flag 1).
+- 303B MON 323B. At 304B-320B it reads and writes the first word of each page of area 2, and EXITs to 057B.
+- 057B JMP I through word 2. Word 2 is 0 in the file and the stub never writes it, so with RSEGM 0 (no segment put
+  over area 1) the jump goes to 0 and the stub starts again.
+The silent lane measured the same loop on lane 2 for PG-BATCH-2-K66 typed at @ (2,798 rounds in 55 s, every call P+1,
+nothing printed). So 323B, 27B, 33B and 34B are not at fault: ndmonlib's 323B with SegmentNo 0 is as measured
+(MONSO), and the stub reads only A and U20 of 27B's answer. The stub ends only when RSEGM names a reentrant segment
+whose pages over area 1 give word 2 an entry address. The root's segment table has such segments (ORJULIE 204B from
+(SYSTEM)OR-JULIE-C, LOGAD 100B, 73 pages; ORMAIEN 201B; OREDITO 202B; and others). Of the OR products, only ORDER
+(segment 201B) is a reentrant subsystem in the table; OR-JULIE-C00 is not a subsystem name.
+
+Starting by subsystem name, what is carved (NDInsight tools/sintran-segment-carver/versions/L-VSX-500/re/
+command-processor/REENTRANT-START/README.md and ITEM6-PROGRAM-START-RECOVER.md):
+- S3CP RECOVER 070150B-070310B: a name not starting with "(" is looked up in the reentrant table 044002B with ABLOO
+  035351B; an ambiguous name gives 343B AMBIGUOUS SUBSYSTEM; no match takes the file way (070310B -> 070374B, MON 50B,
+  then LAMDI 021140B at 070417B and the loader through resident 013637B / 013641B at 070454B / 070461B).
+- Found: the class word 045503B + index against the user's class B-141 (070172B-070212B, 342B PROTECTED COMMAND).
+- 070213B-070275B: UEFLG 145462B bits 6 and 2 cleared, 145602B bit 0 cleared, LAMDI 021140B; record word 1 177777B
+  goes to 070002B (ND-500 standard domains, not read); otherwise resident 014164B with A = record word 1 (the segment).
+- Resident 014164B: ACT1S := B-117 (004735B), MON 167B AttachSegment with the list at 144047B (014175B); with K 1 it
+  sets 145557B from the segment table entry (014201B-014216B), 144330B := B-115 (GOTO-USER's address), 144336B bit 0,
+  145462B bits 4 and 5; then 014121B (MON 4B, MON 3B, ...), not read further.
+Not carved, and needed here:
+- what L07's MON 167B worker stores in the RT description's RSEGM. The SINTRAN III VSX J source has it (REENT, label
+  OUT: RTREF.RSEGM/177400B + segment, 12-EX-MRES-SINA.NPL), and mon_nd100_reentrant_enter does the same; L07 is not
+  carved;
+- what the file way does to RSEGM. Resident 014036B-014105B writes RSEGM of the current RT description (M[004007B]):
+  STA ,X 21 with A 4 at 014061B, then STZ ,X 21 at 014076B, around calls to 004735B (ACT1S := 37B, then 3). It is
+  reached through a pointer word in S3CP at 071427B; which command uses it is not read, and whether the file way passes
+  it is not read;
+- whether RSEGM is kept from one program to the next on the same terminal.
+
+What ndmonlib and sintranx do today:
+- mon_command_program (src/support/mon_command.c, reentrant_lookup) looks the typed name up in the table, in its order,
+  with the same rules, and returns MON_COMMAND_START_REENTRANT; sintranx (src/run/run.c sx_session_program) then runs the
+  subsystem from its segment's pages through mon_nd100_reentrant_enter (323B handler file): every segment page entered,
+  RSEGM's low byte := the segment, its high byte kept.
+- mon_program_load (src/support/mon_session.c, the last lines) sets RSEGM := 0 at every program start, with the comment
+  "the shells' loaders load no reentrant segment with it". That rests on no carve and no measurement. For a :PROG file
+  started after a reentrant subsystem ran on the same terminal, SINTRAN III may leave RSEGM as the subsystem set it;
+  if it does, these stubs go on there and loop here. Not known.
+
+Next: the silent lane measures on lane 2 (a) a probe that prints 27B's U20 when started as a :PROG file at @, first on a
+fresh terminal and then just after a reentrant subsystem (ORDER, NOTIS-DS) ran and ended; (b) OR-JULIE-C00 typed just
+after ORDER ran and ended. Then, if it is needed, carve L07's MON 167B worker and the file way's RSEGM write, and build
+the measured answer in mon_program_load with a test that fails first.
+
 ## M223 - 213B GetDirUserIndexes with an entered floppy directory before the colon gives 026B (open, 2026-12-25)
 
 - **What happens.** BACKUP-SYSTEM-B's COPY (application lane, m7 sintranx md5 51259a3e, WSL
