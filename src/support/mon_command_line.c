@@ -252,6 +252,9 @@ static int output_open(const char* out, int* file, char* why, size_t why_max) {
     }
     if (r == -62) return MON_ERR_FILE_ALREADY_EXISTS;
     if (r == -46) return MON_ERR_NO_SUCH_FILE_NAME;
+    /* The file already open on this terminal: LIST-USERS ,QLU:TEMP after COPY-FILE TERMINAL,QLU:TEMP had left it open
+     * for read gave FILE ALREADY OPEN (lane 2, SYSTEM, MON lane low boot 23, WSL ~/mlow-keep/b23-transcript.txt) */
+    if (r == -54) return MON_ERR_FILE_ALREADY_OPEN;
     if (r == MON_OPEN_NO_RIGHT_BASE - MON_ERR_NOT_WRITE_ACCESS) return MON_ERR_NOT_WRITE_ACCESS;
     if (why && why_max) snprintf(why, why_max, "an output file whose open answers %d", r);
     return -1;

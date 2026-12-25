@@ -38,7 +38,8 @@
 
 static int s_failed = 0;
 static char s_root[64];
-static void list_reentrant_domains(void); /* LIST-REENTRANT with ND-500 standard domains, below */
+static void list_reentrant_domains(void);
+static void copy_file_to_terminal(void); /* LIST-REENTRANT with ND-500 standard domains, below */
 static char s_out[32768];
 static size_t s_n = 0;
 
@@ -2615,6 +2616,7 @@ static void segments(void)
      * LIST-REENTRANT LINK gave the heading and "        ND-500 STANDARD DOMAIN:    LINKAGE-LOADER"; with no name the
      * domains came mixed with the subsystems in the table's order, which is not kept here, so that stops by name. */
     list_reentrant_domains();
+    copy_file_to_terminal();
     mon_segments_forget();
     check(mon_segment_number("DSD", 3) == 0134, "after a new start DSD is still segment 134B (SEGMENTS.JSON)");
     told("LIST-REENTRANT", NULL, NULL,
@@ -4803,4 +4805,16 @@ int main(void)
     (void)nftw(s_root, rm_entry, 16, FTW_DEPTH | FTW_PHYS);
     printf("command_line: %d failed\n", s_failed);
     return s_failed == 0 ? 0 : 1;
+}
+
+/* COPY-FILE with the terminal as the destination (lane 2, SYSTEM, MON lane low boot 23, WSL ~/mlow-keep/b23-transcript.txt):
+ * COPY-FILE TERMINAL,QLU:TEMP printed "TERMINAL" and NOT MASS STORAGE FILE, and left the source open: LIST-OPEN-FILES
+ * named QLU:TEMP (as 101B there, the scratch file was 100B), and LIST-USERS ,QLU:TEMP then gave FILE ALREADY OPEN. */
+static void copy_file_to_terminal(void) {
+    file("SYSTEM/QLU.TEMP");
+    told("COPY-FILE TERMINAL,QLU:TEMP", NULL, NULL, NL "\"TERMINAL\"" NL "NOT MASS STORAGE FILE" NL);
+    told("LIST-OPEN-FILES,,", NULL, NULL, NL "FILE NUMBER 000100 : (PACK-ONE:SYSTEM)QLU:TEMP;1" NL NL);
+    told("LIST-USERS ,QLU:TEMP", NULL, NULL, NL "FILE ALREADY OPEN" NL);
+    told("CLOSE-FILE -1", NULL, NULL, "");
+    told("LIST-OPEN-FILES TERMINAL", NULL, NULL, NL NL);
 }

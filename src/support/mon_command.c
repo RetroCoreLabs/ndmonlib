@@ -1797,6 +1797,18 @@ int mon_command_copy_file_given(const char* dest_text, const char* src_text, cha
     if (strchr(dest, '"') || strchr(f[1], '"'))
         return not_measured(why, why_max, "COPY-FILE with a quote in the source or inside the "
                             "destination");
+    if (!dest_new && strcmp(dest, "TERMINAL") == 0) {
+        /* The terminal as the destination (lane 2, SYSTEM, MON lane low boot 23, WSL ~/mlow-keep/b23-transcript.txt):
+         * COPY-FILE TERMINAL,QLU:TEMP printed "TERMINAL" and NOT MASS STORAGE FILE, and the source was left open:
+         * LIST-OPEN-FILES named it (101B, with the scratch file 100B) and LIST-USERS ,QLU:TEMP then gave FILE ALREADY
+         * OPEN. So the source is opened for read (COPY-FILE opens it so, r1 of section 5) and not closed. A source that
+         * does not open, and TERM or (SYSTEM)TERMINAL as the destination, were not measured. */
+        const int no = mon_file_open(f[1], "SYMB", ACCESS_SEQ_READ);
+        if (no < FILE_NUMBER_MIN)
+            return not_measured(why, why_max, "COPY-FILE to TERMINAL with a source that does not open");
+        say_named(dest, 0133u); /* NOT MASS STORAGE FILE */
+        return MON_COMMAND_DONE;
+    }
     r = mon_file_copy(dest, dest_new, f[1], &side, why, why_max);
     if (r == 0) return MON_COMMAND_DONE; /* nothing printed (r2, r3) */
     if (r == MON_FILE_DELETE_STOP) return MON_COMMAND_NOT_SUPPORTED;
