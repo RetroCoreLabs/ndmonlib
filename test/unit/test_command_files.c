@@ -2702,6 +2702,23 @@ static void test_user_statistics(void)
     }
     check(run(us, ",S,TERMINAL", why, sizeof why) == MON_COMMAND_NOT_SUPPORTED && out_len == 0,
           "S: SYSTEM and SCRATCH, SCRATCH's values not known: stops by name before printing");
+    /* Typed at @ (MON lane low boot 100, lane 2, SYSTEM on wp1w-ds.img, WSL ~/mlow-keep/b100-lost-transcript.txt
+     * lines 58-79): "USER-STATISTICS NOTIS,TERMINAL" printed the same blocks as through 70B - USER 10 NOTIS, then USER
+     * 11 NOTIS-DS - straight after the typed line, nothing before them, then the @ prompt. Here RONNY and RONNY-DS. */
+    {
+        MonCommandStep step;
+        out_len = 0;
+        out[0] = '\0';
+        mon_file_table_set_console(&console);
+        const int r = mon_command_begin("USER-STATISTICS RONNY-DS,TERMINAL", NULL, 0, &step);
+        mon_file_table_set_console(NULL);
+        char ds[512];
+        (void)snprintf(ds, sizeof ds, "USER 9 : PACK-ONE:RONNY-DS\r\n%s",
+                       ust_ronny + strlen("USER 7 : PACK-ONE:RONNY\r\n"));
+        if (r != MON_COMMAND_DONE || strcmp(out, ds) != 0) printf("     got %d '%s'\n", r, out);
+        check(r == MON_COMMAND_DONE && strcmp(out, ds) == 0,
+              "boot 100: USER-STATISTICS NAME,TERMINAL typed at @ prints the 70B blocks, nothing before them");
+    }
     check(run(us, "", why, sizeof why) == MON_COMMAND_NOT_SUPPORTED && out_len == 0,
           "no parameters (lane 2 asks USER NAME:; the answers not measured): stops by name");
     /* the output file: not there NO SUCH FILE NAME; there: nothing printed, the text in it with even parity */

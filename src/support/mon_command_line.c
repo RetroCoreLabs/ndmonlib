@@ -3276,6 +3276,20 @@ static int user_statistics_from_program(const char *params, char *why, size_t wh
     return MON_COMMAND_NOT_SUPPORTED;
 }
 
+/* USER-STATISTICS typed at @ (MON lane low boot 100, lane 2, SYSTEM on wp1w-ds.img, WSL
+ * ~/mlow-keep/b100-lost-transcript.txt lines 58-79): "USER-STATISTICS NOTIS,TERMINAL" printed exactly the blocks the
+ * 70B door prints (USER 10 NOTIS, then USER 11 NOTIS-DS), nothing before them, then the @ prompt. So the name and the
+ * output unit go to the 70B body; any other shape (no parameters, one field, more) was not measured at @. */
+static int run_user_statistics(const Fields* f, const char* text, char* why, size_t why_max) {
+    char line[2 * FIELD_MAX + 4];
+    (void)text;
+    if (f->n != 2 || field(f, 1)[0] == '\0')
+        return no(why, why_max, "USER-STATISTICS at @ with other than a user name and an output unit: not measured");
+    /* the 70B body takes the comma that ends the command word first */
+    (void)snprintf(line, sizeof line, ",%s,%s", field(f, 0), field(f, 1));
+    return user_statistics_from_program(line, why, why_max);
+}
+
 /* The user a friend command names: 0 and the name as USERS.JSON spells it; > 0 the code of a refusal (TOO LONG
  * PARAMETER for 17 characters or more, AMBIGUOUS USER NAME, `no_user` when none fits); -1 with why for a form not
  * measured. A start of a name that fits one user is that user (TE was TEST), a name typed in full wins over a longer
@@ -6310,7 +6324,7 @@ static const Row rows[] = {
      JOB_NOT_MEASURED, false},
     {"DIRECTORY-STATISTICS", MON_DOOR_70B_ND100, dirstat_from_program, NULL, {NULL}, false, false, NULL,
      JOB_NOT_MEASURED, false},
-    {"USER-STATISTICS", MON_DOOR_70B_ND100, user_statistics_from_program, NULL, {NULL}, false, false, NULL,
+    {"USER-STATISTICS", PROMPT | MON_DOOR_70B_ND100, user_statistics_from_program, run_user_statistics, {NULL}, false, false, NULL,
      JOB_NOT_MEASURED, false},
     {"APPEND-SPOOLING-FILE", MON_DOOR_70B_ND100, append_spooling_from_program, NULL, {NULL}, false, false, NULL,
      JOB_NOT_MEASURED, false},
