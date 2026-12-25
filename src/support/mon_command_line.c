@@ -1743,7 +1743,9 @@ static int list_dirs_from_program(const char* params, char* why, size_t why_max)
     int found = 0;
     for (int i = 0; i < n && stop == NULL; i++) {
         if (mon_hf_dir_entry(i, &d) != 0) return no(why, why_max, "LIST-DIRECTORIES-ENTERED: a directory entry not read");
-        if (strncmp(d.name, dir, strlen(dir)) != 0) continue;
+        /* the name as COMPS takes it: a start, a '-' skipping to the stored name's next '-' (MON lane low boot 5,
+         * lane 2: 211093A--01D listed 211093A00-EN-01D; boot 4: P--ONE did not list PACK-ONE) */
+        if (dir[0] != '\0' && mon_sintran_comps(dir, d.name) == 0) continue;
         if (dir[0] != '\0' && ++found > 1)
         {
             stop = "LIST-DIRECTORIES-ENTERED through 70B of a start more than one entered "

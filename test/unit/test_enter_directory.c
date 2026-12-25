@@ -169,6 +169,15 @@ int main(void)
     check(type("LIST-DIRECTORIES-ENTERED ZZNO--01D,TERMINAL") == MON_COMMAND_DONE &&
               strcmp(s_out, "\r\n\r\n") == 0,
           "MLB4: ZZNO--01D at @: the two empty lines alone");
+    /* A short name with '-' parts (MON lane low boot 5, lane 2, SYSTEM, ~/mlow-keep transcript of ~/mlow-b5/run,
+     * the ID floppy 211093A00-EN-01D at DIR INDEX 40): "211093A--01D", "211093A", the whole name and "21" each
+     * listed the floppy alone, the main directory PACK-ONE not; a '-' skips to the stored name's next '-' (COMPS) */
+    check(type("LIST-DIRECTORIES-ENTERED 210518C--01D,TERMINAL") == MON_COMMAND_DONE &&
+              strcmp(s_out, "\r\n\r\nDIR INDEX 40 : FLOPPY-DISC-1 UNIT 0 : 210518C03-SW-01D\r\n") == 0,
+          "MLB5: a short name with '-' parts lists the floppy");
+    check(type("LIST-DIRECTORIES-ENTERED 21,TERMINAL") == MON_COMMAND_DONE &&
+              strcmp(s_out, "\r\n\r\nDIR INDEX 40 : FLOPPY-DISC-1 UNIT 0 : 210518C03-SW-01D\r\n") == 0,
+          "MLB5: the start 21 lists the floppy alone");
     check(type("LIST-DIRECTORIES-ENTERED ,(SYSTEM)MLB4-LDE:SYMB") == MON_COMMAND_DONE &&
               strcmp(s_out, "\r\nNO SUCH FILE NAME\r\n") == 0,
           "MLB4: to a file that is not there at @: NO SUCH FILE NAME");
