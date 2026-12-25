@@ -1882,17 +1882,39 @@ program's registers (nd100x trace, core lane).
     from the literal 103244B. So 220B and 50B fetch a name from memory the same way.
   - Both paths then meet at 103151B: an apostrophe is added through 103246B. The name is then looked up through
     103255B (103171B-103177B), and its return at 103200B-103202B goes to 103203B or 103267B.
-  - 103203B-103212B: for mode -1 only, the routine at the literal 103257B (053114B) is called once and the mode is
-    set to 0. Then any mode of 0 or more goes to 103267B. 103213B-103233B are not reached from here, because no mode
-    is below 0 by then.
-  So -1 changes one thing in this part: the extra call to 053114B after the lookup, before 220B goes on as a 50B with
-  mode 0. Neither 053114B nor the routines at 031075B and through 103255B are named in the symbol lists, and they
-  were not read. The name check that gave 021B for a 0 byte is in the fetch or the lookup, which 220B shares, and
-  the -1 call comes after both. So by the carve a comma gives 021B through 220B as through 50B. Not built until
-  MR50D (boot 7) shows it.
-  Probe queued for MON lane low (boot 7): MR50C's three names ("ZZQ,R:SYMB", "ZZQ:SY,MB", "ZZQ,") through 220B
-  DirectOpen as SYSTEM, A D T and the return printed. If they give 021B at P+1 as through 50B, 220B takes the same
-  answer.
+  - 103203B-103212B: for mode -1 only, the routine at the literal 103257B (053114B) is called. What follows is
+    corrected below.
+  The three routines, read 2026-12-25 (MON lane high; FILSYS-SYMBOLS names in 006-S3FS.asm; NDInsight
+  .../L-VSX-500/re/file-system-s3fs/ROUTINE-INDEX.md). The literals hold call targets: 103245B = 031075B,
+  103255B = 046231B, 103257B = 053114B. Correction: the earlier note called them unnamed; they are named.
+  - 031075B is USCPS. It sets SSK and clears SSM itself on entry (031075B-031076B), so the caller's bits do not
+    reach it. It copies a string from the caller's memory into the file system's frame (the index lists the
+    resident copy routines COPTU, COPFU, COPYT and COPYF among its calls). 220B and 50B call it at 103141B (the
+    name, to ,B 6, T 203B) and at 103147B (the second parameter, to ,B 115, T 4), and fail to 103313B on a
+    normal return.
+  - 046231B is FLPAR, the file-name splitter (NDInsight .../segments-ref/006-S3FS/FLPAR-MDEAB-FILENAME-RESOLVER-
+    CARVE.md). It sets SSK on entry; DLPAR at 046233B is the same body with SSK cleared. Its character loop
+    (046424B-046534B) fetches each byte and lets through A to Z, 0 to 9, - and the apostrophe always. It lets
+    through : unless ,B 7 is A (101B), ( ) ; " and . unless ,B 7 is U (125B), and * unless ,B 7 is F (106B). Any
+    other byte, a comma (054B) and a 0 byte among them, goes to 046616B and then 047031B: A 021B into the saved A,
+    no skip. 103176B calls it for every mode, on the X 0 terminal path (103073B to 103143B) too, and a normal
+    return goes to 103313B.
+  - 053114B is TUSRT. The System Documentation manual (ND-820023-1-EN) says it checks that the current user is
+    SYSTEM or RT, else error 25B, YOU ARE NOT AUTHORIZED TO DO THIS. The code fits: the refusal (053144B,
+    053161B-053163B) stores 25B in the saved A and returns without a skip, and the other way out, 053135B, counts
+    up ,B 4, the skip count.
+  Correction to 103203B-103212B: 103210B, the STZ that sets the mode to 0, is TUSRT's normal return, the refusal.
+  The skip return goes to 103211B with the mode still -1, and then to 103213B-103233B, which so are reached. So
+  220B for a user other than SYSTEM or RT carries on as a 50B, with no error. For SYSTEM or RT it takes
+  103213B-103233B, which are not read.
+  The comma, settled from the code: the name passes FLPAR at 103176B before 220B's own step at 103207B, and FLPAR
+  refuses a comma whatever the call, so by the carve a comma gives 021B at P+1 through 220B as through 50B
+  (measured for 50B, MR50C). The same loop also explains the 0 bytes (021B through both, M2ZN). Not built: the
+  order is carve, measure, build, and MR50D (boot 7) measures exactly this. The change and its test (the three
+  MR50C names through 220B; 3 checks failed first and pass with it) wait as a patch until MR50D agrees. Until then
+  220B with a comma still stops by name. Also open: a comma in a name read from the terminal (X 0). By the carve
+  it gets 021B too, but that path is not built (50B stops for it by name), and the run as NOTIS is not measured. Not read: what
+  103213B-103233B do for SYSTEM and RT.
 
 ## M155 - 70B DELETE-USERS-FILES as SYSTEM: NAME:TYPE and a line with no manual check built; TERMINAL-STATUS partly built (open, 2026-12-14)
 
