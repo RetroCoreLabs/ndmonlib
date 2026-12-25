@@ -1945,8 +1945,9 @@ program's registers (nd100x trace, core lane).
     with A 43B, the body goes on at 114656B; any other refusal leaves at 114734B with GMUSI's A and no skip.
   - It checks the directory (left byte of D) with CHDAV (040265B), and a refusal leaves with its A. It then fetches the
     directory entry (GDIRA) under LOCK and calls GDFKN (054341B).
-  - At 114474B-114506B: when the user entry's word 36B equals the A MENSY was called with, and the mode is odd (MENSY's
-    3 is), it calls RUSEB (053721B) and leaves with A 60B.
+  - At 114474B-114506B: when word 36B of RUSER's buffer (the password, see below) differs from the A MENSY was called
+    with, and the mode is odd (MENSY's 3 is), it calls RUSEB (053721B) and leaves with A 60B. (Corrected 2026-12-25:
+    this line first said "equals"; SKP IF DA UEQ ST skips the jump when they differ.)
   - Then it counts up word 25B of the directory entry (and word 26B on the way out, 114652B), and returns with a skip
     (114733B).
   - DECTS takes 1 off word 26B of one directory entry and word 25B of another, each under LOCK. It never skips. So
@@ -1967,19 +1968,43 @@ program's registers (nd100x trace, core lane).
     case as a success: it goes on at 114656B and returns with a skip.
   - CHDAV (040265B) refuses with 070B "Not directory access" when bit 15 of word 27B of the directory datafield is set,
     and skips otherwise.
-  - MENSY's own 60B is "Wrong password" in the table. The test at 114474B-114506B compares word 36B of the user entry
-    with the A MENSY was called with; what that A holds on the 220B path (set by LOCK at 103225B) is not read, so when
-    220B gets 60B is not known.
+  - MENSY's own 60B is "Wrong password" in the table, and the code fits it. The X in the test is RUSER's buffer
+    (053246B): RUSER copies the 40B-word user entry to buffer + 25B (053337B-053342B, the 25B is the literal at
+    053403B), so word 36B is word 11B of the entry, bytes 18-19, the password word (NDInsight
+    SINTRAN/Filesystem/on-disk-format/user-entry.md). The A it is compared with is the A MENSY was called with:
+    SPUSH (003752B) loads A and D back from the caller's saved copy (LDD I at 003766B) before MENSY stores A in ,B 40.
+    On the 220B path that A comes from LOCK (resident 010500B), which always returns A 0: at 010501B it exits only when
+    A is 0 already, and the other path clears A at 010516B. So through 220B, MENSY gives 60B exactly when the user in
+    ( ) has a password (a password word that is not 0). No password is needed or checked.
   - SEPUS's 44B is "Too long parameter", and its 21B is "Illegal character in parameter".
   - Words 25B and 26B of the directory datafield count users who are entered: CDDIR (141403B, the check before a
     directory is released) refuses with 053B "User is entered" when word 26B (141457B-141462B) or, on its other branch,
     word 25B (141467B-141472B) is not 0. MENSY counts them up and DECTS down, so 220B with a user part counts that user as
-    entered while it runs. What tells the two words apart is not read.
+    entered while it runs.
+  - What tells 25B and 26B apart (MENSY 114574B-114652B, DECTS 101136B-101164B). MENSY keeps three resident words, named
+    in the L07 symbol list: CUSER 146274B := directory index in the left byte and user index in the right (114603B-
+    114606B), USDI 146275B := ,B 36, USNO 146276B := ,B 37. ,B 36 starts as the user's own directory index (114421B)
+    and is replaced by the T that GDFKN (054341B) returns, when GDFKN skips (114437B). Then:
+    - word 25B is counted up (114575B) in the directory of the user's own entry (,B 34, from GDIRA); DECTS counts it
+      down in the directory CUSER's left byte names (101153B-101162B);
+    - word 26B is counted up (114652B) in the directory USDI names (114646B-114651B); DECTS counts it down in the same
+      one (101142B-101150B). GDIRA (030225B) takes the whole of T, X := T x 30B + base, with no byte mask.
+    So 25B counts entered users whose own user entry is in this directory, and 26B counts entered users whose USDI is
+    this directory. What GDFKN's T is (which directory it chooses, and when it differs from the user's own) is not read.
+    DECTS leaves CUSER, USDI and USNO as MENSY set them; whether 220B or MON puts the caller's own values back is not
+    read.
   So for MR22U the code predicts, NOT VALIDATED until 8a: as SYSTEM, 03 (QQNOUSER) gives 047B at P+1 and 05 gives 21B at
-  P+1; 01, 04 and 06 go on to the 50B open of ZQP1 (060B only if the A test fires, not known); 02 is a plain 50B. As
-  LANE2, TUSRT refuses, so all six go the 50B way, and what 50B does with a (user) part in the name is a separate
-  answer. Not read: what
-  103213B-103233B do for SYSTEM and RT.
+  P+1; 01 and 04 go through MENSY (060B if SYSTEM has a password on the pack, otherwise on to the 50B open of ZQP1 and
+  DECTS); 06, the empty ( ), gets A -1 from SEPUS and goes straight on to the 50B open (103326B); 02 is a plain 50B.
+  As LANE2, TUSRT refuses, so all six go the 50B way (103210B, mode 0).
+  - What the 50B way does with a "(user)" part, read so far: OLDOP calls SEPUS only at 103222B (mode -1), so on the 50B
+    way the name keeps its "(user)" part. After FLPAR (103176B), 103267B-103311B call CPTYP (030205B, copies the 4-byte
+    type) and then OPSCR (072163B) when the type double word is 0, otherwise FOPEN (067432B). FOPEN calls only FCON
+    (067002B); FCON calls FFILE (065144B) and the resident FILUS (020274B); FFILE calls GCFIL (064670B). GCFIL's
+    character test (064677B-064747B) runs only for a name that starts with a quote (042B). None of these is in the
+    routine index as calling SEPUS or GMUSI. Where the "(user)" part is split on the 50B way, and so what LANE2 gets
+    for 01, 03, 04, 05 and 06, is NOT known from the code yet: the next carve is FCON and FILUS. (The lane-2 answer
+    for "(NOUSER)X" through 50B is 047B, measured earlier, so the split happens somewhere on that way.)
 
 ## M155 - 70B DELETE-USERS-FILES as SYSTEM: NAME:TYPE and a line with no manual check built; TERMINAL-STATUS partly built (open, 2026-12-14)
 
