@@ -1955,7 +1955,30 @@ program's registers (nd100x trace, core lane).
   So which name MENSY refuses, and with which code, is not known from the code. A user that does not exist is the
   first candidate, because GMUSI looks the name up. Probe MR22U (new-planc tools/image/nd100-probes, run 8a) sends
   six names through 220B, as SYSTEM and as LANE2: a user part, none, a user that does not exist, a directory before
-  the user, a second colon, and an empty ( ). Not read: what
+  the user, a second colon, and an empty ( ).
+  The codes, read 2026-12-25 (MON lane high). Meanings from the error table of the SINTRAN III Users Guide
+  (NDInsight Reference-Manuals/ND-60.050.06, page 285), 303B from the Reference Manual (ND-60.128.5):
+  - GMUSI (054527B) makes 047B "No such user name in main directory" when no user matches (054732B-054737B, count 0),
+    and 045B "Ambiguous user name" when two or more match. ndmonlib already answers "(NOUSER)X" with 047B (lane 2).
+    It makes 303B "You can only log in on a main directory" when bit 14 of the directory word GDIRT gives is set
+    (054563B-054566B). Other codes come from the routines it calls (SEPST 21B, 44B and 47B; GDIRI 26B and 27B).
+  - 43B "No main directory" comes from GNEXM (050025B), the walk over the directories, when it reaches the end with
+    no match (050103B). GMUSI passes it on only when no directory was found at all (054714B-054717B). MENSY takes that
+    case as a success: it goes on at 114656B and returns with a skip.
+  - CHDAV (040265B) refuses with 070B "Not directory access" when bit 15 of word 27B of the directory datafield is set,
+    and skips otherwise.
+  - MENSY's own 60B is "Wrong password" in the table. The test at 114474B-114506B compares word 36B of the user entry
+    with the A MENSY was called with; what that A holds on the 220B path (set by LOCK at 103225B) is not read, so when
+    220B gets 60B is not known.
+  - SEPUS's 44B is "Too long parameter", and its 21B is "Illegal character in parameter".
+  - Words 25B and 26B of the directory datafield count users who are entered: CDDIR (141403B, the check before a
+    directory is released) refuses with 053B "User is entered" when word 26B (141457B-141462B) or, on its other branch,
+    word 25B (141467B-141472B) is not 0. MENSY counts them up and DECTS down, so 220B with a user part counts that user as
+    entered while it runs. What tells the two words apart is not read.
+  So for MR22U the code predicts, NOT VALIDATED until 8a: as SYSTEM, 03 (QQNOUSER) gives 047B at P+1 and 05 gives 21B at
+  P+1; 01, 04 and 06 go on to the 50B open of ZQP1 (060B only if the A test fires, not known); 02 is a plain 50B. As
+  LANE2, TUSRT refuses, so all six go the 50B way, and what 50B does with a (user) part in the name is a separate
+  answer. Not read: what
   103213B-103233B do for SYSTEM and RT.
 
 ## M155 - 70B DELETE-USERS-FILES as SYSTEM: NAME:TYPE and a line with no manual check built; TERMINAL-STATUS partly built (open, 2026-12-14)
