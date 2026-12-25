@@ -355,8 +355,10 @@ MonResult mon_144B_DeviceFunction(MonContext* ctx) {
  *   06 function 1, 0 words at byte 0 of the 10B-byte file: P+1, A 0, PARA2 kept; 75B 0 and 62B 0 bytes after.
  * Probe M144C (boot 14, COBOL's order: 76B 2000B, 74B 0): 2000B words written at byte 0 of the empty file and again at
  * its end gave P+1, A 0, PARA2 kept, 75B and 62B 4000B then 10000B; 2000B words read from byte 0 of that file gave
- * P+1, A 0, PARA2 2000B, 75B 4000B, the words as written. Any other write (inside the file, or 0 words at another
- * byte) stops by name. */
+ * P+1, A 0, PARA2 2000B, 75B 4000B, the words as written. Probe M144S (boot 28) on the scratch file 100B, 69632
+ * bytes: 13B words written at byte 0 gave P+1, A 0, PARA2 kept, 75B and 62B 26B (the file ends after the write); read
+ * back the same way, PARA2 13B and the words as written. A write past the end, or 0 words at another byte, stops by
+ * name. */
 static MonResult nd100_144B_access2(MonContext* ctx, MonArgs_144B* a, OpenFileEntry* entry) {
     const uint32_t n = 2u * (a->DeviceParam1 & 0177777u);   /* a count of words */
     uint32_t size = 0;
@@ -406,9 +408,12 @@ static MonResult nd100_144B_access2(MonContext* ctx, MonArgs_144B* a, OpenFileEn
         mon_set_success(ctx);
         return MON_SUCCESS;
     }
-    if (n == 0u || at != size) {
+    /* A write inside the file (M144S 01, lane 2 boot 28: 13B words at byte 0 of the 69632-byte scratch file 100B gave
+     * P+1, A 0, PARA2 kept, 75B and 62B 26B) ends the file after the write, as the ND-500 form does (G144W) */
+    if (n == 0u || at > size) {
         mon_request_halt(ctx, "DeviceFunction (144B) function 1 from an ND-100 program on a file opened with "
-                              "access 2: only a write at the end of the file and 0 words at byte 0 were measured");
+                              "access 2: a write past the end of the file, or 0 words at a byte other than 0, "
+                              "was not measured");
         return MON_ERROR;
     }
     uint8_t* buf = (uint8_t*)malloc(n);
@@ -423,7 +428,8 @@ static MonResult nd100_144B_access2(MonContext* ctx, MonArgs_144B* a, OpenFileEn
         mon_set_error(ctx, MON_ERR_TRANSFER_ERROR);
         return MON_ERROR;
     }
-    if (entry->max_bytes_set) mon_file_set_bytes_in_file(entry, at + n);   /* the file ends after the write */
+    /* the file ends after the write: at its end (M144B 02, M144C) and inside it (M144S 01) */
+    if (entry->max_bytes_set || at + n < size) mon_file_set_bytes_in_file(entry, at + n);
     mon_set_success(ctx);
     return MON_SUCCESS;
 }

@@ -15642,10 +15642,23 @@ static void test_nd100_144B_access2_m144b(void) {
     (void)nd100_call4(&ctx, &c, 074, 0, 0, fno, 0);
     (void)nd100_call4(&ctx, &c, 0144, 03000, 0, 0, 0);
     check(!ctx.halt_requested, "144B function 1, 4 words at the end (byte 0 of an empty file) again");
+    /* function 1 inside the file: lane 2 boot 28, probe M144S (new-planc tools/image/nd100-probes/M144S.MAC), 74B 0
+     * and 13B words at byte 0 of the scratch file 100B (69632 bytes): P+1, A 0, PARA2 kept, then 75B and 62B 26B: the
+     * file ends after the write, as G144W gave for the ND-500 form. SORT-MERGE writes its records so (sintranx m12
+     * stopped it at P=036073). */
     (void)nd100_call4(&ctx, &c, 074, 0, 0, fno, 0);
-    m50_mem[03102] = 2;
+    m50_mem[03102] = 2; m50_mem[03103] = 052525;
+    r = nd100_call4(&ctx, &c, 0144, 03000, 0, 0, 0);
+    check(r == MON_SUCCESS && c.skip == 0 && c.a == 0 && m50_mem[03103] == 052525 && !ctx.halt_requested,
+          "144B function 1, 2 words at byte 0 of the 10B-byte file: P+1, A 0, PARA2 kept (M144S 01)");
+    (void)nd100_call4(&ctx, &c, 075, 0, 0, fno, 0);
+    check(c.skip == 1 && c.a == 0 && c.d == 4, "144B inside the file: 75B gives byte 4");
+    (void)nd100_call4(&ctx, &c, 062, 0, 0, fno, 0);
+    check(c.skip == 1 && c.a == 0 && c.d == 4, "144B inside the file: 62B gives 4 bytes, the file ends after the write");
+    /* past the end: not measured from an ND-100 program, stops by name */
+    if (e) e->current_position = 020;
     (void)nd100_call4(&ctx, &c, 0144, 03000, 0, 0, 0);
-    check(ctx.halt_requested, "144B function 1 inside the file: not measured, stops by name");
+    check(ctx.halt_requested, "144B function 1 past the end of the file: not measured, stops by name");
     (void)nd100_call4(&ctx, &c, 043, 0, 0, fno, 0);
     remove(path);
 
