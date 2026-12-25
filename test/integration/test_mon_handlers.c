@@ -2543,6 +2543,51 @@ static void test_nd100_220B_zero_bytes(void) {
     mon_config_set_current_user("TESTUSER");
 }
 
+/* 235B ScratchOpen from an ND-100 program (MON lane high probe M235A on lane 2, boot 10, as SYSTEM, 2026-12-25): X
+ * "ZQSCR'", A "DATA'", T 2 on a closed file: the skip with A the file number (101B there, 100B being the terminal's
+ * scratch file); the same again while it is open: P+1 with 105B; "ZQNOSC'", no such file: P+1 with 056B. */
+static MonResult call_235B_nd100(MonNd100* c, const uint16_t* name, unsigned n)
+{
+    MonContext ctx;
+    memset(m50_mem, 0, sizeof m50_mem);
+    for (unsigned w = 0; w < n; w++) m50_mem[0100 + w] = name[w];
+    m50_mem[0200] = 042101;
+    m50_mem[0201] = 052101;
+    m50_mem[0202] = 023400; /* 'DATA'' */
+    memset(c, 0, sizeof *c);
+    c->read_word = m50_read;
+    c->write_word = m50_write;
+    c->skip = -1;
+    c->x = 0100;
+    c->a = 0200;
+    c->t = 2;
+    memset(&ctx, 0, sizeof ctx);
+    ctx.mon_number = 0235;
+    const MonResult r = mon_nd100_dispatch(&ctx, c);
+    if (ctx.halt_requested) printf("     235B stopped: %s\n", ctx.halt_reason ? ctx.halt_reason : "");
+    return ctx.halt_requested ? MON_ERROR : r;
+}
+
+static void test_nd100_235B_scratch_open(void)
+{
+    static const uint16_t zqscr[3] = {055121, 051503, 051047};          /* ZQSCR' */
+    static const uint16_t zqnosc[4] = {055121, 047117, 051503, 023400}; /* ZQNOSC' */
+    MonNd100 c;
+    printf("== 235B ScratchOpen, ND-100 form (M235A) ==\n");
+    mon_file_table_reset();
+    make_file("ZQSCR.DATA", 0);
+    MonResult r = call_235B_nd100(&c, zqscr, 3);
+    const uint16_t fno = c.a;
+    check(r == MON_SUCCESS && c.skip == 1 && fno >= 0100u && mon_file_table_get(fno) != NULL,
+          "235B ZQSCR, access 2: the skip, A the file number (M235A 02)");
+    r = call_235B_nd100(&c, zqscr, 3);
+    check(r == MON_ERROR && c.skip == 0 && c.a == 0105u, "235B ZQSCR again while open: P+1, A 105B (M235A 04)");
+    r = call_235B_nd100(&c, zqnosc, 4);
+    check(r == MON_ERROR && c.skip == 0 && c.a == 056u, "235B ZQNOSC, no such file: P+1, A 056B (M235A 07)");
+    if (fno >= 0100u) (void)mon_file_close((int)fno);
+    mon_file_table_reset();
+}
+
 /* The two cases of BUGS.md M95 that 2d17aec answered without a measurement, measured with nd-lang
  * probe MONDB on lane 2 (docs/measurements/moncall-220b-access-rt-2026-12-10.md). */
 static void test_nd100_220B_rt_and_codes(void) {
@@ -16110,6 +16155,7 @@ int main(void) {
     test_nd100_273B();
     test_nd100_220B();
     test_nd100_220B_rt_and_codes();
+    test_nd100_235B_scratch_open();
     test_nd100_220B_zero_bytes();
     test_nd100_27B();
     test_nd100_323B();

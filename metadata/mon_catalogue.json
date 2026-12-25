@@ -7,8 +7,8 @@
   "not_started": 25,
   "state": {
    "validated": 32,
-   "in progress": 112,
-   "stub": 100,
+   "in progress": 113,
+   "stub": 99,
    "not started": 25
   },
   "with_variants": 4,
@@ -16,8 +16,8 @@
   "open_bugs": 92,
   "cpu": {
    "nd100": {
-    "calls_with_form": 130,
-    "calls_running": 126,
+    "calls_with_form": 131,
+    "calls_running": 127,
     "variant_rows": 59,
     "built": 54,
     "stops": 5,
@@ -26,7 +26,7 @@
    },
    "nd500": {
     "calls_with_form": 244,
-    "calls_running": 144,
+    "calls_running": 145,
     "variant_rows": 13,
     "built": 10,
     "stops": 3,
@@ -35,7 +35,7 @@
    },
    "snx": {
     "calls_with_form": 244,
-    "calls_running": 144,
+    "calls_running": 145,
     "variant_rows": 13,
     "built": 10,
     "stops": 3,
@@ -15982,17 +15982,22 @@
    "yaml": "metadata/calls/235B_SCRATCHOPEN.yaml",
    "registry": {
     "registered": true,
-    "status": "NOT_IMPLEMENTED",
+    "status": "IN_PROGRESS",
     "handler": "mon_235B_ScratchOpen"
    },
-   "state": "stub",
+   "state": "in progress",
    "handler_file": "src/handlers/mon_235B_ScratchOpen.c",
-   "stop_sites": 0,
+   "stop_sites": 1,
    "forms": {
     "nd100": {
-     "has_form": false,
-     "available": null,
-     "measured": [],
+     "has_form": true,
+     "available": true,
+     "measured": [
+      {
+       "what": "As SYSTEM, ZQSCR:DATA made by 221B with 0 pages (no other file open but the terminal's scratch file 100B): X \"ZQSCR'\", A \"DATA'\", T 2 gave the skip with A 101B; the same call again while that file was open gave P+1 with A 105B (FILE ALREADY OPEN); \"ZQNOSC'\", a name no file has, gave P+1 with A 056B. D was 0 at each return. After a close, FILE-STATISTICS showed an indexed file opened 1 time, 0 pages, 0 bytes.",
+       "evidence": "new-planc tools/image/nd100-probes/M235A.MAC, SINTRAN III VSX/500 L on nd100x (lane 2), boot 10, 2026-12-25"
+      }
+     ],
      "note": null
     },
     "nd500": {
@@ -16003,7 +16008,7 @@
     },
     "snx": "follows ND-500: the .snx door (sintranx src/subsys/snx/snx.c step_call) sends a registered call through ndmonlib's ND-500 path and refuses a number with no registry entry"
    },
-   "no_nd100_form": true,
+   "no_nd100_form": false,
    "limits": {
     "manual": {
      "nd100": true,
@@ -16021,12 +16026,20 @@
     "shell_mode_only": null
    },
    "bugs": [],
-   "tests": [],
+   "tests": [
+    "test_nd100_235B_scratch_open"
+   ],
    "variants": null,
-   "changes": [],
+   "changes": [
+    {
+     "date": "2026-12-25",
+     "what": null,
+     "by": null
+    }
+   ],
    "variant_summary": null,
    "validated_problems": [],
-   "complexity": 4
+   "complexity": 6
   },
   {
    "octal": "236B",

@@ -127,3 +127,26 @@ extraction:
   version: '1.0'
   validated: false
   ocr_corrected: false
+calling:
+  nd100:
+    available: true
+    params:
+      - {name: FileName, loc: reg_addr, regs: [X], kind: text, bytes: 64, zero: terminal, source: {doc: manual, example: mac, note: 'LDX (FILE %Address of file name string'}}
+      - {name: FileType, loc: reg_addr, regs: [A], kind: text, bytes: 4, source: {doc: manual, example: mac, note: 'LDA (TYPE %Address of default file type string'}}
+      - {name: AccessCode, loc: reg, regs: [T], kind: int16, range: [0, 9], range_error: '104', source: {doc: manual, example: mac, note: 'LDT ACODE'},
+          range_source: 'As 50B: the silent lane read that SCROP 103031 goes into the open body 50B and 220B share (NDInsight re/mon-analysis/235B-ScratchOpen/ND100-CONTRACT.md), so the access check is that of 50B; 235B itself was measured with access 2 only'}
+    result:
+      - {name: FileNo, reg: A}
+    return:
+      form: skip_on_ok
+      error_reg: A
+      source: {doc: manual, example: mac, note: 'JMP ERROR straight after MON 235; STA FILNO on the normal return'}
+    measured:
+      - what: "As SYSTEM, ZQSCR:DATA made by 221B with 0 pages (no other file open but the terminal's scratch file 100B): X \"ZQSCR'\", A \"DATA'\", T 2 gave the skip with A 101B; the same call again while that file was open gave P+1 with A 105B (FILE ALREADY OPEN); \"ZQNOSC'\", a name no file has, gave P+1 with A 056B. D was 0 at each return. After a close, FILE-STATISTICS showed an indexed file opened 1 time, 0 pages, 0 bytes."
+        evidence: "new-planc tools/image/nd100-probes/M235A.MAC, SINTRAN III VSX/500 L on nd100x (lane 2), boot 10, 2026-12-25"
+changes:
+  - date: '2026-12-25'
+    field: calling
+    old: (none; the ND-100 call stopped as not built)
+    new: 'The ND-100 calling block, measured (probe M235A): the 50B open, with 105B for a file already open'
+    why: 'OEB-BCKUP-A00 stopped at 235B from an ND-100 program (P=157502) in sintranx'

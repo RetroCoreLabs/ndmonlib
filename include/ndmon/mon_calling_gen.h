@@ -4717,6 +4717,81 @@ static inline MonResult mon_nd100_233B(MonContext *ctx, MonNd100 *c)
     return r;
 }
 
+/* ---- MON 235B ScratchOpen (metadata/calls/235B_SCRATCHOPEN.yaml) --------------------------------------------- */
+typedef struct MonArgs_235B {
+    uint8_t  FileName[64];
+    uint32_t FileName_len;
+    uint32_t FileName_from_terminal;
+    uint8_t  FileType[4];
+    uint32_t FileType_len;
+    uint32_t AccessCode;
+    uint32_t FileNo;
+} MonArgs_235B;
+MonResult mon_work_235B_ScratchOpen(MonContext *ctx, MonArgs_235B *a);
+
+static inline int mon_fetch_nd100_235B(MonNd100 *c, MonArgs_235B *a)
+{
+    a->FileName_len = 0;
+    a->FileName_from_terminal = (c->x == 0u);   /* X = 0: the text is read from the terminal */
+    if (!a->FileName_from_terminal)
+    {   /* FileName: bytes from the word address in X, left byte first; at most 64;
+         * the copy ends after an apostrophe (047B), which the work part reads as the end */
+        const uint16_t at = c->x;
+        uint32_t i = 0;
+        while (i < 64u) {
+            const uint16_t word = mon_nd100_list_word(c, (uint16_t)(at + (i >> 1)));
+            const uint8_t ch = (uint8_t)((i & 1u) ? word : (word >> 8));
+            a->FileName[i++] = ch;
+            if (ch == 047u) break;
+        }
+        a->FileName_len = i;
+    }
+    {   /* FileType: bytes from the word address in A, left byte first; at most 4;
+         * the copy ends after an apostrophe (047B), which the work part reads as the end */
+        const uint16_t at = c->a;
+        uint32_t i = 0;
+        while (i < 4u) {
+            const uint16_t word = mon_nd100_list_word(c, (uint16_t)(at + (i >> 1)));
+            const uint8_t ch = (uint8_t)((i & 1u) ? word : (word >> 8));
+            a->FileType[i++] = ch;
+            if (ch == 047u) break;
+        }
+        a->FileType_len = i;
+    }
+    a->AccessCode = c->t;
+    if ((int32_t)a->AccessCode < 0 || (int32_t)a->AccessCode > 9) return 0104;   /* AccessCode outside 0..9: 104B */
+    return 0;
+}
+static inline void mon_return_nd100_235B(MonContext *ctx, MonNd100 *c, const MonArgs_235B *a, MonResult r)
+{
+    if (r == MON_SUCCESS) {
+        c->skip = 1;                       /* success: P+2 */
+        c->a = (uint16_t)a->FileNo;  /* FileNo */
+    } else {
+        c->skip = 0;                       /* error: P+1, the code in A */
+        c->a = (uint16_t)ctx->error_code;
+    }
+}
+static inline MonResult mon_nd100_235B(MonContext *ctx, MonNd100 *c)
+{
+    MonArgs_235B a;
+    a.FileName_len = 0;
+    a.FileName_from_terminal = 0;
+    a.FileType_len = 0;
+    a.AccessCode = 0;
+    a.FileNo = 0;
+    const int e = mon_fetch_nd100_235B(c, &a);
+    if (e != 0) {
+        mon_set_error(ctx, e);
+        mon_return_nd100_235B(ctx, c, &a, MON_ERROR);
+        return MON_ERROR;
+    }
+    const MonResult r = mon_work_235B_ScratchOpen(ctx, &a);
+    if (ctx->wait_requested) return r;   /* not committed: made again after the wait */
+    mon_return_nd100_235B(ctx, c, &a, r);
+    return r;
+}
+
 /* ---- MON 236B SetPermanentOpen (metadata/calls/236B_SetPermanentOpen.yaml) ---------------------------------------- */
 typedef struct MonArgs_236B {
     uint32_t FileNumber;

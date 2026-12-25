@@ -1319,7 +1319,7 @@ void mon_register_all_handlers(void) {
         "Opens a file as a scratch file. A maximum of 64 pages of the file is kept when you close the file. U",  /* Description */
         "[O] FileNo (INTEGER): File number returned for use with other monitor calls.\\n[I] AccessCode (INTEGER): Access code: 0=seq write, 1=seq read, 2=random R/W, 3=random read, 4=seq R/W, 5=seq write append, 6-9=contiguous file modes.\\n[I] FileName (STRING): Name of the file to be opened.\\n[I] FileType (STRING): Default file type without colon.",  /* Parameter details */
         mon_235B_ScratchOpen,  /* Handler */
-        MON_STATUS_NOT_IMPLEMENTED,    /* Status */
+        MON_STATUS_IN_PROGRESS,    /* Status */
         4             /* Param count */
     );
     mon_register_ex(

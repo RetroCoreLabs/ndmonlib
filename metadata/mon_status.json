@@ -5,8 +5,8 @@
   "total": 244,
   "counts": {
     "VALIDATED": 32,
-    "IN_PROGRESS": 112,
-    "NOT_IMPLEMENTED": 100
+    "IN_PROGRESS": 113,
+    "NOT_IMPLEMENTED": 99
   },
   "mismatch_count": 0,
   "handlers": [
@@ -2403,15 +2403,15 @@
       "decimal": 157,
       "short_name": "SCROP",
       "long_name": "ScratchOpen",
-      "status": "NOT_IMPLEMENTED",
-      "registry_status": "NOT_IMPLEMENTED",
+      "status": "IN_PROGRESS",
+      "registry_status": "IN_PROGRESS",
       "param_count": null,
       "handler": "mon_235B_ScratchOpen",
       "source_file": "src/handlers/mon_235B_ScratchOpen.c",
-      "loc": 8,
-      "has_stub_marker": true,
-      "is_stub_body": true,
-      "has_evidence": false,
+      "loc": 22,
+      "has_stub_marker": false,
+      "is_stub_body": false,
+      "has_evidence": true,
       "notes": [],
       "description": "Opens a file as a scratch file. A maximum of 64 pages of the file is kept when you close the file. U"
     },
