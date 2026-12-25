@@ -2005,6 +2005,31 @@ program's registers (nd100x trace, core lane).
     routine index as calling SEPUS or GMUSI. Where the "(user)" part is split on the 50B way, and so what LANE2 gets
     for 01, 03, 04, 05 and 06, is NOT known from the code yet: the next carve is FCON and FILUS. (The lane-2 answer
     for "(NOUSER)X" through 50B is 047B, measured earlier, so the split happens somewhere on that way.)
+  - Where the 50B way splits "(user)", read 2026-12-25 (MON lane high). FILUS (resident 020274B) works on an open file
+    number, not on a name. The split is in SEPOB (056645B). By the routine index's call lists it is reached as FOPEN ->
+    FCON -> FFILE -> GCFIL -> GFILI -> SEPOB; which branches of FCON, FFILE and GCFIL a plain open takes was not followed
+    word by word, so that this path is the one taken is NOT VALIDATED. SEPOB:
+    - SEPPA (042440B) takes a leading "(...)" off the name. Inside ( ), another "(" gives 21B, and a part that is too
+      long gives 44B. A "(" or ")" after the ")" gives 21B. An empty "()" is accepted.
+    - SEPST (042237B) splits the part in ( ) at its first ":" into directory and user. With no colon, all of it is
+      the user. A second ":" in the user part gives 21B (042370B-042372B), and so does a ";" in the directory part.
+    - Directory and user both empty (056753B-056772B): the current user's own CUSER, USDI and USNO are used.
+    - User only (057012B-057033B): GMUSI finds the user in every directory, then GDFKN.
+    - Directory only (056774B-057011B): GMAIN, GUSEN and GUSEI look up the current user's name in that directory, and
+      46B "No such user name" is given when it is not there.
+    - Directory and user (057034B-057066B): GDIRI finds the directory by name (26B "Directory not entered", 27B
+      "Ambiguous directory name"), then GUSEI finds the user in it, then GNFLA and GMFKN.
+    No password is asked for and no user is entered on this way; access to the file is checked later (not read).
+  So for MR22U as LANE2 (220B goes the 50B way), NOT VALIDATED until 8a:
+    - 01 (SYSTEM)ZQP1: SYSTEM is found, and the open goes on to SYSTEM's ZQP1. The set-up gives the public RWA, so the
+      open is expected to go ahead, but the access check itself was not read.
+    - 03 (QQNOUSER)ZQP1: 047B from GMUSI, as measured on lane 2 for "(NOUSER)X" through 50B.
+    - 04 (PACK-ONE:SYSTEM)ZQP1: as 01 if lane 2's pack directory is called PACK-ONE, otherwise 26B from GDIRI.
+    - 05 (A:B:SYSTEM)ZQP1: 21B from SEPST (the second colon). If directory A is looked up first, the code says SEPST
+      gives its error before any lookup.
+    - 06 ()ZQP1: LANE2's own ZQP1. The set-up creates ZQP1 only under SYSTEM, so 56B "No such file name" is expected,
+      unless the open creates the file, which was not read.
+  As SYSTEM, 02 and 06 both open SYSTEM's own ZQP1 on this way.
 
 ## M155 - 70B DELETE-USERS-FILES as SYSTEM: NAME:TYPE and a line with no manual check built; TERMINAL-STATUS partly built (open, 2026-12-14)
 
