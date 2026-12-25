@@ -3098,6 +3098,20 @@ static void hold_files_batch(void)
     told("CONNECT-FILE (LANE2)SFA3:DATA 105 RX", NULL, NULL, NL "NOT READ ACCESS" NL);
     told("CONNECT-FILE (LANE2)SFA3:DATA 105 W", NULL, NULL, NL "NOT WRITE ACCESS" NL);
     told("CONNECT-FILE (QQNOUSER)A:DATA 105 RX", NULL, NULL, NL "NO SUCH USER NAME IN MAIN DIRECTORY" NL);
+    /* A line that starts with @ runs nothing: lane 2 as SYSTEM printed only the next @ for "@(QQNOUSER)ABC" (nd-lang
+     * probe M2CU, lane2-commands/M2CU.cmds, 2026-12-22; BUGS M149). S3CP's empty-name record 255 (054073B). */
+    {
+        /* the same as an empty line: nothing run, the output an empty line gives (the M2CU transcript was not kept, so
+         * its bytes before the @ are not compared) */
+        char empty[64];
+        const int re = type("", NULL, NULL, NULL);
+        snprintf(empty, sizeof empty, "%.63s", s_out);
+        const int ra = type("@(QQNOUSER)ABC", NULL, NULL, NULL);
+        if (ra != MON_COMMAND_EMPTY || re != MON_COMMAND_EMPTY || strcmp(s_out, empty) != 0)
+            printf("got %d [%s], an empty line %d [%s]\n", ra, s_out, re, empty);
+        check(ra == MON_COMMAND_EMPTY && re == MON_COMMAND_EMPTY && strcmp(s_out, empty) == 0,
+              "@(QQNOUSER)ABC at @ runs nothing, as an empty line (M2CU, BUGS M149)");
+    }
     told("CONNECT-FILE (LANE2)SFA3:DATA 105 R", NULL, NULL, NL "NOT READ ACCESS" NL);
     /* qcf71 (lane 2, MON lane low and lane B 2026-12-23, ~/laneB-keep/qcf71): SYSTEM on another user's files whose
      * public and friend tiers are the same, R,R (X), W,W (Y) and N,N (Z), own RWACD. Each mode needs a set of rights;

@@ -2279,8 +2279,10 @@ X-COM-36:MODE names (ADA-COMMON)ADA-INST-DD-A00:PROG, and the test root has no A
 probe M2CU and lane2-commands/M2CU.cmds: "(QQNOUSER)ABC" at @ gave the name in quotes, CR LF, NO SUCH USER NAME IN
 MAIN DIRECTORY, CR LF, an empty line; through 317B from an ND-100 program the same two lines and back at P+1, the
 program going on. Built (mon_file_find_program gives 047B; mon_command_line_nd100 prints it; test
-test_command_files). Measured, not built here: "@(QQNOUSER)ABC" at @ printed nothing (only @);
-DEFINE-TERMINATION-HANDLING,B,(QQNOUSER)ABC:PROG ?/CONT printed nothing (lane2-commands/M2TH.cmds), as ndmonlib does.
+test_command_files). Measured, and what ndmonlib does: "@(QQNOUSER)ABC" at @ printed nothing (only @) - a line that
+starts with @ runs nothing, as an empty line (S3CP record 255); test test_command_line, added 2026-12-25, passed at
+once (checked against M2CU, no change needed). DEFINE-TERMINATION-HANDLING,B,(QQNOUSER)ABC:PROG ?/CONT printed
+nothing (lane2-commands/M2TH.cmds), as ndmonlib does.
 Open: the ND-500 317B path through the host's start_program (sintranx run.c gives -1 for any answer but 056B).
 
 UE-MENU-C00 (test system, user USER-ENVIRONMENT) makes 70B "UE-RUN'"; the owner's root has UE-RUN-C03:PROG and
