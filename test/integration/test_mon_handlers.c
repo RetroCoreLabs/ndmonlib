@@ -10871,6 +10871,31 @@ static void test_open_abbrev_object_name(void) {
     if (fno >= 0100) mon_file_close(fno);
 }
 
+/* 50B looks in the own user first, by the whole name or by an abbreviation, and in SYSTEM only when the own
+ * user has no file that fits (GFILI @057173B: GOBJI on the own directory, then GSYSI and GOBJI on SYSTEM, carve
+ * 006-S3FS). Lane 2 (instruction lane, 2026-12-25, ~/insn-lane/st3/e00): DUMPFL, run as BPUN-FILES, opened MEMTOF
+ * and got its own MEMTOF-2326A (load address 066000B), not (SYSTEM)MEMTOF. */
+static void test_open_own_abbreviation_before_system(void) {
+    int fno;
+    OpenFileEntry* e;
+    char sysdir[600];
+    printf("== 50B an abbreviation in the own user wins over the whole name in SYSTEM ==\n");
+    snprintf(sysdir, sizeof sysdir, "%s/SYSTEM", root);
+    mkdir(sysdir, 0700);
+    make_user_file("SYSTEM", "ZQOWN.DATA");
+    make_file("ZQOWN-A00.DATA", 1);
+    fno = mon_file_open("ZQOWN", "DATA", 1);
+    check(fno >= 0100, "ZQOWN:DATA opens");
+    e = fno >= 0100 ? mon_file_table_get(fno) : NULL;
+    check(e != NULL && strstr(e->host_path, "ZQOWN-A00") != NULL && strstr(e->host_path, "/SYSTEM/") == NULL,
+          "the own user's ZQOWN-A00:DATA is opened, not (SYSTEM)ZQOWN:DATA");
+    if (fno >= 0100) mon_file_close(fno);
+    fno = mon_file_open("(SYSTEM)ZQOWN", "DATA", 1);
+    e = fno >= 0100 ? mon_file_table_get(fno) : NULL;
+    check(e != NULL && strstr(e->host_path, "/SYSTEM/ZQOWN.DATA") != NULL, "(SYSTEM)ZQOWN:DATA still opens SYSTEM's");
+    if (fno >= 0100) mon_file_close(fno);
+}
+
 static void test_fullfilename_256B_abbreviation(void) {
     MonContext ctx;
     char sysdir[600], path[1024];
@@ -15983,6 +16008,7 @@ int main(void) {
     test_422B_segment_above_37B();
     test_412B_segment_above_37B();
     test_open_abbrev_object_name();
+    test_open_own_abbreviation_before_system();
     test_fullfilename_256B_abbreviation();
     test_gtypr_45B_as_sintran();
     test_guioi_217B();

@@ -383,6 +383,19 @@ int mon_translate_path_lookup(const char* sintran_name, const char* sintran_type
         return 0;  /* scratch-routed name -> not a SYSTEM candidate */
     }
 
+    /* GOBJI's own scan takes an abbreviation as well as the whole name, and SYSTEM is only looked at when the own
+     * scan found nothing. So an own file the name abbreviates wins over the whole name in SYSTEM: DUMPFL as
+     * BPUN-FILES opened its own MEMTOF-2326A for MEMTOF, not (SYSTEM)MEMTOF (lane 2, instruction lane 2026-12-25).
+     * More than one own fit (-47) also ends the look-up in the own directory, as the open does (057B there). The
+     * own path is kept; the open resolves the abbreviation from it. */
+    {
+        char own_fit[SINTRAN_MAX_PATH];
+        int own = mon_resolve_abbrev(host_path, own_fit, sizeof own_fit);
+        if (own == 0 || own == -47) {
+            return 0;
+        }
+    }
+
     /* Retry under (SYSTEM). Reuse the primary translator with an explicit prefix. */
     char system_spec[SINTRAN_MAX_PATH];
     if (snprintf(system_spec, sizeof(system_spec), "(SYSTEM)%s", name)
