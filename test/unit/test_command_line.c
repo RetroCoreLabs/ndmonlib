@@ -2903,6 +2903,38 @@ static void notis_load_lines(void)
     (void)snprintf(mon_session()->user, sizeof mon_session()->user, "%s", was);
 }
 
+/* LIST-FILES ,,,, from an ND-100 program after 241B NewUser: the empty user part is the user 241B set, and after
+ * 242B OldUser the logged-in user again. The L07 carve (NDInsight re/command-processor
+ * LIST-FILES-DEFAULT-USER-2026-12-25.md): SEPOB takes CUSER/USDI/USNO for an empty user part, 241B writes them and
+ * 242B puts them back; lane 2 showed it, the UE installer's LIST-FILE,,,, after its 241B USER-ENVIRONMENT listed
+ * USER-ENVIRONMENT's files. That 241B's path reaches those words (MRENU/ENUSE 114600-114606) is the silent lane's
+ * inference. 241B and 242B change the user with mon_session_switch_user and mon_session_back_user (mon_241B
+ * NewUser.c, mon_242B_OldUser.c); this test calls those two. */
+static void list_files_after_new_user(void)
+{
+    char why[200] = "";
+    file("SYSTEM/ZQNUS.DATA");
+    file("UTILITY/ZQNUU.DATA");
+    check(mon_session_set_user(NULL, "SYSTEM") == MON_PASSWORD_OK, "SYSTEM");
+    const MonCommandFn fn = mon_command_at_door("LIST-FILES", MON_DOOR_70B_ND100);
+    check(fn != NULL && mon_session_switch_user(mon_session(), "UTILITY") == MON_PASSWORD_OK,
+          "241B's switch to UTILITY");
+    s_n = 0;
+    s_out[0] = '\0';
+    int r = fn ? fn(",,,,", why, sizeof why) : -99;
+    if (r != MON_COMMAND_DONE) printf("got %d [%s] %s\n", r, s_out, why);
+    check(r == MON_COMMAND_DONE && strstr(s_out, "(PACK-ONE:UTILITY)ZQNUU:DATA;1") != NULL &&
+              strstr(s_out, "ZQNUS") == NULL,
+          "after 241B UTILITY: LIST-FILES,,,, lists UTILITY's files, not SYSTEM's");
+    check(mon_session_back_user(mon_session(), "SYSTEM") == MON_PASSWORD_OK, "242B's way back to SYSTEM");
+    s_n = 0;
+    s_out[0] = '\0';
+    r = fn ? fn(",,,,", why, sizeof why) : -99;
+    check(r == MON_COMMAND_DONE && strstr(s_out, "(PACK-ONE:SYSTEM)ZQNUS:DATA;1") != NULL &&
+              strstr(s_out, "ZQNUU") == NULL,
+          "after 242B: LIST-FILES,,,, lists SYSTEM's files again");
+}
+
 /* DEFINE-ESCAPE-CHARACTER and LIST-FILES ,,,, from an ND-100 program, the cases the L07 carve answers
  * (NDInsight re/command-processor DEFES and LIFIL pages, 2026-12-25). DEFES 075506B: an empty first field is the
  * own terminal, an empty second field is 33B, nothing is printed. CLPAR: a parameter that starts at a comma is
@@ -4721,6 +4753,7 @@ int main(void)
     notis_load_lines();
     escape_function();
     program_forms_from_carve();
+    list_files_after_new_user();
     hold_files_batch();
     rt_open_files();
     operator_available();
