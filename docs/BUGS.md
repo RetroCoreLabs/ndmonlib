@@ -5307,11 +5307,13 @@ Read further, 2026-12-24 (MON lane high):
 These open cases go to a lane-2 run (boot 4): MONTO again, with a write watch on the probe's RT description word 1
 (STATUS) and its saved A (ZAREG), logging P and the new value for each write.
 Open, 2026-12-26 (MON lane high): ESCAPE typed during an armed 267B (307B No Wait on, after a 1B miss) is not
-measured. ndmonlib ends the program with USER BREAK there: the check sits at the top of mon_267B_TimeOut.c, before
-the armed logic. It is 267B's own check, not one every call runs (the same block is copied in mon_104B_SuspendProgram.c,
+measured. Until then it stops by name (test_mon_handlers, MONTO block, failed first: before, ndmonlib ended the
+program with USER BREAK there). The unarmed wait keeps USER BREAK (measured, M2TU and VISI-SERVER-A05). The user-break
+check sits at the top of mon_267B_TimeOut.c. It is 267B's own check, not one every call runs (the same block is copied in mon_104B_SuspendProgram.c,
 and mon_1B_InByte.c and mon_call_line.c have their own; mon_console_poll_user_break is only the shared helper). M2TU
 and VISI-SERVER-A05 were not armed, so they do not answer it. Lane 2 may end the wait as for a typed byte (A 1)
-instead. Nothing is changed until it is measured: new-planc row tools/image/lane2-commands/MHR21.cmds (MONTO with
+instead. Not merged yet: the user-break block is copied in 104B and 267B, and joining them waits until MHR21 settles
+the armed case. The row: new-planc tools/image/lane2-commands/MHR21.cmds (MONTO with
 ESCAPE in place of the typed line). Carve: new-planc docs/measurements/user-break-address-carve-2026-12-26.md.
 
 ## M67 - 343B CONFG on the ND-100: writes, live counts and array elements open (open, 2026-12-05, 2026-12-11)

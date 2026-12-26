@@ -42,6 +42,7 @@
 #include "mon_calling_gen.h"
 #include "mon_session.h"
 #include "mon_file_table.h"
+#include "mon_terminal_input.h"
 
 /* A byte waiting on the own terminal ends the wait (MONTO run 2, case 5). */
 static int typed_byte_waiting(void) {
@@ -68,6 +69,16 @@ static int restart_flag_or_typed_byte(void) {
     return restart_flag_set() || typed_byte_waiting();
 }
 
+/* An ESCAPE that would end the program is waiting on the own terminal (device 1), with escape not
+ * held by 303B: the test mon_console_poll_user_break makes, but the byte is left where it is. */
+static int escape_break_waiting(void) {
+    mon_tin_arrive();
+    const MonSession* const ss = mon_session();
+    if (!ss->console || !ss->console->peek_char) return 0;
+    const int c = ss->console->peek_char(ss->console->context);
+    return c >= 0 && mon_is_escape_break(1u, (uint8_t)c) && !mon_get_escape_local_off(1u);
+}
+
 /* The ND-500 entry the registry calls: the generated one (CALLG TimeOut, 3, NoTimeUnits,
  * UnitType, RestartReason). The ND-100 entry (A the list; back at P+1, RestartReason in A) is
  * mon_nd100_267B. Both run the work part below. */
@@ -92,6 +103,19 @@ MonResult mon_work_267B_TimeOut(MonContext* ctx, MonArgs_267B* a) {
      * lane's round 57 (MON 267 at 075275B, ESCAPE after 300 s gave USER BREAK AT 75276B and the @; WSL
      * ~/silent-lane/r57re/job23/transcript.txt). The bytes before it are thrown away (mon_console_poll_user_break).
      * The address printed is the host's P (BUGS M194). With a 300B handler on: taken above. */
+    MonSession* s = mon_session();
+    /* After the early end and a byte read (4): the whole time, A 0, a byte typed during it or waiting
+     * at its start does not end it (nd-lang probe MONZB B and C on lane 2,
+     * docs/measurements/moncall-267b-nd100-2026-12-05.md there, section MONZB). */
+    const int armed = mon_is_input_no_wait(1u) && s->tmout_arm != 0u && s->tmout_arm != 4u;
+    /* ESCAPE during an ARMED wait (No Wait on, after a 1B miss): not measured. M2TU and VISI-SERVER-A05 were not
+     * armed. Lane 2 may end the wait as it does for a typed byte (A 1) and not end the program, so this stops by
+     * name until new-planc row MHR21 (MONTO with ESCAPE in place of the typed line) is read. BUGS.md M68. */
+    if (armed && ctx->wait_retry && ctx->wait_result == MON_WAIT_WOKEN && escape_break_waiting()) {
+        mon_request_halt(ctx, "267B TimeOut after a 1B miss under No Wait: ESCAPE typed during the wait is not "
+                              "measured"); /* BUGS.md M68, MHR21 */
+        return MON_ERROR;
+    }
     if (ctx->wait_retry && ctx->wait_result == MON_WAIT_WOKEN && mon_console_poll_user_break())
     {
         mon_timeq_hold_end(mon_session()); /* out of the time queue */
@@ -99,11 +123,6 @@ MonResult mon_work_267B_TimeOut(MonContext* ctx, MonArgs_267B* a) {
         return MON_ERROR;
     }
 
-    MonSession* s = mon_session();
-    /* After the early end and a byte read (4): the whole time, A 0, a byte typed during it or waiting
-     * at its start does not end it (nd-lang probe MONZB B and C on lane 2,
-     * docs/measurements/moncall-267b-nd100-2026-12-05.md there, section MONZB). */
-    const int armed = mon_is_input_no_wait(1u) && s->tmout_arm != 0u && s->tmout_arm != 4u;
     if (armed && s->tmout_arm != 1u) {
         mon_request_halt(ctx, "267B TimeOut: No Wait is on for the own terminal and a byte read or an earlier "
                               "267B has come after the 1B that found no byte, not the measured early end and "

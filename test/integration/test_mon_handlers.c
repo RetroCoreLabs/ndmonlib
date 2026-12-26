@@ -7854,7 +7854,7 @@ static void test_nd100_50B(void) {
             /* No Wait on, then a 1B of device 1 that finds no byte: the 267B ends at the first byte
              * typed with A 1 (MONTO run 2, 5); with nothing typed it runs its time, A 0 (MONTO with no
              * input); a further 267B with no new miss, and bytes waiting at the start, stop by name. */
-            for (int k = 0; k < 4; k++) {
+            for (int k = 0; k < 5; k++) {
                 mon_clear_console_queue();
                 mon_queue_console_input("");
                 mon_set_input_no_wait(1u, true);
@@ -7874,6 +7874,19 @@ static void test_nd100_50B(void) {
                 MonResult r = mon_nd100_dispatch(&ctx, &c);
                 if (k == 3) {
                     check(r == MON_ERROR && ctx.halt_requested, "ND-100 267B armed with a byte already waiting: stops by name (M68)");
+                } else if (k == 4) {
+                    /* ESCAPE typed during an armed wait: not measured (BUGS M68, new-planc row MHR21 is to measure
+                     * it), so it stops by name and does not end the program with USER BREAK as the unarmed wait does
+                     * (M2TU, VISI-SERVER-A05). */
+                    check(r == MON_SUCCESS && ctx.wait_requested && !ctx.halt_requested,
+                          "ND-100 267B armed (764B,1), ESCAPE case: waits");
+                    mon_queue_console_input("\033");
+                    memset(&ctx, 0, sizeof ctx); ctx.mon_number = 0267; ctx.waits_made = 1;
+                    ctx.instruction_address = 0500; ctx.wait_retry = 1; ctx.wait_result = MON_WAIT_WOKEN;
+                    r = mon_nd100_dispatch(&ctx, &c);
+                    check(r == MON_ERROR && ctx.halt_requested && !ctx.user_break,
+                          "ND-100 267B armed: ESCAPE during the wait is not measured, stops by name (M68, MHR21)");
+                    mon_clear_console_queue();
                 } else if (k == 1) {
                     /* (1,1): the first slice; made again after it, the time is up */
                     check(r == MON_SUCCESS && ctx.wait_requested && !ctx.halt_requested, "ND-100 267B armed: waits in slices");
