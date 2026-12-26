@@ -576,7 +576,7 @@
     "listed": true,
     "mark": "-"
    },
-   "enabled": false,
+   "enabled": true,
    "help_file": {
     "description": "By this set of commands it is possible to display and modify register and locations in program and data memory.",
     "format": "LOOK-AT-area",

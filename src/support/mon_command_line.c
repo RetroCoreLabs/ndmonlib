@@ -4156,6 +4156,19 @@ static int run_dump_reentrant(const Fields* f, const char* text, char* why, size
  * with B, right-aligned in 16, 8 and 8 columns, three blanks, the name. Lane 2 also listed two
  * "ND-500 STANDARD DOMAIN:" lines first (CAT-CAT5-B, NC-A); ndmonlib keeps no standard domains of
  * the ND-500 monitor, so it has none to list. */
+/* LOOK-AT (S3CP LOOKA, 112134B in the L07 carve; new-planc docs/measurements/look-at-carve-2026-12-26.md). On lane 2
+ * (MON lane low's boot 244, BACKUP-SYSTEM I05's load mode job) "LOOK-AT SEGMENT DMASEG" printed READY:, then
+ * read lines of its own ("10/", a value, ".") until -END. The lines after READY: are a dialogue the host must
+ * route to LOOK-AT, as it does for the RT LOADER; no result kind for that exists yet (question Q125, Ronny's).
+ * So every form stops by name (BUGS M238); the text users see names only the question. */
+static int run_look_at(const Fields* f, const char* text, char* why, size_t why_max) {
+    (void)f;
+    (void)text;
+    snprintf(why, why_max,
+             "LOOK-AT is not built yet: the lines it reads after READY: have nowhere to go (question Q125)");
+    return MON_COMMAND_NOT_SUPPORTED;
+}
+
 /* RT-LOADER: the RT LOADER dialogue begins (mon_rt_loader.h; its start text after the echo, nd-lang
  * docs/measurements/rt-loader-dialogue-2026-12-06.md). Parameters were not measured. */
 static int run_rt_loader(const Fields* f, const char* text, char* why, size_t why_max) {
@@ -6534,6 +6547,7 @@ static const Row rows[] = {
     {"DUMP-REENTRANT", PROMPT, NULL, run_dump_reentrant, {NULL}, false, false, NULL, JOB_NOT_MEASURED, false},
     {"LIST-REENTRANT", PROMPT, NULL, run_list_reentrant, {NULL}, false, false, NULL, JOB_NOT_MEASURED, false},
     {"UNFIX", PROMPT, NULL, run_unfix, {NULL}, false, false, NULL, JOB_NOT_MEASURED, false},
+    {"LOOK-AT", PROMPT, NULL, run_look_at, {NULL}, false, false, NULL, JOB_NOT_MEASURED, false},
     {"RT-LOADER", PROMPT, NULL, run_rt_loader, {NULL}, false, true, NULL, JOB_NOT_MEASURED, false},
     {"RT", PROMPT | MON_DOOR_70B_ND100, rt_from_program, run_rt, {NULL}, false, false, NULL, JOB_NOT_MEASURED, false},
     {"ABORT", PROMPT, NULL, run_abort, {NULL}, false, false, NULL, JOB_NOT_MEASURED, false},

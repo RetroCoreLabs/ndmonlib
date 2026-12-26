@@ -8003,3 +8003,22 @@ an ND-100 program: not measured".
   a file whose user is not a whole user of USERS.JSON (a short name given to DEFINE-STANDARD-DOMAIN), or with
   another directory than PACK-ONE; P and THA on different segments. "(Standard domain is initialized)" is the only
   state measured (a fresh boot that started none, and a domain just defined); what makes another text is not known.
+
+## M238 - LOOK-AT: stops by name; its dialogue after READY: waits on question Q125 (open, 2026-12-26)
+
+- **What happens.** On sintranx m22, BACKUP-SYSTEM I05's load mode job reached `@LOOK-AT SEGMENT DMASEG`. ndmonlib had
+  no row for LOOK-AT, so sintranx printed "LOOK-AT: not in sintranx yet". Now ndmonlib has a row that stops every
+  form by name: "LOOK-AT is not built yet: the lines it reads after READY: have nowhere to go (question Q125)".
+- **What real SINTRAN does.** Lane 2, MON lane low's boot 244 (BACKUP-SYSTEM I05; the job's output file
+  (SYSTEM)BACKUP-LOAD-I:OUT): `@LOOK-AT SEGMENT DMASEG`, `READY:`, `10/ 000000 1`, ` 000503 .`, `-END`.
+- **The code.** L07 S3CP, LOOKA 112134B to 113045B; the full carve is in new-planc
+  docs/measurements/look-at-carve-2026-12-26.md. After READY: LOOK-AT reads lines of its own: `<octal>/` prints the
+  word, a number and RETURN stores it and moves on, RETURN alone moves on, `.` saves the segment (MON 164) and
+  prints -END.
+- **Why it is not built.** Those lines (typed, or from a MODE job) must reach LOOK-AT. ndmonlib has such a route only
+  for the RT LOADER (MON_COMMAND_RT_LOADER). A second one needs a new result kind and sintranx code to route the
+  lines. That is a new interface between ndmonlib and sintranx, which is Ronny's decision: question Q125. The
+  words themselves are there already (DMASEG is an RT-loader segment, MonRtSegment.image).
+- **When Q125 is answered:** build SEGMENT <name or number> with `<octal>/`, a number then RETURN, RETURN alone, and
+  `.`, test-first from boot 244. Every other form keeps stopping by name.
+- Test: test/unit/test_command_line.c, "LOOK-AT SEGMENT DMASEG" stops by name and names Q125.

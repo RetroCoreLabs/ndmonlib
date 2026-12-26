@@ -4941,6 +4941,9 @@ static void segment_table_size(void) {
           "more segments than SINTRAN III's table holds: stopped by name, not cut short");
     stops("CLEAR-REENTRANT-SEGMENT SG0", NULL);   /* a lookup while the table is not read */
     check(strstr(s_step.why, "SEGMENTS.JSON") != NULL, "the stop names SEGMENTS.JSON");
+    /* LOOK-AT stops by name until its dialogue after READY: is agreed (BUGS M238, question Q125). */
+    stops("LOOK-AT SEGMENT DMASEG", NULL);
+    check(strstr(s_step.why, "Q125") != NULL, "LOOK-AT names question Q125");
     remove(path);
     if (had) (void)rename(kept, path);
     mon_segments_forget();
