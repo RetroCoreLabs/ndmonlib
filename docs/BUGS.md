@@ -7909,3 +7909,23 @@ Still stopped by name, not measured:
 Boot 120 (MLB120) also typed LIST-TERMINATION-HANDLING after DEFINE-TERMINATION-HANDLING, but its COPY-FILE lines
 had source and destination the wrong way round, so the files it wrote were never shown; not used here.
 
+
+## M236 - UE-INST-C07: <floppyrev> is defined in sintranx and undefined on real SINTRAN (open)
+
+MON lane low, 2026-12-26, for the NOTIS lane and the install-docs lane. Cause NOT VALIDATED.
+
+- Lane 2 (new-planc boot 178, row MLB161, base8, the User Environment C07 floppy, WSL ~/mlow-keep/b178-session.log
+  lines 126-132): the installer printed "Undefined variable referenced" at
+  @COPY-FILE "UE-ERMSG-<floppy_lng>-<version><floppyrev>:ERR" (<cpu>:FLOPPY-USER)UE-ERMSG-<floppy_lng>-<version>:ERR
+  and again at @SET-FILE-ACCESS UE-ERMSG-<floppy_lng>-<version><floppyrev>:ERR",R,R,RWACD; the file it then made is
+  (PACK-ONE:SYSTEM)UE-ERMSG-SW-C:ERR.
+- sintranx (run sue7, WSL ~/notis-lane/sx/sue7/run.log): no "Undefined variable" line; MON 256B named
+  (210079N08-SW-02D:FLOPPY-USER)UE-ERMSG-SW-C06:ERR;1 (run.log line 1926), so <floppyrev> had a value.
+- The two first differ at the MON 66B calls that return to 103357B. Lane 2 (b178-emulator.err line 10931 on): D in
+  7, 16B, 7, 16B, 7, 17B, 7, each skip with A 0. sintranx (monlog UE-INST-C07-20261226-015715-T1-4.LOG line 4642
+  on, calls #52 on): D in 7, 0, 11736B, 7. (The brief this entry came from gave lane 2 as 7, 43B, 7; the trace
+  above is what was read.)
+- Ruled out: the first SAVE-file read. The lane-2 dump at the 3rd 117B (b178-dump.bin, D 020254B-022024B, 873
+  words) equals what sintranx's 117B call #48 wrote there (NOTIS lane, scratch notis-cmp.py).
+- Open: the next 117B (sintranx #49, 32767 words into 100001B-177777B) or later. Lane 2 boot 222 dumps memory at the
+  first of those 66B calls; the 66B handler is not changed until that dump says which input differs.
