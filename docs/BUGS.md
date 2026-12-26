@@ -7973,3 +7973,24 @@ MON lane low, 2026-12-26, for the NOTIS lane and the install-docs lane. Cause NO
   words) equals what sintranx's 117B call #48 wrote there (NOTIS lane, scratch notis-cmp.py).
 - Open: the next 117B (sintranx #49, 32767 words into 100001B-177777B) or later. Lane 2 boot 222 dumps memory at the
   first of those 66B calls, which shows memory after that read.
+
+## M237 - 60B 132B LIST-STANDARD-DOMAINS: built from lane 2; the cases not measured stop (open, 2026-12-26)
+
+ND-500 lane, 2026-12-26. ND-500-MONITOR LIST-STANDARD-DOMAINS stopped in sintranx at "N500M (60B) function 132B from
+an ND-100 program: not measured".
+
+- The source (5P-P2-MON60.NPL): 132B is LISYDOM (line 255), with no parameters (PARANT 10B, line 316), 5NOPAR in the
+  table of what is copied in (5IFUNC, line 1331) and RET5 in the table of what is copied back (FUNCS, line 1939).
+  SINTRAN hands the job to the ND-500 system monitor, which prints the list on the terminal.
+- Lane 2, MON lane low boot 253 (WSL ~/mlow-keep/b253-dbg.txt): the call at 146256B with list A 000365 took the skip
+  return with A 0, D T X as loaded; neither the area from 042053B nor the first 16 words at 401B changed. The bytes,
+  boot 200 (WSL ~/mlow-keep/b200-session.log): after the program's own CR LF (its MON 2B, in boot 253's MON trace),
+  one CR LF, then for each domain CR LF, the name in 20 places and "(Standard domain is initialized)", the program
+  and the data segment lines, and the prompt at once after the last.
+- Built (src/handlers/mon_60B_N500M.c, list_standard_domains; test test_nd100_60B_list_standard_domains): the list
+  from SINTRANX/STANDARD-DOMAINS.json, the segment as P's top five bits in decimal, the file as (PACK-ONE:USER)NAME
+  with :DOM, or :PSEG and :DSEG, and ;1.
+- Open, each stops by name before anything is printed: no standard domain at all; a name of 20 characters or more;
+  a file whose user is not a whole user of USERS.JSON (a short name given to DEFINE-STANDARD-DOMAIN), or with
+  another directory than PACK-ONE; P and THA on different segments. "(Standard domain is initialized)" is the only
+  state measured (a fresh boot that started none, and a domain just defined); what makes another text is not known.

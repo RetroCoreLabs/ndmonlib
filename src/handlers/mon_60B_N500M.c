@@ -86,6 +86,111 @@ static const MonNd500DomainHost* domain_host(MonContext* ctx, const char* call) 
 
 static MonResult work_60B(MonContext *ctx, MonArgs_60B *a);
 
+/* 60B 132B, LIST-STANDARD-DOMAINS. 5P-P2-MON60.NPL: no parameters (PARANT 10B, line 316), nothing copied in (5IFUNC
+ * 5NOPAR, line 1331) and nothing copied back (FUNCS RET5, line 1939): SINTRAN hands the job to the ND-500 system
+ * monitor, which prints the list on the terminal. Lane 2, MON lane low boot 253 (WSL ~/mlow-keep/b253-dbg.txt): the
+ * skip return, A 0, D T X as loaded, nothing read changed. The bytes, from boot 200 (WSL ~/mlow-keep/b200-session.log;
+ * the program's own CR LF before the call is its MON 2B, boot 253's MON trace): one CR LF, then for each domain
+ *
+ *   CR LF
+ *   CAT-CAT5-B          (Standard domain is initialized)                      the name in 20 places
+ *       Program segment   1 : (PACK-ONE:SYSTEM)CAT-CAT5-B06:DOM;1             segment in 3 places, decimal
+ *       Data    segment   1 : (PACK-ONE:SYSTEM)CAT-CAT5-B06:DOM;1
+ *
+ * each line ended by CR LF, and the prompt at once after the last. A :DOM domain (161B) names its :DOM on both lines,
+ * a pair (127B) its :PSEG and :DSEG. The segment is P's top five bits (LINKAGE-LOADER P B0000DD1: 22, COBOL-85-K01
+ * P 080003D0: 1; THA gave the same in every domain measured). Every list measured said "initialized": a fresh boot
+ * that started no domain (boot 253) and a domain just defined (COBOL-85-K01, new-planc
+ * docs/measurements/test-system-layout-2026-12-13.md). The file is printed with the directory PACK-ONE and version 1,
+ * as lane 2 printed every one (boot 199: SINTRAN opens the segment files by that name).
+ *
+ * Not measured, so these stop by name before anything is printed: no standard domain; a name of 20 characters or
+ * more; a file not "(USER)NAME" or "(PACK-ONE:USER)NAME" with USER a whole user of USERS.JSON (a short user name,
+ * as DEFINE-STANDARD-DOMAIN may be given, would be printed by SINTRAN as the user file holds it); P and THA on
+ * different segments. 0, or -1 with why set. */
+static int std_domain_line_file(const MonStandardDomain *d, char *file, size_t n, char *why, size_t whyn)
+{
+    const char *close = strchr(d->file, ')');
+    if (d->file[0] != '(' || close == NULL || close[1] == '\0') {
+        snprintf(why, whyn, "N500M (60B) function 132B: the standard domain %s's file %s is not (USER)NAME: "
+                 "not measured", d->name, d->file);
+        return -1;
+    }
+    const char *user = d->file + 1;
+    const size_t dlen = (size_t)(close - user);
+    const char *colon = memchr(user, ':', dlen);
+    if (colon != NULL) {
+        if ((size_t)(colon - user) != 8u || strncmp(user, "PACK-ONE", 8u) != 0) {
+            snprintf(why, whyn, "N500M (60B) function 132B: the standard domain %s's file %s names another "
+                     "directory than PACK-ONE: not measured", d->name, d->file);
+            return -1;
+        }
+        user = colon + 1;
+    }
+    char uname[32];
+    const size_t ulen = (size_t)(close - user);
+    unsigned dir_index = 0u, user_index = 0u;
+    if (ulen == 0u || ulen >= sizeof uname) {
+        snprintf(why, whyn, "N500M (60B) function 132B: the standard domain %s's file %s has no user name that "
+                 "fits: not measured", d->name, d->file);
+        return -1;
+    }
+    memcpy(uname, user, ulen);
+    uname[ulen] = '\0';
+    if (mon_config_get_user_index(uname, &dir_index, &user_index) != 1) {
+        snprintf(why, whyn, "N500M (60B) function 132B: the standard domain %s's file %s: %s is not a whole user "
+                 "of " MON_CONFIG_USER_FILE ", how SINTRAN prints it is not measured", d->name, d->file, uname);
+        return -1;
+    }
+    snprintf(file, n, "(PACK-ONE:%s)%s", uname, close + 1);
+    return 0;
+}
+
+static int list_standard_domains(MonContext *ctx, char *why, size_t whyn)
+{
+    MonStandardDomain d;
+    char file[128];
+    char line[200];
+    size_t count = 0u;
+    int r;
+    (void)ctx;
+    /* first every entry checked, so a stop prints nothing */
+    for (; (r = mon_standard_domain_at(count, &d, why, whyn)) == 1; count++) {
+        if (strlen(d.name) >= 20u) {
+            snprintf(why, whyn, "N500M (60B) function 132B: the standard domain name %s of 20 characters or "
+                     "more: not measured", d.name);
+            return -1;
+        }
+        if ((d.p >> 27) != (d.tha >> 27)) {
+            snprintf(why, whyn, "N500M (60B) function 132B: the standard domain %s has P %08X and THA %08X on "
+                     "different segments: not measured", d.name, (unsigned)d.p, (unsigned)d.tha);
+            return -1;
+        }
+        if (std_domain_line_file(&d, file, sizeof file, why, whyn) != 0)
+            return -1;
+    }
+    if (r < 0)
+        return -1;
+    if (count == 0u) {
+        snprintf(why, whyn, "N500M (60B) function 132B with no standard domain defined: not measured");
+        return -1;
+    }
+    put_text("\r\n");
+    for (size_t i = 0u; i < count; i++) {
+        if (mon_standard_domain_at(i, &d, why, whyn) != 1 ||
+            std_domain_line_file(&d, file, sizeof file, why, whyn) != 0)
+            return -1;
+        const unsigned seg = (unsigned)(d.p >> 27);
+        snprintf(line, sizeof line, "\r\n%-20s(Standard domain is initialized)\r\n", d.name);
+        put_text(line);
+        snprintf(line, sizeof line, "    Program segment %3u : %s:%s;1\r\n", seg, file, d.dom ? "DOM" : "PSEG");
+        put_text(line);
+        snprintf(line, sizeof line, "    Data    segment %3u : %s:%s;1\r\n", seg, file, d.dom ? "DOM" : "DSEG");
+        put_text(line);
+    }
+    return 0;
+}
+
 /* Every 60B call from an ND-100 program leaves its registers in SINTRAN's record (lane B 2026-12-23, write watch on
  * 166006B-166015B over ND-500-MON-J, WSL ~/laneB-keep/qmonjrec): 034465B MOVEWs P X T A D L S B in at the call,
  * 141571B steps P to the skip and 141631B stores the answered A. Both of ND-500-MON-J's 60B calls did it (their
@@ -399,6 +504,13 @@ static MonResult work_60B(MonContext *ctx, MonArgs_60B *a)
         a->Skip = 1u;
         break;
     }
+    case 0132u:   /* LISYDOM, list the standard domains (LIST-STANDARD-DOMAINS in the ND-500 monitor) */
+        if (list_standard_domains(ctx, why, sizeof why) != 0) {
+            mon_request_halt(ctx, why);
+            return MON_ERROR;
+        }
+        a->ValueA = 0u; a->ValueD = a->Area1.c ? a->Area1.c->d : 0u; a->Skip = 1u;
+        break;
     case 0142u:   /* DEFINF: the skip return, A 0 (TEST-REAL, BM-FILERE-B02, NC-A06 after its RUNN too) */
     case 055u:    /* SPLAC, start place: the skip return, A 0 (BM-FILERE-B02, NC-A06) */
         a->ValueA = 0u; a->ValueD = a->Area1.c ? a->Area1.c->d : 0u; a->Skip = 1u;

@@ -534,6 +534,10 @@ subfunctions:
     name: LSTDOM
     description: "List standard domain"
     params: "(none)"
+    # LISYDOM in 5P-P2-MON60.NPL (line 255). No parameters (PARANT 10B, line 316), nothing copied in (5IFUNC
+    # 5NOPAR, line 1331) and nothing copied back (FUNCS RET5, line 1939): the ND-500 system monitor prints the list
+    # on the terminal. Lane 2, boot 253 (2026-12-26): from an ND-100 program, the skip return with A 0, D T X as
+    # loaded, nothing in the list or its areas changed.
 
   - code: 133B
     name: LSTEXQ
@@ -791,3 +795,8 @@ changes:
     old: 37B and 54B stop by name
     new: 'From an ND-100 program: 37B and 54B answer P+2 A 0, D T X as loaded, and record the control store loaded and the swapper placed; no file is read.'
     why: 'ND FORTRAN-500-K02 stopped at 37B in sintranx. Ronny 2026-12-23 (plan page question 60): the ND-500 is emulated at a high level. Lane 2 by the ND-500 lane (nd-lang docs/measurements/nd500-registers-2026-12-23.md sections 13 and 14).'
+  - date: '2026-12-26'
+    field: calling
+    old: 132B stops by name
+    new: 'From an ND-100 program: 132B (LIST-STANDARD-DOMAINS) prints the standard domains on the terminal (one CR LF, then for each: CR LF, the name in 20 places and "(Standard domain is initialized)", "    Program segment" and "    Data    segment" with the segment number in 3 places and the full file name with ;1), then the skip return with A 0, D T X as loaded, nothing written back.'
+    why: 'ND-500-MONITOR LIST-STANDARD-DOMAINS stopped there in sintranx. 5P-P2-MON60.NPL: no parameters, 5NOPAR in, RET5 back. Lane 2 by MON lane low for the ND-500 lane: boot 253 (the call: skip, A 0, nothing changed) and boot 200 (the bytes).'

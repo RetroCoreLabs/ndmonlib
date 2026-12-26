@@ -465,7 +465,7 @@ static void test_outbt_to_device_5(void) {
  * stores W1 into the status parameter after the call.
  * ------------------------------------------------------------------------- */
 
-static char out_text[256];
+static char out_text[1024];   /* room for 60B 132B's list of two standard domains */
 static size_t out_len;
 static void capture_char(void* c, int ch) {
     (void)c;
@@ -3737,6 +3737,92 @@ static void test_nd100_60B_standard_domain(void)
     remove(path);
     memset(&hs, 0, sizeof hs);
     mon_host_services_set(&hs);
+    mon_nd500_forget();
+}
+
+/* 60B 132B (LISYDOM, LIST-STANDARD-DOMAINS in the ND-500 monitor). 5P-P2-MON60.NPL: no parameters (PARANT 10B,
+ * line 316), nothing copied in (5IFUNC 5NOPAR, line 1331) and nothing copied back (FUNCS RET5, line 1939): the ND-500
+ * system monitor prints the list on the terminal. Lane 2, MON lane low boot 253 (WSL ~/mlow-keep/b253-dbg.txt): the
+ * call at 146256B with list A 000365 (000401 042055 000000 042053, function word 132B) took the skip return with A 0,
+ * D T X as loaded, and nothing read changed. The bytes from boot 200 (WSL ~/mlow-keep/b200-session.log): after the
+ * program's own CR LF, one CR LF, then for each domain CR LF, the name in 20 places and "(Standard domain is
+ * initialized)", the program and the data segment lines with the full file name and ;1, and the prompt at once after
+ * the last. Here two of boot 200's four domains, one :DOM and one :PSEG/:DSEG pair. */
+static void test_nd100_60B_list_standard_domains(void)
+{
+    MonContext ctx;
+    MonNd100 c;
+    char path[1200], upath[1200];
+    char *saved_users = NULL;
+    long saved_len = 0;
+    FILE *f;
+    printf("== 60B 132B: LIST-STANDARD-DOMAINS ==\n");
+    snprintf(upath, sizeof upath, "%s/" MON_CONFIG_USER_FILE, root);
+    f = fopen(upath, "rb");
+    if (f != NULL) {   /* keep the users another test left, to put them back */
+        fseek(f, 0, SEEK_END);
+        saved_len = ftell(f);
+        fseek(f, 0, SEEK_SET);
+        saved_users = malloc((size_t)saved_len + 1u);
+        if (saved_users != NULL && fread(saved_users, 1, (size_t)saved_len, f) != (size_t)saved_len) saved_len = 0;
+        fclose(f);
+    }
+    f = fopen(upath, "wb");
+    check(f != NULL, "60B 132B: the user file can be written");
+    if (f == NULL) return;
+    fputs("{ \"users\": [\n"
+          "  { \"name\": \"SYSTEM\", \"directory_index\": 0, \"user_index\": 0 },\n"
+          "  { \"name\": \"DOMAIN-USER\", \"directory_index\": 0, \"user_index\": 12 }\n"
+          "] }\n", f);
+    fclose(f);
+    snprintf(path, sizeof path, "%s/SINTRANX", root);
+    mkdir(path, 0700);
+    snprintf(path, sizeof path, "%s/SINTRANX/STANDARD-DOMAINS.json", root);
+    remove(path);
+    mon_nd500_forget();
+    check(nd100_n500m(&ctx, &c, 015, 0) == MON_SUCCESS && c.skip == 1, "60B 132B: the 15B before it");
+    /* no standard domain at all: not measured, stops by name */
+    check(nd100_n500m(&ctx, &c, 0132, 0) == MON_ERROR && ctx.halt_requested && out_len == 0,
+          "60B 132B with no standard domain: not measured, stops by name, nothing printed");
+    f = fopen(path, "wb");
+    check(f != NULL, "60B 132B: the standard-domain file can be written");
+    if (f == NULL) return;
+    /* the P and THA lane 2's 127B and 161B kept for them (n500-lane m14-f6 root) */
+    fputs("{\"domains\": [{\"name\": \"CAT-CAT5-B\", \"file\": \"(SYSTEM)CAT-CAT5-B06\", \"p\": 134217732, "
+          "\"tha\": 134362492, \"dom\": true}, {\"name\": \"LINKAGE-LOADER\", \"file\": "
+          "\"(DOMAIN-USER)LINKAGE-LOAD-H02\", \"p\": 2952793553, \"tha\": 2954973968}]}\n", f);
+    fclose(f);
+    check(nd100_n500m(&ctx, &c, 0132, 0) == MON_SUCCESS && !ctx.halt_requested && c.skip == 1 && c.a == 0 &&
+              c.d == 2 && c.t == 3 && c.x == 4 && m50_mem[0300] == 0310 && m50_mem[0310] == 0132 &&
+              m50_mem[0311] == 0,
+          "60B 132B: the skip return, A 0, D T X as loaded, nothing written back (boot 253)");
+    check(strcmp(out_text,
+                 "\r\n"
+                 "\r\nCAT-CAT5-B          (Standard domain is initialized)\r\n"
+                 "    Program segment   1 : (PACK-ONE:SYSTEM)CAT-CAT5-B06:DOM;1\r\n"
+                 "    Data    segment   1 : (PACK-ONE:SYSTEM)CAT-CAT5-B06:DOM;1\r\n"
+                 "\r\nLINKAGE-LOADER      (Standard domain is initialized)\r\n"
+                 "    Program segment  22 : (PACK-ONE:DOMAIN-USER)LINKAGE-LOAD-H02:PSEG;1\r\n"
+                 "    Data    segment  22 : (PACK-ONE:DOMAIN-USER)LINKAGE-LOAD-H02:DSEG;1\r\n") == 0,
+          "60B 132B: the list as boot 200 printed it");
+    /* a short user name in the file (as DEFINE-STANDARD-DOMAIN may be given it): how SINTRAN prints it is not
+     * measured, so it stops by name before anything is printed */
+    f = fopen(path, "wb");
+    if (f != NULL) {
+        fputs("{\"domains\": [{\"name\": \"LL\", \"file\": \"(D-U)LINKAGE-LOAD-H02\", \"p\": 2952793553, "
+              "\"tha\": 2954973968}]}\n", f);
+        fclose(f);
+    }
+    check(nd100_n500m(&ctx, &c, 0132, 0) == MON_ERROR && ctx.halt_requested && out_len == 0,
+          "60B 132B with a user name that is not a whole user: not measured, stops by name, nothing printed");
+    remove(path);
+    if (saved_users != NULL && saved_len > 0) {
+        f = fopen(upath, "wb");
+        if (f != NULL) { fwrite(saved_users, 1, (size_t)saved_len, f); fclose(f); }
+    } else {
+        remove(upath);
+    }
+    free(saved_users);
     mon_nd500_forget();
 }
 
@@ -16897,6 +16983,7 @@ int main(void) {
     test_nd100_60B_domain_nca06();
     test_nd100_60B_domain_file_form();
     test_nd100_60B_standard_domain();
+    test_nd100_60B_list_standard_domains();
     test_nd100_60B_define_standard_domain();
     test_nd100_60B_define_standard_domain_dom();
     test_nd100_164B();
