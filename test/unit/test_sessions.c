@@ -2504,7 +2504,7 @@ static void login_opens_scratch(void)
     char path[600];
     (void)snprintf(path, sizeof path, "%s/SCRATCH", s_root);
     (void)mkdir(path, 0755);
-    (void)snprintf(path, sizeof path, "%s/%s.DATA", s_root, one.scratch_file + 1);
+    (void)snprintf(path, sizeof path, "%.400s/%.64s.DATA", s_root, one.scratch_file + 1);
     for (char *c = strchr(path + strlen(s_root), ')'); c != NULL; c = NULL)
     {
         *c = '/';
