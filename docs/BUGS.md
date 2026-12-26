@@ -5188,6 +5188,12 @@ between; such a 267B with bytes already waiting at its start; 104B after the mis
 byte end it?). Also not known: whether a break character is needed when the terminal's break
 table is not the default, 135B WaitForRestart in the same state, and RestartReason -1.
 
+A 267B after an earlier 267B that ran its time, with no new miss between: measured on lane 2 (nd-lang probe
+MONZN, MON lane low's boot 162, 2026-12-26; sintranx BUGS S130): (2,1) ran its time, A 0; then (764B,1) came back
+when X was typed, after 536B units, A 1. Built (test_mon_handlers.c, MONZN 2, failed first on the stop): a 267B that
+runs its time leaves the early end armed. Still stopped by name: a 267B after one that ended at a typed byte, with no
+byte read between.
+
 nd-lang probe MONZB on lane 2 (2026-12-07): after that early end and the typed bytes read with 1B, a 267B
 (764B,1) ran its whole time with A 0 though a line was typed during it, and a (62B,1) at once after it, with
 those bytes waiting, ran its time too. Built (`test_mon_handlers`, 1 check failed first):
@@ -7761,3 +7767,9 @@ so any other terminal (the documentation lane on sintranx m18, an MCP terminal) 
 wait flag was not measured". Lane 2 boot 172 (new-planc lane2-commands/MLB172.cmds) runs SERVER-ADM
 at terminal 39 with a dump at the 122B. When it reports, the value check is replaced by the measured rule, test first,
 with the two measured cases kept as tests.
+
+Evidence, read by MON lane low in the ND-500/ND-100 MON log of the documentation lane's run (sintranx m18, a fresh test
+root, SYSTEM, the first MCP terminal, SET-TERMINAL-TYPE ,93, then SERVER-ADM; log SERVER-ADM-20261226-013926-T37-1.LOG):
+#4 143B answers A 0, D 45B, T 45B, X 0 (terminal 37); #5 122B with A 327B reads 327B: 45B, then 45B: 112520B (the
+device), 330B: 0 and 331B: 0, then 0: 113004B twice (part and wait flag), and stops by name. So a terminal other than 1
+or 36 gives a third device value (112520B here), and the value check stops it.
