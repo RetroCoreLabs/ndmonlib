@@ -174,7 +174,7 @@ symbols `../../006-S3FS.ghidra-symbols.txt`; the calls of MRUSE are listed in
 To do: once boot 5 has shown what lane 2's program gives at 103216B, a test that fails first, then let `user_match`
 take a leading ":" with nothing before it as no directory. Every other text before a ":" keeps today's rule.
 
-## M221 - LIST-FILES through 317B stops by name; COPY-FILE onto another user's file with write access measured at @, the 317B return open (open, 2026-12-24)
+## M221 - LIST-FILES through 317B stops by name; COPY-FILE onto another user's file with write access measured at @, the 317B return open (fixed, 2026-12-26)
 
 Two 317B stops from the application lane on sintranx (WSL ~/m5-sxpin, md5 35aa78d5). Neither has been run on lane 2.
 
@@ -236,6 +236,13 @@ FILE-STATISTICS then gave OPENED 0 TIMES, 0 PAGES, 0 BYTES. As SYSTEM: probe CFA
   three, OPENED 1 TIME, OPENED FOR WRITE, 1 PAGE, 2048 BYTES (the source here was PMRVA:PROG).
 Built (test_mon_handlers.c, the QZADA block, failed first on the stop): copy_destination lets the copy onto another
 user's file with write access go ahead, the return as above. Left open in this entry: LIST-FILES through 317B.
+
+LIST-FILES through 317B, measured on lane 2 (MON lane low's boot 143, 2026-12-26, nd-lang probe
+nd500-probes/M317L.PLNC, SYSTEM; WSL ~/mlow-keep/b143-transcript.txt): "LIST-FILES M317L,," printed
+"FILE 132 : (PACK-ONE:SYSTEM)M317L:DOM;1" and gave the normal return, ERRCODE 0; "LIST-FILES ZQNONE,," (no file
+fits) printed nothing, the normal return, ERRCODE 0. Built (test_command_files.c, M317L cases, failed first on the
+stop): LIST-FILES has the 317B door and takes "NAME,," as from an ND-100 program; any other form through 317B
+(an output file) stops by name, not measured.
 
 ## M220 - RT-LOADER DUMP-SEGFILE-BITMAP is not built; the NOTIS DS batch job ends there (open, 2026-12-24)
 
@@ -2821,6 +2828,13 @@ came back at P+1 with A 41102B and D T X as loaded (D 2; nd-lang probe MPAL on l
 MONPC, MONUA), and ndmonlib does that for every code, so for 41102B it gives D 41102B where SINTRAN III gave D as
 loaded. Which codes above 377B keep D and why was not read in the ERMSG/QERMS carve. The text and the return are
 built (metadata/sintran_error_texts_high.txt); the test leaves D out and names this entry.
+
+Second measurement, 2026-12-26: 64B with A 2102B, called by the ND-500 monitor on a second DEFINE-STANDARD-DOMAIN
+of the same name (lane 2 boot 138), printed "ND-500(0) error:      Name already used" and came back at P+1 with
+A D T X as loaded (D 24B in and out). So both codes above 377B measured so far (41102B, 2102B) keep D, from two
+different callers, and every code 1 to 377B measured (MONPC, MONUA) puts the code in D. That points at the code range,
+not the caller, but no code above 377B has been measured with D changed or kept on purpose, and the carve has not
+been read for it, so the rule is still not known and ndmonlib still puts the code in D for every code.
 
 Second measurement, 2026-12-26: 64B with A 2102B, called by the ND-500 monitor on a second DEFINE-STANDARD-DOMAIN
 of the same name (lane 2 boot 138), printed "ND-500(0) error:      Name already used" and came back at P+1 with

@@ -1487,6 +1487,10 @@ static int list_files_from_program(const char* params, char* why, size_t why_max
         snprintf(f.f[1], sizeof f.f[1], "%s", "TERMINAL");
         return run_list_files(&f, NULL, why, why_max);
     }
+    /* Through 317B from an ND-500 program only "NAME,," was measured (nd-lang probe M317L, lane 2 boot 143: the FILE
+     * lines, or nothing when no file fits, and the normal return, ERRCODE 0), above. */
+    if (s_door_now == MON_DOOR_317B)
+        return no(why, why_max, "LIST-FILES through 317B with other than a name and two empty fields: not measured");
     if (f.n != 2 || f.f[1][0] == '\0')
         return no(why, why_max, "LIST-FILES from an ND-100 program without an output file (SINTRAN III waits for the "
                                 "terminal): not measured");
@@ -6196,7 +6200,7 @@ static const Row rows[] = {
      NULL, JOB_NOT_MEASURED, false},
     /* CC takes the line as it stands, any number of words of any length (CC lines of the lane-2 MODE files) */
     {"CC", PROMPT | MON_DOOR_70B_ND100, cc_from_program, run_cc, {NULL}, false, true, NULL, JOB_NOT_MEASURED, false},
-    {"LIST-FILES", PROMPT | PROGRAMS, list_files_from_program, run_list_files, {"FILE NAME: ", "OUTPUT FILE: "}, true, false, NULL, JOB_NOT_ASKED,
+    {"LIST-FILES", PROMPT | PROGRAMS | MON_DOOR_317B, list_files_from_program, run_list_files, {"FILE NAME: ", "OUTPUT FILE: "}, true, false, NULL, JOB_NOT_ASKED,
      true},
     {"FILE-STATISTICS", PROMPT | MON_DOOR_70B_ND100, file_statistics_from_program, run_file_statistics,
      {"FILE NAME: ", "OUTPUT FILE: "}, true, false, NULL, JOB_NOT_ASKED, true},

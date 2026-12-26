@@ -2202,6 +2202,32 @@ static void test_capitals(void) {
                         "70B (ND-500) LIST-FILES to the terminal (M70LG case 4)");
         }
     }
+    /* LIST-FILES through 317B from an ND-500 program (nd-lang probe nd500-probes/M317L.PLNC, MON lane low's lane-2
+     * boot 143, SYSTEM, 2026-12-26; BUGS.md M221): "LIST-FILES M317L,," printed its FILE line and gave the normal
+     * return, ERRCODE 0; "LIST-FILES ZQNONE,," (no file fits) printed nothing, the normal return, ERRCODE 0. Only
+     * that form (the name, then two empty fields) was measured through 317B: an output file stops by name. */
+    {
+        char dom[64];
+        const char *args = NULL;
+        int r;
+        mon_file_table_set_console(&console);
+        out_len = 0;
+        out[0] = '\0';
+        r = mon_command_execute_317("LIST-FILES ABCDEF,,", dom, sizeof dom, &args, why, sizeof why);
+        if (r != MON_COMMAND_DONE) printf("     317B LIST-FILES: %d %s\n", r, why);
+        check(r == MON_COMMAND_DONE && strcmp(out, "FILE 0 : (PACK-ONE:LANE2)ABCDEF:DATA;1\r\n") == 0,
+              "M317L case 1: 317B LIST-FILES ABCDEF,,: the FILE line, the normal return");
+        out_len = 0;
+        out[0] = '\0';
+        r = mon_command_execute_317("LIST-FILES ZQNONE,,", dom, sizeof dom, &args, why, sizeof why);
+        check(r == MON_COMMAND_DONE && out_len == 0, "M317L case 2: 317B LIST-FILES ZQNONE,,: nothing printed");
+        out_len = 0;
+        out[0] = '\0';
+        r = mon_command_execute_317("LIST-FILES ABCDEF,TERMINAL", dom, sizeof dom, &args, why, sizeof why);
+        check(r == MON_COMMAND_NOT_SUPPORTED && out_len == 0,
+              "317B LIST-FILES with an output file: not measured, stops by name");
+        mon_file_table_set_console(NULL);
+    }
     expect_text(mon_command_copy_file, "lowc:symb,abcdef:data", MON_COMMAND_DONE,
                 "\r\n\"LOWC:SYMB\"\r\nNO SUCH FILE NAME\r\n", "copy-file lowc:symb: LOWC:SYMB quoted");
     expect_text(mon_command_delete_file, "mixed:symb", MON_COMMAND_DONE, "", "del-fi mixed:symb");
