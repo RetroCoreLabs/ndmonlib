@@ -24,6 +24,15 @@
  *       On ND-100, INTEGER = 16-bit Halfword (H type).
  *
  * Reference: ND-860228.2 EN (SINTRAN III Monitor Calls)
+ *
+ * D and T for an interactive program, measured on lane 2 (real SINTRAN III L07, base8, MON trace in
+ * MON lane low's kept boots): the console, terminal 1, gave D = T = 1 (boot 100). Terminal 39 gave
+ * D = T = 47B, which is 39 written in octal (boots 24 and 160, rows MLB24 and MLB160). Both times A was
+ * 0, X was 0, and the call came back at P+1. So D = T = the terminal's own number.
+ * In the L07 carve (RSIO 051430B in 003-S3CP, reached through MCTAB[143B] 005763B), D and T are one
+ * word of SINTRAN's record for the caller's terminal. That word is set when the system is
+ * generated, so the rule holds for this generation. Other terminals (36 among them) were not
+ * measured.
  */
 
 #include "mon_mode.h"
