@@ -7784,3 +7784,18 @@ root, SYSTEM, the first MCP terminal, SET-TERMINAL-TYPE ,93, then SERVER-ADM; lo
 #4 143B answers A 0, D 45B, T 45B, X 0 (terminal 37); #5 122B with A 327B reads 327B: 45B, then 45B: 112520B (the
 device), 330B: 0 and 331B: 0, then 0: 113004B twice (part and wait flag), and stops by name. So a terminal other than 1
 or 36 gives a third device value (112520B here), and the value check stops it.
+
+## M229 - 50B and the commands: "(USER)NAME" and a plain NAME never look in another entered directory (open)
+
+MON lane low, 2026-12-26, from the application lane on sintranx m18 (NOT run by me): with floppy 210190K02-XX-01D
+entered, typing IN-FORT-XX-K02 gave NO SUCH FILE NAME, (FLOPPY-USER)name went to the pack's own FLOPPY-USER (0 pages),
+and LIST-FILES (FLOPPY-USER)IN-,, gave NO SPACE IN DEFAULT DIRECTORIES. Read in src/support/mon_path.c: only the
+"(DIR:USER)" form looks in the entered-directory list (mon_directory_find, lines 301-320); "(USER)NAME" and NAME search
+the default directory and then SYSTEM, a named user only in the default directory (lines 355-380). Not the same as
+M207 (244B GetDirEntry answers every index but 0 as not entered), though both come from ndmonlib not using the
+entered directories beyond the long form.
+Not measured: what real SINTRAN does with "(USER)NAME" or NAME while another directory is entered. new-planc
+docs/entered-directories-2026-12-18.md section 2 has only the long form (LIST-FILES (210518C03-SW-01D:FLOPPY-USER) listed
+the floppy's 17 files). Lane 2 boots 171 (MLA-ADA, floppy 10745A00-XX-01D) and 177 (MLA-F5K, floppy 210190K02-XX-01D)
+measure it: LIST-FILES in the three forms, and the program typed plain, as (FLOPPY-USER) and in the long form. The rule
+is built test first from them.

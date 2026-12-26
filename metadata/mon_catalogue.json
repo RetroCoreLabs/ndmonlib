@@ -72,7 +72,7 @@
    {
     "octal": "50B",
     "name": "OpenFile",
-    "score": 27
+    "score": 28
    },
    {
     "octal": "122B",
@@ -4543,6 +4543,11 @@
      "id": "M38",
      "title": "50B X 0: is the RETURN of the file name echoed? (fixed 2026-12-01: yes, the test was wrong)",
      "state": "fixed"
+    },
+    {
+     "id": "M229",
+     "title": "50B and the commands: \"(USER)NAME\" and a plain NAME never look in another entered directory (open)",
+     "state": "open"
     }
    ],
    "tests": [
@@ -4658,7 +4663,7 @@
    ],
    "variant_summary": null,
    "validated_problems": [],
-   "complexity": 27
+   "complexity": 28
   },
   {
    "octal": "51B",
