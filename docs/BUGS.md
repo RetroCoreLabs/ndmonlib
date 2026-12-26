@@ -7921,11 +7921,12 @@ MON lane low, 2026-12-26, for the NOTIS lane and the install-docs lane. Cause NO
   (PACK-ONE:SYSTEM)UE-ERMSG-SW-C:ERR.
 - sintranx (run sue7, WSL ~/notis-lane/sx/sue7/run.log): no "Undefined variable" line; MON 256B named
   (210079N08-SW-02D:FLOPPY-USER)UE-ERMSG-SW-C06:ERR;1 (run.log line 1926), so <floppyrev> had a value.
-- The two first differ at the MON 66B calls that return to 103357B. Lane 2 (b178-emulator.err line 10931 on): D in
-  7, 16B, 7, 16B, 7, 17B, 7, each skip with A 0. sintranx (monlog UE-INST-C07-20261226-015715-T1-4.LOG line 4642
-  on, calls #52 on): D in 7, 0, 11736B, 7. (The brief this entry came from gave lane 2 as 7, 43B, 7; the trace
-  above is what was read.)
+- The MON 66B calls that return to 103357B are NOT the difference: on both machines they go in with A 1 and come back
+  skip with A 0. Only D going in differs, and it differs between sintranx runs too: the value after 7 is 53B in
+  monlog ...-T1-2.LOG (line 4647), 43B in ...-T1-3.LOG (line 4763) and 0 in ...-T1-4.LOG; lane 2 (b178-emulator.err
+  line 10931 on) has 7, 16B, 7, 16B, 7, 17B. That D looks like a register the program left over (NOT VALIDATED).
+  Where the defined or undefined <floppyrev> comes from is open.
 - Ruled out: the first SAVE-file read. The lane-2 dump at the 3rd 117B (b178-dump.bin, D 020254B-022024B, 873
   words) equals what sintranx's 117B call #48 wrote there (NOTIS lane, scratch notis-cmp.py).
 - Open: the next 117B (sintranx #49, 32767 words into 100001B-177777B) or later. Lane 2 boot 222 dumps memory at the
-  first of those 66B calls; the 66B handler is not changed until that dump says which input differs.
+  first of those 66B calls, which shows memory after that read.
