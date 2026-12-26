@@ -7750,3 +7750,14 @@ and DOMAIN-USER's default 1777B has public none (the real pack has 2077B, public
 Q117). Lane 2 boot 163 (new-planc lane2-commands/MLB163.cmds, probe nd500-probes/G50V.PLNC) measures it: as SYSTEM,
 read, write and append opens of a LANE2 file with public none and one with public R. When it reports, the measured
 rule is built test first and this entry is closed.
+
+## M228 - 122B from an ND-100 program answers SERVER-ADM by two device values, not by the mechanism (open)
+
+MON lane low, 2026-12-26. Commit e09aebf built 122B ReserveResource for SERVER-ADM's call (P=423B, A=327B, the list
+holding the own terminal number, 0, 0): mon_122B_ReserveResource.c answers P+1 with A 177777B only when the part and
+wait flag are 113004B and the device is 0 or 135004B, the two values seen (word 1 at the console on lane 2; word 44B
+at terminal 36 under sintranx). That is keyed on the values, not on what SINTRAN does with the device the number names,
+so any other terminal (the documentation lane on sintranx m18, an MCP terminal) stops by name: "this device, part or
+wait flag was not measured". Lane 2 boot 172 (new-planc lane2-commands/MLB172.cmds) runs SERVER-ADM
+at terminal 39 with a dump at the 122B. When it reports, the value check is replaced by the measured rule, test first,
+with the two measured cases kept as tests.
