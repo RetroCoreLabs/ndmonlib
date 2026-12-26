@@ -7864,7 +7864,7 @@ mon_parse_sintran_name keeps only the user from "(DIR:USER)", so the test never 
 1036 tests !fn->dir[0]. Not measured: what real SINTRAN answers for this open. Lane 2 boot 182 (MLA-C5J) types
 ND (210177J02-XX-01D:FLOPPY-USER)COBOL-500-J02 on real SINTRAN; the rule is built test first from it.
 
-## M231 - Is the terminal's scratch file (file number 100 octal) open from log-in, or only once a program has used it? (open)
+## M231 - Is the terminal's scratch file (file number 100 octal) open from log-in, or only once a program has used it? (done)
 
 MON lane low, 2026-12-26, for the documentation lane. On lane 2, LIST-OPEN-FILES,, listed
 "FILE NUMBER 000100 : (PACK-ONE:SCRATCH)SCRATCH01:DATA;1", but that was typed after UE-MEMAIN-C03 and ESCAPE (nd-lang
@@ -7877,6 +7877,12 @@ Measured, boot 197 (WSL ~/mlow-keep/b197-session.log lines 94-96): the FIRST LIS
 only LIST-BATCH-PROCESS typed before it and no program run, lists "FILE NUMBER 000100 : (PACK-ONE:SCRATCH)SCRATCH01:DATA;1".
 So on real SINTRAN III the terminal's scratch file is open from log-in. Open: building it in ndmonlib (log-in opens it
 as file 100B), test first; and whether it is the log-in or the first command that opens it is not separated by this boot.
+
+Built, 2026-12-26: mon_login_done opens the terminal's scratch file for the session that logged in, through
+mon_ensure_scratch_file (so only when auto scratch is configured, and not after a program of the log-in closed it).
+Before, 100B was opened only before a program, so LIST-OPEN-FILES,, straight after log-in listed nothing. Test:
+test/unit/test_sessions.c login_opens_scratch (failed before the change). Still open: whether the log-in or the
+first command opens it on real SINTRAN; the log-in is taken.
 
 ## M232 - LOAD-REENTRANT-SEGMENT of a :BPUN file: the RT LOADER's header-block check is not built (open)
 

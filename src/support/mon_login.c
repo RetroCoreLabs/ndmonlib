@@ -234,6 +234,15 @@ int mon_login_done(MonLogIn *l, bool right)
         link_escape(l->session, true);
         put(l->session, "\r\n");
         l->session->logging_in = false;
+        /* The terminal's scratch file is open from the log-in (BUGS.md M231): on lane 2 (boot 197, SYSTEM on
+         * terminal 1) the first LIST-OPEN-FILES,, after log-in, with no program run, listed
+         * "FILE NUMBER 000100 : (PACK-ONE:SCRATCH)SCRATCH01:DATA;1". The file table is the served session's, so
+         * the session that logged in is served for the open. Whether the log-in or the first command opens it
+         * is not told apart by that boot. mon_ensure_scratch_file keeps its own rules (only when configured,
+         * not after a program of this log-in closed it); its answer is not a log-in failure. */
+        MonSession *served = mon_session_serve(l->session);
+        (void)mon_ensure_scratch_file();
+        (void)mon_session_serve(served);
         return MON_LOGIN_IN;
     }
     l->session->log_in_failures++;

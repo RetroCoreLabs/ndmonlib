@@ -2488,6 +2488,47 @@ static int open_count(const MonSession *s)
     return n;
 }
 
+/* BUGS.md M231: the terminal's scratch file is open from the log-in, before any program has run. Lane 2 boot 197
+ * (new-planc DOCLO1, SYSTEM on terminal 1, WSL ~/mlow-keep/b197-session.log lines 94-96): the first
+ * LIST-OPEN-FILES,, after log-in, with only LIST-BATCH-PROCESS typed before it and no program run, listed
+ * "FILE NUMBER 000100 : (PACK-ONE:SCRATCH)SCRATCH01:DATA;1". Whether the log-in or the first command opens it
+ * is not told apart by that boot; the log-in is taken. */
+static void login_opens_scratch(void)
+{
+    const int was = mon_config_get_auto_scratch_64();
+    mon_config_set_auto_scratch_64(1);
+    static MonSession one;
+    mon_session_init(&one);
+    one.console = &s_io;
+    check(mon_session_add(&one, 0) != 0, "M231: a terminal for the log-in");
+    char path[600];
+    (void)snprintf(path, sizeof path, "%s/SCRATCH", s_root);
+    (void)mkdir(path, 0755);
+    (void)snprintf(path, sizeof path, "%s/%s.DATA", s_root, one.scratch_file + 1);
+    for (char *c = strchr(path + strlen(s_root), ')'); c != NULL; c = NULL)
+    {
+        *c = '/';
+    }
+    FILE *f = fopen(path, "ab");
+    check(f != NULL, "M231: the terminal's scratch file on the disc");
+    if (f != NULL)
+    {
+        (void)fclose(f);
+    }
+    MonLogIn l;
+    mon_login_begin(&l, &one);
+    typed(&l, "lane2\r\r");
+    check(mon_login_done(&l, true) == MON_LOGIN_IN, "M231: log-in as LANE2");
+    MonSession *before = mon_session_serve(&one);
+    const OpenFileEntry *scr = mon_file_table_get(64);
+    check(scr != NULL && scr->in_use && scr->is_terminal_scratch,
+          "M231: after the log-in, no program run: 100B is the terminal's scratch file");
+    (void)mon_session_serve(before);
+    mon_session_end(&one);
+    mon_session_remove(&one);
+    mon_config_set_auto_scratch_64(was);
+}
+
 /* A host without a console (sintranx) started twice in one process: mon_init, the console off the list
  * (mon_session_remove), a terminal's program, mon_shutdown, and again. The console is put on the list only
  * the first time mon_system() is used, so at the second mon_init it is already off it; a session off the
@@ -2630,6 +2671,7 @@ int main(void)
     device_records();
     shutdown_closes_files();
     second_start_without_console();
+    login_opens_scratch();
     host_start();
     enter_counts_at_start();
     echo_off_first_session();
