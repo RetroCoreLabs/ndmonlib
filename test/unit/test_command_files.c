@@ -3225,6 +3225,25 @@ static void test_directory_statistics(void)
                     "boot 129: the floppy's full name: its block alone");
         expect_typed("DIRECTORY-STATISTICS 2105,TERMINAL", NULL, NULL, MON_COMMAND_DONE, alone,
                      "boot 151: the start of the floppy's name at @: its block");
+        /* The floppy's block to a file through 70B, as the BACKUP-SYSTEM I05 installer gives it (its line
+         * DIRECTORY-STATISTICS 210337I05-XX-01D,(SYSTEM)TEMP-FILE-36D:TEMP, sintranx m19): the text the terminal gets,
+         * with even parity, nothing on the terminal (the file form as DST3 measured it for PACK-ONE, M174). */
+        file("LANE2", "QQD4.TEMP", "OLD TEXT");
+        check(run(ds, "210518C03-SW-01D,QQD4:TEMP", why, sizeof why) == MON_COMMAND_DONE && out_len == 0,
+              "the floppy's block to a file through 70B: done, nothing on the terminal");
+        {
+            char host[512];
+            unsigned char b[512];
+            (void)snprintf(host, sizeof host, "%s/LANE2/QQD4.TEMP", root);
+            FILE *fp = fopen(host, "rb");
+            const size_t got = fp ? fread(b, 1, sizeof b, fp) : 0;
+            if (fp)
+                fclose(fp);
+            int same = got == strlen(alone);
+            for (size_t i = 0; same && i < got; i++)
+                same = (b[i] & 0177) == (unsigned char)alone[i] && !(__builtin_parity(b[i] & 0377) & 1);
+            check(same, "the file holds the floppy's block, even parity");
+        }
         counted_known = false;
         check(run(ds, ",TERMINAL", why, sizeof why) == MON_COMMAND_NOT_SUPPORTED && out_len == 0,
               "a disc directory whose counts the host does not know: stops by name, nothing printed");

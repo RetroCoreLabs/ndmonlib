@@ -6165,7 +6165,10 @@ static int file_info(const char* user, const char* name_type, int check_rights, 
      * (the same routine, file_dates_sync: the host time 30 years back, read never, opened 0 times,
      * the true host time beside), and they stay from then on. Every listing counts: FILE-STATISTICS,
      * LIST-FILES and the COSMOS file server's directory walk (mon_file_walk_entry) all come here
-     * (sintranx BUGS S70, owner's decision 2026-12-09). */
+     * (sintranx BUGS S70, owner's decision 2026-12-09). 215B GetObjectEntry comes here too
+     * (mon_file_object_entry_at, closed_entry_open): SINTRAN's 215B only reads the entry (DROBJ 104037B-104410B, L07
+     * S3FS, calls ROBJE 055566B and never WOBJE 055750B), and the side file written here holds the values 215B
+     * gives, so the guest sees no change. */
     if (file_dates_sync(path, text, sizeof text) != 0) return delete_stop(why, why_max, text);
     if (fact_date(path, MON_XAT_DATE_CREATED_KEY, &out->created, text, sizeof text) != 0 ||
         fact_date(path, MON_XAT_LAST_READ_KEY, &out->last_read, text, sizeof text) != 0 ||
