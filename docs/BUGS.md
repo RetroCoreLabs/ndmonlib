@@ -750,6 +750,26 @@ Words 0-4 of the floppy are the same as APPGB's 210518C03-SW-01D at 050B; words 
 not its 050B one (word 14 is 000774B here, 001146B there), so they come from the floppy, as noted above. The pack's
 word 0 is 150001B again. Building still waits on the host-interface question above.
 
+L07 carve of where words 0-4 and A come from, 2026-12-26 (MON lane high, reading only). The page is new-planc
+docs/measurements/244b-colde-trace-2026-12-26.md. COLDE 132072B (006-S3FS), which ENTER-DIRECTORY runs, stores the
+words at 133024B-133056B:
+- A: GDIEN asks GNFLA 050323B for word 13B of the device-name entry. GNFLA takes the low byte of word 2 of the
+  directory entry as the name index. A is 3 when bits 10 and 6 of that word are both 0, else 1.
+- Word 0: 100000B when bit 13 (single user) of the device's flags word is set. A is 0 at that point.
+- Word 1: word 16B of the device-name entry (001145B for FLOPPY-DISC-1), with the top four bits of B+2.
+- Word 2: (B+2 shifted left 8) OR the name index. The high byte is B+2's low byte, built from a number D shifted
+  left 1; where D comes from is NOT VALIDATED.
+- Word 3: directory index * 2 + 2500B (the constants are at 133165B and 133166B).
+- Word 4: the word at (word 17B of the device-name entry, 177623B in S3DNAM) + the top four bits of B+2. S3DNAM
+  holds 117732B and 117735B there, the two measured values. This corrects the line above: 117732B and the others
+  are the resident arrays SX1D, SX2D, SX3D, SX7D and SX4D (2 or 3 words each, read in the L07 resident
+  SINTRAN-DATA source), not data fields. What SINTRAN keeps in them is NOT VALIDATED.
+- That the top four bits of B+2 are the unit number fits both floppies and is NOT VALIDATED.
+So every one of words 0-4 and A comes from SINTRAN's generated device-name data or the directory index, not from
+the disc. Which words an installer reads is still not measured (MHR23). Words 16B and 17B are measured nowhere yet:
+probe MHNE got words 0-15B only through 245B. Lane-2 row MHR27 (new-planc tools/image/lane2-commands) reads them by
+debugger.
+
 ## M206 - Making a host path made the user's folder: a look-up made folders (closed, 2026-12-24)
 
 mon_translate_path made the folder of the file's user on every call, also for a look-up of a file that is not
@@ -1196,6 +1216,9 @@ core lane's to plan. Not built.
   ndmonlib: 267B waits as 104B (a typed byte wakes it; an ESCAPE ends the program with a user break; another byte
   waits for the rest, MONTO); test test_hold_267B_typed_escape (5 checks failed first). Open here: the printed
   address (the word after the MON for VISI-SERVER, as 104B), and checking it on sintranx with VISI-SERVER.
+
+- Boot 289, 2026-12-26 (MON lane high's row MHR19B): none of the row's debugger stops fired, so it gave no saved P
+  for any wait. Low priority; no new boot is planned for it.
 
 ## M193 - 60B: function 23's P+1 return measured and built; function 0's first-use A explained and built (closed, 2026-12-23)
 
