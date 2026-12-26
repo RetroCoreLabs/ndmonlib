@@ -3304,6 +3304,17 @@ program ends with a permit violation is not known: the carve (NDInsight mon-anal
 create and connect routines but not MON 61 function 5 or the page-table set-up after the call. Not built; XBU0001R
 still stops by name.
 
+Measured 2026-12-26 with XBU0001R itself (MON lane low's lane-2 boot 142, SYSTEM, WSL ~/mlow-keep/b142-emulator.err
+lines 31116-31122, the same call sintranx m18 stops at, NOTIS lane log XBU0001R-20261226-005754-T1-3.LOG #2): after
+its 34B, 315B at 027526B with A 004052B (the list: 12B, 0, 1, 100B), D 3, T 4, X 004056B gave the skip return with
+A 0, D T X as loaded; inside it SINTRAN made a 61B of its own (P=065437B, A 065243B D 002000B T 1, back with the skip,
+A 000500B T 7). The program then went on (345B, 113B, 345B, 104B, ...). MONLE's ERROR 31 with the same parameters
+therefore depends on the program, not on the call alone: a reading, not checked, is that the call connects a LAMU
+into the caller's address space and the probe's own code was under it. So the call is a real LAMU create and
+connect; answering only its return (skip, A 0) without the LAMU behind it would be a shortcut, and it is not built.
+XBU0001R still stops by name. To build it: carve what function 12B makes (the LAMU area, the 61B function, the
+page-table entries it sets) and measure where the LAMU lands for XBU0001R (a memory dump after the call).
+
 Measured 2026-12-14 as user TCP-IP (nd-lang lane2-commands/MT51.cmds, probes MONLF and MONLE, TCP-IP made with
 CREATE-USER by SYSTEM, a background program on terminal 1; nd-lang docs/measurements/monb5-2026-12-14.md): function
 12B with 0 0 0, 0 6 272B and 0 1 100B each gave 25B (YOU ARE NOT AUTHORIZED TO DO THIS) at P+1, cells unchanged;
