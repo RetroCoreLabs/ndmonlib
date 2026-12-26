@@ -1469,6 +1469,30 @@ static void segfile_first_fit(void) {
     mon_rt_forget();
 }
 
+/* SET-SEGMENT-FILE 0 (lane 2, MON lane low's boot 244, BACKUP-SYSTEM I05's mode file (SYSTEM)BACKUP-LOAD-I:MODE, its
+ * output in WSL ~/mlow-keep/b244-extract/BACKUP-LOAD-I.OUT): "*set-seg-file 0" CR LF, then the prompt "*" and
+ * nothing else; NEW-SEGMENT,DMASEG,2,,,,, after it answered "NEW SEGMENT NO:   131". Segment file 0 is the one the
+ * loader uses here. Other numbers stop by name (1 was silent on lane 2 only after DEFINE-SEGMENT-FILE made it; no
+ * file 1 is kept here). */
+static void segfile_set_0(void) {
+    char why[300];
+    printf("== SET-SEGMENT-FILE 0 (lane 2, boot 244) ==\n");
+    check(mon_rt_loader_begin(why, sizeof why) == 0, "RT-LOADER begins for SET-SEGMENT-FILE");
+    n = 0;
+    out[0] = '\0';
+    type("set-seg-file 0", MON_RT_LOADER_MORE, "*");
+    type("SET-SEGMENT-FILE 0", MON_RT_LOADER_MORE, "*");
+    type("SET-SEGMENT-FILE 1", MON_RT_LOADER_STOP, NULL);
+    check(mon_rt_loader_begin(why, sizeof why) == 0, "RT-LOADER begins again");
+    n = 0;
+    out[0] = '\0';
+    type("SET-SEGMENT-FILE 0,5", MON_RT_LOADER_STOP, NULL);
+    check(mon_rt_loader_begin(why, sizeof why) == 0, "RT-LOADER begins again");
+    n = 0;
+    out[0] = '\0';
+    type("SET-SEGMENT-FILE", MON_RT_LOADER_STOP, NULL);
+}
+
 /* DUMP-SEGFILE-BITMAP n,TERMINAL for segment files 3 and 4: lane 2, MON lane low's boot 2 (nd-lang
  * tools/image/lane2-commands/MLB2.cmds, as SYSTEM, a fresh log-in with 100B open; session log in WSL
  * ~/mlow-b2/run): 3 gave CR LF CR LF "SEGMENT FILE NO.   3 NOT DEFINED" CR LF CR LF and the prompt (that pack has
@@ -1521,6 +1545,7 @@ int main(void) {
     page_table_two();
     kept_between_starts();
     segfile_first_fit();
+    segfile_set_0();
     segfile_bitmap_3_4();
     mon_file_table_set_console(NULL);
     snprintf(rm, sizeof rm, "rm -rf '%s'", root);

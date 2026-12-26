@@ -1370,6 +1370,19 @@ static MonRtLoaderNext line_once(const char* line, char* why, size_t why_max) {
         out_text("OUTPUT FILE: ");
         return MON_RT_LOADER_MORE;
     }
+    if (strcmp(word, "SET-SEGMENT-FILE") == 0) {
+        /* SET-SEGMENT-FILE 0: nothing printed, the prompt (lane 2, MON lane low's boot 244, BACKUP-SYSTEM I05's
+         * BACKUP-LOAD-I:MODE, ~/mlow-keep/b244-extract/BACKUP-LOAD-I.OUT). The loader here keeps one segment file,
+         * the one segment file 0 stands for, so loads go on there as before. Any other number, more parameters or
+         * none stop by name: file 1 answered silently on lane 2 only after DEFINE-SEGMENT-FILE made it, and no
+         * other file is kept here. */
+        char f[FIELDS_MAX][FIELD_MAX] = {{0}};
+        const int count = cut(params, f, FIELDS_MAX);
+        if (count >= 1 && rest_empty(f, 1, count, FIELDS_MAX) && strcmp(f[0], "0") == 0) {
+            prompt();
+            return MON_RT_LOADER_MORE;
+        }
+    }
     if (strcmp(word, "DUMP-SEGFILE-BITMAP") == 0) {
         /* Segment files 3 and 4 with the output on TERMINAL, as lane 2 answered them (MON lane low's boot 2, nd-lang
          * tools/image/lane2-commands/MLB2.cmds): 3 is not defined on that pack (files 0, 1 and 2 are, run nrg3),

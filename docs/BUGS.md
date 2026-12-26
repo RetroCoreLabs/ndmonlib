@@ -2845,7 +2845,9 @@ table. The page table is filled by SLAMU (NPL source IP-P2-SEGADM.NPL 035103B), 
 segments are set up: for each access entry, logical pages first..first+pages-1 := {protection, first physical
 page + i}; CLAMU clears them (README section "Who fills the page table"). RCRS asks MON 61B function 5 with
 Para2 = pages, Para3 100B, Para4 177777B (the earlier note "word -171 := Para3" was the wrong branch); MON 61B
-function 5's body (FIXC5 076540B, function table 077557B) was not read, so what 500B is stays NOT VALIDATED.
+function 5's body (FIXC5 076540B, function table 077557B) is carved (NDInsight 315B-LAMUFunction README, section
+"MON 61 function 5", 2026-12-25; read again 2026-12-26, new-planc docs/measurements/fixc5-mon61-function5-carve-2026-12-26.md):
+the first run of free physical pages at or above 100B, so 500B and 577B are where SINTRAN's free memory was.
 Not built: it needs (1) a physical-memory owner that hands out contiguous physical pages (sintranx/nd100x have none:
 the run library maps a program's own pages, physical = virtual), and (2) an SLAMU step where the run library sets up a
 program's pages. The existing hook nd100_pit_write could write the entries. Question 4 on nd-lang
