@@ -4736,6 +4736,14 @@ static void termination(void)
     told("DEFINE-TERMINATION-HANDLING XYZ,LIST-FILES HELLO", NULL, NULL, NL);
     check(sys->term_count == 0, "nothing defined by B, or XYZ");
     told("LIST-TERMINATION-HANDLING B", "", NULL, "OUTPUT FILE: " NL NL NL "NO TERMINATION DEFINED!" NL NL);
+    /* Lane 2, MON lane low's boot 170 (row MLB170, SYSTEM, base8, nothing defined; ~/mlow-keep/b170-session.log):
+     * ,B,, (the UE installer's form) and B,TERMINAL at @ printed CR LF CR LF NO TERMINATION DEFINED! CR LF CR LF after
+     * the echo, asking nothing; no parameter asked "RT OR BACKGROUND? ". What an answer to that question does was
+     * not measured (the row typed none), so it stops by name. */
+    told("LIST-TERMINATION-HANDLING,B,,", NULL, NULL, NL NL "NO TERMINATION DEFINED!" NL NL);
+    told("LIST-TERMINATION-HANDLING B,TERMINAL", NULL, NULL, NL NL "NO TERMINATION DEFINED!" NL NL);
+    asked("LIST-TERMINATION-HANDLING", NULL, NULL, "RT OR BACKGROUND? ");
+    stops("LIST-TERMINATION-HANDLING", "B");
     /* OUTPUT FILE: answered with a file (nd-lang command files mlu and mlt, lane 2, SYSTEM, 2026-12-23): a file there
      * and a new one in quotes got the 29 bytes of the list, and nothing more than an empty line was printed; a file
      * not there: NO SUCH FILE NAME and an empty line */

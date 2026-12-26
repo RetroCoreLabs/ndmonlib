@@ -932,7 +932,10 @@ static int run_next_termination(const Fields* f, const char* text, char* why, si
  * measured, so stopped by name: no parameter, another output file, another user. */
 static int list_termination_before_ask(const Fields* f, const char* text, char* why, size_t why_max) {
     (void)text;
-    if (f->n < 1) return no(why, why_max, "LIST-TERMINATION-HANDLING with no parameter: not measured");
+    /* no parameter: the question "RT OR BACKGROUND? " (MON lane low's boot 170); run_list_termination stops on the
+     * answer, which was not measured */
+    if (f->answered & 1u)
+        return no(why, why_max, "LIST-TERMINATION-HANDLING: the answer to RT OR BACKGROUND? (not measured)");
     return MON_COMMAND_ASK;
 }
 
@@ -943,12 +946,22 @@ static int run_list_termination(const Fields* f, const char* text, char* why, si
     if (strcmp(mon_session()->user, "SYSTEM") != 0)
         return no(why, why_max, "LIST-TERMINATION-HANDLING by another user than SYSTEM: not measured");
     if (k <= 0) return no(why, why_max, "LIST-TERMINATION-HANDLING other than RT or BACKGROUND: not measured");
-    if (f->n > 2)
-        return no(why, why_max, "LIST-TERMINATION-HANDLING at the prompt with more than two parameters: not measured");
+    /* ,B,, (the UE installer's form) at @: empty parameters after the second are passed over (boot 170) */
+    for (int i = 2; i < f->n; i++)
+        if (field(f, i)[0] != '\0')
+            return no(why, why_max,
+                      "LIST-TERMINATION-HANDLING at the prompt with a third parameter that is not empty: not measured");
     /* OUTPUT FILE: answered with a file, BACKGROUND, nothing defined (nd-lang command files mlu and mlt, lane 2,
      * SYSTEM, 2026-12-23): a file there and a new one in quotes got the 29 bytes the 70B door writes, and an empty
      * line was printed; a file not there: NO SUCH FILE NAME and an empty line. RT to a file and a file with a
      * termination defined were not measured. */
+    /* B,TERMINAL at @ with nothing defined: as the empty answer to OUTPUT FILE: (boot 170) */
+    char out1[FIELD_MAX];
+    upper(field(f, 1), out1, sizeof out1);
+    if (strcmp(out1, "TERMINAL") == 0 && k == 1 && sys->term_count == 0u) {
+        mon_command_put_text("\r\n\r\nNO TERMINATION DEFINED!\r\n\r\n");
+        return MON_COMMAND_DONE;
+    }
     if (field(f, 1)[0] != '\0') {
         static char text[40];
         static const char none[] = "\r\n\r\nNO TERMINATION DEFINED!\r\n";

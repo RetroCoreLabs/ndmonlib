@@ -7893,3 +7893,19 @@ Still stopped by name:
 - Through 70B or 317B: not measured, no door.
 LIST-DEVICE, LIST-DEVICE-FUNCTIONS and LIST-ALL-OPEN-FILES wait for row LST2 (boot 192's row gave them too few
 answers).
+
+## M235 - LIST-TERMINATION-HANDLING at the @ prompt: what is built and what still stops (open, 2026-12-26)
+
+MON lane high. Built 2026-12-26 from MON lane low's boot 170 (row MLB170, SYSTEM, base8, nothing defined;
+~/mlow-keep/b170-session.log; test command_line, 3 checks failed first):
+- `,B,,` (the UE installer's form) and `B,TERMINAL` print CR LF CR LF NO TERMINATION DEFINED! CR LF CR LF after the
+  echo and ask nothing; empty parameters after the second are passed over.
+- No parameter asks "RT OR BACKGROUND? ".
+Still stopped by name, not measured:
+- the answer to "RT OR BACKGROUND? " (the row typed none);
+- a third parameter that is not empty;
+- B,TERMINAL with a termination defined, RT,TERMINAL, RT to a file, a file with a termination defined;
+- another user than SYSTEM, a kind other than RT or BACKGROUND.
+Boot 120 (MLB120) also typed LIST-TERMINATION-HANDLING after DEFINE-TERMINATION-HANDLING, but its COPY-FILE lines
+had source and destination the wrong way round, so the files it wrote were never shown; not used here.
+
