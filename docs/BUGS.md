@@ -2264,7 +2264,14 @@ mon_initial_commands_set_running): OUT OF = whole minutes since its start, two b
 round 29); not set (a typed BATCH): OUT OF 0 and the row ends (TSB5 to TSB8). Both are kept over ABORT-BATCH and a
 typed BATCH (TSB2). NOT READ: which SINTRAN code sets INLOG and TIMON for the boot's batch process.
 - an interval (periodic output until ESCAPE). Measured at the @ prompt 2026-12-26 (MHR15, boot 185: ",5" listed
-  every 5 s, three lists in 12 s, then @ with no text after ESCAPE); not built, it stops by name.
+  every 5 s, three lists in 12 s, then @ with no text after ESCAPE). Built 2026-12-26 at the @ prompt (test
+  test_command_files, 3 checks failed first): the list, then MON_COMMAND_WAIT; mon_command_wait_end lists again and
+  gives MON_COMMAND_WAIT again until an ESCAPE (CR LF, then @). The host must loop on MON_COMMAND_WAIT (sintranx
+  shell.c: core lane, m21); one that checks once stops after the first list. The bytes, from the console byte log
+  (WSL ~/mlow-keep/b185-session.log, from offset 4780): the typed line's CR LF, then each list as the header with its
+  own leading CR LF and the rows, the next list straight after the last row's CR LF, and after the third list
+  CR LF and the @. Still stops by name: an interval that is not digits, 0 or above 32767, in a MODE job, and
+  through 70B.
 TERMINAL-STATUS typed at the @ prompt: built 2026-12-26 (MHR15, MON lane low's boot 185, lane 2, SYSTEM at
 terminal 1; test test_command_files, 6 checks failed first): TERMINAL NUMBER: and INTERVAL(SEC.): asked; the 70B
 header and rows, then one more CR LF before the @; X, gave ILLEGAL PARAMETER and that CR LF; after the two

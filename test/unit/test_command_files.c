@@ -1789,8 +1789,51 @@ static void test_capitals(void) {
                 const int r = typed_at("TERMINAL-STATUS", NULL, NULL);
                 check(r == MON_COMMAND_ASK, "MHR15: TERMINAL-STATUS at @ with no parameters asks");
             }
-            check(typed_at("TERMINAL-STATUS ,5", NULL, NULL) == MON_COMMAND_NOT_SUPPORTED && out_len == 0,
-                  "MHR15: an interval at @ (lists until ESCAPE): not built, stops by name");
+            /* An interval (boot 185, ",5"): the list, then a wait of 5 s (MON_COMMAND_WAIT); at the wait's end the list
+             * again and the next wait, until an ESCAPE ends it: CR LF, then the @ (three lists in 12 s). The bytes, from
+             * the console byte log (WSL ~/mlow-keep/b185-session.log, offset 4780): each list is the header with its
+             * leading CR LF and the rows, the next list straight after the last row; the CR LF before the @ comes once,
+             * at the end. */
+            {
+                static const char list[] = "\r\n LOG.NO  USER            MODE    CPU-MIN OUT OF  LAST COMMAND\r\n"
+                                           "      1 SYSTEM           COMMAND      0     0  TERMINAL-STATUS ,5\r\n";
+                MonCommandStep step;
+                out_len = 0;
+                out[0] = '\0';
+                mon_file_table_set_console(&console);
+                int r = mon_command_begin("TERMINAL-STATUS ,5", NULL, 0, &step);
+                check(r == MON_COMMAND_WAIT && step.wait_ms == 5000 && strcmp(out, list) == 0,
+                      "boot 185: TERMINAL-STATUS ,5: the first list, then a wait of 5 s");
+                out_len = 0;
+                out[0] = '\0';
+                r = mon_command_wait_end(false, &step);
+                check(r == MON_COMMAND_WAIT && step.wait_ms == 5000 && strcmp(out, list) == 0,
+                      "boot 185: at 5 s the list again and another wait (a host that only checks once stops here)");
+                out_len = 0;
+                out[0] = '\0';
+                r = mon_command_wait_end(false, &step);
+                check(r == MON_COMMAND_WAIT && strcmp(out, list) == 0, "boot 185: at 10 s the third list");
+                out_len = 0;
+                out[0] = '\0';
+                r = mon_command_wait_end(true, &step);
+                check(r == MON_COMMAND_DONE && strcmp(out, "\r\n") == 0,
+                      "boot 185: ESCAPE: no more lists, CR LF, the @");
+                mon_file_table_set_console(NULL);
+            }
+            {
+                /* HOLD's wait is as before: its end prints nothing, an ESCAPE CR LF */
+                MonCommandStep step;
+                out_len = 0;
+                out[0] = '\0';
+                mon_file_table_set_console(&console);
+                int r = mon_command_begin("HOLD 2,2", NULL, 0, &step);
+                const bool waited = r == MON_COMMAND_WAIT && step.wait_ms == 2000;
+                out_len = 0;
+                out[0] = '\0';
+                r = mon_command_wait_end(false, &step);
+                check(waited && r == MON_COMMAND_DONE && out_len == 0, "HOLD 2,2 after a TERMINAL-STATUS interval: as before");
+                mon_file_table_set_console(NULL);
+            }
             {
                 MonSession other;
                 memset(&other, 0, sizeof other);

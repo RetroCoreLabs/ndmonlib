@@ -18,7 +18,7 @@
  *             r = mon_command_answer(the line, &step);  (mon_command_cancel when there is none)
  *         }
  *     }
- *     if (r == MON_COMMAND_WAIT) {                      (HOLD: wait on the host clock)
+ *     while (r == MON_COMMAND_WAIT) {                   (HOLD, a TERMINAL-STATUS interval: wait on the host clock)
  *         wait step.wait_ms, watching the terminal for ESCAPE;
  *         r = mon_command_wait_end(escaped, &step);
  *     }
@@ -144,7 +144,10 @@ int mon_command_line(const char* line, const char* const* own, size_t own_count,
 
 /* The end of a MON_COMMAND_WAIT: escaped is true when an ESCAPE typed on the terminal ended the
  * wait before its time. Prints what SINTRAN III prints after the wait and returns MON_COMMAND_DONE,
- * or MON_COMMAND_NOT_SUPPORTED with step->why for an end that was not measured. */
+ * or MON_COMMAND_NOT_SUPPORTED with step->why for an end that was not measured, or MON_COMMAND_WAIT
+ * again with a new step->wait_ms: TERMINAL-STATUS with an interval lists again at each wait's end
+ * until an ESCAPE. The host loops while it gets MON_COMMAND_WAIT; a host that checks only once
+ * stops after the first list. */
 int mon_command_wait_end(bool escaped, MonCommandStep* step);
 
 /* The wait, in milliseconds, of the last door function that answered MON_COMMAND_WAIT (HOLD through 70B

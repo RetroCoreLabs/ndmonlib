@@ -5595,6 +5595,11 @@ static int run_delete_reentrant(const Fields* f, const char* text, char* why, si
  * (-1,2 did not come back within 8 s; how long it waits is not known) and a count above 32767 (how long 40000,2
  * and 65535,1 wait is not known). In a MODE job and a batch job: the same texts and waits (3,2 three seconds). */
 static long long s_hold_ms;   /* run_hold -> go_on: the wait of MON_COMMAND_WAIT */
+/* Which command's wait is running, for mon_command_wait_end: HOLD (the wait ends the command) or a TERMINAL-STATUS
+ * interval (the list again and the next wait, until an ESCAPE). */
+enum { WAIT_HOLD = 0, WAIT_TERMINAL_STATUS = 1 };
+static int s_wait_kind = WAIT_HOLD;
+static char s_ts_terminal[FIELD_MAX]; /* the terminal number of the interval's list, "" for every terminal */
 
 static bool hold_number(const char* s, long* value) {
     const size_t n = strlen(s);
@@ -5623,6 +5628,7 @@ static int run_hold(const Fields* f, const char* text, char* why, size_t why_max
     else if (!decimal(field(f, 1), &unit)) return refuse_framed(MON_ERR_ILLEGAL_PARAMETER);
     if (unit < 1 || unit > 4) return no(why, why_max, "HOLD with time unit 0 or above 4 (a run-time error, not modelled)");
     mon_command_put_text("\r\n");
+    s_wait_kind = WAIT_HOLD;
     s_hold_ms = mon_clock_hold_ms((int32_t)count, (int32_t)unit);
     /* SINTRAN's HOLD command waits in MON 104B (L07 carve 052017B), which puts the RT description in the time queue:
      * lane 2 read BCH01's word 0 (TLNK) 177777B during a batch job's @HOLD 120,2 (nd-lang probe MTS3T, section 5.21),
@@ -5879,12 +5885,30 @@ static int run_terminal_status(const Fields* f, const char* text, char* why, siz
     (void)text;
     if (f->n > 2)
         return no(why, why_max, "TERMINAL-STATUS at the prompt with more than two parameters: not measured");
-    if (field(f, 1)[0] != '\0')
-        return no(why, why_max, "TERMINAL-STATUS at the prompt with an interval (a list every so many seconds until "
-                                "ESCAPE): not built");
     const char* t = field(f, 0);
     if (strspn(t, "0123456789") != strlen(t))
         return refuse_framed(MON_ERR_ILLEGAL_PARAMETER);
+    if (field(f, 1)[0] != '\0')
+    {
+        /* the interval (boot 185, ",5"): the list (the header and the rows), then MON_COMMAND_WAIT of that many
+         * seconds; mon_command_wait_end lists again and waits again until an ESCAPE. Only 5 was measured; another
+         * number of seconds is the same wait. Not measured, each a stop by name: an interval that is not decimal
+         * digits, 0, one above 32767, and an interval inside a MODE job. */
+        long sec = 0;
+        if (strspn(field(f, 1), "0123456789") != strlen(field(f, 1)) || !decimal(field(f, 1), &sec))
+            return no(why, why_max, "TERMINAL-STATUS with an interval that is not decimal digits: not measured");
+        if (sec < 1 || sec > 32767)
+            return no(why, why_max, "TERMINAL-STATUS with an interval of 0 or above 32767 seconds: not measured");
+        if (mon_mode_running())
+            return no(why, why_max, "TERMINAL-STATUS with an interval in a MODE job: not measured");
+        const int lr = terminal_status_from_program(t, why, why_max);
+        if (lr != MON_COMMAND_DONE)
+            return lr;
+        (void)snprintf(s_ts_terminal, sizeof s_ts_terminal, "%s", t);
+        s_wait_kind = WAIT_TERMINAL_STATUS;
+        s_hold_ms = (long long)sec * 1000LL;
+        return MON_COMMAND_WAIT;
+    }
     const int r = terminal_status_from_program(t, why, why_max);
     if (r == MON_COMMAND_DONE)
         mon_command_put_text("\r\n");
@@ -6021,6 +6045,22 @@ long long mon_command_hold_wait_ms(void) {
  * printed; the second line and the end are those of the restart after an abort (mon_mode_escape). ESCAPE in a job
  * of more than one level and in a batch job were not measured. */
 int mon_command_wait_end(bool escaped, MonCommandStep* step) {
+    if (s_wait_kind == WAIT_TERMINAL_STATUS) {
+        /* a TERMINAL-STATUS interval (boot 185): the time ran out, the list again and the next wait; an ESCAPE ends
+         * it with the CR LF the list without an interval ends with, then the @ */
+        if (escaped) {
+            s_wait_kind = WAIT_HOLD;
+            mon_command_put_text("\r\n");
+            return MON_COMMAND_DONE;
+        }
+        const int r = terminal_status_from_program(s_ts_terminal, step->why, sizeof step->why);
+        if (r != MON_COMMAND_DONE) {
+            s_wait_kind = WAIT_HOLD;
+            return r;
+        }
+        step->wait_ms = s_hold_ms;
+        return MON_COMMAND_WAIT;
+    }
     if (!escaped) return MON_COMMAND_DONE;
     if (mon_mode_running() && mon_mode_depth() > 1)
         return no(step->why, sizeof step->why, "ESCAPE during HOLD in a MODE job inside another (not measured)");
