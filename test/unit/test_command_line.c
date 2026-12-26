@@ -3820,6 +3820,12 @@ static void list_rt_commands(void)
         check(strstr(s_out, "   BAK02  23365B     64 PASSIVE      0B                    0B      0B" NL) != NULL,
               "BAK02's line, as lane 2's");
     }
+    /* LIST-RT-DESCRIPTION of a background program LIST-RT-PROGRAMS lists: lane 2 boot 191 (~/mlow-keep/b191-session.log,
+     * BAK01, BCH01) printed BACKGROUND PROGRAM, the wait state, TIMESLICED and CLASS, LAST STARTED, the registers and
+     * the reserved datafields, which are not kept here: it stops by name, never ILLEGAL PARAMETER (BUGS.md M240) */
+    stops("LIST-RT-DESCRIPTION BAK01", NULL);
+    check(s_n == 0u, "LIST-RT-DESCRIPTION BAK01: nothing printed before the stop");
+    stops("LIST-RT-DESCRIPTION BAK02", NULL);
     /* the RT-LOADER's programs alone: the background programs taken away for the test, put back below */
     sys->background_rt_count = 0u;
     told("LIST-RT-PROGRAMS TERMINAL", NULL, NULL, LRT_HEAD NL);

@@ -8062,3 +8062,12 @@ Open: the same user holding files (the name not among them) was not measured. It
 either answer; MLB-FLU0 is queued to measure it. Not measured either: a 0-page user's program name with no user part
 (the own user), and a 0-page user whose program is there.
 
+## M240 - LIST-RT-DESCRIPTION of a background program (BAKnn) stops by name (open, 2026-12-26)
+
+LIST-RT-PROGRAMS lists the background programs BAK01-BAKnn from MonSystem, but LIST-RT-DESCRIPTION looked only at
+the RT-LOADER's programs. So it answered ILLEGAL PARAMETER for BAK01, as for a name no program has (the documentation
+lane's m23 sweep). Real SINTRAN (lane 2 boot 191, `~/mlow-keep/b191-session.log`, BAK01 and BCH01) prints a
+different screen for them: BACKGROUND PROGRAM, the wait state, TIMESLICED and CLASS, LAST STARTED, the CPU time in
+seconds, the registers and the reserved datafields. Most of these are not kept here. It now stops by name. To build
+it: decide where each field comes from (the session's own program and its registers, the time slicer's class and
+priority, the open files as datafields), then compare line by line with boot 191.

@@ -4519,6 +4519,16 @@ static int run_list_rt_description(const Fields* f, const char* text, char* why,
         return no(why, why_max, "LIST-RT-DESCRIPTION with an empty answer to RT-PROGRAM (not measured)");
     if (strspn(name, "01234567") == strlen(name))
         return no(why, why_max, "LIST-RT-DESCRIPTION of an RT description address in octal (not measured)");
+    /* A background program (BAKnn), which LIST-RT-PROGRAMS lists: lane 2 boot 191 printed BACKGROUND PROGRAM, its
+     * wait state, TIMESLICED and CLASS, LAST STARTED, its registers and its reserved datafields, which are not kept
+     * here, so it stops by name (BUGS.md M240). Before, it gave ILLEGAL PARAMETER, as a name no program has. */
+    {
+        const MonSystem* sys = mon_system();
+        for (size_t i = 0; i < sys->background_rt_count; i++) {
+            if (strcmp(sys->background_rt[i].name, name) == 0)
+                return no(why, why_max, "LIST-RT-DESCRIPTION of a background program: its screen is not kept here");
+        }
+    }
     if (!mon_rt_find(name)) return refuse_framed(MON_ERR_ILLEGAL_PARAMETER);
     const MonRtProgram* p = rt_named("LIST-RT-DESCRIPTION", &one, &r, why, why_max);
     if (!p) return r;
