@@ -110,6 +110,11 @@ unit 0): 210518C03-SW-01D:FLOPPY-USER and the short 210518C03-SW:FLOPPY-USER the
 by name instead of the wrong 026B: the host gives no user indexes for such a directory (Ronny's question Q99). A
 directory not entered keeps 026B. Test test_nd100_243B_entered_floppy (1 check failed first).
 
+Seen again 2026-12-26 in BACKUP-SYSTEM I05 (MON lane low's boot 237, floppy 7cde7e41 entered, word 153213B at
+056454B): 213B for "PACK-ONE:SYSTEM'" took the skip with A unchanged (075513B); 213B for "210190K--01D:SYSTEM'"
+gave 046B at P+1, with T X B L unchanged. ndmonlib stops by name on the second, because the host does not tell it
+which users the floppy has (Q99). Not built until Ronny answers Q99.
+
 Built 2026-12-25, the empty directory: ":SYSTEM'" (the FORTRAN-500 installer IN-FORT-XX-K02's _files_left, which
 then printed "It has only 0 object entries") gave on lane 2 the skip with A 11 D 22 T 0, as "SYSTEM'" (nd-lang probe
 MONFQ case q, MON lane low's boot 22). The handler now takes a colon with nothing before it as no directory (L07
@@ -3636,10 +3641,11 @@ Not as SINTRAN, or not measured:
   access gets the entry too), a directory index above 1, a file that is open now (header bit 14 and the open
   counts of an open file were not measured for 215B).
 - The ND-500 entry stops by name (no ND-500 form measured; it gave -1).
-- A file open for writing: built only for the sizes nd-lang probe M215D measured (boot 11b: 0, 3, 2048 and 2049
-  bytes written). Past those it stops by name ("written past the sizes measured"); the app lane's m20 dry run met
-  it on IN-FORT-XX-K02:LOGG (installer log line 8964, P=074247). Probe M215E (2050 to 10241 bytes, then the close;
-  lane 2 boot 226) is queued to measure it.
+- A file open for writing: built for the sizes probes M215D (boot 11b: 0, 3, 2048 and 2049 bytes) and M215E
+  (boot 226, 2026-12-26: 2050, 4096, 4097, 6145 and 10241 bytes written to a new file; still 1 page and
+  177777B 177777B, then 6 pages and 024000B after the close) measured. The app lane's m20 dry run stopped on
+  IN-FORT-XX-K02:LOGG (installer log line 8964, P=074247) at these sizes. Still stops by name: a new file past
+  10241 bytes, and a file that had pages at the open and was written past them.
 
 ## M109 - SET-FILE-ACCESS: built at the @ prompt and from an ND-100 program; a parameter left out from a program not built (open, 2026-12-09)
 

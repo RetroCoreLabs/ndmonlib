@@ -6492,7 +6492,8 @@ static int closed_entry_open(const char* user, const char* name_type, int check_
      * the bytes word stays the bytes at the open (177777B 177777B, 0 bytes, after 3, 2048 and 2049 bytes written
      * to a new file; 2049 after a new open of that file and 3 more bytes), and the pages are 1 after the first
      * bytes of a file that had none (still 1 at 2049 bytes; the close gave 2), the pages at the open while the
-     * bytes stay inside them (2 pages, 3 bytes). Other sizes and a file that is not indexed: a stop by name. */
+     * bytes stay inside them (2 pages, 3 bytes). Probe M215E (boot 226) on a new file: still 1 page at 2050, 4096,
+     * 4097, 6145 and 10241 bytes; the close gave 6. Other sizes and a file that is not indexed: a stop by name. */
     bool open_pages_set = false;
     uint32_t open_pages = 0;
     if (inf.bytes.state != MON_FACT_KNOWN && may_be_open && (open_entry->object_entry.header & HEADER_WRITE_OPEN)) {
@@ -6512,7 +6513,9 @@ static int closed_entry_open(const char* user, const char* name_type, int check_
             const int rp = mon_xat_get_u32(path, MON_XAT_PAGES_IN_FILE_KEY, &at_open, text, sizeof text);
             if (rp < 0) return delete_stop(why, why_max, text);
             if (rp == 0) at_open = (open_entry->bytes_at_open + SINTRAN_PAGE_SIZE - 1u) / SINTRAN_PAGE_SIZE;
-            if (at_open == 0u && now >= 1u && now <= SINTRAN_PAGE_SIZE + 1u)
+            /* A new file: 1 page whatever was written since the open (M215D to 2049 bytes, M215E boot 226 to
+             * 10241 bytes) */
+            if (at_open == 0u && now >= 1u && now <= 10241u)
                 open_pages = 1u;
             else if (at_open != 0u && (uint64_t)now <= (uint64_t)at_open * SINTRAN_PAGE_SIZE)
                 open_pages = at_open;

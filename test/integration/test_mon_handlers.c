@@ -5101,6 +5101,42 @@ static void test_nd100_215B(void) {
                 if (fk > 0) (void)mon_file_close(fk);
             }
         }
+        /* A new file open for sequential writing and written past one page (lane 2, probe M215E, boot 226
+         * 2026-12-26, as SYSTEM, indexed MW2:SYMB): after 2050, 4096, 4097, 6145 and 10241 bytes in all, still 1
+         * page (words 32B-33B) and 177777B 177777B (34B-35B); after the close 6 pages and 024000B (10241 bytes). */
+        {
+            uint8_t bytes[4096];
+            unsigned oi_e = 9;
+            memset(bytes, 0101, sizeof bytes);
+            snprintf(path, sizeof path, "%s/SYSTEM/MW2E.SYMB", root);
+            f = fopen(path, "wb");
+            if (f) fclose(f);
+            check(mon_config_get_object_index("SYSTEM", "MW2E:SYMB", &di, &ui, &oi_e) && oi_e < 0200u,
+                  "215B M215E: the new file has an object index");
+            int fe = mon_file_open("MW2E", "SYMB", 0);
+            OpenFileEntry* ee = fe > 0 ? mon_file_table_get(fe) : NULL;
+            static const size_t totals[5] = {2050u, 4096u, 4097u, 6145u, 10241u};
+            size_t done = 0;
+            for (int k = 0; k < 5 && ee != NULL; k++) {
+                const size_t add = totals[k] - done;
+                check(mon_file_host_write(ee, bytes, add) == add, "215B M215E: the bytes written");
+                ee->current_position += (uint32_t)add;
+                mon_file_note_write(ee);
+                done = totals[k];
+                r = nd100_215(&ctx, &c, 0, (uint16_t)oi_e);
+                char name[120];
+                snprintf(name, sizeof name, "ND-100 215B M215E %02o: %u bytes written since the open, 1 page",
+                         k + 2, (unsigned)totals[k]);
+                check(r == MON_SUCCESS && !ctx.halt_requested && c.skip == 1 && m50_mem[0432] == 0 &&
+                          m50_mem[0433] == 1 && m50_mem[0434] == 0177777 && m50_mem[0435] == 0177777,
+                      name);
+            }
+            check(fe > 0 && mon_file_close(fe) == 0, "215B M215E: closed");
+            r = nd100_215(&ctx, &c, 0, (uint16_t)oi_e);
+            check(r == MON_SUCCESS && !ctx.halt_requested && m50_mem[0433] == 6 && m50_mem[0434] == 0 &&
+                      m50_mem[0435] == 024000,
+                  "ND-100 215B M215E 07: after the close 6 pages, 10241 bytes");
+        }
         /* A file open for sequential writing (access 0) and written since the open (lane 2, probe M215D, boot 11b
          * 2026-12-25, as SYSTEM, indexed MW1:SYMB): pages (words 32B-33B) and bytes less one (34B-35B). A new
          * file: 0 pages and 177777B 177777B at the open; after 3, 2048 and 2049 bytes 1 page and still 177777B
