@@ -90,14 +90,16 @@ static MonResult work_60B(MonContext *ctx, MonArgs_60B *a);
  * 5NOPAR, line 1331) and nothing copied back (FUNCS RET5, line 1939): SINTRAN hands the job to the ND-500 system
  * monitor, which prints the list on the terminal. Lane 2, MON lane low boot 253 (WSL ~/mlow-keep/b253-dbg.txt): the
  * skip return, A 0, D T X as loaded, nothing read changed. The bytes, from boot 200 (WSL ~/mlow-keep/b200-session.log;
- * the program's own CR LF before the call is its MON 2B, boot 253's MON trace): one CR LF, then for each domain
+ * the program's own CR LF before the call is its MON 2B, boot 253's MON trace): for each domain
  *
- *   CR LF
- *   CAT-CAT5-B          (Standard domain is initialized)                      the name in 20 places
- *       Program segment   1 : (PACK-ONE:SYSTEM)CAT-CAT5-B06:DOM;1             segment in 3 places, decimal
- *       Data    segment   1 : (PACK-ONE:SYSTEM)CAT-CAT5-B06:DOM;1
+ *   CR LF CR LF
+ *   CAT-CAT5-B          (Standard domain is initialized)                      the name in 20 places, CR LF
+ *       Program segment   1 : (PACK-ONE:SYSTEM)CAT-CAT5-B06:DOM;1             segment in 3 places, decimal; CR LF
+ *       Data    segment   1 : (PACK-ONE:SYSTEM)CAT-CAT5-B06:DOM;1             no line end
  *
- * each line ended by CR LF, and the prompt at once after the last. A :DOM domain (161B) names its :DOM on both lines,
+ * The program prints CR LF itself after the call returns (boot 253: MON 2B 15B and 12B at 176274B after the GRET
+ * of this 60B), then "ND-5000: ". An earlier build here ended every line with CR LF and printed one CR LF before
+ * the first domain: the same bytes except one CR LF too many before the prompt (m23 against boot 200, byte 763). A :DOM domain (161B) names its :DOM on both lines,
  * a pair (127B) its :PSEG and :DSEG. The segment is P's top five bits (LINKAGE-LOADER P B0000DD1: 22, COBOL-85-K01
  * P 080003D0: 1; THA gave the same in every domain measured). Every list measured said "initialized": a fresh boot
  * that started no domain (boot 253) and a domain just defined (COBOL-85-K01, new-planc
@@ -175,17 +177,16 @@ static int list_standard_domains(MonContext *ctx, char *why, size_t whyn)
         snprintf(why, whyn, "N500M (60B) function 132B with no standard domain defined: not measured");
         return -1;
     }
-    put_text("\r\n");
     for (size_t i = 0u; i < count; i++) {
         if (mon_standard_domain_at(i, &d, why, whyn) != 1 ||
             std_domain_line_file(&d, file, sizeof file, why, whyn) != 0)
             return -1;
         const unsigned seg = (unsigned)(d.p >> 27);
-        snprintf(line, sizeof line, "\r\n%-20s(Standard domain is initialized)\r\n", d.name);
+        snprintf(line, sizeof line, "\r\n\r\n%-20s(Standard domain is initialized)\r\n", d.name);
         put_text(line);
         snprintf(line, sizeof line, "    Program segment %3u : %s:%s;1\r\n", seg, file, d.dom ? "DOM" : "PSEG");
         put_text(line);
-        snprintf(line, sizeof line, "    Data    segment %3u : %s:%s;1\r\n", seg, file, d.dom ? "DOM" : "DSEG");
+        snprintf(line, sizeof line, "    Data    segment %3u : %s:%s;1", seg, file, d.dom ? "DOM" : "DSEG");
         put_text(line);
     }
     return 0;

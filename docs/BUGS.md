@@ -7994,8 +7994,12 @@ an ND-100 program: not measured".
 - Lane 2, MON lane low boot 253 (WSL ~/mlow-keep/b253-dbg.txt): the call at 146256B with list A 000365 took the skip
   return with A 0, D T X as loaded; neither the area from 042053B nor the first 16 words at 401B changed. The bytes,
   boot 200 (WSL ~/mlow-keep/b200-session.log): after the program's own CR LF (its MON 2B, in boot 253's MON trace),
-  one CR LF, then for each domain CR LF, the name in 20 places and "(Standard domain is initialized)", the program
-  and the data segment lines, and the prompt at once after the last.
+  for each domain two CR LF, the name in 20 places and "(Standard domain is initialized)" CR LF, the program
+  segment line CR LF and the data segment line with no line end. After the call returns the program prints CR LF
+  and "ND-5000: " itself (boot 253: MON 2B 15B and 12B at 176274B after the GRET of this 60B).
+- Fixed 2026-12-26: the first build (5694e02) printed one CR LF before the first domain and ended every line with
+  CR LF, so sintranx m23 printed one CR LF too many before the prompt (byte 763 of boot 200's 772, all bytes before
+  it the same). The test was built on that misreading; it now holds boot 200's bytes exactly.
 - Built (src/handlers/mon_60B_N500M.c, list_standard_domains; test test_nd100_60B_list_standard_domains): the list
   from SINTRANX/STANDARD-DOMAINS.json, the segment as P's top five bits in decimal, the file as (PACK-ONE:USER)NAME
   with :DOM, or :PSEG and :DSEG, and ;1.

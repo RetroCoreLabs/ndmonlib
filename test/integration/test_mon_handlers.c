@@ -3745,9 +3745,9 @@ static void test_nd100_60B_standard_domain(void)
  * system monitor prints the list on the terminal. Lane 2, MON lane low boot 253 (WSL ~/mlow-keep/b253-dbg.txt): the
  * call at 146256B with list A 000365 (000401 042055 000000 042053, function word 132B) took the skip return with A 0,
  * D T X as loaded, and nothing read changed. The bytes from boot 200 (WSL ~/mlow-keep/b200-session.log): after the
- * program's own CR LF, one CR LF, then for each domain CR LF, the name in 20 places and "(Standard domain is
- * initialized)", the program and the data segment lines with the full file name and ;1, and the prompt at once after
- * the last. Here two of boot 200's four domains, one :DOM and one :PSEG/:DSEG pair. */
+ * program's own CR LF, for each domain two CR LF, the name in 20 places and "(Standard domain is initialized)" CR LF,
+ * the program segment line CR LF and the data segment line with no line end; the program's CR LF and "ND-5000: "
+ * follow. Here two of boot 200's four domains, one :DOM and one :PSEG/:DSEG pair. */
 static void test_nd100_60B_list_standard_domains(void)
 {
     MonContext ctx;
@@ -3796,15 +3796,17 @@ static void test_nd100_60B_list_standard_domains(void)
               c.d == 2 && c.t == 3 && c.x == 4 && m50_mem[0300] == 0310 && m50_mem[0310] == 0132 &&
               m50_mem[0311] == 0,
           "60B 132B: the skip return, A 0, D T X as loaded, nothing written back (boot 253)");
+    /* The program prints CR LF itself after the call returns (boot 253's MON trace: MON 2B 15B and 12B at 176274B
+     * after the GRET of this 60B), then "ND-5000: ". So the list ends without a line end: m23 printed one CR LF
+     * too many there (byte 763 of boot 200's 772, ND-500 lane 2026-12-26). */
     check(strcmp(out_text,
-                 "\r\n"
-                 "\r\nCAT-CAT5-B          (Standard domain is initialized)\r\n"
+                 "\r\n\r\nCAT-CAT5-B          (Standard domain is initialized)\r\n"
                  "    Program segment   1 : (PACK-ONE:SYSTEM)CAT-CAT5-B06:DOM;1\r\n"
-                 "    Data    segment   1 : (PACK-ONE:SYSTEM)CAT-CAT5-B06:DOM;1\r\n"
-                 "\r\nLINKAGE-LOADER      (Standard domain is initialized)\r\n"
+                 "    Data    segment   1 : (PACK-ONE:SYSTEM)CAT-CAT5-B06:DOM;1"
+                 "\r\n\r\nLINKAGE-LOADER      (Standard domain is initialized)\r\n"
                  "    Program segment  22 : (PACK-ONE:DOMAIN-USER)LINKAGE-LOAD-H02:PSEG;1\r\n"
-                 "    Data    segment  22 : (PACK-ONE:DOMAIN-USER)LINKAGE-LOAD-H02:DSEG;1\r\n") == 0,
-          "60B 132B: the list as boot 200 printed it");
+                 "    Data    segment  22 : (PACK-ONE:DOMAIN-USER)LINKAGE-LOAD-H02:DSEG;1") == 0,
+          "60B 132B: the list as boot 200 printed it, with no line end after the last line");
     /* a short user name in the file (as DEFINE-STANDARD-DOMAIN may be given it): how SINTRAN prints it is not
      * measured, so it stops by name before anything is printed */
     f = fopen(path, "wb");
