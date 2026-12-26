@@ -5134,7 +5134,14 @@ rt-start-lane2-2026-12-06.md (run RTL6, the carve of RTENT 011647B). Built: an u
 the PASSIVE screen; RT hands a loaded program to the host (MonRtHost, mon_rt.h) with ACTUAL := INITIAL
 and P := START ADDRESS, the other registers as the last run left them (mon_rt_ended), and prints CR LF;
 ABORT of a running program asks the host to end it and prints CR LF (test rt_loader). Not built, so
-stopped by name: LIST-RT-DESCRIPTION of a program RT has started. Run RTL6 gave the form after the end
+stopped by name: LIST-RT-DESCRIPTION of a program RT has started. Built 2026-12-26 (MON lane high, lane 2 boot 191,
+row LRTD1, ~/mlow-keep/b191-session.log offsets 14124 to 15191; test rt_loader, 5 checks failed first): with no name
+it asks "RT-PROGRAM (NAME OR ADDRESS (OCT)): " and the name typed there is taken as a typed name; the start of a
+name (XMF of XMFIDO) gives CR LF "ILLEGAL PARAMETER" CR LF CR LF as an unknown name does; a second parameter
+(XMFIDO,X) is passed over. An empty answer and an octal address still stop by name (not measured). The started
+screens of boot 191 (XMFIDO, BCH01, DUMMY, BAK01, TIMRT, NKSERV: IN TIME QUEUE, the wait words, BACKGROUND PROGRAM,
+TIMESLICED, CLASS, LAST STARTED, RESERVED/DATAFIELDS) show live state of SINTRAN's own programs that ndmonlib
+does not keep. Run RTL6 gave the form after the end
 (`START ADDRESS:      0B   LAST STARTED:     3 SECS`, ACTUAL = INITIAL, the registers left at the MON 0
 with P after it), but LAST STARTED was seen only as 1 and 3 SECS and 22 BASIC TIME UNITS: when SINTRAN
 III changes from units to seconds, and to what for long times, is not measured; a running program's
@@ -7864,3 +7871,25 @@ LRESE (L07 carve 043171B) is not read for a third. LOAD-REENTRANT-SEGMENT (SYSTE
 "SEGMENT NAME: "; the row typed a wrong answer there, so the answer is not measured. Both still stop by name. Lane 2
 boot 209 (MLB209.cmds) answers the question with LRSI, types the bare command, and lists the segments with
 LIST-SEGMENT.
+
+## M234 - LIST-SEGMENT, LIST-SPOOLING-QUEUE, LIST-SPOOLING-FORM, LIST-REMOTE-QUEUE, LIST-TITLE, LIST-EXECUTION-QUEUE: only the empty answer built (open, 2026-12-26)
+
+MON lane high. Lane 2, boot 192 (row LST1, user SYSTEM on terminal 1, ~/mlow-keep/b192-session.log offsets 2104 to
+3004; new-planc docs/measurements/list-commands-2026-12-26.md). These had no row in mon_command_line.c. Built at the
+@ prompt (tests list_commands_lst1 in test_command_line; 10 checks failed first):
+- LIST-SEGMENT asks "SEGMENT (NAME OR NUMBER (OCT)): "; an empty answer gives "ILLEGAL SEGMENT NUMBER" CR LF, with
+  no line before it after the echo.
+- LIST-SPOOLING-QUEUE and LIST-SPOOLING-FORM ask "PERIPHERAL FILE NAME: "; empty gives CR LF "AMBIGUOUS FILE NAME"
+  CR LF.
+- LIST-REMOTE-QUEUE asks "REMOTE COMPUTER: "; empty gives CR LF "AMBIGUOUS FILE NAME" CR LF CR LF.
+Still stopped by name:
+- LIST-SEGMENT of a segment: LIST-SEGMENT 1 printed SINTRAN's own segment table (FIRST PAGE 0B, LENGTH 376B, SEGMENT
+  FILE 0B, MASS. ADR 0B, WPM RPM FPM RING1), which ndmonlib does not keep.
+- A peripheral file or a remote computer named (not measured).
+- LIST-TITLE: lane 2 printed the start-up title block, then @ with no empty line. Which values a system without
+  SINTRAN's generation should show there is not decided.
+- LIST-EXECUTION-QUEUE: lane 2 printed one RT program name a line (RTRFA, XROUT, 5SWAP, BAK01, ERS3WD, BCH01, DUMMY),
+  then an empty line. ndmonlib keeps no execution queue (as for READY in LIST-RT-PROGRAMS, M106).
+- Through 70B or 317B: not measured, no door.
+LIST-DEVICE, LIST-DEVICE-FUNCTIONS and LIST-ALL-OPEN-FILES wait for row LST2 (boot 192's row gave them too few
+answers).

@@ -1096,7 +1096,7 @@
     "listed": true,
     "mark": "-"
    },
-   "enabled": false,
+   "enabled": true,
    "help_file": {
     "description": "Lists execution queue",
     "format": "@LIST-EXECUTION-QUEUE",
@@ -2583,7 +2583,7 @@
     "listed": true,
     "mark": "-"
    },
-   "enabled": false,
+   "enabled": true,
    "help_file": null,
    "manual": {
     "page": 184,
@@ -6930,7 +6930,7 @@
     "listed": true,
     "mark": "-"
    },
-   "enabled": false,
+   "enabled": true,
    "help_file": {
     "description": "Lists remote queue",
     "format": "@LIST-REMOTE-QUEUE",
@@ -7776,7 +7776,7 @@
     "listed": true,
     "mark": "-"
    },
-   "enabled": false,
+   "enabled": true,
    "help_file": null,
    "manual": {
     "page": 189,
@@ -15777,7 +15777,7 @@
     "listed": true,
     "mark": "-"
    },
-   "enabled": false,
+   "enabled": true,
    "help_file": null,
    "manual": {
     "page": 186,
@@ -17101,7 +17101,7 @@
     "listed": true,
     "mark": "-"
    },
-   "enabled": false,
+   "enabled": true,
    "help_file": null,
    "manual": {
     "page": 185,

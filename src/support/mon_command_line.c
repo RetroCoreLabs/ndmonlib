@@ -4464,8 +4464,21 @@ static int run_prior(const Fields* f, const char* text, char* why, size_t why_ma
 static int run_list_rt_description(const Fields* f, const char* text, char* why, size_t why_max) {
     int r = MON_COMMAND_DONE;
     char line[128];
+    char name[FIELD_MAX];
+    Fields one = *f;
     (void)text;
-    const MonRtProgram* p = rt_named("LIST-RT-DESCRIPTION", f, &r, why, why_max);
+    /* Lane 2, boot 191 (row LRTD1, ~/mlow-keep/b191-session.log, 2026-12-26): LIST-RT-DESCRIPTION XMFIDO,X gave the
+     * XMFIDO screen, so a second parameter is passed over; no name asks "RT-PROGRAM (NAME OR ADDRESS (OCT)): " (the
+     * row's question) and the name typed there gives the same screen; XMF, the start of XMFIDO, gave CR LF
+     * "ILLEGAL PARAMETER" CR LF CR LF, as a name no program has. */
+    if (one.n > 1) one.n = 1;
+    upper(field(&one, 0), name, sizeof name);
+    if (name[0] == '\0')
+        return no(why, why_max, "LIST-RT-DESCRIPTION with an empty answer to RT-PROGRAM (not measured)");
+    if (strspn(name, "01234567") == strlen(name))
+        return no(why, why_max, "LIST-RT-DESCRIPTION of an RT description address in octal (not measured)");
+    if (!mon_rt_find(name)) return refuse_framed(MON_ERR_ILLEGAL_PARAMETER);
+    const MonRtProgram* p = rt_named("LIST-RT-DESCRIPTION", &one, &r, why, why_max);
     if (!p) return r;
     if (p->started || p->state != MON_RT_PASSIVE)
         return no(why, why_max, "LIST-RT-DESCRIPTION of an RT program that RT has started (not built)");
@@ -4491,6 +4504,58 @@ static int run_list_rt_description(const Fields* f, const char* text, char* why,
     }
     mon_command_put_text("\r\n\r\n");
     return MON_COMMAND_DONE;
+}
+
+/* ---- LIST-SEGMENT, LIST-SPOOLING-QUEUE, LIST-SPOOLING-FORM, LIST-REMOTE-QUEUE, LIST-TITLE, LIST-EXECUTION-QUEUE ----
+ * Lane 2, boot 192 (row LST1, user SYSTEM on terminal 1, ~/mlow-keep/b192-session.log offsets 2104 to 3004,
+ * 2026-12-26; new-planc docs/measurements/list-commands-2026-12-26.md). Each asks its question when no parameter is
+ * given; only the empty answer was measured (BUGS.md M234). */
+
+/* An empty answer typed at the row's first question, the one case boot 192 measured. */
+static bool empty_answer(const Fields* f) {
+    return f->n <= 1 && field(f, 0)[0] == '\0' && (f->answered & 1u) != 0;
+}
+
+/* LIST-SEGMENT: "SEGMENT (NAME OR NUMBER (OCT)): "; empty, "ILLEGAL SEGMENT NUMBER" CR LF with no line before it.
+ * LIST-SEGMENT 1 printed SINTRAN's own segment table (FIRST PAGE, LENGTH, SEGMENT FILE, MASS. ADR, the page
+ * bits), which ndmonlib does not keep: stops by name. */
+static int run_list_segment(const Fields* f, const char* text, char* why, size_t why_max) {
+    (void)text;
+    if (empty_answer(f)) {
+        mon_command_put_text("ILLEGAL SEGMENT NUMBER\r\n");
+        return MON_COMMAND_DONE;
+    }
+    return no(why, why_max, "LIST-SEGMENT of a segment: SINTRAN's own segment table, not kept here"); /* BUGS.md M234 */
+}
+
+/* LIST-SPOOLING-QUEUE and LIST-SPOOLING-FORM: "PERIPHERAL FILE NAME: "; empty, CR LF "AMBIGUOUS FILE NAME" CR LF. */
+static int run_list_spooling(const Fields* f, const char* text, char* why, size_t why_max) {
+    (void)text;
+    if (empty_answer(f)) return refuse(MON_ERR_AMBIGUOUS_FILE_NAME);
+    return no(why, why_max, "LIST-SPOOLING-QUEUE or LIST-SPOOLING-FORM of a peripheral file (not measured)"); /* BUGS.md M234 */
+}
+
+/* LIST-REMOTE-QUEUE: "REMOTE COMPUTER: "; empty, CR LF "AMBIGUOUS FILE NAME" CR LF CR LF. */
+static int run_list_remote_queue(const Fields* f, const char* text, char* why, size_t why_max) {
+    (void)text;
+    if (empty_answer(f)) return refuse_framed(MON_ERR_AMBIGUOUS_FILE_NAME);
+    return no(why, why_max, "LIST-REMOTE-QUEUE of a remote computer (not measured)"); /* BUGS.md M234 */
+}
+
+/* LIST-TITLE printed the start-up title block (version, configuration, generation, revision, CPU type and number,
+ * generated date), then @ with no empty line. Which system's values go there is not decided (M234). */
+static int run_list_title(const Fields* f, const char* text, char* why, size_t why_max) {
+    (void)f;
+    (void)text;
+    return no(why, why_max, "LIST-TITLE: the system's title block is not kept here"); /* BUGS.md M234 */
+}
+
+/* LIST-EXECUTION-QUEUE printed one RT program name a line, then an empty line: SINTRAN's execution queue, which
+ * ndmonlib does not keep (as LIST-RT-PROGRAMS' READY, M106). */
+static int run_list_execution_queue(const Fields* f, const char* text, char* why, size_t why_max) {
+    (void)f;
+    (void)text;
+    return no(why, why_max, "LIST-EXECUTION-QUEUE: SINTRAN's execution queue is not kept here"); /* BUGS.md M234 */
 }
 
 /* ---- LIST-RT-PROGRAMS, LIST-SERVERS, LIST-RT-ACCOUNT ----
@@ -6448,7 +6513,13 @@ static const Row rows[] = {
     {"CLADJ", PROMPT, NULL, run_cladj, {NULL}, false, false, NULL, JOB_NOT_MEASURED, false},
     {"LIST-TIME-QUEUE", PROMPT, NULL, run_list_time_queue, {NULL}, false, false, NULL, JOB_NOT_MEASURED, false},
     {"PRIOR", PROMPT, NULL, run_prior, {NULL}, false, false, NULL, JOB_NOT_MEASURED, false},
-    {"LIST-RT-DESCRIPTION", PROMPT, NULL, run_list_rt_description, {NULL}, false, false, NULL, JOB_NOT_MEASURED, false},
+    {"LIST-RT-DESCRIPTION", PROMPT, NULL, run_list_rt_description, {"RT-PROGRAM (NAME OR ADDRESS (OCT)): "}, false, false, NULL, JOB_NOT_MEASURED, false},
+    {"LIST-SEGMENT", PROMPT, NULL, run_list_segment, {"SEGMENT (NAME OR NUMBER (OCT)): "}, false, false, NULL, JOB_NOT_MEASURED, false},
+    {"LIST-SPOOLING-QUEUE", PROMPT, NULL, run_list_spooling, {"PERIPHERAL FILE NAME: "}, false, false, NULL, JOB_NOT_MEASURED, false},
+    {"LIST-SPOOLING-FORM", PROMPT, NULL, run_list_spooling, {"PERIPHERAL FILE NAME: "}, false, false, NULL, JOB_NOT_MEASURED, false},
+    {"LIST-REMOTE-QUEUE", PROMPT, NULL, run_list_remote_queue, {"REMOTE COMPUTER: "}, false, false, NULL, JOB_NOT_MEASURED, false},
+    {"LIST-TITLE", PROMPT, NULL, run_list_title, {NULL}, false, false, NULL, JOB_NOT_MEASURED, false},
+    {"LIST-EXECUTION-QUEUE", PROMPT, NULL, run_list_execution_queue, {NULL}, false, false, NULL, JOB_NOT_MEASURED, false},
     {"LIST-RT-PROGRAMS", PROMPT, NULL, run_list_rt_programs, {"OUTPUT FILE: "}, false, false, NULL, JOB_NOT_MEASURED,
      false},
     {"LIST-SERVERS", PROMPT, NULL, run_list_servers, {"OUTPUT FILE: "}, false, false, NULL, JOB_NOT_MEASURED, false},

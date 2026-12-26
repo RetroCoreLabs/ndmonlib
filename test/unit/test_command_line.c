@@ -609,6 +609,29 @@ static void batch_and_start(void)
     mon_initial_commands_clear();
 }
 
+/* The LIST- commands that had no row, as lane 2 printed them in boot 192 (row LST1, user SYSTEM on terminal 1,
+ * ~/mlow-keep/b192-session.log offsets 2104 to 3004, 2026-12-26; new-planc docs/measurements/list-commands-2026-12-26.md):
+ * - LIST-SEGMENT, empty answer: "SEGMENT (NAME OR NUMBER (OCT)): ", after the echo "ILLEGAL SEGMENT NUMBER" CR LF;
+ * - LIST-SPOOLING-QUEUE and LIST-SPOOLING-FORM, empty answer: "PERIPHERAL FILE NAME: ", then CR LF
+ *   "AMBIGUOUS FILE NAME" CR LF;
+ * - LIST-REMOTE-QUEUE, empty answer: "REMOTE COMPUTER: ", then CR LF "AMBIGUOUS FILE NAME" CR LF CR LF.
+ * Not measured here or not built, so stopped by name: a segment given (LIST-SEGMENT 1 prints SINTRAN's own segment
+ * table), a file or computer named, LIST-TITLE (the start-up title block of the system), LIST-EXECUTION-QUEUE (the
+ * names in SINTRAN's execution queue, which ndmonlib does not keep). */
+static void list_commands_lst1(void)
+{
+    told("LIST-SEGMENT", "", NULL, "SEGMENT (NAME OR NUMBER (OCT)): " NL "ILLEGAL SEGMENT NUMBER" NL);
+    told("LIST-SPOOLING-QUEUE", "", NULL, "PERIPHERAL FILE NAME: " NL NL "AMBIGUOUS FILE NAME" NL);
+    told("LIST-SPOOLING-FORM", "", NULL, "PERIPHERAL FILE NAME: " NL NL "AMBIGUOUS FILE NAME" NL);
+    told("LIST-REMOTE-QUEUE", "", NULL, "REMOTE COMPUTER: " NL NL "AMBIGUOUS FILE NAME" NL NL);
+    stops("LIST-SEGMENT 1", NULL);
+    stops("LIST-SEGMENT", "1");
+    stops("LIST-SPOOLING-QUEUE LINE-PRINTER", NULL);
+    stops("LIST-REMOTE-QUEUE", "NODE1");
+    stops("LIST-TITLE", NULL);
+    stops("LIST-EXECUTION-QUEUE", NULL);
+}
+
 static void command_class(void)
 {
     static const char protected_text[] = NL "PROTECTED COMMAND" NL NL;
@@ -4943,6 +4966,7 @@ int main(void)
     sessions();
     command_line_loop();
     command_class();
+    list_commands_lst1();
     segments();
     dump_program_no_segment_name();
     reentrant_ambiguous_and_missing_file();

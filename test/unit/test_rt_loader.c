@@ -348,9 +348,42 @@ static void rt_commands(void) {
        "ND-100 CPU TIME USED:    0 BASIC TIME UNITS" NL
        NL "   P      X      T      A      D      L      S      B      " NL
        " 000000 000000 000000 000000 000000 000000 000000 000000" NL NL);
-    /* not measured: a shortened name, no name, RT of a loaded program (needs step 5) */
-    at("LIST-RT-DESCRIPTION TPRO", MON_COMMAND_NOT_SUPPORTED, "");
-    at("LIST-RT-DESCRIPTION", MON_COMMAND_NOT_SUPPORTED, "");
+    /* Lane 2, boot 191 (row LRTD1, ~/mlow-keep/b191-session.log offsets 14124 to 15191, 2026-12-26):
+     * - the start of a name (XMF of XMFIDO): CR LF "ILLEGAL PARAMETER" CR LF CR LF after the echo, as an unknown name;
+     * - a second parameter (XMFIDO,X): passed over, the screen of the first;
+     * - no name: the question "RT-PROGRAM (NAME OR ADDRESS (OCT)): ", and the name typed there gives the screen.
+     * Not measured, so stopped by name: an empty answer, an octal address. */
+    at("LIST-RT-DESCRIPTION TPRO", MON_COMMAND_DONE, NL "ILLEGAL PARAMETER" NL NL);
+    {
+        static const char tprog_screen[] =
+            NL "PASSIVE    ........  ......  ....  ....  .....  .....  .....  ....." NL
+            NL "       SEGMENTS 1  AND  2    REENT  NPIT APIT RING PRIORITY " NL
+            "INITIAL  :    134B      0B            1B   1B   2      75B" NL
+            "ACTUAL   :      0B      0B            0B   0B   0      75B" NL
+            NL "START ADDRESS:      2B" NL
+            "ND-100 CPU TIME USED:    0 BASIC TIME UNITS" NL
+            NL "   P      X      T      A      D      L      S      B      " NL
+            " 000000 000000 000000 000000 000000 000000 000000 000000" NL NL;
+        MonCommandStep step;
+        at("LIST-RT-DESCRIPTION TPROG,X", MON_COMMAND_DONE, tprog_screen);
+        memset(&step, 0, sizeof step);
+        n = 0;
+        out[0] = '\0';
+        int r = mon_command_begin("LIST-RT-DESCRIPTION", NULL, 0, &step);
+        check(r == MON_COMMAND_ASK && strcmp(step.prompt, "RT-PROGRAM (NAME OR ADDRESS (OCT)): ") == 0,
+              "LIST-RT-DESCRIPTION alone asks RT-PROGRAM (NAME OR ADDRESS (OCT)): (boot 191)");
+        if (r == MON_COMMAND_ASK) r = mon_command_answer("TPROG", &step);
+        check(r == MON_COMMAND_DONE, "LIST-RT-DESCRIPTION, TPROG typed at the question: done (boot 191)");
+        expect(tprog_screen, "LIST-RT-DESCRIPTION, TPROG at the question: the screen (boot 191)");
+        memset(&step, 0, sizeof step);
+        r = mon_command_begin("LIST-RT-DESCRIPTION", NULL, 0, &step);
+        if (r == MON_COMMAND_ASK) r = mon_command_answer("", &step);
+        check(r == MON_COMMAND_NOT_SUPPORTED, "LIST-RT-DESCRIPTION, an empty answer: stops by name (not measured)");
+        memset(&step, 0, sizeof step);
+        r = mon_command_begin("LIST-RT-DESCRIPTION", NULL, 0, &step);
+        if (r == MON_COMMAND_ASK) r = mon_command_answer("12071", &step);
+        check(r == MON_COMMAND_NOT_SUPPORTED, "LIST-RT-DESCRIPTION, an octal address: stops by name (not measured)");
+    }
     at("RT TPROG", MON_COMMAND_NOT_SUPPORTED, "");
     /* ABORT of a passive program never started: an empty line (ABORT COSPO on lane 2, nd-lang
      * operator-available-schedule-2026-12-09.md) */
