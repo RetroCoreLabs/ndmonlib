@@ -6,14 +6,14 @@
   "registered": 244,
   "not_started": 25,
   "state": {
-   "validated": 32,
-   "in progress": 118,
+   "validated": 31,
+   "in progress": 119,
    "stub": 94,
    "not started": 25
   },
   "with_variants": 4,
   "validated_mismatches": 0,
-  "open_bugs": 92,
+  "open_bugs": 93,
   "cpu": {
    "nd100": {
     "calls_with_form": 136,
@@ -77,7 +77,7 @@
    {
     "octal": "122B",
     "name": "ReserveResource",
-    "score": 26
+    "score": 27
    },
    {
     "octal": "60B",
@@ -9202,10 +9202,10 @@
    "yaml": "metadata/calls/122B_ReserveResource.yaml",
    "registry": {
     "registered": true,
-    "status": "VALIDATED",
+    "status": "IN_PROGRESS",
     "handler": "mon_122B_ReserveResource"
    },
-   "state": "validated",
+   "state": "in progress",
    "handler_file": "src/handlers/mon_122B_ReserveResource.c",
    "stop_sites": 11,
    "forms": {
@@ -9286,6 +9286,11 @@
      "id": "M2",
      "title": "122B ReserveResource: answered from the measured device lists (2026-11-30); above them open",
      "state": "not stated"
+    },
+    {
+     "id": "M228",
+     "title": "122B from an ND-100 program answers SERVER-ADM by two device values, not by the mechanism (open)",
+     "state": "open"
     }
    ],
    "tests": [
@@ -9376,7 +9381,7 @@
    ],
    "variant_summary": null,
    "validated_problems": [],
-   "complexity": 26
+   "complexity": 27
   },
   {
    "octal": "123B",

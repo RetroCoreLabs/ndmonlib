@@ -496,7 +496,7 @@ void mon_register_all_handlers(void) {
         "Reserves a device or file for your program only. You release it with ReleaseResource. Some devices, ",  /* Description */
         "[I] DeviceNo (INTEGER2): Logical device number. See appendix B.\\n[I] IOFlag (INTEGER2): Input/output flag. 0=input part, 1=output part.\\n[I] WaitFlag (INTEGER2): Wait flag. 0=wait if reserved, 1=return status value.\\n[O] Status (INTEGER2): Return status (output). Only used if WaitFlag=1. Negative=already reserved.",  /* Parameter details */
         mon_122B_ReserveResource,  /* Handler */
-        MON_STATUS_VALIDATED,    /* Status */
+        MON_STATUS_IN_PROGRESS,    /* Status: BUGS.md M228 open (SERVER-ADM keyed on two device values) */
         4             /* Param count */
     );
     mon_register_ex(

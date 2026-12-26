@@ -7763,6 +7763,23 @@ static void test_nd100_50B(void) {
                     }
                     check(r == MON_SUCCESS && !ctx.halt_requested && c.skip == 0 && c.a == 0u && c.d == 2u,
                           "ND-100 267B armed, nothing typed: the time, A 0 (MONTO with no input)");
+                    /* A further 267B after that one, with no new 1B miss: it still ends at the first byte typed,
+                     * A 1 (nd-lang probe MONZN on lane 2, MON lane low's boot 162: case 1 (2,1) ran its time, A 0;
+                     * case 2 (764B,1) came back when X was typed, after 536B units, A 1). */
+                    m50_mem[0416] = 764u;
+                    memset(&c, 0, sizeof c); c.read_word = m50_read; c.write_word = m50_write; c.skip = -1;
+                    c.a = 0420u; c.d = 2u; c.t = 3u; c.x = 4u;
+                    memset(&ctx, 0, sizeof ctx); ctx.mon_number = 0267; ctx.waits_made = 1; ctx.instruction_address = 0502;
+                    r = mon_nd100_dispatch(&ctx, &c);
+                    check(r == MON_SUCCESS && ctx.wait_requested && !ctx.halt_requested,
+                          "ND-100 267B after one that ran its time: waits (MONZN 2)");
+                    mon_queue_console_input("X");
+                    memset(&ctx, 0, sizeof ctx); ctx.mon_number = 0267; ctx.waits_made = 1;
+                    ctx.instruction_address = 0502; ctx.wait_retry = 1;
+                    r = mon_nd100_dispatch(&ctx, &c);
+                    check(r == MON_SUCCESS && !ctx.wait_requested && !ctx.halt_requested && c.skip == 0 &&
+                              c.a == 1u && c.d == 2u && c.t == 3u && c.x == 4u,
+                          "ND-100 267B after one that ran its time: ends at the typed byte, A 1 (MONZN 2)");
                 } else {
                     check(r == MON_SUCCESS && ctx.wait_requested && !ctx.halt_requested,
                           "ND-100 267B armed (764B,1): not answered yet, waits");

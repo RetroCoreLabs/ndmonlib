@@ -29,8 +29,10 @@
  * XFWAK): back at once, RestartReason -1, D T X as loaded (nd-lang probe MONZF, BUGS.md M89).
  * With the flag set while it waits (a message reached the armed port during the wait): back at once,
  * RestartReason 1, D T X as loaded, the flag taken (nd-lang probe MONZG 1, BUGS.md M89).
+ * After a 1B miss, a 267B that ran its time leaves the early end armed: the next 267B ended at the first
+ * byte typed, A 1 (nd-lang probe MONZN, lane 2 boot 162).
  * Not built, and stopped by name: a call with No Wait on after a 1B miss that a byte read or an
- * earlier 267B has followed; such a call with bytes already waiting when it starts (BUGS.md M68);
+ * earlier 267B ended by a typed byte has followed; such a call with bytes already waiting when it starts (BUGS.md M68);
  * unit type 0, a negative count and unit types above 4 (not measured).
  */
 
@@ -189,9 +191,10 @@ MonResult mon_work_267B_TimeOut(MonContext* ctx, MonArgs_267B* a) {
         mon_set_success(ctx);
         return MON_SUCCESS;
     }
-    /* ended at a typed byte: 3 (a byte read next gives 4); ran its time: 2, what a further 267B does
-     * is not measured */
-    if (armed) s->tmout_arm = (held == 2) ? 3u : 2u;
+    /* ended at a typed byte: 3 (a byte read next gives 4); ran its time: still 1, a further 267B ends at the
+     * first byte typed with A 1 (nd-lang probe MONZN on lane 2, MON lane low's boot 162: (2,1) ran its time,
+     * then (764B,1) came back when X was typed, A 1) */
+    if (armed && held == 2) s->tmout_arm = 3u;
     /* 1 break restarted: ended at a typed byte (MONTO run 2, 5); 0 time elapsed: lane 2 MC27, MC29
      * (ND-500), MONTO 1 to 4 and 5 with No Wait and nothing typed (ND-100) */
     a->RestartReason = (held == 2) ? 1 : 0;
