@@ -552,7 +552,9 @@ static void time_queue_holds(void) {
         mon_timeq_reset();
         n = 0;
         out[0] = '\0';
-        at("LIST-TIME-QUEUE", MON_COMMAND_DONE, NL NL);
+        /* an empty queue: never seen on real SINTRAN, whose own periodic programs are always listed (BUGS.md
+         * M171), so it stops by name rather than print two empty lines */
+        at("LIST-TIME-QUEUE", MON_COMMAND_NOT_SUPPORTED, "");
         mon_timeq_set(p, 5);
         mon_timeq_hold_begin(s, other, 3); /* due first */
         at("LIST-TIME-QUEUE", MON_COMMAND_DONE, NL "RTXA" NL "TPROG" NL NL);

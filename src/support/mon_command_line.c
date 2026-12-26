@@ -4401,7 +4401,7 @@ static int run_intv(const Fields* f, const char* text, char* why, size_t why_max
 /* LIST-TIME-QUEUE: CR LF, then the name of each program in the time queue and CR LF, in the order they are due,
  * then CR LF (nd-lang run TQ6, the raw console bytes on lane 2; manual page 188 rule 2). SINTRAN's own programs
  * (RTSLI and the rest) are not in ndmonlib's queue, so they are not listed (BUGS.md M171). Not measured, so they
- * stop by name: a parameter, more than 16 names (the manual lists them in columns then), and a background program
+ * stop by name: an empty queue, a parameter, more than 16 names (the manual lists them in columns then), and a background program
  * with no background description (no name to print). */
 static int run_list_time_queue(const Fields *f, const char *text, char *why, size_t why_max)
 {
@@ -4416,6 +4416,13 @@ static int run_list_time_queue(const Fields *f, const char *text, char *why, siz
         return no(why, why_max, "LIST-TIME-QUEUE with a parameter (not measured)");
     }
     const size_t count = mon_timeq_list(names, COLUMN_LIMIT);
+    if (count == 0)
+    {
+        /* BUGS.md M171: real SINTRAN always lists its own periodic programs (boot 197: RTSLI, TIMRT, MTSERV, BPTMP,
+         * PROMAN, XMFIDO, BOPCOM, NKNAME, NKSERV), so an empty listing was never measured */
+        return no(why, why_max,
+                  "LIST-TIME-QUEUE with no program in the time queue (SINTRAN's own programs are not run here)");
+    }
     if (count > COLUMN_LIMIT)
     {
         return no(why, why_max,

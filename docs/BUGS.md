@@ -1764,7 +1764,9 @@ it, as lane 2 run TQ2 measured them. Not known, so not built:
   waits is listed by its background RT name (BAK02 for terminal 39; nd-lang run TQ6). Built 2026-12-20 from the
   raw bytes of run TQ6 (CR LF, each name and CR LF in due order, CR LF). Not measured, so they stop by name: a
   parameter, more than 16 names (the manual's columns), and a waiting background program with no background
-  description.
+  description. An empty queue also stops by name (2026-12-26): it was never seen, because real SINTRAN always
+  lists its nine (lane 2 boot 197 lists all nine, one per line); before, two empty lines were printed. Whether
+  ndmonlib should list SINTRAN's own programs is a question for the owner (plan Q121).
 - **HOLD in the queue: ANSWERED and BUILT 2026-12-20.** The owner chose one "wait until tick N" entry
   (`mon_timeq_hold_begin`). 104B (RT and background), 267B and the HOLD command wait in it, and the tick ends
   them. Where the host gives no tick (nd100x, nd500x shell mode), the waiting call steps the queue from the host
@@ -3634,6 +3636,10 @@ Not as SINTRAN, or not measured:
   access gets the entry too), a directory index above 1, a file that is open now (header bit 14 and the open
   counts of an open file were not measured for 215B).
 - The ND-500 entry stops by name (no ND-500 form measured; it gave -1).
+- A file open for writing: built only for the sizes nd-lang probe M215D measured (boot 11b: 0, 3, 2048 and 2049
+  bytes written). Past those it stops by name ("written past the sizes measured"); the app lane's m20 dry run met
+  it on IN-FORT-XX-K02:LOGG (installer log line 8964, P=074247). Probe M215E (2050 to 10241 bytes, then the close;
+  lane 2 boot 226) is queued to measure it.
 
 ## M109 - SET-FILE-ACCESS: built at the @ prompt and from an ND-100 program; a parameter left out from a program not built (open, 2026-12-09)
 
