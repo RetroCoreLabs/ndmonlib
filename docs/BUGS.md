@@ -3863,6 +3863,12 @@ and the output waits; a typed byte goes on, a NUL is thrown away. TERMINAL-MODE 
 the third answer; a log-in sets the four modes to NO (ND-60.128.5 page 299, rule 2). Lane 2: nd-lang
 `docs/measurements/page-stop-lane2-2026-12-09.md`. Test: `page_stop`.
 
+Measured again 2026-12-26, new-planc row DOCPS1, lane 2 boot 193 (WSL ~/mlow-keep/b193-session.log): the keys typed
+at the stops of LIST-FILES ,,TERMINAL (a W at the first, one space at each of 12 later ones) were not only taken as
+"go on": they were kept as input, and the next prompt read "@W            HO-IS-ON" (answered AMBIGUOUS COMMAND).
+The session log holds 7 BEL bytes. Whether ndmonlib keeps the byte typed at a stop as input the same way is not
+checked against `page_stop` here.
+
 Open:
 - **ESCAPE at a stop.** Lane 2 printed 5 more lines (FILE 59..63) and then `@`: the rest of the
   driver's output ring buffer, while LIST-FILES was held because the ring was full. ndmonlib has no
