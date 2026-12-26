@@ -5306,6 +5306,13 @@ Read further, 2026-12-24 (MON lane high):
   which of the two BFULL branches (the 8N500 one with PNW5ST, or BYP1) is in the L07 bytes.
 These open cases go to a lane-2 run (boot 4): MONTO again, with a write watch on the probe's RT description word 1
 (STATUS) and its saved A (ZAREG), logging P and the new value for each write.
+Open, 2026-12-26 (MON lane high): ESCAPE typed during an armed 267B (307B No Wait on, after a 1B miss) is not
+measured. ndmonlib ends the program with USER BREAK there: the check sits at the top of mon_267B_TimeOut.c, before
+the armed logic. It is 267B's own check, not one every call runs (the same block is copied in mon_104B_SuspendProgram.c,
+and mon_1B_InByte.c and mon_call_line.c have their own; mon_console_poll_user_break is only the shared helper). M2TU
+and VISI-SERVER-A05 were not armed, so they do not answer it. Lane 2 may end the wait as for a typed byte (A 1)
+instead. Nothing is changed until it is measured: new-planc row tools/image/lane2-commands/MHR21.cmds (MONTO with
+ESCAPE in place of the typed line). Carve: new-planc docs/measurements/user-break-address-carve-2026-12-26.md.
 
 ## M67 - 343B CONFG on the ND-100: writes, live counts and array elements open (open, 2026-12-05, 2026-12-11)
 
