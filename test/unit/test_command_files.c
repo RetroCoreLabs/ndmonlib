@@ -2991,8 +2991,14 @@ static void test_directory_statistics(void)
         }
         (void)snprintf(mon_session()->user, sizeof mon_session()->user, "%s", user_was);
     }
-    check(run(ds, "OTHER,TERMINAL", why, sizeof why) == MON_COMMAND_NOT_SUPPORTED && out_len == 0,
-          "another directory name: not measured, stops by name");
+    /* A name is the start of a directory name (MHR10 on lane 2, MON lane low's boot 151, 2026-12-26: with two floppies
+     * entered, "2" and "21" printed both, "210691" and "211093" one each; "QQNONE,TERMINAL", which no directory name
+     * starts with, printed nothing and gave the @). To an output file, what is written then was not read back. */
+    expect_text(ds, "OTHER,TERMINAL", MON_COMMAND_DONE, "", "MHR10: a name no directory starts with: nothing printed");
+    expect_text(ds, "PACK,TERMINAL", MON_COMMAND_DONE, text, "MHR10: the start of the name: that directory's block");
+    file("LANE2", "QQD2.TEMP", "OLD TEXT");
+    check(run(ds, "OTHER,QQD2:TEMP", why, sizeof why) == MON_COMMAND_NOT_SUPPORTED && out_len == 0,
+          "MHR10: no directory fits, to an output file: what is written not measured, stops by name");
     expect_text(ds, ",QQD1:TEMP", MON_COMMAND_DONE, "\r\nNO SUCH FILE NAME\r\n",
                 "DSTA: the output file not there: NO SUCH FILE NAME");
     file("LANE2", "QQD1.TEMP", "OLD TEXT");
@@ -3046,6 +3052,7 @@ static void test_directory_statistics(void)
                     "UST2: two directories, PACK-ONE,TERMINAL: PACK-ONE's block");
         check(run(ds, ",TERMINAL", why, sizeof why) == MON_COMMAND_NOT_SUPPORTED && out_len == 0,
               "UST2: every directory: the floppy's counts are not kept, stops by name");
+        expect_text(ds, "P,TERMINAL", MON_COMMAND_DONE, text, "MHR10: P, two directories: only PACK-ONE starts with it");
         check(run(ds, "2105,TERMINAL", why, sizeof why) == MON_COMMAND_NOT_SUPPORTED &&
                   out_len == 0,
               "UST2: the floppy: its counts are not kept, stops by name");

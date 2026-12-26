@@ -1943,8 +1943,8 @@ static int dir_counts(int64_t size, int64_t* unreserved, int64_t* unused, char* 
  * the lane-2 pack UNUSED was 19381 (DST2) and 19371 (DSTA), these give 19432 with its users' counts.
  * Each count is kept to 0 .. the size; the size is at most MON_DIRECTORY_MAX_PAGES (mon_host_files.h).
  * Stops by name: no size from the host, a size above that, a user whose counts are not known, more than one
- * directory, a directory that is not both main and default, an index or unit above 7, a directory name other
- * than an entered one in full, other than two parameters, and an answer given to only one question. */
+ * directory, a directory that is not both main and default, an index or unit above 7, no directory fitting the name
+ * with an output file, other than two parameters, and an answer given to only one question. */
 static int dirstat_from_program(const char *params, char *why, size_t why_max)
 {
     char dir[FIELD_MAX], out[FIELD_MAX];
@@ -2022,22 +2022,35 @@ static int dirstat_from_program(const char *params, char *why, size_t why_max)
      * (USERS.JSON), so another directory's counts, and the list of all with more than one entered, stop by name. */
     if (n < 1)
         return no(why, why_max, "DIRECTORY-STATISTICS: no directory entered");
-    bool found = false;
-    for (int i = 0; i < n && !found; i++)
+    /* A name is the start of a directory name: every entered directory whose name starts with it is listed (MHR10 on
+     * lane 2, MON lane low's boot 151, 2026-12-26, two floppies entered, from the @ prompt: "2" and "21" printed both
+     * floppies' blocks, "210691" and "211093" one each; "QQNONE,TERMINAL", which no name starts with, printed nothing
+     * and gave the @). A full name is its own start, as before. To an output file with no directory fitting, what is
+     * written was not read back (boot 151's COPY-FILE back was the wrong way round), so that stops by name. */
+    int fits = 0;
+    MonDirectoryInfo e;
+    for (int i = 0; i < n; i++)
     {
-        if (mon_hf_dir_entry(i, &d) != 0)
+        if (mon_hf_dir_entry(i, &e) != 0)
             return no(why, why_max, "DIRECTORY-STATISTICS: the directory entry not read");
-        found = dir[0] == '\0' ? n == 1 : strcmp(dir, d.name) == 0;
+        if (strncmp(dir, e.name, strlen(dir)) == 0)
+        {
+            if (fits == 0)
+                d = e;
+            fits++;
+        }
     }
-    if (!found && dir[0] == '\0')
+    if (fits == 0)
+    {
+        if (to_terminal)
+            return MON_COMMAND_DONE;
         return no(why, why_max,
-                  "DIRECTORY-STATISTICS of every directory with more than one entered: the other "
-                  "directories' counts are not kept");
-    if (!found)
-        return no(
-            why, why_max,
-            "DIRECTORY-STATISTICS with a directory name other than an entered one in full: not "
-            "measured");
+                  "DIRECTORY-STATISTICS to an output file with no directory name starting with the name given: what "
+                  "is written is not measured");
+    }
+    if (fits > 1)
+        return no(why, why_max,
+                  "DIRECTORY-STATISTICS of more than one directory: only the main directory's counts are kept");
     if (d.device[0] == '\0')
         return no(why, why_max, "DIRECTORY-STATISTICS: no device name is known for the directory");
     if (d.index < 0 || d.index > 7 || d.unit < 0 || d.unit > 7)
