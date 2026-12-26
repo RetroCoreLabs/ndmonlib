@@ -7845,3 +7845,22 @@ docs/measurements/215b-lane2-2026-12-17.md, probes MPEH and MPEI). sintranx m19 
 (two empty lines and @). What real SINTRAN III lists straight after log-in, before any program has run, is not
 measured. Lane 2 boot 197 (new-planc tools/image/lane2-commands/DOCLO1.cmds) types LIST-OPEN-FILES,, right after
 log-in and again after UE-MEMAIN-C03 and ESCAPE; the rule is built test first from it.
+
+## M232 - LOAD-REENTRANT-SEGMENT of a :BPUN file: the RT LOADER's header-block check is not built (open)
+
+MON lane low, 2026-12-26. On lane 2 (new-planc boot 189, tools/image/lane2-commands/MLB189.cmds, base8, SYSTEM at @),
+LOAD-REENTRANT-SEGMENT (SYSTEM)LRA:BPUN LRSA, with LRA the DRA probe of make-dump-reentrant-bpun.py, printed
+CR LF "ERROR IN HEADER BLOCK OF PROG-FILE" CR LF CR LF "ERROR DETECTED BY RT-LOADER IN BUILDING SEGMENT" CR LF and @,
+no segment made. Which header words the RT LOADER checks, and what makes a block header wrong, is not read (the loader
+is not carved for it), so ndmonlib cannot tell a bad header from a good one by the mechanism. Until then a :PROG
+header that build_pages cannot use still stops by name. A :BPUN is made reentrant with DUMP-REENTRANT (built).
+
+## M233 - LOAD-REENTRANT-SEGMENT: a third parameter, and the answer to its SEGMENT NAME question (open)
+
+MON lane low, 2026-12-26. On lane 2 (boot 189, as M232): LOAD-REENTRANT-SEGMENT (SYSTEM)LRP LRSF X printed nothing and
+gave @; whether the X is ignored or used is not shown, and LIST-REENTRANT does not list plain segments, so it is not
+known whether LRSF was made. The manual (ND-60.128.5, LOAD-REENTRANT-SEGMENT) gives two parameters only; the S3CP body
+LRESE (L07 carve 043171B) is not read for a third. LOAD-REENTRANT-SEGMENT (SYSTEM)LRP with no segment name asks
+"SEGMENT NAME: "; the row typed a wrong answer there, so the answer is not measured. Both still stop by name. Lane 2
+boot 209 (MLB209.cmds) answers the question with LRSI, types the bare command, and lists the segments with
+LIST-SEGMENT.

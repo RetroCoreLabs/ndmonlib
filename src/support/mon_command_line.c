@@ -3865,9 +3865,12 @@ static int prog_there(const char* file, const char* cmd, char* why, size_t why_m
      * AMBIGUOUS FILE NAME, CR LF CR LF, then @. In a MODE job (lane 2, MON lane low, WSL ~/mlow-m210, as SYSTEM)
      * DUMP-PROGRAM-REENTRANT of an ambiguous name printed the same and the job went on with its next line; the other
      * cases in a MODE job were not measured and stop by name. NO SUCH FILE NAME was measured for
-     * DUMP-PROGRAM-REENTRANT only; a missing file in LOAD-REENTRANT-SEGMENT still stops by name. */
+     * DUMP-PROGRAM-REENTRANT, and for LOAD-REENTRANT-SEGMENT at @ as SYSTEM (MON lane low boot 189, lane 2, base8:
+     * (SYSTEM)NOSUCHQQ LRSD, and (SYSTEM)LRA LRSB for a name only a :BPUN has, both CR LF NO SUCH FILE NAME CR LF CR LF,
+     * no segment made). In a MODE job that is not measured for LOAD-REENTRANT-SEGMENT and stops by name. */
     const bool dump = strcmp(cmd, "DUMP-PROGRAM-REENTRANT") == 0;
-    if ((n == -MON_ERR_AMBIGUOUS_FILE_NAME || (n == -MON_ERR_NO_SUCH_FILE_NAME && dump)) &&
+    const bool load = strcmp(cmd, "LOAD-REENTRANT-SEGMENT") == 0;
+    if ((n == -MON_ERR_AMBIGUOUS_FILE_NAME || (n == -MON_ERR_NO_SUCH_FILE_NAME && (dump || load))) &&
         (!mon_mode_running() || (dump && n == -MON_ERR_AMBIGUOUS_FILE_NAME))) {
         mon_print_error_text((uint32_t)-n);
         mon_command_put_text("\r\n");
@@ -3897,7 +3900,16 @@ static int segment_checks(const char* cmd, const char* file, const char* seg, bo
         if (why && why_max) snprintf(why, why_max, "%s without its file or segment name (not measured)", cmd);
         return -1;
     }
+    /* LOAD-REENTRANT-SEGMENT at @ as SYSTEM (MON lane low boot 189, lane 2, base8): (SYSTEM)LRP ABCDEFGHIJKLMNOPQ, a
+     * name of 17 characters, gave CR LF ILLEGAL SEGMENT NAME CR LF CR LF and no segment. Other commands, and a MODE
+     * job, not measured. */
+    const bool load = strcmp(cmd, "LOAD-REENTRANT-SEGMENT") == 0 && !mon_mode_running();
     if (strlen(seg) > MON_SEGMENT_NAME_MAX) {
+        if (load) {
+            mon_print_error_text(MON_ERR_ILLEGAL_SEGMENT_NAME);
+            mon_command_put_text("\r\n");
+            return 1;
+        }
         if (why && why_max) snprintf(why, why_max, "%s with a segment name longer than %d (not measured)", cmd,
                                      MON_SEGMENT_NAME_MAX);
         return -1;
@@ -3906,6 +3918,14 @@ static int segment_checks(const char* cmd, const char* file, const char* seg, bo
     if (taken == MON_SEGMENT_TABLE_NOT_READ) {
         if (why && why_max) snprintf(why, why_max, "%s: %s", cmd, mon_segments_problem());
         return -1;
+    }
+    /* The RT LOADER's own two lines (MON lane low boot 189, lane 2, base8, as SYSTEM at @): a second
+     * LOAD-REENTRANT-SEGMENT (SYSTEM)LRP LRSC gave CR LF SEGMENT NAME ALREADY DEFINED CR LF CR LF ERROR DETECTED BY
+     * RT-LOADER IN BUILDING SEGMENT CR LF, then @ with no empty line; the segment as before. Measured with a :PROG that
+     * is there; which check comes first when the file is missing too is not measured. */
+    if (taken >= 0 && load) {
+        mon_command_put_text("\r\nSEGMENT NAME ALREADY DEFINED\r\n\r\nERROR DETECTED BY RT-LOADER IN BUILDING SEGMENT\r\n");
+        return 1;
     }
     if (taken >= 0) {
         if (why && why_max) snprintf(why, why_max, "%s to segment name %s, which a segment has (not measured)",

@@ -2655,9 +2655,15 @@ static void segments(void)
     check(mon_segment_number("DSD", 3) == 0134, "after a new start DSD is still segment 134B (SEGMENTS.JSON)");
     told("LIST-REENTRANT", NULL, NULL,
          "           START RESTART SEGMENT   NAME" NL "              0B      1B    134B   NOTIS-DS" NL);
-    stops("LOAD-REENTRANT-SEGMENT (SYSTEM)DS-SEG1-D04 DS1D", NULL);   /* a name already there: not measured */
-    stops("LOAD-REENTRANT-SEGMENT (SYSTEM)NO-SUCH-PROG XX1", NULL);   /* no such file: not measured */
-    stops("LOAD-REENTRANT-SEGMENT (SYSTEM)DS-SEG1-D04", NULL);        /* no segment name: not measured */
+    /* As SYSTEM at @ (MON lane low boot 189, lane 2, base8, ~/mlow-keep/b189-session.log): a segment name a segment has,
+     * a :PROG that is not there, a segment name of 17 characters. */
+    told("LOAD-REENTRANT-SEGMENT (SYSTEM)DS-SEG1-D04 DS1D", NULL, NULL,
+         NL "SEGMENT NAME ALREADY DEFINED" NL NL "ERROR DETECTED BY RT-LOADER IN BUILDING SEGMENT" NL);
+    told("LOAD-REENTRANT-SEGMENT (SYSTEM)NO-SUCH-PROG XX1", NULL, NULL, NL "NO SUCH FILE NAME" NL NL);
+    told("LOAD-REENTRANT-SEGMENT (SYSTEM)DS-SEG1-D04 ABCDEFGHIJKLMNOPQ", NULL, NULL, NL "ILLEGAL SEGMENT NAME" NL NL);
+    check(mon_segment_number("XX1", 3) == -1, "no segment XX1 after NO SUCH FILE NAME");
+    stops("LOAD-REENTRANT-SEGMENT (SYSTEM)DS-SEG1-D04", NULL);        /* no segment name: the question, its answer not measured */
+    stops("LOAD-REENTRANT-SEGMENT (SYSTEM)DS-SEG1-D04 LRSF X", NULL); /* a third parameter: what it does is not known */
     segment_pages();   /* the pages are there after a new start (SEGMENTS/<n>.SEG) */
     segment_overlay();
     segment_overlay_escape();
