@@ -112,12 +112,17 @@ MonResult mon_412B_FileAsSegment(MonContext* ctx) {
         return MON_ERROR;
     }
 
-    /* A file kept plain on the host with its parity in the side file (NAME.TYPE.xat,
-     * "ndfs.parity"): the segment callback maps the host bytes as they are, without the
-     * parity the file layer adds on every other read, so such a file is not mapped. */
-    if (entry->parity_flag) {
+    /* A file kept plain on the host with its parity in the side file (NAME.TYPE.xat, "ndfs.parity"):
+     * the segment callback maps the host bytes as they are, and a segment holds the bytes as SINTRAN
+     * keeps them on the disc, parity and all. So the file is made raw first (the parity put back into
+     * its bytes on the host, the key taken out), as a write of a byte with odd parity does; the
+     * segment and its write-back then see the disc's bytes. Lane 2 (nd-lang probe G412E, MON lane
+     * low's run 2026-12-26): on "G412E-D":DATA, made by 50B access 2 and closed empty (flagged here),
+     * opened with access 3, 412B segment 0 with access type 0 and with 2 gave the normal return,
+     * ERRCODE 0, segment 2. */
+    if (entry->parity_flag && mon_file_table_make_raw(entry) != 0) {
         mon_request_halt(ctx, MON_ID_412B ": the file is flagged ndfs.parity in its .xat side"
-                              " file; mapping it as a segment does not add the parity");
+                              " file and could not be made raw before it is mapped");
         return MON_ERROR;
     }
 

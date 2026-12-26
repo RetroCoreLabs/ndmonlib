@@ -5194,6 +5194,11 @@ static int parity_unflag_open_file(OpenFileEntry* entry) {
     return 0;
 }
 
+int mon_file_table_make_raw(OpenFileEntry* entry) {
+    if (!entry || !entry->in_use || !entry->parity_flag) return 0;
+    return parity_unflag_open_file(entry);
+}
+
 /* The one place a program's bytes leave an open file: read at the entry's place (host_pos), with
  * even parity put into bit 7 of every byte of a flagged file (one byte in, one byte out, so
  * positions stay the same). *failed: the host could not read (an end of file is no failure). */

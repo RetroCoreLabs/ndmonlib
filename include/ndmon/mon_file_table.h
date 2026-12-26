@@ -723,6 +723,12 @@ int mon_file_table_segment_files_open(char* names, size_t names_max);
 
 OpenFileEntry* mon_file_table_get(int file_number);
 
+/* An open file kept plain with its parity in the side file ("ndfs.parity") made raw: the parity put back into
+ * every byte on the host and the key taken out, for every open of it (as a write of a byte with odd parity does).
+ * For a reader of the bytes as SINTRAN keeps them, such as a file connected as a segment (412B). Nothing for a
+ * file that is not flagged. Returns 0, or -1 when the file could not be converted. */
+int mon_file_table_make_raw(OpenFileEntry* entry);
+
 /* The file number of the open file an ND-500 program named n (OpenFileEntry.nd500_number),
  * or n itself when no open file has that number. */
 int mon_file_number_resolve(int n);

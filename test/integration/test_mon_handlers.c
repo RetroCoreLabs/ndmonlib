@@ -863,6 +863,62 @@ static void test_412B_segment_above_37B(void)
     mon_file_table_init();
 }
 
+/* 412B on a file the file layer keeps plain with its parity in the side file (nd-lang probe nd500-probes/G412E.PLNC,
+ * MON lane low's lane-2 run 2026-12-26, user LANE2, WSL ~/mlow-keep/g412e-out/transcript.txt): "G412E-D":DATA made
+ * with 50B access 2 and closed with nothing written (here: flagged then, as every new even-parity file is), opened
+ * again with access 3, 412B segment 0 with access type 0 and later 2: the normal return, ERRCODE 0, segment 2. A
+ * segment shows the bytes as SINTRAN keeps them on the disc, parity and all, so the file is made raw first (the
+ * parity put back into its bytes on the host, the key taken out of the side file), as a write of a byte with odd
+ * parity does. */
+static int g412e_connect(void *cpu, void *machine, uint8_t domain, uint32_t requested, uint32_t access_type,
+                         int writable, const char *host_path, uint32_t bytes, uint32_t *assigned)
+{
+    (void)cpu;
+    (void)machine;
+    (void)domain;
+    (void)access_type;
+    (void)writable;
+    (void)host_path;
+    (void)bytes;
+    *assigned = requested ? requested : 2u;
+    return 0;
+}
+
+static void test_412B_flagged_file(void)
+{
+    MonContext ctx;
+    char path[1100];
+    char why[1200];
+    printf("== 412B FileAsSegment on a file kept with its parity in the side file (G412E) ==\n");
+    make_file("G412E-D.DATA", 0);
+    host_path_of(path, sizeof path, "G412E-D.DATA");
+    check(mon_xat_set_bool(path, MON_XAT_PARITY_KEY, 1, why, sizeof why) == 0, "G412E: the file flagged");
+    MonResult r = call_open(&ctx, 0, ACCESS_RAND_RDWR, "G412E-D", "DATA");
+    const uint32_t fno = mock_read_word(NULL, 0x100);
+    check(r == MON_SUCCESS && fno >= 0100u, "G412E: opened with access 3");
+    if (r != MON_SUCCESS) return;
+    mon_program_load(MON_CPU_ND500, "G412E", 0);
+    init_ctx(&ctx);
+    memset(mock_mem, 0, sizeof(mock_mem));
+    ctx.connect_file_as_segment = g412e_connect;
+    ctx.set_error_code = mock_set_w1;
+    mock_write_word(NULL, 0x100, fno);
+    mock_write_word(NULL, 0x104, 0u);
+    mock_write_word(NULL, 0x108, 0u);
+    mock_write_word(NULL, 0x10C, 0xFFFFFFFFu);
+    ctx.arg_count = 4;
+    for (int i = 0; i < 4; i++)
+        ctx.arg_addresses[i] = 0x100u + 4u * (uint32_t)i;
+    ctx.mon_number = 0412u;
+    r = mon_dispatch(&ctx);
+    check(r == MON_SUCCESS && !ctx.halt_requested && ctx.error_code == 0 && mock_read_word(NULL, 0x10C) == 2u,
+          "G412E 5: 412B segment 0, access type 0, on the flagged empty file: normal return, error 0, segment 2");
+    check(mon_xat_get_bool(path, MON_XAT_PARITY_KEY, why, sizeof why) == 0 &&
+              !mon_file_table_get((int)fno)->parity_flag,
+          "G412E: the file made raw before it is mapped (the flag off, for the file and the open)");
+    mon_file_table_init();
+}
+
 /* 413B after 412B, as CAT-CAT5-B06 calls it (nd-lang probe M2G43 on lane 2): 412B segment 0 type 0 gives segment 2;
  * 413B with the file and segment 2: the normal return, error 0; then 412B type 1 gets segment 2 again. A file not
  * connected and another segment: not measured, they stop by name. */
@@ -16673,6 +16729,7 @@ int main(void) {
     test_quoted_create_over_existing_reports_076B();
     test_unquoted_missing_reports_056B();
     test_open_stop_names_file_and_check();
+    test_412B_flagged_file();
     test_quoted_create_of_absent_file_succeeds();
     test_outbt_writes_survive_close_truncation();
     test_62B_after_sequential_write_open();
