@@ -3089,6 +3089,11 @@ The contract for sintranx, as measured:
    DFLAG across calls). But what makes the reservation fail is another holder of the swapping resources, and sintranx
    has no such holder and no way to tell ndmonlib "busy". So this needs a new host interface: a question for the core
    lane, not built. NOT VALIDATED: what held the resources on lane 2 at call n90; the log does not show it.
+2026-12-26, MON lane high, sintranx rounds 62 and 65 (the same programs, the same steps): of the rows that loop on
+27B and 323B and get an ESCAPE, 8 of 49 answered USER BREAK in round 65, and 16 rows gave a different answer
+(break or no break) in round 65 than in round 62. On lane 2 DS-SEG1 ignored the ESCAPE (boot 60). So on sintranx the
+answer for the same program changes from run to run, which fits an ESCAPE that breaks only when it lands between two
+calls; nothing new is built, this still waits for plan question 43.
 
 ## M128 - an ESCAPE typed while escape is off was taken as a break by a later read (fixed 2026-12-12)
 
