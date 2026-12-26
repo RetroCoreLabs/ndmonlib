@@ -7799,3 +7799,15 @@ docs/entered-directories-2026-12-18.md section 2 has only the long form (LIST-FI
 the floppy's 17 files). Lane 2 boots 171 (MLA-ADA, floppy 10745A00-XX-01D) and 177 (MLA-F5K, floppy 210190K02-XX-01D)
 measure it: LIST-FILES in the three forms, and the program typed plain, as (FLOPPY-USER) and in the long form. The rule
 is built test first from them.
+
+## M230 - 50B of "(DIR:USER)NAME" for a missing file answers 73B from the pack's user with no pages (open)
+
+MON lane low, 2026-12-26, from the application lane on sintranx m19 (log ~/app-keep/sys-c85-k01-m19, ND-500 monitor
+call #53): with floppy 210177K01-XX-01D entered, 50B of "(210177K01-XX-01D:FLOPPY-USER)COBOL-85-K01", default type DOM,
+answered 73B NO SPACE IN DEFAULT DIRECTORIES. The floppy has no COBOL-85-K01:DOM, so the file is really missing.
+Read in src/support/mon_file_table.c: the no-pages rule near line 2750 says it is "only for a name with no directory
+part" (GDEFD walks the default directories), but it tests !strchr(owner, ':') on parsed_user, and
+mon_parse_sintran_name keeps only the user from "(DIR:USER)", so the test never stops it; the pack's FLOPPY-USER
+(0 pages in USERS.JSON) then gives 73B. The same function has dir_named (set from fn.dir), and the rule near line
+1036 tests !fn->dir[0]. Not measured: what real SINTRAN answers for this open. Lane 2 boot 182 (MLA-C5J) types
+ND (210177J02-XX-01D:FLOPPY-USER)COBOL-500-J02 on real SINTRAN; the rule is built test first from it.

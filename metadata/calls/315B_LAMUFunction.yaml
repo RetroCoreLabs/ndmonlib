@@ -144,6 +144,37 @@ calling:
   nd500:
     available: false
     note: 'Not generated from this block: no ND-500 form was measured; the ND-500 entry is the registered handler.'
+emulation:
+  status: partial
+  ndmonlib_handler: src/handlers/mon_315B_LAMUFunction.c
+  last_updated: '2026-12-26'
+  note: >-
+    ND-100 form only: the measured answers on a pack with no LAMU defined; function 1 and function 12B with a
+    Para set that succeeds on lane 2 stop by name (ndmonlib BUGS.md M116), because answering their return
+    without making the LAMU would be a shortcut.
+  function_12B_reading:
+    status: NOT VALIDATED (carve reading; lane-2 row MHR13 queued, a memory dump after XBU0001R's call)
+    source: >-
+      NDInsight tools/sintran-segment-carver/versions/L-VSX-500/re/mon-analysis/315B-LAMUFunction/README.md,
+      L07 025-S3IRPIT 065554B-065601B (function 12B), RCRS 065331B, RCOL 064537B, MON 61 function 5 at 100652B,
+      SLAMU 035072B-035231B (066-S3IIPIT)
+    steps:
+      - 'Para3 (the pages) must be above 0 and below 200B, else 277B. Para4 is set aside and 0 is used for the create.'
+      - 'The LAMU number: the first free system LAMU counting down from -2 (lane 2 gave -4 with -2 and -3 in use).'
+      - 'MON 61 function 5 with {5, pages, 100B, 177777B}: the first run of free physical pages at or above 100B;
+        its first page goes into word 0 of the LAMU entry (LMPP), the pages into word 1 (LMNP), 140000B into
+        word 2 (LMPR), then bit 0 of word 2 set: 140001B (read and write, no fetch, ring 0).'
+      - 'The connect (RCOL): one two-word slot of the caller''s access table gets {LAMU number, Para4}; Para4 plus
+        the pages minus 1 must be in 100B-277B, else 301B; an overlap with a LAMU already connected gives 302B; no
+        free slot 275B.'
+      - 'Back to the program: skip, A 0; Para2 the LAMU number, Para4 the first physical page; Para3 not written.'
+      - 'The page table is not written by the call. SLAMU, when the program''s segments are set up, writes the
+        double word {LMPR, LMPP + i} at 174000B + 2 * (Para4 + i) for each page: logical page p is page p MOD 100B
+        of page table p / 100B.'
+    measured:
+      - 'Function 12B 0 1 100B: M2LB (a probe on page table 1) ended with ERROR 31 PERMIT VIOLATION at the return
+        address; M2LC (200B) and M2LD (272B) ran on, Para2 177774B, Para4 577B (boots 21, 23); XBU0001R itself got
+        the skip with A 0 and ran on (boot 142).'
 # Every change to this file since 2026-11-30: the field, the old and the new text, and why.
 changes:
   - date: '2026-12-11'
@@ -161,3 +192,8 @@ changes:
     old: ''
     new: 'function 12B as user TCP-IP: 25B at P+1 for the Para sets of TELNET-SERV-B05 and XBU0001R; built (the MLAMU user check)'
     why: 'nd-lang lane2-commands/MT51.cmds on lane 2 (docs/measurements/monb5-2026-12-14.md); ndmonlib BUGS.md M116'
+  - date: '2026-12-26'
+    field: emulation
+    old: (none)
+    new: 'emulation block with the carve''s reading of function 12B (NOT VALIDATED until lane-2 row MHR13 reports)'
+    why: 'XBU0001R stops at function 12B 0 1 100B on sintranx; the call makes a LAMU, so it is not built from its return alone (ndmonlib BUGS.md M116)'
