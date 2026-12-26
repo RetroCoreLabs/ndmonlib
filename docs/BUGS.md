@@ -7932,6 +7932,13 @@ MON lane low, 2026-12-26, for the NOTIS lane and the install-docs lane. Cause NO
   monlog ...-T1-2.LOG (line 4647), 43B in ...-T1-3.LOG (line 4763) and 0 in ...-T1-4.LOG; lane 2 (b178-emulator.err
   line 10931 on) has 7, 16B, 7, 16B, 7, 17B. That D looks like a register the program left over (NOT VALIDATED).
   Where the defined or undefined <floppyrev> comes from is open.
+- One MON call is made in sintranx and not on real SINTRAN. sintranx makes a MON 256B (FullFileName) that returns
+  to 074373B with X at the name "(210079:FLOPPY-USER)UE-ERMSG-SW-C" (sue7 monlog ...-015714-T1-3.LOG call #122,
+  line 5081; in A 1411B D 60B T 1272B X 1275B). It answers "(210079N08-SW-02D:FLOPPY-USER)UE-ERMSG-SW-C06:ERR;1"
+  (run.log line 1926), which is where C06 comes from. Real SINTRAN (b178-emulator.err) makes 256B returning to
+  074373B five times, all with A 720B T 601B X 604B, and never this sixth one. Read by the NOTIS lane, and not
+  checked here: the two runs are the same up to the 117B at 103567B and a 62B; after that, lane 2 makes 37 66B
+  calls, two 43B and the error text, while sintranx makes 28 66B calls, then this 256B, then 14 more 66B calls.
 - Ruled out: the first SAVE-file read. The lane-2 dump at the 3rd 117B (b178-dump.bin, D 020254B-022024B, 873
   words) equals what sintranx's 117B call #48 wrote there (NOTIS lane, scratch notis-cmp.py).
 - Open: the next 117B (sintranx #49, 32767 words into 100001B-177777B) or later. Lane 2 boot 222 dumps memory at the
