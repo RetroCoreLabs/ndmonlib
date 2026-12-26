@@ -7859,6 +7859,11 @@ docs/measurements/215b-lane2-2026-12-17.md, probes MPEH and MPEI). sintranx m19 
 measured. Lane 2 boot 197 (new-planc tools/image/lane2-commands/DOCLO1.cmds) types LIST-OPEN-FILES,, right after
 log-in and again after UE-MEMAIN-C03 and ESCAPE; the rule is built test first from it.
 
+Measured, boot 197 (WSL ~/mlow-keep/b197-session.log lines 94-96): the FIRST LIST-OPEN-FILES,, after log-in, with
+only LIST-BATCH-PROCESS typed before it and no program run, lists "FILE NUMBER 000100 : (PACK-ONE:SCRATCH)SCRATCH01:DATA;1".
+So on real SINTRAN III the terminal's scratch file is open from log-in. Open: building it in ndmonlib (log-in opens it
+as file 100B), test first; and whether it is the log-in or the first command that opens it is not separated by this boot.
+
 ## M232 - LOAD-REENTRANT-SEGMENT of a :BPUN file: the RT LOADER's header-block check is not built (open)
 
 MON lane low, 2026-12-26. On lane 2 (new-planc boot 189, tools/image/lane2-commands/MLB189.cmds, base8, SYSTEM at @),
