@@ -7829,3 +7829,12 @@ mon_parse_sintran_name keeps only the user from "(DIR:USER)", so the test never 
 (0 pages in USERS.JSON) then gives 73B. The same function has dir_named (set from fn.dir), and the rule near line
 1036 tests !fn->dir[0]. Not measured: what real SINTRAN answers for this open. Lane 2 boot 182 (MLA-C5J) types
 ND (210177J02-XX-01D:FLOPPY-USER)COBOL-500-J02 on real SINTRAN; the rule is built test first from it.
+
+## M231 - Is the terminal's scratch file (file number 100 octal) open from log-in, or only once a program has used it? (open)
+
+MON lane low, 2026-12-26, for the documentation lane. On lane 2, LIST-OPEN-FILES,, listed
+"FILE NUMBER 000100 : (PACK-ONE:SCRATCH)SCRATCH01:DATA;1", but that was typed after UE-MEMAIN-C03 and ESCAPE (nd-lang
+docs/measurements/215b-lane2-2026-12-17.md, probes MPEH and MPEI). sintranx m19 lists no file straight after log-in
+(two empty lines and @). What real SINTRAN III lists straight after log-in, before any program has run, is not
+measured. Lane 2 boot 197 (new-planc tools/image/lane2-commands/DOCLO1.cmds) types LIST-OPEN-FILES,, right after
+log-in and again after UE-MEMAIN-C03 and ESCAPE; the rule is built test first from it.
