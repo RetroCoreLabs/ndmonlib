@@ -67,7 +67,7 @@ MonResult mon_123B_ReleaseResource(MonContext* ctx) {
     }
 
     /* Read input parameters */
-    uint32_t device_no = mon_read_param_word(ctx, 0);
+    uint32_t device_no = (uint32_t)mon_file_number_nd500((int)mon_read_param_word(ctx, 0)); /* the program's number to the slot, once (docs/FILE-NUMBER-SPACES.md) */
     uint32_t io_flag = mon_read_param_word(ctx, 1);
 
     MON_LOG_IN_WORD(ctx, 0, "DeviceNumber");

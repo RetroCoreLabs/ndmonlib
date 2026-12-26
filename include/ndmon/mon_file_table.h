@@ -208,7 +208,10 @@ typedef struct {
                                    * (2 to 77B), 0 when none. SINTRAN III VSX/500 L opened the file
                                    * under that number and the program then used it for the file
                                    * (nd-lang probe G50G on lane 2: 5 and 12B; FORTRAN-500-K02 with
-                                   * its unit 12B, mon_file_number_resolve). */
+                                   * its unit 12B, mon_file_number_resolve). Also 100B-177B, when that is
+                                   * not the file's slot (the two spaces, docs/FILE-NUMBER-SPACES.md). */
+    bool nd500_opened;            /* Opened by an ND-500 program's 50B: the file is in the ND-500 table,
+                                   * under nd500_number, or under its slot when that is 0. */
 } OpenFileEntry;
 
 /* Initialization */
@@ -603,6 +606,9 @@ int mon_file_indexes(int file_number, unsigned* dir_index, unsigned* user_index,
 /* The file is not there and its user (the name's, else the current one) has no pages reserved: 50B and
  * 220B answer 073B NO SPACE IN DEFAULT DIRECTORIES (GDEFD 055263B in 006-S3FS; nd-lang R232.cmds on lane 2). */
 #define MON_OPEN_NO_SPACE_DEFAULT_DIR (-111)
+/* An ND-500 open with 0 whose ND-100 number the ND-500 table already has, and no number 130B-177B free in that
+ * table: SINTRAN III goes to a path at S3SM5 103071-103103 not measured (docs/FILE-NUMBER-SPACES.md). */
+#define MON_OPEN_ND500_NUMBERS_FULL (-112)
 /* A new empty file at host_path, with its access word and creator in its side file (the
  * creator's default file access, mon_file_rights.h). A scratch file (replace_scratch) that is
  * there is made again empty and gets no side file. 0; MON_FILE_CREATE_EXISTS when the file is
@@ -730,8 +736,17 @@ OpenFileEntry* mon_file_table_get(int file_number);
 int mon_file_table_make_raw(OpenFileEntry* entry);
 
 /* The file number of the open file an ND-500 program named n (OpenFileEntry.nd500_number),
- * or n itself when no open file has that number. */
+ * or n itself when no open file has that number. The ND-100 path: it reads 100B-177B as slots. */
 int mon_file_number_resolve(int n);
+
+/* The two file-number spaces (docs/FILE-NUMBER-SPACES.md). SINTRAN III keeps a number for every open file on the
+ * ND-100 side (the slot, 100B-177B) and, for a file an ND-500 program opened with 50B, the number the program uses
+ * (the one it asked for, or the slot). A file number an ND-500 program gives a monitor call is turned into the slot
+ * ONCE, at the call's ND-500 entry, with this; everything after works with slots (ND-100 numbers), as commands and
+ * ND-100 calls do. 100B-177B: the slot of the file the ND-500 table has under n; MON_FILE_NUMBER_NONE when it has
+ * none but slot n holds a file an ND-500 50B opened under another number; else n. Any other n as it is. */
+#define MON_FILE_NUMBER_NONE 0177777
+int mon_file_number_nd500(int n);
 
 /* A file opened with access code 10 or 11 (BUGS.md M23): SINTRAN III opened it for an ND-500
  * program, but what a transfer through it does is not measured. Every handler that moves

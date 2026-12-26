@@ -77,7 +77,7 @@ MonResult mon_140B_ReservationInfo(MonContext* ctx)
         mon_set_error(ctx, MON_ERR_MISSING_PARAMETER); /* 157B */
         return MON_ERROR;
     }
-    const uint32_t device_no = mon_read_param_word(ctx, 0);
+    const uint32_t device_no = (uint32_t)mon_file_number_nd500((int)mon_read_param_word(ctx, 0)); /* the program's number to the slot, once (docs/FILE-NUMBER-SPACES.md) */
     const uint32_t part = mon_read_param_word(ctx, 1);
     MON_LOG_IN_WORD(ctx, 0, "DeviceNumber");
     MON_LOG_IN_WORD(ctx, 1, "IOFlag");

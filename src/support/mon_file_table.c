@@ -727,6 +727,32 @@ bool mon_is_device_reserved(uint32_t device_no, uint8_t io_flag) {
  * Open File API (MON 50/43)
  * ============================================================ */
 
+/* The number the ND-500 table has entry e under (only for an open file an ND-500 program opened), else 0. */
+static int nd500_table_number(const OpenFileEntry* e, int slot_number) {
+    if (!e->in_use || !e->nd500_opened) return 0;
+    return e->nd500_number != 0 ? (int)e->nd500_number : slot_number;
+}
+
+/* The slot number of the open file the ND-500 table has under n, or 0 (FCONV 101110 looks in FOPTA 173456). */
+static int nd500_table_find(int n) {
+    for (int i = 0; i < FILE_TABLE_SIZE; i++) {
+        if (nd500_table_number(&mon_session()->open_files[i], FILE_NUMBER_MIN + i) == n) return FILE_NUMBER_MIN + i;
+    }
+    return 0;
+}
+
+int mon_file_number_nd500(int n) {
+    if (n < FILE_NUMBER_MIN || n > FILE_NUMBER_MAX) return n;
+    const int slot = nd500_table_find(n);
+    if (slot != 0) return slot;
+    const OpenFileEntry* e = &mon_session()->open_files[n - FILE_NUMBER_MIN];
+    /* Slot n holds a file the program knows by another number: the ND-500 side has no file n. A file in slot n that
+     * no ND-500 50B opened (a command opened it) comes back as n: whether an ND-500 program can reach such a file by
+     * its ND-100 number was not measured (BUGS.md M241). */
+    if (e->in_use && e->nd500_opened) return MON_FILE_NUMBER_NONE;
+    return n;
+}
+
 int mon_file_number_resolve(int n) {
     if (n < 2 || n > 63) return n;
     for (int i = 0; i < FILE_TABLE_SIZE; i++) {
@@ -2297,6 +2323,17 @@ static int file_open(const char* filename, const char* filetype, uint8_t access_
         nd500_number = (uint32_t)requested_file_no;
         requested_file_no = 0;
     }
+    /* 100B-177B from an ND-500 program: the ND-100 open (MON 50, 103027) takes the lowest free slot, and the
+     * program gets the number it asked for (S3SM5 103047-103050: n not 0 jumps past the search), when the ND-500
+     * table does not have it already (FCONV 101110: error 130B there; 54B here as for 2-77B, BUGS.md M241). */
+    if (nd500 && requested_file_no >= FILE_NUMBER_MIN && requested_file_no <= FILE_NUMBER_MAX) {
+        if (nd500_table_find(requested_file_no) != 0) {
+            mon_log(MON_LOG_WARN, "MON OPEN: the ND-500 file number %o is in use", requested_file_no);
+            return -54;
+        }
+        nd500_number = (uint32_t)requested_file_no;
+        requested_file_no = 0;
+    }
     if (requested_file_no != 0) {
         if (!mon_file_table_is_valid_file_number(requested_file_no)) {
             mon_log(MON_LOG_WARN, "MON OPEN: Requested file number %d out of range (64-127)",
@@ -2328,6 +2365,22 @@ static int file_open(const char* filename, const char* filetype, uint8_t access_
 
     OpenFileEntry* entry = &mon_session()->open_files[free_slot];
     int file_number = FILE_NUMBER_MIN + free_slot;
+
+    /* An ND-500 open's number in the ND-500 table (S3SM5 103046-103120). Asked for: that number (above). 0: the
+     * ND-100 number m when the ND-500 table does not have it, else the lowest number from 130B to 177B the table
+     * does not have (103055-103070); none: a path not measured (103071-103103). */
+    if (nd500 && nd500_number == 0) {
+        if (nd500_table_find(file_number) != 0) {
+            for (int k = 0130; k <= FILE_NUMBER_MAX && nd500_number == 0; k++) {
+                if (nd500_table_find(k) == 0) nd500_number = (uint32_t)k;
+            }
+            if (nd500_number == 0) {
+                mon_log(MON_LOG_WARN, "MON OPEN: no ND-500 file number 130B-177B free");
+                return MON_OPEN_ND500_NUMBERS_FULL;
+            }
+        }
+    }
+    if (nd500_number == (uint32_t)file_number) nd500_number = 0;
 
     /* Parse SINTRAN name to extract user, name, and extension */
     char parsed_user[32] = {0};
@@ -3067,6 +3120,7 @@ static int file_open(const char* filename, const char* filetype, uint8_t access_
     mon_log(MON_LOG_INFO, "MON OPEN: Opened '%s' as file number %d (mode=%d%s)",
               host_path, file_number, access_mode, is_scratch ? ", scratch" : "");
 
+    entry->nd500_opened = nd500;
     if (nd500_number != 0) {
         entry->nd500_number = nd500_number;
         mon_log(MON_LOG_INFO, "MON OPEN: file number %d is the program's %o", file_number,

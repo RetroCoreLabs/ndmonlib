@@ -148,7 +148,7 @@ MonResult mon_41B_ReadObjectEntry(MonContext* ctx) {
     }
 
     /* Read input parameter: FileNumber (WORD = 32-bit) */
-    uint32_t file_number = mon_read_param_word(ctx, 0);
+    uint32_t file_number = (uint32_t)mon_file_number_nd500((int)mon_read_param_word(ctx, 0)); /* the program's number to the slot, once (docs/FILE-NUMBER-SPACES.md) */
     uint32_t buff_addr = ctx->arg_addresses[1];
 
     MON_LOG_IN_WORD(ctx, 0, "FileNumber");

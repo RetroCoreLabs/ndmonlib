@@ -48,7 +48,7 @@ MonResult mon_117B_ReadFromFile(MonContext* ctx) {
     }
 
     /* Read parameters */
-    uint32_t file_no = mon_read_param_word(ctx, 0);
+    uint32_t file_no = (uint32_t)mon_file_number_nd500((int)mon_read_param_word(ctx, 0)); /* the program's number to the slot, once (docs/FILE-NUMBER-SPACES.md) */
     uint32_t wait_flag = mon_read_param_word(ctx, 1);
     uint32_t buffer_addr = ctx->arg_addresses[2];  /* Output buffer */
     uint32_t block_no = mon_read_param_word(ctx, 3);

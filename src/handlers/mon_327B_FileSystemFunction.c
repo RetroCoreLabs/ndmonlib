@@ -16,6 +16,7 @@
  * Functions 5 to 13B are not measured and stop by name.
  */
 
+#include "mon_file_table.h"
 #include "ndmon/mon.h"
 #include "ndmon/mon_log.h"
 #include "ndmon/mon_file_table.h"
@@ -76,7 +77,7 @@ MonResult mon_327B_FileSystemFunction(MonContext* ctx) {
          * gave no error return. The host file is written through, so there is nothing
          * to write back. Called by BM-FILERE-B02 (traced under nd500x, 2026-11-30).
          * A number that is not an open disk file was not measured: stopped by name. */
-        uint32_t u = ctx->arg_count > 1 ? mon_read_param_word(ctx, 1) : 0u;
+        uint32_t u = ctx->arg_count > 1 ? (uint32_t)mon_file_number_nd500((int)mon_read_param_word(ctx, 1)) : 0u; /* the program's number to the slot, once (docs/FILE-NUMBER-SPACES.md) */
         OpenFileEntry* e = mon_file_table_get((int)u);
         if (!e || !e->in_use || !e->host_file) {
             mon_request_halt(ctx, "FileSystemFunction (327B) function 1: only an open disk "
@@ -97,7 +98,7 @@ MonResult mon_327B_FileSystemFunction(MonContext* ctx) {
          * access 2 from the ND-500 through MONITOR_CALL (G327 cases 1 and 2); called directly
          * from the ND-500 it wrote 400B (G327W, below). A number that is not open: see below. The N500-KJEMI and N5000-SUPER-TEST SUPER programs call
          * function 2 on a disk file. */
-        uint32_t u = ctx->arg_count > 1 ? mon_read_param_word(ctx, 1) : 0u;
+        uint32_t u = ctx->arg_count > 1 ? (uint32_t)mon_file_number_nd500((int)mon_read_param_word(ctx, 1)) : 0u; /* the program's number to the slot, once (docs/FILE-NUMBER-SPACES.md) */
         if (u == 1u) {
             mon_set_error(ctx, MON_ERR_NOT_MASS_STORAGE);   /* 133B */
             return MON_ERROR;
@@ -152,7 +153,7 @@ MonResult mon_327B_FileSystemFunction(MonContext* ctx) {
     }
 
     case 3: {  /* [1] open file no, [2] buffer descriptor to receive NAME:TYPE */
-        uint32_t u = mon_read_param_word(ctx, 1);
+        uint32_t u = (uint32_t)mon_file_number_nd500((int)mon_read_param_word(ctx, 1)); /* the program's number to the slot, once (docs/FILE-NUMBER-SPACES.md) */
         OpenFileEntry* e = mon_file_table_get((int)u);
         if (!e || !e->in_use) {
             mon_log(MON_LOG_WARN, "MON 327B FSMTY fn 3 (get name): bad file number %u", u);

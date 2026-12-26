@@ -144,7 +144,7 @@ MonResult mon_120B_WriteToFile(MonContext* ctx) {
     }
 
     /* Read parameters */
-    uint32_t file_no = mon_read_param_word(ctx, 0);
+    uint32_t file_no = (uint32_t)mon_file_number_nd500((int)mon_read_param_word(ctx, 0)); /* the program's number to the slot, once (docs/FILE-NUMBER-SPACES.md) */
     uint32_t return_flag = mon_read_param_word(ctx, 1);
     uint32_t buffer_addr = ctx->arg_addresses[2];  /* Input buffer */
     uint32_t block_no = mon_read_param_word(ctx, 3);

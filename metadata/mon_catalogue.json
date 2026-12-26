@@ -67,7 +67,7 @@
    {
     "octal": "50B",
     "name": "OpenFile",
-    "score": 29
+    "score": 30
    },
    {
     "octal": "343B",
@@ -4050,7 +4050,8 @@
     "test_252B_numbers_as_43B",
     "test_43B",
     "test_close_all_keeps_scratch_43B",
-    "test_m15_43B_16B_71B_72B_as_sintran"
+    "test_m15_43B_16B_71B_72B_as_sintran",
+    "test_nd500_43B_close_after_convert"
    ],
    "variants": null,
    "changes": [
@@ -4466,7 +4467,7 @@
    },
    "state": "in progress",
    "handler_file": "src/handlers/mon_50B_OpenFile.c",
-   "stop_sites": 14,
+   "stop_sites": 15,
    "forms": {
     "nd100": {
      "has_form": true,
@@ -4668,7 +4669,7 @@
    ],
    "variant_summary": null,
    "validated_problems": [],
-   "complexity": 29
+   "complexity": 30
   },
   {
    "octal": "51B",

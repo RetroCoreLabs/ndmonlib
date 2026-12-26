@@ -42,7 +42,7 @@ MonResult mon_75B_GetStartByte(MonContext* ctx) {
         return MON_ERROR;
     }
     MON_LOG_IN_WORD(ctx, 0, "FileNumber");
-    OpenFileEntry* entry = mon_file_for_transfer(ctx, mon_read_param_word(ctx, 0));
+    OpenFileEntry* entry = mon_file_for_transfer(ctx, (uint32_t)mon_file_number_nd500((int)mon_read_param_word(ctx, 0))); /* the program's number to the slot, once (docs/FILE-NUMBER-SPACES.md) */
     if (!entry) return MON_ERROR;
     mon_write_param_word(ctx, 1, entry->current_position);
     mon_set_success(ctx);

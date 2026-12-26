@@ -96,7 +96,7 @@ MonResult mon_217B_GetAllFileIndexes(MonContext* ctx) {
         mon_set_error(ctx, MON_ERR_MISSING_PARAMETER);  /* 157B Missing parameter */
         return MON_ERROR;
     }
-    file_number = (int32_t)mon_read_param_word(ctx, 0);
+    file_number = (int32_t)mon_file_number_nd500((int)mon_read_param_word(ctx, 0)); /* the program's number to the slot, once (docs/FILE-NUMBER-SPACES.md) */
     mon_log(MON_LOG_DEBUG, MON_ID_217B ": IN: FileNo=%o", (unsigned)file_number);
 
     r = mon_file_indexes(file_number, &dir_idx, &usr_idx, &obj_idx, why, sizeof why);

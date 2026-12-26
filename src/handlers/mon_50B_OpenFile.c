@@ -254,6 +254,9 @@ MonResult mon_work_50B_OpenFile(MonContext* ctx, MonArgs_50B* a) {
             case MON_OPEN_NO_SPACE_DEFAULT_DIR:
                 mon_set_error(ctx, MON_ERR_NO_SPACE_DEFAULT_DIR);
                 break;                                                          /* 073B (R232) */
+            case MON_OPEN_ND500_NUMBERS_FULL:                                   /* S3SM5 103071-103103 */
+                mon_request_halt(ctx, "OpenFile (50B): an ND-500 open whose ND-100 number the ND-500 table has, with no number 130B-177B free; not measured on SINTRAN III");
+                return MON_ERROR;
             case -100:                                                          /* access code 11 on a file open for write, and other pairs (BUGS.md M23) */
                 mon_request_halt(ctx, "OpenFile (50B): a file opened again with this pair of access codes was not measured on SINTRAN III");
                 return MON_ERROR;

@@ -23,6 +23,8 @@
 #include "mon_calling_gen.h"
 #include "mon_path.h"
 #include "mon_session.h"
+#include "mon_command_line.h"
+MonResult mon_43B_CloseFile(MonContext* ctx);   /* the ND-500 entry (mon_registry.c) */
 #include "mon_terminal_state.h"
 #include "mon_terminal_input.h"
 #include <ftw.h>
@@ -708,6 +710,84 @@ static void test_252B_numbers_as_43B(void) {
     if (ctx.halt_requested) printf("252B stopped: %s\n", ctx.halt_reason);
 }
 
+/* ---- The two file-number spaces of an ND-500 open (docs/FILE-NUMBER-SPACES.md) ----
+ * SINTRAN III L07: the ND-500 50B opens the file through the ND-100 MON 50, which takes the lowest free ND-100 slot
+ * m (FOPEN 067432, OPTAB from 100B); the ND-500 program gets the number it asked for, n, when n is not 0 (S3SM5
+ * 103047-103050), else m (103051-103054, 103104-103105). Read in the carve, NDInsight
+ * tools/sintran-segment-carver/versions/L-VSX-500/re/mon-analysis/50B-OpenFile/FILE-NUMBER.md. */
+
+/* The COBOL-85 K01 linker on m24 (WSL ~/app-keep/sys-c85-m24, ND-500-MONITOR-20261227-000203-T36-1.LOG, calls
+ * #126-#135): it makes DESCRIPTION-FILE:DESC as 101B, closes it, opens it again asking for 117B, then gives
+ * SET-PERMANENT-OPEN 101B through 70B, an ND-100 command, which must find that file under the ND-100 101B. */
+static void test_nd500_two_numbers_m24(void) {
+    write_seed_file("N5A.DATA", 10);
+    write_seed_file("N5D.DESC", 10);
+    const int a = mon_file_open_nd500("N5A", "DATA", ACCESS_SEQ_READ, 0);
+    const int d = mon_file_open_nd500("N5D", "DESC", ACCESS_SEQ_READ, 0);
+    check(a == 0100 && d == 0101, "N5 10: two ND-500 opens with 0 get 100B and 101B, as the ND-100 numbers");
+    (void)mon_file_close(d);
+    const int d2 = mon_file_open_nd500("N5D", "DESC", ACCESS_SEQ_READ, 0117);
+    check(d2 == 0117, "N5 20: the open again asking for 117B gives the program 117B");
+    check(mon_file_number_nd500(0117) == 0101, "N5 30: the program's 117B is the ND-100 slot 101B, the lowest free");
+    check(mon_file_table_get(0101) != NULL && mon_file_table_get(0101)->in_use, "N5 40: slot 101B is open");
+    check(mon_file_table_get(0117) == NULL || !mon_file_table_get(0117)->in_use, "N5 50: slot 117B is no file");
+    MonCommandFn spo = mon_command_at_door("SET-PERMANENT-OPEN", MON_DOOR_70B_ND500);
+    char why[200];
+    why[0] = '\0';
+    check(spo != NULL && spo("101B", why, sizeof why) == MON_COMMAND_DONE && mon_file_table_get(0101)->permanent,
+          "N5 60: 70B SET-PERMANENT-OPEN 101B from the ND-500 program marks that file (ND-100 numbers)");
+    if (why[0]) printf("N5 60: %s\n", why);
+    (void)mon_file_close(0101);
+    (void)mon_file_close(0100);
+}
+
+/* The two spaces overlap: an ND-100 file in slot 117B, and an ND-500 file the program asked to call 117B. Each side's
+ * 117B must be its own file. SINTRAN's check for a number in use (FCONV 101110, S3SM5 102622-102740) looks in the
+ * ND-500 table only. */
+static void test_nd500_numbers_overlap(void) {
+    write_seed_file("N5A.DATA", 10);
+    write_seed_file("N5D.DESC", 10);
+    const int f = mon_file_open_ex("N5A", "DATA", ACCESS_SEQ_READ, 0117);
+    check(f == 0117, "N5O 10: an ND-100 open in slot 117B");
+    const int g = mon_file_open_nd500("N5D", "DESC", ACCESS_SEQ_READ, 0117);
+    check(g == 0117, "N5O 20: an ND-500 open asking for 117B gets it (the ND-500 table has no 117B)");
+    check(mon_file_number_nd500(0117) == 0100, "N5O 30: the ND-500 117B is slot 100B, not the ND-100 file in 117B");
+    check(mon_file_number_nd500(0100) == MON_FILE_NUMBER_NONE,
+          "N5O 40: the ND-500 side has no 100B (slot 100B is the file it calls 117B)");
+    check(mon_file_open_nd500("N5D", "DESC", ACCESS_SEQ_READ, 0117) == -54,
+          "N5O 50: a second ND-500 open asking for 117B: in use");
+    (void)mon_file_close(0117);
+    (void)mon_file_close(0100);
+}
+
+/* 43B from the ND-500 program on its 117B, with an ND-100 file in slot 117B: the number is turned into the slot once
+ * at the ND-500 entry, and the close then works on that slot. It closes the ND-500 file (slot 100B) and leaves the
+ * ND-100 file in 117B open; turning the slot number again would read 100B as the program's own number. */
+static uint32_t s_n43_word;
+static uint32_t n43_read_word(void* cpu, uint32_t addr) {
+    (void)cpu; (void)addr;
+    return s_n43_word;
+}
+static void test_nd500_43B_close_after_convert(void) {
+    write_seed_file("N5A.DATA", 10);
+    write_seed_file("N5D.DESC", 10);
+    const int f = mon_file_open_ex("N5A", "DATA", ACCESS_SEQ_READ, 0117);
+    const int g = mon_file_open_nd500("N5D", "DESC", ACCESS_SEQ_READ, 0117);
+    check(f == 0117 && g == 0117, "N543 10: ND-100 slot 117B, and an ND-500 117B in slot 100B");
+    MonContext ctx;
+    memset(&ctx, 0, sizeof ctx);
+    ctx.mon_number = 043u;
+    ctx.arg_count = 1u;
+    ctx.read_word = n43_read_word;
+    s_n43_word = 0117u;
+    const MonResult r = mon_43B_CloseFile(&ctx);
+    check(r == MON_SUCCESS && !mon_file_table_get(0100)->in_use && mon_file_table_get(0117)->in_use,
+          "N543 20: 43B 117B from the ND-500 program closes slot 100B and leaves slot 117B open");
+    if (ctx.halt_requested) printf("43B stopped: %s\n", ctx.halt_reason);
+    (void)mon_file_close(0117);
+    (void)mon_file_close(0100);
+}
+
 int main(void) {
     printf("File table tests\n");
     setup();
@@ -730,6 +810,9 @@ int main(void) {
     test_read_block_last_page();
     test_error24_closes_files();
     test_252B_numbers_as_43B();
+    test_nd500_two_numbers_m24();
+    test_nd500_numbers_overlap();
+    test_nd500_43B_close_after_convert();
 
     teardown();
 

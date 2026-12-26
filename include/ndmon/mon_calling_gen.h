@@ -8,6 +8,7 @@
 #include "mon_dump.h"
 #include "mon_errors.h"
 #include "mon_calling.h"
+#include "mon_file_table.h"   /* mon_file_number_nd500 */
 
 /* ---- MON 0B ExitFromProgram (metadata/calls/0B_ExitFromProgram.yaml) ------------------------------------------- */
 typedef struct MonArgs_0B {
@@ -130,6 +131,7 @@ static inline MonResult mon_nd500_1B(MonContext *ctx)
         mon_set_error(ctx, e);
         return MON_ERROR;
     }
+    a.DeviceNumber = (uint32_t)mon_file_number_nd500((int)a.DeviceNumber);   /* once, to the slot (docs/FILE-NUMBER-SPACES.md) */
     const MonResult r = mon_work_1B_InByte(ctx, &a);
     if (ctx->wait_requested) return r;   /* not committed: made again after the wait */
     mon_return_nd500_1B(ctx, &a, r);
@@ -201,6 +203,7 @@ static inline MonResult mon_nd500_2B(MonContext *ctx)
         mon_set_error(ctx, e);
         return MON_ERROR;
     }
+    a.DeviceNumber = (uint32_t)mon_file_number_nd500((int)a.DeviceNumber);   /* once, to the slot (docs/FILE-NUMBER-SPACES.md) */
     const MonResult r = mon_work_2B_OutByte(ctx, &a);
     if (ctx->wait_requested) return r;   /* not committed: made again after the wait */
     mon_return_nd500_2B(ctx, &a, r);
@@ -280,6 +283,7 @@ static inline MonResult mon_nd500_3B(MonContext *ctx)
         mon_set_error(ctx, e);
         return MON_ERROR;
     }
+    a.DeviceNumber = (uint32_t)mon_file_number_nd500((int)a.DeviceNumber);   /* once, to the slot (docs/FILE-NUMBER-SPACES.md) */
     const MonResult r = mon_work_3B_SetEcho(ctx, &a);
     if (ctx->wait_requested) return r;   /* not committed: made again after the wait */
     mon_return_nd500_3B(ctx, &a, r);
@@ -698,6 +702,7 @@ static inline MonResult mon_nd500_13B(MonContext *ctx)
         mon_set_error(ctx, e);
         return MON_ERROR;
     }
+    a.DeviceNumber = (uint32_t)mon_file_number_nd500((int)a.DeviceNumber);   /* once, to the slot (docs/FILE-NUMBER-SPACES.md) */
     const MonResult r = mon_work_13B_ClearInBuffer(ctx, &a);
     if (ctx->wait_requested) return r;   /* not committed: made again after the wait */
     mon_return_nd500_13B(ctx, &a, r);
@@ -854,6 +859,7 @@ static inline MonResult mon_nd500_16B(MonContext *ctx)
         mon_set_error(ctx, e);
         return MON_ERROR;
     }
+    a.DeviceNumber = (uint32_t)mon_file_number_nd500((int)a.DeviceNumber);   /* once, to the slot (docs/FILE-NUMBER-SPACES.md) */
     const MonResult r = mon_work_16B_GetTerminalType(ctx, &a);
     if (ctx->wait_requested) return r;   /* not committed: made again after the wait */
     mon_return_nd500_16B(ctx, &a, r);
@@ -1354,6 +1360,7 @@ static inline MonResult mon_nd500_36B(MonContext *ctx)
         mon_set_error(ctx, e);
         return MON_ERROR;
     }
+    a.DeviceNumber = (uint32_t)mon_file_number_nd500((int)a.DeviceNumber);   /* once, to the slot (docs/FILE-NUMBER-SPACES.md) */
     const MonResult r = mon_work_36B_NoWaitSwitch(ctx, &a);
     if (ctx->wait_requested) return r;   /* not committed: made again after the wait */
     mon_return_nd500_36B(ctx, &a, r);
@@ -1519,6 +1526,7 @@ static inline MonResult mon_nd500_43B(MonContext *ctx)
         mon_set_error(ctx, e);
         return MON_ERROR;
     }
+    a.FileNumber = (uint32_t)mon_file_number_nd500((int)a.FileNumber);   /* once, to the slot (docs/FILE-NUMBER-SPACES.md) */
     const MonResult r = mon_work_43B_CloseFile(ctx, &a);
     if (ctx->wait_requested) return r;   /* not committed: made again after the wait */
     mon_return_nd500_43B(ctx, &a, r);
@@ -2052,6 +2060,7 @@ static inline MonResult mon_nd500_62B(MonContext *ctx)
         mon_set_error(ctx, e);
         return MON_ERROR;
     }
+    a.FileNumber = (uint32_t)mon_file_number_nd500((int)a.FileNumber);   /* once, to the slot (docs/FILE-NUMBER-SPACES.md) */
     const MonResult r = mon_work_62B_GetBytesInFile(ctx, &a);
     if (ctx->wait_requested) return r;   /* not committed: made again after the wait */
     mon_return_nd500_62B(ctx, &a, r);
@@ -2250,6 +2259,7 @@ static inline MonResult mon_nd500_66B(MonContext *ctx)
         mon_set_error(ctx, e);
         return MON_ERROR;
     }
+    a.DeviceNumber = (uint32_t)mon_file_number_nd500((int)a.DeviceNumber);   /* once, to the slot (docs/FILE-NUMBER-SPACES.md) */
     const MonResult r = mon_work_66B_InBufferSpace(ctx, &a);
     if (ctx->wait_requested) return r;   /* not committed: made again after the wait */
     mon_return_nd500_66B(ctx, &a, r);
@@ -2394,6 +2404,7 @@ static inline MonResult mon_nd500_71B(MonContext *ctx)
         mon_set_error(ctx, e);
         return MON_ERROR;
     }
+    a.DeviceNumber = (uint32_t)mon_file_number_nd500((int)a.DeviceNumber);   /* once, to the slot (docs/FILE-NUMBER-SPACES.md) */
     const MonResult r = mon_work_71B_DisableEscape(ctx, &a);
     if (ctx->wait_requested) return r;   /* not committed: made again after the wait */
     mon_return_nd500_71B(ctx, &a, r);
@@ -2455,6 +2466,7 @@ static inline MonResult mon_nd500_72B(MonContext *ctx)
         mon_set_error(ctx, e);
         return MON_ERROR;
     }
+    a.DeviceNumber = (uint32_t)mon_file_number_nd500((int)a.DeviceNumber);   /* once, to the slot (docs/FILE-NUMBER-SPACES.md) */
     const MonResult r = mon_work_72B_EnableEscape(ctx, &a);
     if (ctx->wait_requested) return r;   /* not committed: made again after the wait */
     mon_return_nd500_72B(ctx, &a, r);
@@ -2526,6 +2538,7 @@ static inline MonResult mon_nd500_73B(MonContext *ctx)
         mon_set_error(ctx, e);
         return MON_ERROR;
     }
+    a.FileNumber = (uint32_t)mon_file_number_nd500((int)a.FileNumber);   /* once, to the slot (docs/FILE-NUMBER-SPACES.md) */
     const MonResult r = mon_work_73B_SetMaxBytes(ctx, &a);
     if (ctx->wait_requested) return r;   /* not committed: made again after the wait */
     mon_return_nd500_73B(ctx, &a, r);
@@ -2677,6 +2690,7 @@ static inline MonResult mon_nd500_76B(MonContext *ctx)
         mon_set_error(ctx, e);
         return MON_ERROR;
     }
+    a.FileNumber = (uint32_t)mon_file_number_nd500((int)a.FileNumber);   /* once, to the slot (docs/FILE-NUMBER-SPACES.md) */
     const MonResult r = mon_work_76B_SetBlockSize(ctx, &a);
     if (ctx->wait_requested) return r;   /* not committed: made again after the wait */
     mon_return_nd500_76B(ctx, &a, r);
@@ -6409,6 +6423,7 @@ static inline MonResult mon_nd500_307B(MonContext *ctx)
         mon_set_error(ctx, e);
         return MON_ERROR;
     }
+    a.DeviceNumber = (uint32_t)mon_file_number_nd500((int)a.DeviceNumber);   /* once, to the slot (docs/FILE-NUMBER-SPACES.md) */
     const MonResult r = mon_work_307B_TerminalNoWait(ctx, &a);
     if (ctx->wait_requested) return r;   /* not committed: made again after the wait */
     mon_return_nd500_307B(ctx, &a, r);
@@ -6998,6 +7013,7 @@ static inline MonResult mon_nd500_330B(MonContext *ctx)
         mon_set_error(ctx, e);
         return MON_ERROR;
     }
+    a.DeviceNumber = (uint32_t)mon_file_number_nd500((int)a.DeviceNumber);   /* once, to the slot (docs/FILE-NUMBER-SPACES.md) */
     const MonResult r = mon_work_330B_TerminalStatus(ctx, &a);
     if (ctx->wait_requested) return r;   /* not committed: made again after the wait */
     mon_return_nd500_330B(ctx, &a, r);

@@ -8062,6 +8062,23 @@ Open: the same user holding files (the name not among them) was not measured. It
 either answer; MLB-FLU0 is queued to measure it. Not measured either: a 0-page user's program name with no user part
 (the own user), and a 0-page user whose program is there.
 
+## M241 - two file numbers for an ND-500 open: what was not measured (open, 2026-12-27)
+
+`docs/FILE-NUMBER-SPACES.md` describes how ndmonlib keeps them. The cause was the COBOL-85 K01 linker on m24. It
+asked for 117B on a reopen, then gave `SET-PERMANENT-OPEN 101B` through 70B. 70B stopped by name, because the asked
+number had been used as the slot. Every point below is still open:
+- the ND-100 number of a 100B-177B open made by an ND-500 program. The carve says it is the lowest free slot. Lane 2
+  has not confirmed it (boot 320 will show it);
+- a number the ND-500 table holds already: ndmonlib gives 105B (-54), as for 2-77B, but the carve has 130B;
+- an ND-500 open with 0 when the ND-500 table holds m and has no number free in 130B-177B. ndmonlib stops by name
+  (MON_OPEN_ND500_NUMBERS_FULL), because the path at S3SM5 103071-103103 has not been measured;
+- whether an ND-500 program can reach, by its ND-100 number, a file that no ND-500 50B opened (for example one a
+  command opened). ndmonlib lets it;
+- which number 257B (OpenFileInfo) gives back to an ND-500 program. ndmonlib gives the slot;
+- the ND-500 entries that still read no file number (they stop by name, so they are not affected): 7B, 10B, 14B,
+  42B, 67B, 77B, 125B, 236B, 252B, 272B and 306B. The terminal calls 17B, 52B, 310B and 313B go through
+  mon_file_terminal_device and do not convert.
+
 ## M240 - LIST-RT-DESCRIPTION of a background program (BAKnn) stops by name (open, 2026-12-26)
 
 LIST-RT-PROGRAMS lists the background programs BAK01-BAKnn from MonSystem, but LIST-RT-DESCRIPTION looked only at
