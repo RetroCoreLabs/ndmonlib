@@ -7738,3 +7738,15 @@ docs/measurements/nd500-registers-2026-12-23.md section 22; NOT VALIDATED by a r
   not known. Ronny's answer to question 24 is to count emulated time; until a rate is measured on lane 2, 114B after
   the count is fixed stops by name for the missing rate.
 
+
+## M227 - SYSTEM gets the public tier on another user's file, and that is not measured (open)
+
+MON lane low, 2026-12-26. mon_rights_for_user (src/support/mon_file_rights.c, line 147) gives every user that is
+not the owner and not a friend the public tier, (word >> 10) & 0x1F, and SYSTEM is not treated apart. Lane 2 has
+measured the public tier only for LANE2 on a SYSTEM file (nd-lang docs/measurements/file-access-2026-12-01.md);
+SYSTEM on another user's file was never measured. Seen on sintranx m18: as SYSTEM, ND (DOMAIN-USER)PLANC-500-G00 gave
+"DESCRIPTION FILE ERROR: (DOMAIN-USER)DESCRIPTION-FILE / NOT READ ACCESS", because the test root's file has no .xat
+and DOMAIN-USER's default 1777B has public none (the real pack has 2077B, public R: a test-root data fault, new-planc
+Q117). Lane 2 boot 163 (new-planc lane2-commands/MLB163.cmds, probe nd500-probes/G50V.PLNC) measures it: as SYSTEM,
+read, write and append opens of a LANE2 file with public none and one with public R. When it reports, the measured
+rule is built test first and this entry is closed.
