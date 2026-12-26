@@ -5796,8 +5796,8 @@ static int program_fit_x(const char* dir, const char* user, const char* name, co
     return 1;
 }
 
-int mon_file_find_program(const char* spec, char* path, size_t path_max, char* why,
-                          size_t why_max) {
+static int find_program_any(const char* spec, char* path, size_t path_max, char* why,
+                            size_t why_max) {
     SintranFileName fn;
     char me_upper[SINTRAN_MAX_USER + 1];
     const char* users[2];
@@ -5997,6 +5997,28 @@ int mon_file_find_program(const char* spec, char* path, size_t path_max, char* w
         }
         return MON_ERR_NO_SUCH_FILE_NAME;
     }
+}
+
+/* A program name of a named user with no pages reserved (no directory part), not found: boot 177 (lane 2, base8,
+ * SYSTEM; WSL ~/mlow-keep/b177-session.log) typed (FLOPPY-USER)IN-FORT-XX-K02 at @ with PACK-ONE's FLOPPY-USER at
+ * 0 pages and no files, and SINTRAN III printed NO SPACE IN DEFAULT DIRECTORIES, the rule LIST-FILES and the opens
+ * follow (GDEFD gives 073B when no entered directory has pages for the user; BUGS M170). The same user holding files
+ * was not measured (MLB-FLU0): it stops by name rather than give either answer (BUGS M239). */
+int mon_file_find_program(const char* spec, char* path, size_t path_max, char* why,
+                          size_t why_max) {
+    const int r = find_program_any(spec, path, path_max, why, why_max);
+    SintranFileName fn;
+    char cwhy[200];
+    MonFileListEntry one[1];
+    size_t count = 0;
+    if (r != MON_ERR_NO_SUCH_FILE_NAME) return r;
+    if (mon_check_sintran_name_dir(spec, &fn, cwhy, sizeof cwhy) != 0 || fn.dir[0] || !fn.user[0]) return r;
+    if (!mon_config_user_has_no_pages(fn.user)) return r;
+    /* One entry is enough: a second file makes mon_file_list refuse, which also means "holds files". */
+    if (mon_file_list(fn.user, "", "", one, 1u, &count, cwhy, sizeof cwhy) == 0 && count == 0u)
+        return MON_ERR_NO_SPACE_DEFAULT_DIR;
+    return delete_stop(why, why_max, "a program name that is no file of a user with no pages reserved who holds "
+                       "files (not measured)"); /* BUGS M239 */
 }
 
 /* ------------------------------------------------------------------

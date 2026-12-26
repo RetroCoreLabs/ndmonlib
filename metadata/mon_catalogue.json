@@ -52,7 +52,7 @@
    {
     "octal": "70B",
     "name": "CallCommand",
-    "score": 64
+    "score": 65
    },
    {
     "octal": "1B",
@@ -6614,6 +6614,11 @@
      "id": "M28",
      "title": "54B DeleteFile looked outside the SINTRAN root, and DELETE-FILE through 70B stopped (fixed 2026-11-30)",
      "state": "fixed"
+    },
+    {
+     "id": "M239",
+     "title": "A program name of a user with no pages reserved, at @ and through 70B/317B (open, 2026-12-26)",
+     "state": "open"
     }
    ],
    "tests": [
@@ -6858,7 +6863,7 @@
    ],
    "variant_summary": null,
    "validated_problems": [],
-   "complexity": 64
+   "complexity": 65
   },
   {
    "octal": "71B",
@@ -20806,6 +20811,11 @@
      "id": "M25",
      "title": "317B ExecuteCommand answered success without doing the command (fixed 2026-11-30)",
      "state": "fixed"
+    },
+    {
+     "id": "M239",
+     "title": "A program name of a user with no pages reserved, at @ and through 70B/317B (open, 2026-12-26)",
+     "state": "open"
     }
    ],
    "tests": [
@@ -20846,7 +20856,7 @@
    ],
    "variant_summary": null,
    "validated_problems": [],
-   "complexity": 13
+   "complexity": 14
   },
   {
    "octal": "320B",

@@ -647,6 +647,21 @@ static void test_program_names(void) {
     check(program("(RONNY)TEST", path, sizeof path, why, sizeof why) == MON_COMMAND_DONE &&
               strcmp(out, "\"(RONNY)TEST\"\r\nNO SUCH FILE NAME\r\n\r\n") == 0, "(RONNY)TEST");
     {
+        /* A program name of a user with no pages reserved and no files: boot 177 (lane 2, base8, SYSTEM; WSL
+         * ~/mlow-keep/b177-session.log): (FLOPPY-USER)IN-FORT-XX-K02 typed at @, PACK-ONE's FLOPPY-USER at 0 pages
+         * with no files, printed "(FLOPPY-USER)IN-FORT-XX-K02" CR LF NO SPACE IN DEFAULT DIRECTORIES CR LF CR LF.
+         * Here RT has 0 pages and no files. With a file of RT it was not measured (MLB-FLU0): stop by name. */
+        char rp[512];
+        check(program("(RT)IN-FORT-XX-K02", path, sizeof path, why, sizeof why) == MON_COMMAND_DONE &&
+                  strcmp(out, "\"(RT)IN-FORT-XX-K02\"\r\nNO SPACE IN DEFAULT DIRECTORIES\r\n\r\n") == 0,
+              "(RT)IN-FORT-XX-K02, RT with no pages and no files: NO SPACE IN DEFAULT DIRECTORIES (boot 177)");
+        file("RT", "OTHER.DATA", "x");
+        check(program("(RT)IN-FORT-XX-K02", path, sizeof path, why, sizeof why) == MON_COMMAND_NOT_SUPPORTED,
+              "(RT)IN-FORT-XX-K02, RT with no pages and a file: stops by name (not measured)");
+        (void)snprintf(rp, sizeof rp, "%s/RT/OTHER.DATA", root);
+        (void)remove(rp);
+    }
+    {
         /* A shortened name that fits two :PROG of SYSTEM and none of the own user: nd-lang run
          * MB63 on lane 2 (docs/measurements/monb6-2026-12-14.md section 3), user
          * USER-ENVIRONMENT, SYSTEM with UE-RUN-C03:PROG and UE-RUN-NO-B02:PROG: UE-RUN typed at @

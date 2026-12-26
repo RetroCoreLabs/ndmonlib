@@ -8022,3 +8022,16 @@ an ND-100 program: not measured".
 - **When Q125 is answered:** build SEGMENT <name or number> with `<octal>/`, a number then RETURN, RETURN alone, and
   `.`, test-first from boot 244. Every other form keeps stopping by name.
 - Test: test/unit/test_command_line.c, "LOOK-AT SEGMENT DMASEG" stops by name and names Q125.
+
+## M239 - A program name of a user with no pages reserved, at @ and through 70B/317B (open, 2026-12-26)
+
+Built 2026-12-26 from real boot 177 (lane 2, base8, SYSTEM; WSL `~/mlow-keep/b177-session.log`):
+`(FLOPPY-USER)IN-FORT-XX-K02` typed at @, PACK-ONE's FLOPPY-USER at 0 pages and with no files, printed
+`"(FLOPPY-USER)IN-FORT-XX-K02"` CR LF `NO SPACE IN DEFAULT DIRECTORIES` CR LF CR LF. That is the rule LIST-FILES
+and the opens already follow (M170). Before this, ndmonlib gave NO SUCH FILE NAME (found by lane 7).
+`mon_file_find_program` now gives 073B when a program name with a user and no directory part is not found, the user
+has no pages, and the user has no files.
+Open: the same user holding files (the name not among them) was not measured. It stops by name rather than give
+either answer; MLB-FLU0 is queued to measure it. Not measured either: a 0-page user's program name with no user part
+(the own user), and a 0-page user whose program is there.
+
