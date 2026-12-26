@@ -13,7 +13,7 @@
   },
   "with_variants": 4,
   "validated_mismatches": 0,
-  "open_bugs": 94,
+  "open_bugs": 95,
   "cpu": {
    "nd100": {
     "calls_with_form": 136,
@@ -82,7 +82,7 @@
    {
     "octal": "60B",
     "name": "N500M",
-    "score": 25
+    "score": 26
    },
    {
     "octal": "144B",
@@ -5419,6 +5419,11 @@
      "id": "M104",
      "title": "ND-100 forms of the third batch (2026-12-09): 152B, 250B and 254B built; 60B and 347B not measured (open, 2026-12-09)",
      "state": "open"
+    },
+    {
+     "id": "M237",
+     "title": "60B 132B LIST-STANDARD-DOMAINS: built from lane 2; the cases not measured stop (open, 2026-12-26)",
+     "state": "open"
     }
    ],
    "tests": [
@@ -5428,6 +5433,7 @@
     "test_nd100_60B_define_standard_domain_dom",
     "test_nd100_60B_domain_file_form",
     "test_nd100_60B_domain_nca06",
+    "test_nd100_60B_list_standard_domains",
     "test_nd100_60B_standard_domain"
    ],
    "variants": null,
@@ -5476,11 +5482,16 @@
      "date": "2026-12-23",
      "what": null,
      "by": null
+    },
+    {
+     "date": "2026-12-26",
+     "what": null,
+     "by": null
     }
    ],
    "variant_summary": null,
    "validated_problems": [],
-   "complexity": 25
+   "complexity": 26
   },
   {
    "octal": "61B",
@@ -10100,13 +10111,19 @@
     "ndmonlib": [],
     "shell_mode_only": null
    },
-   "bugs": [],
+   "bugs": [
+    {
+     "id": "M237",
+     "title": "60B 132B LIST-STANDARD-DOMAINS: built from lane 2; the cases not measured stop (open, 2026-12-26)",
+     "state": "open"
+    }
+   ],
    "tests": [],
    "variants": null,
    "changes": [],
    "variant_summary": null,
    "validated_problems": [],
-   "complexity": 2
+   "complexity": 3
   },
   {
    "octal": "133B",
