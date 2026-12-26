@@ -1484,6 +1484,8 @@ Measured, typed (nd-lang docs/measurements/ue-installer-commands-lane2-2026-12-2
 - ".": -END;
 - DUMP "f" 0 0: made a :PROG of 1668 bytes.
 What LOOK-AT expects after "<n>/" is not fully read: the second line came before any value was typed.
+2026-12-26 (the coordinator, app lane): ADVENTURE-RAW also needs DUMP, to save its core image; typed in sintranx it
+answers "DUMP: not in sintranx yet" (the shell's text: ndmonlib has no DUMP row). Same model needed as below.
 
 Needed:
 - a model of the placed program image of the terminal: where PLACE-PROGRAM puts it, what LOOK-AT ALT-MEMORY
@@ -1670,7 +1672,11 @@ With two directories entered (built 2026-12-21, UST2.cmds): a bare name, :NAME, 
 read the main directory; a directory name not entered prints nothing. DIRECTORY-STATISTICS with two entered: a
 full name of the main directory prints its block; no name (lane 2 printed every directory, the floppy's without
 a "(... DIRECTORY)" line unless it was a default one) and another directory stop by name, their counts not kept.
-Typed at the @ prompt in sintranx it is not built (only the 70B door).
+Typed at the @ prompt: built 2026-12-26 (MON lane high's MHR15, MON lane low's boots 129 and 185, lane 2, SYSTEM;
+test test_command_files, 8 checks failed first): the 70B text; DIRECTORY NAME: and OUTPUT FILE: asked; TERM is the
+terminal; LINE-PRINTER NO SUCH LOGICAL UNIT; a name of 17 characters TOO LONG PARAMETER; a name no directory starts
+with, to a file, leaves CR LF CR LF in it (even parity). Through 70B the last three still stop by name (not measured
+there), and an empty output file at the prompt stops by name.
 
 ## M174 - DIRECTORY-STATISTICS: sintranx's own emulated counts for a folder root, not SINTRAN's bit-file counts (open, 2026-12-21)
 
@@ -2250,7 +2256,12 @@ process's INLOG word; set (a process the initial commands start, the host says s
 mon_initial_commands_set_running): OUT OF = whole minutes since its start, two blanks, an empty last command (TSB4,
 round 29); not set (a typed BATCH): OUT OF 0 and the row ends (TSB5 to TSB8). Both are kept over ABORT-BATCH and a
 typed BATCH (TSB2). NOT READ: which SINTRAN code sets INLOG and TIMON for the boot's batch process.
-- an interval (periodic output until ESCAPE).
+- an interval (periodic output until ESCAPE). Measured at the @ prompt 2026-12-26 (MHR15, boot 185: ",5" listed
+  every 5 s, three lists in 12 s, then @ with no text after ESCAPE); not built, it stops by name.
+TERMINAL-STATUS typed at the @ prompt: built 2026-12-26 (MHR15, MON lane low's boot 185, lane 2, SYSTEM at
+terminal 1; test test_command_files, 6 checks failed first): TERMINAL NUMBER: and INTERVAL(SEC.): asked; the 70B
+header and rows, then one more CR LF before the @; X, gave ILLEGAL PARAMETER and that CR LF; after the two
+questions the own LAST COMMAND is the last line typed, the empty answer.
 
 2026-12-22 (MON lane low): 9TIM2 (004122B) read on lane 2 through the monitor's data page table: 3000, so a batch
 row's CPU-MIN of a minute or more is built (units / 3000, as every row; test test_batch held). A held job with log-on

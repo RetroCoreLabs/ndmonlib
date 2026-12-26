@@ -3204,7 +3204,7 @@
     "listed": true,
     "mark": "-"
    },
-   "enabled": false,
+   "enabled": true,
    "help_file": null,
    "manual": {
     "page": 300,
@@ -13295,7 +13295,7 @@
     "listed": true,
     "mark": "-"
    },
-   "enabled": false,
+   "enabled": true,
    "help_file": {
     "description": "Displays statistics for a directory",
     "format": "@DIRECTORY-STATISTICS directory_name",

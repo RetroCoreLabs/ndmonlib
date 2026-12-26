@@ -186,6 +186,29 @@ static void expect_text(int (*fn)(const char*, char*, size_t), const char* param
     check(ok, what);
 }
 
+/* A line typed at the @ prompt, with up to two answers to its questions: the result, the text in out. */
+static int typed_at(const char* line, const char* a, const char* b) {
+    MonCommandStep step;
+    const char* const answers[2] = {a, b};
+    out_len = 0;
+    out[0] = '\0';
+    mon_file_table_set_console(&console);
+    int r = mon_command_begin(line, NULL, 0, &step);
+    for (int i = 0; r == MON_COMMAND_ASK && i < 2 && answers[i] != NULL; i++)
+        r = mon_command_answer(answers[i], &step);
+    if (r == MON_COMMAND_ASK) mon_command_cancel();
+    mon_file_table_set_console(NULL);
+    return r;
+}
+
+static void expect_typed(const char* line, const char* a, const char* b, int want_r, const char* want_out,
+                         const char* what) {
+    const int r = typed_at(line, a, b);
+    const int ok = r == want_r && strcmp(out, want_out) == 0;
+    if (!ok) printf("     got %d '%s'\n", r, out);
+    check(ok, what);
+}
+
 /* A host directory list with lane 2's disc: PACK-ONE, index 0, on DISC-75MB-1 unit 0 (nd-lang probe MPBU). */
 static int disc_dir_entry(void* ctx, int i, MonDirectoryInfo* d) {
     const int r = mon_host_files_builtin()->dir_entry(ctx, i, d);
@@ -1743,6 +1766,31 @@ static void test_capitals(void) {
             expect_text(ts, " 46,,,", MON_COMMAND_DONE, head, "MPEB 04: TERM-STAT 46,,, (nobody there): the header");
             check(run(ts, " 46,5", why, sizeof why) == MON_COMMAND_NOT_SUPPORTED,
                   "an interval (periodic output): stops by name");
+            /* Typed at the @ prompt (MON lane high's MHR15, MON lane low's boot 185, lane 2, SYSTEM at terminal 1, WSL
+             * ~/mlow-keep/b185-transcript.txt lines 125-191): the same header and rows as through 70B, then one more
+             * CR LF before the @; an error the same, with that CR LF after it. With no parameters TERMINAL NUMBER: and
+             * INTERVAL(SEC.): are asked; two empty answers list every terminal, the own LAST COMMAND the last line
+             * typed, the empty answer. An interval lists again every so many seconds until ESCAPE (",5": three lists
+             * in 12 s): not built, it stops by name. */
+            expect_typed("TERMINAL-STATUS 1,", NULL, NULL, MON_COMMAND_DONE,
+                         "\r\n LOG.NO  USER            MODE    CPU-MIN OUT OF  LAST COMMAND\r\n"
+                         "      1 SYSTEM           COMMAND      0     0  TERMINAL-STATUS 1,\r\n\r\n",
+                         "MHR15: TERMINAL-STATUS 1, at @: the own row, then an empty line");
+            expect_typed("TERMINAL-STATUS 46,", NULL, NULL, MON_COMMAND_DONE,
+                         "\r\n LOG.NO  USER            MODE    CPU-MIN OUT OF  LAST COMMAND\r\n\r\n",
+                         "MHR15: TERMINAL-STATUS 46, at @ (nobody there): the header, then an empty line");
+            expect_typed("TERMINAL-STATUS X,", NULL, NULL, MON_COMMAND_DONE, "\r\nILLEGAL PARAMETER\r\n\r\n",
+                         "MHR15: TERMINAL-STATUS X, at @: ILLEGAL PARAMETER, then an empty line");
+            expect_typed("TERMINAL-STATUS", "", "", MON_COMMAND_DONE,
+                         "\r\n LOG.NO  USER            MODE    CPU-MIN OUT OF  LAST COMMAND\r\n"
+                         "      1 SYSTEM           COMMAND      0     0  \r\n\r\n",
+                         "MHR15: TERMINAL-STATUS, two empty answers: every terminal, the own last line the empty answer");
+            {
+                const int r = typed_at("TERMINAL-STATUS", NULL, NULL);
+                check(r == MON_COMMAND_ASK, "MHR15: TERMINAL-STATUS at @ with no parameters asks");
+            }
+            check(typed_at("TERMINAL-STATUS ,5", NULL, NULL) == MON_COMMAND_NOT_SUPPORTED && out_len == 0,
+                  "MHR15: an interval at @ (lists until ESCAPE): not built, stops by name");
             {
                 MonSession other;
                 memset(&other, 0, sizeof other);
@@ -3035,6 +3083,37 @@ static void test_directory_statistics(void)
         (void)snprintf(params + have, sizeof params - have, "%s%s", have ? "," : "", "");
         expect_text(ds, params, MON_COMMAND_DONE, text,
                     "DSTA: two RETURNs: the statistics on the terminal");
+    }
+    /* Typed at the @ prompt (MON lane high's MHR15, MON lane low's boots 129 and 185, lane 2, SYSTEM, WSL
+     * ~/mlow-keep/b185-transcript.txt lines 63-123, b129-transcript.txt lines 69-93, b185-get/MHDS-B.TEMP): the same
+     * text as through 70B; no parameters asks DIRECTORY NAME: then OUTPUT FILE:; TERM is the terminal; LINE-PRINTER
+     * NO SUCH LOGICAL UNIT; a name of 17 characters TOO LONG PARAMETER (16 printed the block); a name no directory
+     * starts with, to a file, leaves CR LF CR LF in it (even parity), nothing on the terminal. */
+    expect_typed("DIRECTORY-STATISTICS PACK-ONE,TERMINAL", NULL, NULL, MON_COMMAND_DONE, text,
+                 "boot 185: DIRECTORY-STATISTICS PACK-ONE,TERMINAL at @: the block");
+    expect_typed("DIRECTORY-STATISTICS", "PACK-ONE", "TERMINAL", MON_COMMAND_DONE, text,
+                 "boot 185: at @ with the questions answered PACK-ONE and TERMINAL: the block");
+    expect_typed("DIRECTORY-STATISTICS PACK-ONE,TERM", NULL, NULL, MON_COMMAND_DONE, text,
+                 "boot 185: TERM as the output: the block on the terminal");
+    expect_typed("DIRECTORY-STATISTICS PACK-ONE,LINE-PRINTER", NULL, NULL, MON_COMMAND_DONE,
+                 "\r\nNO SUCH LOGICAL UNIT\r\n", "boot 185: LINE-PRINTER: NO SUCH LOGICAL UNIT");
+    expect_typed("DIRECTORY-STATISTICS 210691D04-XX-01DX,TERMINAL", NULL, NULL, MON_COMMAND_DONE,
+                 "\r\nTOO LONG PARAMETER\r\n", "boot 129: a name of 17 characters: TOO LONG PARAMETER");
+    check(run(ds, "210691D04-XX-01DX,TERMINAL", why, sizeof why) == MON_COMMAND_NOT_SUPPORTED && out_len == 0,
+          "a name of 17 characters through 70B: not measured there, stops by name");
+    file("LANE2", "QQD3.TEMP", "OLD TEXT");
+    expect_typed("DIRECTORY-STATISTICS QQNONE,QQD3:TEMP", NULL, NULL, MON_COMMAND_DONE, "",
+                 "boot 185: no directory fits, to a file: nothing on the terminal");
+    {
+        char host[512];
+        unsigned char b[64];
+        (void)snprintf(host, sizeof host, "%s/LANE2/QQD3.TEMP", root);
+        FILE *fp = fopen(host, "rb");
+        const size_t got = fp ? fread(b, 1, sizeof b, fp) : 0;
+        if (fp)
+            fclose(fp);
+        check(got == 4u && b[0] == 0215 && b[1] == 012 && b[2] == 0215 && b[3] == 012,
+              "boot 185 MHDS-B: the file holds CR LF CR LF, even parity, nothing else");
     }
     /* The edges (the owner's rule 2026-12-21: every count kept to 0 .. what SINTRAN holds). The users above hold
      * 31952 reserved and 17506 used pages. */

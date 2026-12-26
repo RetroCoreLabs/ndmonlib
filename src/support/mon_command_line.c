@@ -1945,7 +1945,8 @@ static int dir_counts(int64_t size, int64_t* unreserved, int64_t* unused, char* 
  * Stops by name: no size from the host, a size above that, a user whose counts are not known, more than one
  * directory, a directory that is not both main and default, an index or unit above 7, no directory fitting the name
  * with an output file, other than two parameters, and an answer given to only one question. */
-static int dirstat_from_program(const char *params, char *why, size_t why_max)
+/* at_prompt: typed at the @ prompt (run_dirstat), where more was measured than through 70B (boots 129 and 185). */
+static int dirstat_run(const char *params, bool at_prompt, char *why, size_t why_max)
 {
     char dir[FIELD_MAX], out[FIELD_MAX];
     MonDirectoryInfo d;
@@ -1998,7 +1999,11 @@ static int dirstat_from_program(const char *params, char *why, size_t why_max)
     }
     /* the output file first: not there is NO SUCH FILE NAME (DSTA), as for LIST-DIRECTORIES-ENTERED */
     const bool to_terminal = output_is_terminal(out);
-    if (to_terminal && strcmp(out, "TERMINAL") != 0)
+    /* At the @ prompt (MHR15, boot 185): TERM was the terminal, LINE-PRINTER gave NO SUCH LOGICAL UNIT; through 70B
+     * neither was measured. */
+    if (at_prompt && strcasecmp(out, "LINE-PRINTER") == 0)
+        return refuse(MON_ERR_NO_SUCH_LOGICAL_UNIT);
+    if (to_terminal && strcmp(out, "TERMINAL") != 0 && !at_prompt)
         return no(
             why, why_max,
             "DIRECTORY-STATISTICS through 70B to another name for the terminal: not measured");
@@ -2013,6 +2018,14 @@ static int dirstat_from_program(const char *params, char *why, size_t why_max)
                 MON_ERR_NO_SUCH_FILE_NAME &&
             !mon_name_is_terminal(out))
             return refuse(MON_ERR_NO_SUCH_FILE_NAME);
+    }
+    /* A directory name of more than 16 characters: TOO LONG PARAMETER at the @ prompt (boot 129: 210691D04-XX-01DX,
+     * 17 characters; the 16 of 210691D04-XX-01D printed the block). Through 70B not measured. */
+    if (strlen(dir) > 16u)
+    {
+        if (at_prompt)
+            return refuse(MON_ERR_TOO_LONG_PARAMETER);
+        return no(why, why_max, "DIRECTORY-STATISTICS through 70B with a name of more than 16 characters: not measured");
     }
     const int n = mon_hf_dir_count();
     if (n < 0)
@@ -2044,6 +2057,24 @@ static int dirstat_from_program(const char *params, char *why, size_t why_max)
     {
         if (to_terminal)
             return MON_COMMAND_DONE;
+        /* At the @ prompt (MHR15, boot 185, b185-get/MHDS-B.TEMP): the file holds the two line ends the text starts
+         * with, CR LF CR LF, and nothing else. */
+        if (at_prompt)
+        {
+            static char empty[8];
+            (void)snprintf(empty, sizeof empty, "%s", "\r\n\r\n");
+            MonCommandLines el;
+            memset(&el, 0, sizeof el);
+            el.buf = empty; /* output_write adds the parity bit in place */
+            el.n = 4u;
+            el.cap = sizeof empty;
+            const int er = output_write(out, &el, why, why_max);
+            if (er == 0)
+                return MON_COMMAND_DONE;
+            if (er > 0)
+                return refuse((uint32_t)er);
+            return MON_COMMAND_NOT_SUPPORTED;
+        }
         return no(why, why_max,
                   "DIRECTORY-STATISTICS to an output file with no directory name starting with the name given: what "
                   "is written is not measured");
@@ -2106,6 +2137,25 @@ static int dirstat_from_program(const char *params, char *why, size_t why_max)
     if (r > 0)
         return refuse((uint32_t)r);
     return MON_COMMAND_NOT_SUPPORTED;
+}
+
+static int dirstat_from_program(const char *params, char *why, size_t why_max)
+{
+    return dirstat_run(params, false, why, why_max);
+}
+
+/* DIRECTORY-STATISTICS typed at the @ prompt (MHR15, MON lane low's boots 129 and 185, lane 2, SYSTEM): the text of
+ * the 70B form; DIRECTORY NAME: and OUTPUT FILE: asked when missing. An empty output file at the prompt was not
+ * measured and stops by name. */
+static int run_dirstat(const Fields* f, const char* text, char* why, size_t why_max)
+{
+    char line[2 * FIELD_MAX + 2];
+    (void)text;
+    if (f->n != 2 || field(f, 1)[0] == '\0')
+        return no(why, why_max, "DIRECTORY-STATISTICS at the prompt with other than a directory name and an output "
+                                "file: not measured");
+    (void)snprintf(line, sizeof line, "%s,%s", field(f, 0), field(f, 1));
+    return dirstat_run(line, true, why, why_max);
 }
 
 /* DELETE-USERS-FILES <file name>,<manual check?> through 70B, typed DELETE-USER-FILES (INSTALL-UNIQ gives it). Lane 2
@@ -5786,6 +5836,28 @@ static int terminal_status_from_program(const char* params, char* why, size_t wh
     return MON_COMMAND_DONE;
 }
 
+/* TERMINAL-STATUS typed at the @ prompt (MHR15, MON lane low's boot 185, lane 2, SYSTEM at terminal 1, WSL
+ * ~/mlow-keep/b185-transcript.txt lines 125-191): TERMINAL NUMBER: and INTERVAL(SEC.): asked when missing; the header
+ * and rows of the 70B form, then one more CR LF before the @; X gave CR LF ILLEGAL PARAMETER CR LF and that CR LF. An
+ * interval lists again every so many seconds until ESCAPE (",5": three lists in 12 s, then the @ with no text):
+ * measured, not built (no periodic output here), it stops by name. */
+static int run_terminal_status(const Fields* f, const char* text, char* why, size_t why_max)
+{
+    (void)text;
+    if (f->n > 2)
+        return no(why, why_max, "TERMINAL-STATUS at the prompt with more than two parameters: not measured");
+    if (field(f, 1)[0] != '\0')
+        return no(why, why_max, "TERMINAL-STATUS at the prompt with an interval (a list every so many seconds until "
+                                "ESCAPE): not built");
+    const char* t = field(f, 0);
+    if (strspn(t, "0123456789") != strlen(t))
+        return refuse_framed(MON_ERR_ILLEGAL_PARAMETER);
+    const int r = terminal_status_from_program(t, why, why_max);
+    if (r == MON_COMMAND_DONE)
+        mon_command_put_text("\r\n");
+    return r;
+}
+
 /* HOLD through 70B from an ND-100 program (BACKGAMMON gives HOLD 1,1). Lane 2, SYSTEM, a background program
  * (nd-lang probe MPAF cases 2 and 3, docs/measurements/round22-lane2-2026-12-13.md section 1): HOLD 1,1 and
  * HOLD 2,2 printed nothing (the @ prompt prints an empty line first) and came back at P+1 with A D T X as
@@ -6327,7 +6399,8 @@ static const Row rows[] = {
     {"PRLS", MON_DOOR_70B_ND100, prls_from_program, NULL, {NULL}, false, false, NULL, JOB_NOT_MEASURED, false},
     {"UE-AUTOMATIC-LOGIN", PROMPT | MON_DOOR_70B_ND100, ue_automatic_login_from_program, run_ue_automatic_login, {NULL}, false, false, NULL,
      JOB_NOT_MEASURED, false},
-    {"TERMINAL-STATUS", MON_DOOR_70B_ND100, terminal_status_from_program, NULL, {NULL}, false, false, NULL,
+    {"TERMINAL-STATUS", PROMPT | MON_DOOR_70B_ND100, terminal_status_from_program, run_terminal_status,
+     {"TERMINAL NUMBER: ", "INTERVAL(SEC.): "}, false, false, NULL,
      JOB_NOT_MEASURED, false},
     {"DEFINE-TERMINATION-HANDLING", PROMPT | MON_DOOR_70B_ND100, define_termination_from_program, run_define_termination, {NULL}, false, true, NULL, JOB_NOT_MEASURED,
      false},
@@ -6343,7 +6416,8 @@ static const Row rows[] = {
      JOB_NOT_MEASURED, false},
     {"LIST-MASS-STORAGE-UNITS", MON_DOOR_70B_ND100, list_mass_from_program, NULL, {NULL}, false, false, NULL,
      JOB_NOT_MEASURED, false},
-    {"DIRECTORY-STATISTICS", MON_DOOR_70B_ND100, dirstat_from_program, NULL, {NULL}, false, false, NULL,
+    {"DIRECTORY-STATISTICS", PROMPT | MON_DOOR_70B_ND100, dirstat_from_program, run_dirstat,
+     {"DIRECTORY NAME: ", "OUTPUT FILE: "}, false, false, NULL,
      JOB_NOT_MEASURED, false},
     {"USER-STATISTICS", PROMPT | MON_DOOR_70B_ND100, user_statistics_from_program, run_user_statistics, {NULL}, false, false, NULL,
      JOB_NOT_MEASURED, false},
