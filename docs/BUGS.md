@@ -1686,7 +1686,14 @@ What ndmonlib does (built 2026-12-21, `dirstat_from_program` in `src/support/mon
 
 Not the same as SINTRAN: with lane 2's users and their counts the formula gives UNUSED 19432, where the bit file gave 19381 (DST2) and 19371 (DSTA); the lane-2 pack's users are not charged for every used page (see the plan page, round 33), and what makes up the whole difference is not read. The largest area on a disc is smaller than UNUSED.
 
-Still stops by name: no size set for the root (sintranx must read one from `PACK.json` and refuse one above 2^30 - 1 when the root is read: core lane), a user without page counts in USERS.JSON, more than one directory entered, another directory name, a directory that is not main and default, an index or unit above 7, an answer to only one question. NOT READ in the carve: DIRST's own parameter reading and error exits; which segment is mapped at DPT10 010034B while DIRST prints; whether MDDEC prints signed.
+A directory on a SINTRAN disc image (floppy or SCSI hard disc): built 2026-12-26 with the counts the host reads from
+the image itself (the owner's decision 2026-12-26; `MonDirectoryInfo.has_disc_counts`, `pages_unreserved`,
+`pages_unused`, `largest_free_area`, with `size_pages`). Lane 2, MON lane low's boot 129: every directory one block
+after the other, the floppy (neither main nor default) with no "(MAIN AND DEFAULT DIRECTORY)" line; a name fitting
+several prints each (boot 151). Test test_command_files (3 checks failed first). The host side (sintranx reading the
+image) is the core lane's.
+
+Still stops by name: no size set for the root (sintranx must read one from `PACK.json` and refuse one above 2^30 - 1 when the root is read: core lane), a user without page counts in USERS.JSON, a disc directory whose counts the host does not give, a directory that is main and not default or default and not main (its heading line not measured), a folder root with an index above 7, a unit above 7, counts from the host that do not fit the size, an answer to only one question. NOT READ in the carve: DIRST's own parameter reading and error exits; which segment is mapped at DPT10 010034B while DIRST prints; whether MDDEC prints signed.
 
 ## M173 - 65B ErrorMessage: the error device's report, built for an ND-100 program on terminal 1; the rest not measured (open, 2026-12-20)
 

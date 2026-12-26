@@ -76,6 +76,17 @@ typedef struct MonDirectoryInfo {
      * so the host gives the size set for the root (sintranx: SINTRANX/settings/PACK.json, the owner's decision
      * 2026-12-21). 0: the host gives none, and DIRECTORY-STATISTICS stops by name. */
     uint32_t size_pages;
+    /* A directory on a SINTRAN disc image (floppy or SCSI hard disc): the counts DIRECTORY-STATISTICS prints, read by
+     * the host from the image itself (the owner's decision 2026-12-26). SINTRAN takes them from the directory and its
+     * bit file (DIRST 141531B, L07 S3FS): pages_unreserved the count the directory keeps (field 23B), pages_unused the
+     * 0 bits of the bit file over pages 0 to size_pages-1, largest_free_area the longest run of 0 bits; size_pages
+     * above is the fourth number. Lane 2, boot 129, floppy 210691D04-XX-01D: 1, 304, 616, 200.
+     * has_disc_counts false: the host gives none. A folder root keeps sintranx's own counts (BUGS M174), any other
+     * directory stops by name. */
+    bool     has_disc_counts;
+    uint32_t pages_unreserved;
+    uint32_t pages_unused;
+    uint32_t largest_free_area;
     /* The name index 243B GetDirNameIndex gives in A: SINTRAN's number for the device name (DISC-75MB-1,
      * FLOPPY-DISC-1, DISC-SCSI-1 ...), not for the unit. Measured on lane 2 (nd-lang probes MONFK and MONFK2, the
      * ND-500 lane, 2026-12-24): the main pack's device 0, then 1, 2 ... in the order the device names were first

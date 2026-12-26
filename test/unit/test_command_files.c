@@ -2918,6 +2918,24 @@ static void test_user_statistics(void)
     mon_host_services_set(NULL);
 }
 
+/* The two directories of ust_dir_entry, the floppy with its counts as the host reads them from the image (boot
+ * 129's floppy: 1 unreserved, 304 unused, 616 pages, largest area 200). counted_known false: the host gives none. */
+static bool counted_known = true;
+static bool counted_main = false;
+static int counted_dir_entry(void *ctx, int i, MonDirectoryInfo *d)
+{
+    const int r = ust_dir_entry(ctx, i, d);
+    if (r == 0 && i == 1)
+    {
+        d->has_disc_counts = counted_known;
+        d->pages_unreserved = 1u;
+        d->pages_unused = 304u;
+        d->largest_free_area = 200u;
+        d->is_main = counted_main;
+    }
+    return r;
+}
+
 /* A host directory list with lane 2's disc and a size set for the root (DIRECTORY-STATISTICS). */
 static uint32_t sized_pages = 36945u; /* lane 2's PACK-ONE: OUT OF 36945 PAGES */
 static int sized_dir_entry(void *ctx, int i, MonDirectoryInfo *d)
@@ -3135,6 +3153,43 @@ static void test_directory_statistics(void)
         check(run(ds, "2105,TERMINAL", why, sizeof why) == MON_COMMAND_NOT_SUPPORTED &&
                   out_len == 0,
               "UST2: the floppy: its counts are not kept, stops by name");
+        mon_host_services_set(&hs);
+    }
+    /* Directories on a disc image with their counts from the host (has_disc_counts; MON lane low's boot 129, lane 2,
+     * SYSTEM, WSL ~/mlow-keep/b129-transcript.txt lines 69-93): ",TERMINAL" printed every directory, one block after
+     * the other after one CR LF CR LF; the floppy, neither main nor default, with no "(MAIN AND DEFAULT DIRECTORY)"
+     * line: "DIR INDEX 40 : FLOPPY-DISC-1 UNIT 0 : 210691D04-XX-01D", "1 PAGES UNRESERVED AND 304 PAGES UNUSED OUT OF
+     * 616 PAGES", "MAXIMUM UNUSED CONTIGUOUS AREA ON DIRECTORY 200 PAGES"; its full name alone printed its block.
+     * PACK-ONE here is the folder root, with sintranx's own counts (M174). */
+    {
+        static MonDirectoryHost two;
+        two = *mon_host_files_builtin();
+        two.dir_count = ust_dir_count;
+        two.dir_entry = counted_dir_entry;
+        MonHostServices hs2 = {0};
+        hs2.directories = &two;
+        mon_host_services_set(&hs2);
+        static const char floppy[] = "DIR INDEX 40 : FLOPPY-DISC-1 UNIT 0 : 210518C03-SW-01D\r\n"
+                                     "      1 PAGES UNRESERVED AND 304 PAGES UNUSED OUT OF 616 PAGES\r\n"
+                                     "      MAXIMUM UNUSED CONTIGUOUS AREA ON DIRECTORY 200 PAGES\r\n";
+        char both[1024];
+        (void)snprintf(both, sizeof both, "%s%s", text, floppy);
+        expect_text(ds, ",TERMINAL", MON_COMMAND_DONE, both,
+                    "boot 129: every directory, the floppy's counts from its image, no MAIN AND DEFAULT line");
+        char alone[512];
+        (void)snprintf(alone, sizeof alone, "\r\n\r\n%s", floppy);
+        expect_text(ds, "210518C03-SW-01D,TERMINAL", MON_COMMAND_DONE, alone,
+                    "boot 129: the floppy's full name: its block alone");
+        expect_typed("DIRECTORY-STATISTICS 2105,TERMINAL", NULL, NULL, MON_COMMAND_DONE, alone,
+                     "boot 151: the start of the floppy's name at @: its block");
+        counted_known = false;
+        check(run(ds, ",TERMINAL", why, sizeof why) == MON_COMMAND_NOT_SUPPORTED && out_len == 0,
+              "a disc directory whose counts the host does not know: stops by name, nothing printed");
+        counted_known = true;
+        counted_main = true;
+        check(run(ds, "2105,TERMINAL", why, sizeof why) == MON_COMMAND_NOT_SUPPORTED && out_len == 0,
+              "a disc directory that is main but not default: its heading line not measured, stops by name");
+        counted_main = false;
         mon_host_services_set(&hs);
     }
     sized_pages = MON_DIRECTORY_MAX_PAGES;

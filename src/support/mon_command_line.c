@@ -1945,6 +1945,65 @@ static int dir_counts(int64_t size, int64_t* unreserved, int64_t* unused, char* 
  * Stops by name: no size from the host, a size above that, a user whose counts are not known, more than one
  * directory, a directory that is not both main and default, an index or unit above 7, no directory fitting the name
  * with an output file, other than two parameters, and an answer given to only one question. */
+/* One directory's block of DIRECTORY-STATISTICS into buf: its length, or -1 with why (a stop by name). A directory on
+ * a disc image takes the counts the host read from the image (MonDirectoryInfo.has_disc_counts, the owner's decision
+ * 2026-12-26); the main and default directory with none is the folder root, with sintranx's own counts (BUGS M174);
+ * any other stops by name. The "(MAIN AND DEFAULT DIRECTORY)" line: printed for PACK-ONE, main and default, and not
+ * for a floppy that was neither (boot 129); a directory that is one and not the other was not measured. */
+static int dirstat_block(const MonDirectoryInfo *d, char *buf, size_t max, char *why, size_t why_max)
+{
+    if (d->device[0] == '\0')
+        return no(why, why_max, "DIRECTORY-STATISTICS: no device name is known for the directory");
+    if (d->unit < 0 || d->unit > 7)
+        return no(why, why_max, "DIRECTORY-STATISTICS: a unit above 7: not measured");
+    if (d->is_main != d->is_default)
+        return no(why, why_max,
+                  "DIRECTORY-STATISTICS of a directory that is main and not default, or default and not main: "
+                  "its heading line not measured");
+    if (d->size_pages == 0u)
+        return no(why, why_max, "DIRECTORY-STATISTICS: no size is set for the directory"); /* BUGS M174 */
+    if (d->size_pages > MON_DIRECTORY_MAX_PAGES)
+        return no(why, why_max, "DIRECTORY-STATISTICS: the size set for the directory is larger than SINTRAN can hold");
+    const int64_t size = (int64_t)d->size_pages;
+    int64_t unreserved = 0, unused = 0, largest = 0;
+    if (d->has_disc_counts)
+    {
+        unreserved = (int64_t)d->pages_unreserved;
+        unused = (int64_t)d->pages_unused;
+        largest = (int64_t)d->largest_free_area;
+        if (unreserved > size || unused > size || largest > unused)
+            return no(why, why_max, "DIRECTORY-STATISTICS: the host's counts for the disc do not fit its size");
+    }
+    else
+    {
+        if (!d->is_main)
+            return no(why, why_max,
+                      "DIRECTORY-STATISTICS of a directory on a disc whose counts the host does not give");
+        if (d->index < 0 || d->index > 7)
+            return no(why, why_max, "DIRECTORY-STATISTICS: a directory index above 7: not measured");
+        /* every user's counts (dir_counts); one not known stops by name, no number is made up. Kept to 0 .. the size
+         * (the owner's decision 2026-12-21); the size is at most MON_DIRECTORY_MAX_PAGES, so every number fits. */
+        char cwhy[200];
+        if (dir_counts(size, &unreserved, &unused, cwhy, sizeof cwhy) != 0)
+        {
+            snprintf(why, why_max, "DIRECTORY-STATISTICS: %s", cwhy);
+            return -1;
+        }
+        largest = unused;
+    }
+    const int w = snprintf(buf, max,
+                           "DIR INDEX %d : %s UNIT %d : %s\r\n"
+                           "%s"
+                           "      %lld PAGES UNRESERVED AND %lld PAGES UNUSED OUT OF %lld PAGES\r\n"
+                           "      MAXIMUM UNUSED CONTIGUOUS AREA ON DIRECTORY %lld PAGES\r\n",
+                           d->index, d->device, d->unit, d->name,
+                           d->is_main ? "      (MAIN AND DEFAULT DIRECTORY)\r\n" : "", (long long)unreserved,
+                           (long long)unused, (long long)size, (long long)largest);
+    if (w < 0 || (size_t)w >= max)
+        return no(why, why_max, "DIRECTORY-STATISTICS: a text this long");
+    return w;
+}
+
 /* at_prompt: typed at the @ prompt (run_dirstat), where more was measured than through 70B (boots 129 and 185). */
 static int dirstat_run(const char *params, bool at_prompt, char *why, size_t why_max)
 {
@@ -2079,48 +2138,22 @@ static int dirstat_run(const char *params, bool at_prompt, char *why, size_t why
                   "DIRECTORY-STATISTICS to an output file with no directory name starting with the name given: what "
                   "is written is not measured");
     }
-    if (fits > 1)
-        return no(why, why_max,
-                  "DIRECTORY-STATISTICS of more than one directory: only the main directory's counts are kept");
-    if (d.device[0] == '\0')
-        return no(why, why_max, "DIRECTORY-STATISTICS: no device name is known for the directory");
-    if (d.index < 0 || d.index > 7 || d.unit < 0 || d.unit > 7)
-        return no(why, why_max,
-                  "DIRECTORY-STATISTICS: a directory index or unit above 7: not measured");
-    if (!d.is_main || !d.is_default)
-        return no(why, why_max,
-                  "DIRECTORY-STATISTICS of a directory that is not the main and default one: not "
-                  "measured");
-    if (d.size_pages == 0u)
-        return no(why, why_max,
-                  "DIRECTORY-STATISTICS: no size is set for the directory"); /* BUGS M174 */
-    if (d.size_pages > MON_DIRECTORY_MAX_PAGES)
-        return no(why, why_max,
-                  "DIRECTORY-STATISTICS: the size set for the directory is larger than SINTRAN can "
-                  "hold");
-    /* every user's counts (dir_counts); one not known stops by name, no number is made up. Kept to 0 .. the size
-     * (the owner's decision 2026-12-21); the size is at most MON_DIRECTORY_MAX_PAGES, so every number fits. */
-    const int64_t size = (int64_t)d.size_pages;
-    int64_t unreserved = 0;
-    int64_t unused = 0;
+    (void)d;
+    /* Every directory that fits, one block after the other after one CR LF CR LF (MON lane low's boot 129: PACK-ONE,
+     * then the floppy). A block that cannot be made stops the whole command before anything is printed. */
+    static char text[400 * 8];
+    int w = snprintf(text, sizeof text, "%s", "\r\n\r\n");
+    for (int i = 0; i < n; i++)
     {
-        char cwhy[200];
-        if (dir_counts(size, &unreserved, &unused, cwhy, sizeof cwhy) != 0)
-        {
-            snprintf(why, why_max, "DIRECTORY-STATISTICS: %s", cwhy);
+        if (mon_hf_dir_entry(i, &e) != 0)
+            return no(why, why_max, "DIRECTORY-STATISTICS: the directory entry not read");
+        if (strncmp(dir, e.name, strlen(dir)) != 0)
+            continue;
+        const int b = dirstat_block(&e, text + w, sizeof text - (size_t)w, why, why_max);
+        if (b < 0)
             return MON_COMMAND_NOT_SUPPORTED;
-        }
+        w += b;
     }
-    static char text[400];
-    const int w = snprintf(text, sizeof text,
-                           "\r\n\r\nDIR INDEX %d : %s UNIT %d : %s\r\n"
-                           "      (MAIN AND DEFAULT DIRECTORY)\r\n"
-                           "      %lld PAGES UNRESERVED AND %lld PAGES UNUSED OUT OF %lld PAGES\r\n"
-                           "      MAXIMUM UNUSED CONTIGUOUS AREA ON DIRECTORY %lld PAGES\r\n",
-                           d.index, d.device, d.unit, d.name, (long long)unreserved,
-                           (long long)unused, (long long)size, (long long)unused);
-    if (w < 0 || (size_t)w >= sizeof text)
-        return no(why, why_max, "DIRECTORY-STATISTICS: a text this long");
     if (to_terminal)
     {
         mon_command_put_text(text);
