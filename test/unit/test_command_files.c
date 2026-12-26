@@ -3102,8 +3102,13 @@ static void test_directory_statistics(void)
     }
     /* A name is the start of a directory name (MHR10 on lane 2, MON lane low's boot 151, 2026-12-26: with two floppies
      * entered, "2" and "21" printed both, "210691" and "211093" one each; "QQNONE,TERMINAL", which no directory name
-     * starts with, printed nothing and gave the @). To an output file, what is written then was not read back. */
-    expect_text(ds, "OTHER,TERMINAL", MON_COMMAND_DONE, "", "MHR10: a name no directory starts with: nothing printed");
+     * starts with, printed CR LF CR LF and gave the @: b151-session.log "QQNONE,TERMINAL" CR LF, then CR LF CR LF, then
+     * "@", as "210691,TERMINAL" CR LF, then CR LF CR LF, then its block). That was typed at the @ prompt; through 70B it
+     * was not measured, so it stops by name. To an output file, what is written then was not read back. */
+    check(run(ds, "OTHER,TERMINAL", why, sizeof why) == MON_COMMAND_NOT_SUPPORTED && out_len == 0,
+          "MHR10: a name no directory starts with, through 70B: not measured, stops by name");
+    expect_typed("DIRECTORY-STATISTICS QQNONE,TERMINAL", NULL, NULL, MON_COMMAND_DONE, "\r\n\r\n",
+                 "boot 151: QQNONE,TERMINAL at @: CR LF CR LF");
     expect_text(ds, "PACK,TERMINAL", MON_COMMAND_DONE, text, "MHR10: the start of the name: that directory's block");
     file("LANE2", "QQD2.TEMP", "OLD TEXT");
     check(run(ds, "OTHER,QQD2:TEMP", why, sizeof why) == MON_COMMAND_NOT_SUPPORTED && out_len == 0,
@@ -3175,6 +3180,24 @@ static void test_directory_statistics(void)
             fclose(fp);
         check(got == 4u && b[0] == 0215 && b[1] == 012 && b[2] == 0215 && b[3] == 012,
               "boot 185 MHDS-B: the file holds CR LF CR LF, even parity, nothing else");
+    }
+    /* Typed at @ with no directory name, to a file (test 130 on sintranx m21 reported the bytes without parity; boot
+     * 185 b185-MHDS-A-octal.txt starts 005215 005215: LF and CR with even parity) */
+    file("LANE2", "QQD5.TEMP", "OLD TEXT");
+    expect_typed("DIRECTORY-STATISTICS ,QQD5:TEMP", NULL, NULL, MON_COMMAND_DONE, "",
+                 "boot 185 MHDS-A: no name, to a file: nothing on the terminal");
+    {
+        char host[512];
+        unsigned char b[300];
+        (void)snprintf(host, sizeof host, "%s/LANE2/QQD5.TEMP", root);
+        FILE *fp = fopen(host, "rb");
+        const size_t got = fp ? fread(b, 1, sizeof b, fp) : 0;
+        if (fp)
+            fclose(fp);
+        int same = got == sizeof text - 1u;
+        for (size_t i = 0; same && i < got; i++)
+            same = (b[i] & 0177) == (unsigned char)text[i] && !(__builtin_parity(b[i] & 0377) & 1);
+        check(same, "boot 185 MHDS-A: typed at @, the file holds the text, even parity");
     }
     /* The edges (the owner's rule 2026-12-21: every count kept to 0 .. what SINTRAN holds). The users above hold
      * 31952 reserved and 17506 used pages. */

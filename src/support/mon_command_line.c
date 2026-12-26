@@ -2109,7 +2109,7 @@ static int dirstat_run(const char *params, bool at_prompt, char *why, size_t why
         return no(why, why_max, "DIRECTORY-STATISTICS: no directory entered");
     /* A name is the start of a directory name: every entered directory whose name starts with it is listed (MHR10 on
      * lane 2, MON lane low's boot 151, 2026-12-26, two floppies entered, from the @ prompt: "2" and "21" printed both
-     * floppies' blocks, "210691" and "211093" one each; "QQNONE,TERMINAL", which no name starts with, printed nothing
+     * floppies' blocks, "210691" and "211093" one each; "QQNONE,TERMINAL", which no name starts with, printed CR LF CR LF
      * and gave the @). A full name is its own start, as before. To an output file with no directory fitting, what is
      * written was not read back (boot 151's COPY-FILE back was the wrong way round), so that stops by name. */
     int fits = 0;
@@ -2127,8 +2127,17 @@ static int dirstat_run(const char *params, bool at_prompt, char *why, size_t why
     }
     if (fits == 0)
     {
-        if (to_terminal)
+        /* To the terminal at the @ prompt: CR LF CR LF (boot 151 b151-session.log, the same start as a block);
+         * through 70B not measured */
+        if (to_terminal && at_prompt)
+        {
+            mon_command_put_text("\r\n\r\n");
             return MON_COMMAND_DONE;
+        }
+        if (to_terminal)
+            return no(why, why_max,
+                      "DIRECTORY-STATISTICS through 70B with no directory name starting with the name given: not "
+                      "measured");
         /* At the @ prompt (MHR15, boot 185, b185-get/MHDS-B.TEMP): the file holds the two line ends the text starts
          * with, CR LF CR LF, and nothing else. */
         if (at_prompt)
