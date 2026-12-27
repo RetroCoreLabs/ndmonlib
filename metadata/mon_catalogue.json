@@ -9699,6 +9699,10 @@
       {
        "what": "User TCP-IP, an ordinary user made with CREATE-USER by SYSTEM, a background program on terminal 1: the same three pairs gave the same end as for SYSTEM. (TCP-IP)TCPP-D02 itself, with the test system's (SYSTEM)AIP-*:SYMB files on the pack, printed its banner and then ended at this call the same way (\"ERROR 00 AT 102321; ILLEGAL MONITOR CALL\", \"125\"). Without an AIP-CONFIG file it printed \"No Eth. controller found in AIP-CONFIG file\" and did not reach the call. Other users: not measured.",
        "evidence": "nd-lang tools/image/lane2-commands/MFT2.cmds (probes MFRA, MFRB, MFRC) and MFT3.cmds (TCPP-D02), SINTRAN III VSX/500 L on nd100x (lane 2), 2026-12-14 (nd-lang docs/measurements/moncall-125b-monb4-2026-12-14.md)"
+      },
+      {
+       "what": "User SYSTEM, a background program: device 1 and flag 0 (the input part of the own terminal), never measured before, ended the same way (\"  ERROR 00 AT 5; ILLEGAL MONITOR CALL\", \"    125\", the runtime error report). SINTRAN's class routine BMCAL (026-S3IMPIT 032247B, L07 carve) refuses a class-1 call from a background program before the call's routine runs, so the device and flag are never looked at.",
+       "evidence": "new-planc tools/image/nd100-probes/MRGD.MAC, row lane2-commands/MHR20D.cmds, lane-2 boot 420 (base8, SYSTEM on terminal 1), 2026-12-27; the carve: new-planc docs/measurements/illegal-monitor-call-bmcal-carve-2026-12-26.md"
       }
      ],
      "note": null
@@ -9749,11 +9753,16 @@
      "date": "2026-12-14",
      "what": null,
      "by": null
+    },
+    {
+     "date": "2026-12-27",
+     "what": null,
+     "by": null
     }
    ],
    "variant_summary": null,
    "validated_problems": [],
-   "complexity": 8
+   "complexity": 9
   },
   {
    "octal": "126B",
