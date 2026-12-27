@@ -2430,6 +2430,12 @@ for the header alone (a known terminal nobody uses). Still stopped by name:
 - a batch process running a job (lane 2 showed 670 as HOLD with (SYSTEM)ND-500-MON-J): its mode and last command;
 - a minute or more of CPU time, and for a terminal of time logged on. S3CP divides both with RDIV (truncates) by the
   word 9TIM2 (004122B, its value not read), OUT OF from TIMON (144115B, whose writer is in no segment carve).
+  Corrected 2026-12-27 (MON lane low): a terminal's CPU-MIN and OUT OF of a minute or more are built
+  (terminal_status_row in src/support/mon_command_line.c, whole minutes rounded down, 9TIM2 = 3000 read on lane 2),
+  from lane 2's MTS1 case d (new-planc docs/measurements/ue-installer-commands-lane2-2026-12-21.md line 733: the own
+  terminal at 2 min 2 s CPU and 3 min 21 s logged on printed 2 and 3; terminal 39, logged on about 2 minutes,
+  printed 0 2). Round 73 (INSTALL-FH-C01, terminal 36 "COMMAND 0 11") prints it. What still stops is listed in
+  this entry's other lines (a held batch job's log-on minutes).
 An idle batch process's row is built (2026-12-21, nd-lang test-system-layout-2026-12-13.md round 35): TERMS tests the
 process's INLOG word; set (a process the initial commands start, the host says so with
 mon_initial_commands_set_running): OUT OF = whole minutes since its start, two blanks, an empty last command (TSB4,
