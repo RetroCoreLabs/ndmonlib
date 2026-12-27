@@ -5067,7 +5067,11 @@ Built 2026-12-06 (ND-100 calling forms in the YAML, both copies; test_calling te
   A 000445B and 105B of itself ended the program, the same as RTY3 in ring 2. So what makes 105B illegal for a
   background program is not its ring; it is not known yet which word the BMCAL test reads for an RT program, or
   whether an RT program reaches 105B by another path. ndmonlib's rule (background program: illegal; RT program:
-  the measured cases) matches every run so far. Also seen in RTY5, not followed up: the 124B cases I and K gave A
+  the measured cases) matches every run so far.
+  Built 2026-12-27 (MON lane high's probes MRGB and MRGC, boots 418 and 419, rows MHR20B/C, base8, SYSTEM): 100B with
+  RTProgram 1 and 124B on device 1 output part, RT program 0, from a background program each printed ERROR 00 AT 5;
+  ILLEGAL MONITOR CALL and the number. So for a background program 100B and 124B are refused whatever the
+  parameters (test_calling, 3 checks failed before). Also seen in RTY5, not followed up: the 124B cases I and K gave A
   177777B where RTY3 gave 0.
   Where an RT program's ring comes from when none is given, measured: nd-lang run RNG0
   (tools/image/lane2-commands/RNG0.cmds, lane 2, 2026-12-22) RT-loaded REGSA on NEW-SEGMENT 143,,,, (the segment

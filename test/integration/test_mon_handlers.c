@@ -4759,9 +4759,11 @@ static void test_nd100_batch4(void) {
     check(nd100_end_call(&ctx, &c, 0124, 0300, 3, 012) == MON_SUCCESS && ctx.program_ended && ctx.halt_requested &&
               strcmp(out_text, "\r\n  ERROR 00 AT     12; ILLEGAL MONITOR CALL\r\n    124\r\n\r\n") == 0,
           "ND-100 124B 601B 0 0 from a background program: ERROR 00 AT 12; ILLEGAL MONITOR CALL / 124 (MPAQ)");
-    m50_mem[0400] = 0600;
-    check(nd100_end_call(&ctx, &c, 0124, 0300, 3, 012) != MON_SUCCESS && ctx.halt_requested && !ctx.program_ended,
-          "ND-100 124B of another device from a background program: not measured, stops by name");
+    /* device 1, output part (MON lane high's probe MRGC, boot 419): the same end, BMCAL refuses before the routine */
+    m50_mem[0400] = 1; m50_mem[0401] = 1;
+    check(nd100_end_call(&ctx, &c, 0124, 0300, 3, 012) == MON_SUCCESS && ctx.program_ended &&
+              strcmp(out_text, "\r\n  ERROR 00 AT     12; ILLEGAL MONITOR CALL\r\n    124\r\n\r\n") == 0,
+          "ND-100 124B 1 1 0 from a background program: ERROR 00 AT n; ILLEGAL MONITOR CALL / 124 (MRGC)");
     /* 331B: A the parameter list (addresses: the function, the parameter array, the amount word). The amount word is
      * set to 0 first. Lane 2 (nd-lang probe MONHA, then nd100x debugger stops in MSYSU, L entry 132567B, 2026-12-22):
      * a background program of SYSTEM passes the rights test (BACKGROUND 1, PASSTYPE 2); a function 0 or above 17B goes

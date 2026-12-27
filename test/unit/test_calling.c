@@ -4291,8 +4291,20 @@ static void test_105B_124B(void)
     nd100_list(0300, no_rt, 1);
     nd100_init(&c);
     c.a = 0300;
-    check(run_nd100(&ctx, &c, 0100) != MON_SUCCESS && ctx.halt_requested && !ctx.program_ended,
-          "100B of an address that is no RT description from a background program stops by name (not measured)");
+    /* MON lane high's probe MRGB on lane 2 (boot 418, row MHR20B, base8, SYSTEM): 100B with RTProgram 1 printed "S",
+     * ERROR 00 AT 5; ILLEGAL MONITOR CALL and 100, and the program ended. BMCAL (026-S3IMPIT 032247B) refuses the call
+     * before its routine runs, whatever the parameter. */
+    const uint16_t one[1] = {1u};
+    nd100_list(0300, one, 1);
+    nd100_init(&c);
+    c.a = 0300;
+    check(run_nd100(&ctx, &c, 0100) == MON_SUCCESS && ctx.program_ended,
+          "MRGB: 100B (1) from a background program: ILLEGAL MONITOR CALL, the program ends");
+    nd100_list(0300, no_rt, 1);
+    nd100_init(&c);
+    c.a = 0300;
+    check(run_nd100(&ctx, &c, 0100) == MON_SUCCESS && ctx.program_ended,
+          "100B of an address that is no RT description from a background program: ILLEGAL MONITOR CALL (BMCAL)");
     ses->rt_program = self;
     nd100_list(0300, stop_regsa, 1);
     nd100_init(&c);
@@ -4322,6 +4334,13 @@ static void test_105B_124B(void)
      * ILLEGAL MONITOR CALL (test_mon_handlers has the printed lines); nothing reserved */
     check(run_nd100(&ctx, &c, 0124) == MON_SUCCESS && ctx.program_ended && !mon_is_device_reserved(0601, 0),
           "124B (601B, 0, 0) from a program that is not an RT program: ILLEGAL MONITOR CALL, the program ends (MPAQ)");
+    /* MON lane high's probe MRGC on lane 2 (boot 419, row MHR20C, base8, SYSTEM): 124B (1, 1, 0), device 1 output part,
+     * printed "S", ERROR 00 AT 5; ILLEGAL MONITOR CALL and 124; BMCAL refuses before the routine runs. */
+    const uint16_t dev1_out[3] = {1u, 1u, 0u};
+    nd100_list(0300, dev1_out, 3);
+    nd100_init(&c); c.a = 0300;
+    check(run_nd100(&ctx, &c, 0124) == MON_SUCCESS && ctx.program_ended && !mon_is_device_reserved(1, 1),
+          "MRGC: 124B (1, 1, 0) from a background program: ILLEGAL MONITOR CALL, the program ends, nothing reserved");
     mon_rt_forget();
     ses->rt_program = old_rt;
 }

@@ -7559,7 +7559,7 @@
    },
    "state": "validated",
    "handler_file": "src/handlers/mon_100B_StartRTProgram.c",
-   "stop_sites": 2,
+   "stop_sites": 1,
    "forms": {
     "nd100": {
      "has_form": true,
@@ -7626,7 +7626,7 @@
    ],
    "variant_summary": null,
    "validated_problems": [],
-   "complexity": 4
+   "complexity": 3
   },
   {
    "octal": "101B",
@@ -9568,7 +9568,7 @@
    },
    "state": "in progress",
    "handler_file": "src/handlers/mon_124B_ForceReserve.c",
-   "stop_sites": 9,
+   "stop_sites": 8,
    "forms": {
     "nd100": {
      "has_form": true,
@@ -9644,7 +9644,7 @@
    ],
    "variant_summary": null,
    "validated_problems": [],
-   "complexity": 17
+   "complexity": 16
   },
   {
    "octal": "125B",

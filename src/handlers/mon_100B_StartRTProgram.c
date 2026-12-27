@@ -19,8 +19,9 @@
  * at the @ prompt, docs/measurements/moncall-220b-54b-rt-2026-12-12.md section 2): 100B of an RT description
  * (MONDB's, from 151B) printed "ERROR 00 AT 24; ILLEGAL MONITOR CALL" and "100", the error device logged the
  * runtime-system lines, and the program ended; MONDB stayed PASSIVE. So a background program cannot start an RT
- * program with it. 100B from an RT program, and of an address that is no RT description, were not measured and
- * stop by name (ndmonlib docs/BUGS.md M12).
+ * program with it. RTProgram 1 (no RT description) gave the same (probe MRGB, boot 418, ERROR 00 AT 5): the class
+ * routine BMCAL refuses the call before its routine runs. 100B from an RT program was not measured and stops by name
+ * (ndmonlib docs/BUGS.md M12).
  */
 
 #include "mon.h"
@@ -37,11 +38,9 @@ MonResult mon_work_100B_StartRTProgram(MonContext* ctx, MonArgs_100B* a) {
         mon_request_halt(ctx, "StartRTProgram (100B) from an RT program: not measured");
         return MON_ERROR;
     }
-    if (mon_rt_by_address((unsigned)a->RTProgram) == NULL) {
-        mon_request_halt(ctx, "StartRTProgram (100B) of an address that is no RT description, from a program that "
-                              "is not an RT program: not measured");
-        return MON_ERROR;
-    }
+    /* A background program: BMCAL (026-S3IMPIT 032247B) refuses the call before its routine runs, so the parameter
+     * plays no part. Measured with an RT description (RTLA) and with 1 (MON lane high's probe MRGB, boot 418). */
+    (void)a;
     mon_nd100_illegal_monitor_call(ctx, 0100u,
                                    "StartRTProgram (100B) from a background program: ILLEGAL MONITOR CALL, the "
                                    "program ends");
