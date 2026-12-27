@@ -27100,7 +27100,7 @@
    },
    "state": "in progress",
    "handler_file": "src/handlers/mon_511B_DVIO.c",
-   "stop_sites": 1,
+   "stop_sites": 2,
    "forms": {
     "nd100": {
      "has_form": false,
@@ -27146,13 +27146,20 @@
     }
    ],
    "tests": [
-    "test_dvio_511B_sets_terminal_tables"
+    "test_dvio_511B_sets_terminal_tables",
+    "test_nd500_511B_open_file"
    ],
    "variants": null,
-   "changes": [],
+   "changes": [
+    {
+     "date": "2026-12-27",
+     "what": null,
+     "by": null
+    }
+   ],
    "variant_summary": null,
    "validated_problems": [],
-   "complexity": 6
+   "complexity": 7
   },
   {
    "octal": "512B",

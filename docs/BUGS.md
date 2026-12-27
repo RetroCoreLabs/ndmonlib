@@ -5977,7 +5977,9 @@ Built 2026-12-02 (`mon_handlers`, 21 checks of 140B failed first; nd-lang probes
 program; 41B of 0 to 77B from an ND-500 program 133B or 132B (until then an entry with a made-up name); 17B, 13B, 52B, 36B, 307B and 162B of other numbers;
 263B and 45B of a TAD; 263B of 1 away from the console, of 2 and of IOFlag 1 and 2 from an ND-100 program; 511B of another number (1013B in W1).
 Inference: 41B of the numbers below 100B not asked (by whether there is a device); 140B of 190, 646, 670 and 671 stops by name (programs of SINTRAN III's
-system hold them); 511B of the file numbers not asked, and that its 1013B is the error return (a direct call does not see the K flag); 45B of device 1 away from the
+system hold them); 511B of the file numbers not asked (an open file's number stops by name since 2026-12-27, test_mon_handlers
+test_nd500_511B_open_file, which failed first; a number with no file open still gives 1013B, from 100B), and that its
+1013B is the error return (a direct call does not see the K flag); 45B of device 1 away from the
 console is measured (114054B), no inference any more.
 Stop by name, not measured: 66B (a program that asked 1400B did not come back) and 313B of a TAD: a TAD is a terminal
 over XMSG, which this work leaves alone, so no TAD could be connected on lane 2; 263B IOFlag 1 of a TAD from an ND-100 program, of 2 from an ND-500 one;

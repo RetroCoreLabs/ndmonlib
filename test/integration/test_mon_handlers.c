@@ -16295,6 +16295,27 @@ static MonResult nd100_call4(MonContext* ctx, MonNd100* c, uint32_t mon, uint16_
 /* 300B SetEscapeHandling from an ND-500 program: not measured, and the manual's 300B page (ND-860228.2 p.442) says
  * ASSEMBLY-500 "Not available"; 405B USTBRK is the ND-500 form. So it stops by name, as 302B and 303B do from the
  * ND-500 (BUGS.md M84). Until 2026-12-27 it set the handler and gave the normal return. */
+/* 511B of an open file's number: not measured (GTNV asked 100B, no file open with it; BUGS.md M55 had "511B of the file
+ * numbers not asked" as inference), so it stops by name (2026-12-27). */
+static void test_nd500_511B_open_file(void) {
+    MonContext ctx;
+    printf("== 511B of an open file's number ==\n");
+    make_file("M511F.DATA", 4);
+    const int fno = mon_file_open("M511F", "DATA", 1);
+    printf("     file %o\n", (unsigned)fno);
+    check(fno >= 0100, "511B: a file is open");
+    (void)mt_call(&ctx, 0511, 16, (uint32_t)(fno < 0 ? 0 : fno), 4);
+    mock_write_word(NULL, 0x300u + 14u * 8u, 3u);
+    mock_write_word(NULL, 0x300u + 15u * 8u, 0123456u);
+    ctx.halt_requested = 0;
+    out_len = 0;
+    (void)mon_dispatch(&ctx);
+    check(ctx.halt_requested && ctx.halt_reason && strstr(ctx.halt_reason, "511B") != NULL && out_len == 0u &&
+              mock_read_word(NULL, 0x300u + 15u * 8u) == 0123456u,
+          "511B of an open file's number: not measured, stops by name");
+    if (fno >= 0) (void)mon_file_close(fno);
+}
+
 static void test_nd500_300B_stops(void) {
     MonContext ctx;
     printf("== 300B from an ND-500 program ==\n");
@@ -17383,6 +17404,7 @@ int main(void) {
     test_41B_object_entry_221B_file();
     test_nd100_77B_set_start_block();
     test_nd500_300B_stops();
+    test_nd500_511B_open_file();
     test_nd100_144B_access2_m144b();
     test_nd100_144B_access3_m144u();
     test_fullfilename_256B_abbreviation();

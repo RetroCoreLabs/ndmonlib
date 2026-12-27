@@ -149,6 +149,15 @@ MonResult mon_511B_DVIO(MonContext* ctx) {
                               "the input of another terminal is not built");
         return MON_ERROR;
     }
+    /* An open file's number: not measured (GTNV asked 100B, with no file open with it); BUGS.md M55 had "511B of the file
+     * numbers not asked" as inference, so it stops by name (2026-12-27). */
+    if (is_mass_storage_file(device_no)) {
+        const OpenFileEntry* e = mon_file_table_get((int)device_no);
+        if (e && e->in_use) {
+            mon_request_halt(ctx, "DVIO (511B) of an open file's number: not measured on SINTRAN III");
+            return MON_ERROR;
+        }
+    }
     if (mon_is_other_terminal(device_no) || (device_no != 0u && mon_is_no_device(device_no)) ||
         is_mass_storage_file(device_no)) {
         mon_set_error(ctx, MON_ERR_ND500_ILLEGAL_MON_CALL);   /* 1013B */

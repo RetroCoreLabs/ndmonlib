@@ -306,3 +306,9 @@ emulation:
       note: >-
         Carve folder. NB it documents 511B at the level-12 driver / ND-500
         message-buffer level, NOT the CALLG arg-list model - see the discrepancy above.
+changes:
+  - date: '2026-12-27'
+    field: emulation
+    old: 'an open file number gave 1013B (inference from 100B with no file open)'
+    new: 'an open file number stops by name; a number with no file open gives 1013B'
+    why: 'nd-lang probe GTNV asked 100B with no file open; the open-file case is not measured; ndmonlib BUGS M55'
