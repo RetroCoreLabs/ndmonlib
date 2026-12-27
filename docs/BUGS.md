@@ -88,6 +88,25 @@ Next: a lane-2 row (MON lane low, boot 8a): run A and run B as above, then the s
 trace on so 1B's A shows for each key and 120B/117B words show what goes to and from the disc. Then make sintranx
 store what SINTRAN III stores, with a test that fails first.
 
+## M252 - 141B DeviceControl (IOSET) has no ND-100 form; the worker's effect is in the device's output data field, not modelled (open, 2026-12-27)
+
+What happens: an ND-100 program's 141B stops by name (no calling.nd100 form; src/handlers/mon_141B_DeviceControl.c is
+the generated stub). TNCT-2039B calls it at 000147B.
+
+Measured (lane 2 boots 478 and 488, new-planc tools/image/lane2-commands/MLA-TNCT1.cmds, debugger; ring in WSL
+~/mlow-keep/b488-ring.txt, 605 instructions from the MON to its return): the list at 152B holds four parameter
+addresses (625B 156B 157B 160B): DeviceNo 1, IOFlag 1, RTProgram 0, CtrlFlag 0. Real gave A 0 at P+1. The path
+goes level 14 (072175B), 13 (033672B), 2 (CALLP 032201B), 4, 2, then the worker IOSET at 044021B on LEVEL 1, then 2
+and back. IOSET fetches the parameters, takes the device's data fields with LOGPH (010376B), takes the output field
+(053622B) for IOFlag not 0, tests bits 14 and 13 of field word 3, then runs the device's own routine through the
+field (,X -3 / -4), here 046174B: it clears bit 15 of word 40B, zeroes words 26B, 30B, 32B and 34B, and copies word
+24B to 22B (all through the T/X physical access). A 0 is stored for the caller (STA ,B 12).
+
+Not built: ndmonlib has no model of those data field words, and their names are not carved. Answering A 0 without
+the effect would copy the answer. Next: carve the terminal output data field layout (offsets 22B-40B) from the L07
+symbol lists as an NDInsight note, then build only this case (device 1, IOFlag 1, CtrlFlag 0) with a test that fails
+first; every other case stops by name.
+
 ## M251 - 60B: the CR LF at the first 15B after the boot is a copy of output, not the mechanism (open, 2026-12-27)
 
 What ndmonlib does: src/handlers/mon_60B_N500M.c, case 015u, writes CR LF to the caller's terminal (put_text) on the
