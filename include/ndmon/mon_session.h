@@ -397,8 +397,8 @@ typedef struct MonSession {
      * typed console (503B, 511B) then waits, not committed, until the line is there, in place
      * of a console read that waits inside the call. Set by the run libraries. */
     bool          reads_wait_outside;
-    /* Such a read that has seen part of its line: the address of its MON. 511B writes its
-     * prompt once for it. */
+    /* A read that waits, not committed (nothing typed yet, or part of its line): the address
+     * of its MON. 511B writes its prompt once for it (BUGS.md M242). */
     bool          part_line_on;
     uint32_t      part_line_at;
     unsigned char stdio_ahead[MON_STDIO_AHEAD_MAX];

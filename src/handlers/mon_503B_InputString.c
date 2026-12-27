@@ -356,12 +356,17 @@ MonResult mon_dvinst_read(MonContext* ctx, uint32_t device_no,
         /* Hang-up: 316B before any transfer and before the wait (CHERR, RP-P2-MONCALLS
          * 112314B..112316B; nd-lang BUGS.md P14). */
         if (console && mon_tin_line_dead()) {
+            mon_session()->part_line_on = false;
             mon_set_error(ctx, MON_ERR_TERMINAL_NOT_CONNECTED);   /* 316B, nd-lang BUGS.md P14 */
             return MON_ERROR;
         }
         if (console && !mon_tin_available()) {
             mon_log(MON_LOG_DEBUG, MON_ID_503B ": No input on device %u - suspend (wait for line)",
                     device_no);
+            /* Marked as a read that waits, so that 511B does not write its prompt again
+             * when the call is made again (lane 2 boot 316; BUGS.md M242). */
+            mon_session()->part_line_on = true;
+            mon_session()->part_line_at = ctx->instruction_address;
             ctx->wait_requested = 1;
             ctx->wait_device = device_no;
             return MON_SUCCESS;  /* not committed; CPU rewinds and retries */

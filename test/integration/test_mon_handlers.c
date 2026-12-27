@@ -14907,6 +14907,23 @@ static void test_reads_wait_outside(void) {
               memcmp(&mock_mem[0x600], "LO\r", 3) == 0, "511B with the line: LO RETURN");
     check(strcmp(out_text, "NDL: ") == 0 && tw_empty_reads == 0, "511B: the prompt once, no read that would wait");
 
+    /* Nothing typed yet when 511B is made, then the line: the prompt is written once, as on
+     * real SINTRAN (lane 2 boot 316, LINKER-B01 at terminal type 93: one field clear at
+     * "NDL(ADV): ", then the echo of the typed line; BUGS.md M242). */
+    for (int outside_wait = 1; outside_wait >= 0; outside_wait--) {
+        tw_start();
+        mon_session()->reads_wait_outside = (outside_wait != 0);
+        check(call_511B_prompt(&ctx) == MON_SUCCESS && ctx.wait_requested == 1,
+              "511B with nothing typed: waits, not committed");
+        check(call_511B_prompt(&ctx) == MON_SUCCESS && ctx.wait_requested == 1,
+              "511B made again with still nothing typed: waits");
+        tw_type("LO\r");
+        check(call_511B_prompt(&ctx) == MON_SUCCESS && ctx.wait_requested == 0 &&
+                  memcmp(&mock_mem[0x600], "LO\r", 3) == 0, "511B after the wait: LO RETURN");
+        check(strcmp(out_text, "NDL: ") == 0, "511B after a wait with nothing typed: the prompt once");
+        check(!mon_session()->part_line_on, "511B read done: no call is marked as waiting");
+    }
+
     /* Each session has its own waiting 1B: a read of another session does not end it. */
     tw_start();
     static MonSession other;

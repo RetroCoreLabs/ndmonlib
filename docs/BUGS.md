@@ -8090,3 +8090,15 @@ different screen for them: BACKGROUND PROGRAM, the wait state, TIMESLICED and CL
 seconds, the registers and the reserved datafields. Most of these are not kept here. It now stops by name. To build
 it: decide where each field comes from (the session's own program and its registers, the time slicer's class and
 priority, the open files as datafields), then compare line by line with boot 191.
+
+## M242 - 511B DVIO wrote its prompt twice when nothing was typed yet (fixed, 2026-12-27)
+
+Measured on lane 2, boot 316 (session.log bytes 1900-2700, LINKER-B01 at terminal type 93): at
+"NDL(ADV): " the field clear (ESC[6;11H ESC[0m, 69 spaces, ESC[0m ESC[6;11H ESC[0m) comes out once,
+then the echo of the line typed after it; the same at line 7. sintranx on m26 wrote it twice: when
+the read found no input, the call waited without being committed and, made again, wrote the
+prompt again (only a wait with part of a line typed was marked). 503B now marks the call in both
+waits, and 511B skips its prompt for the call marked. Test: test_reads_wait_outside, both with and
+without a host that waits outside the call. Not measured: whether the second prompt caused the
+later difference after a typed ESC (sintranx waited in 503B, real ended the linker); that case is
+to be run again.

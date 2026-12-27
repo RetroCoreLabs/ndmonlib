@@ -156,9 +156,10 @@ MonResult mon_511B_DVIO(MonContext* ctx) {
     }
 
     /* ---- Output phase: write the prompt (504B DVOUTS core) ---------------- */
-    /* Not again when this is the same call coming back with part of its line typed (a host that
-     * waits outside the call, MonSession.reads_wait_outside): without such a host the line is
-     * read in one go after one prompt. */
+    /* Not again when this is the same call coming back after it waited: with nothing typed yet,
+     * or with part of its line typed (a host that waits outside the call,
+     * MonSession.reads_wait_outside). Real SINTRAN writes the prompt once (lane 2 boot 316,
+     * BUGS.md M242). */
     const bool part_line = mon_session()->part_line_on &&
                            mon_session()->part_line_at == ctx->instruction_address;
     MonResult r = part_line ? MON_SUCCESS
@@ -174,8 +175,11 @@ MonResult mon_511B_DVIO(MonContext* ctx) {
      *
      * If the device has no input the core requests a wait: the MON is left
      * UNCOMMITTED, the CPU rewinds to the CALLG and re-dispatches on resume.
-     * The prompt is re-written on that retry, which is correct - SINTRAN's DVIO
-     * re-prompts when the line is not yet available. */
+     * The prompt is NOT written again on that retry (503B marks the call in
+     * MonSession.part_line_at). Measured, lane 2 boot 316 (session.log bytes
+     * 1900-2700, LINKER-B01 at terminal type 93): at "NDL(ADV): " the field
+     * clear ESC[6;11H ESC[0m, 69 spaces, ESC[0m ESC[6;11H ESC[0m comes out ONCE,
+     * then the echo of the line typed after it; the same at line 7. BUGS.md M242. */
     r = mon_dvinst_read(ctx, device_no, max_bytes, DVIO_ARG_RET_COUNT, in_buffer);
     if (r != MON_SUCCESS) {
         mon_log(MON_LOG_WARN, MON_ID_511B ": input phase failed");
