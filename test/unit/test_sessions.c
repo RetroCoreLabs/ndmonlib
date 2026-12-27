@@ -2169,6 +2169,51 @@ static bool nul_typed(void *c)
     return true;
 }
 
+/* The LOCAL character typed while 303B ELOFF has escape and local off, with a 276B handler on: nd-lang probe
+ * M2LO on lane 2 (boot 532, WSL ~/mlow-keep/b532-transcript.txt). Typed in a busy loop after 303B, the loop ran
+ * to its end and the program printed its next letter; at the 302B it went on at the handler, the 302B's own
+ * answer never came, and the handler got A 0 and D T X L as at the 302B call (L 33B, the MON's address). A
+ * LOCAL typed in a wait while off was not measured and stops by name. BUGS.md M83. */
+static void local_kept_while_escape_local_off(void)
+{
+    static ConsoleIO keys = {.write_char = out_put, .read_char = nul_read, .peek_char = nul_peek,
+                             .char_available = nul_there, .peek_waiting = nul_waiting};
+    MonSession s;
+    MonSession *before = mon_session();
+    mon_session_init(&s);
+    s.console = &keys;
+    call(&s, 0276, "", 031, 1);
+    call(&s, 0303, "", 0101, 1);
+    s_nul = 1;
+    memset(&s_ctx, 0, sizeof s_ctx);
+    (void)mon_session_serve(&s);
+    check(mon_console_computing_to_handler(&s_ctx) == 0 && !s_ctx.escape_to_handler && s_nul == 0,
+          "LOCAL typed after 303B while computing: taken and kept, the program goes on (M2LO)");
+    memset(&s_ctx, 0, sizeof s_ctx);
+    (void)mon_session_serve(&s);
+    check(mon_console_computing_to_handler(&s_ctx) == 0 && !s_ctx.escape_to_handler,
+          "LOCAL kept: the next poll finds nothing");
+    call(&s, 0302, "", 0102, 1);
+    check(s_ctx.escape_to_handler && s_ctx.escape_p == 031u && s_ctx.escape_a == 0u && s_ctx.escape_t == 1u &&
+              s_ctx.escape_x == 0100u && s_ctx.escape_l == 0u && !s_ctx.halt_requested,
+          "302B after a kept LOCAL: on at the handler, A 0, T X L as at the call (M2LO)");
+    check(!mon_get_escape_local_off(1), "302B after a kept LOCAL: escape/local normal again");
+    call(&s, 0302, "", 0102, 1);
+    check(answered(1, 0) && !s_ctx.escape_to_handler, "302B after that: skip, A 0, the LOCAL is not kept twice");
+    /* in a wait while off: not measured */
+    call(&s, 0303, "", 0101, 1);
+    s_nul = 1;
+    call(&s, 0310, "", 0, 1);
+    check(s_ctx.halt_requested && strstr(s_ctx.halt_reason, "303B") != NULL,
+          "LOCAL typed in a 310B wait after 303B: not measured, stops by name");
+    s_nul = 0;
+    call(&s, 0302, "", 0, 1);
+    call(&s, 0277, "", 0, 1);
+    mon_terminal_state_reset();
+    (void)mon_session_serve(before);
+    s_n = 0;
+}
+
 static void local_to_handler(void)
 {
     static ConsoleIO keys = {.write_char = out_put, .read_char = nul_read, .peek_char = nul_peek,
@@ -2679,6 +2724,7 @@ int main(void)
     escape_to_handler();
     local_function_calls();
     local_to_handler();
+    local_kept_while_escape_local_off();
     set_escape_local_chars();
     get_terminal_mode();
     user_control();

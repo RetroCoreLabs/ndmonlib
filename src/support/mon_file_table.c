@@ -3741,6 +3741,13 @@ bool mon_local_goes_to_handler(uint8_t c) {
  * (267B), LOCFC (1B), LOCFD (310B), LOCFF (computing); D and B stay the program's. */
 int mon_local_handler_take(MonContext* ctx) {
     if (!mon_get_local_handler_enabled(1)) return 0;
+    if (mon_get_escape_local_off(1)) {
+        /* Only the LOCAL typed while the program computes was measured after 303B (M2LO, kept until 302B);
+         * one typed in a wait (1B, 267B, 310B) while escape and local are off was not. BUGS.md M83. */
+        mon_request_halt(ctx, "the LOCAL character typed in a monitor call's wait while 303B had escape and "
+                              "local off was not measured");
+        return 1;
+    }
     const uint16_t at = mon_get_local_handler_address(1);
     ctx->escape_to_handler = 1;
     ctx->escape_p = at;
@@ -3784,6 +3791,21 @@ int mon_console_computing_to_handler(MonContext* ctx) {
         }
     }
     if (mon_console_escape_to_handler(ctx)) return 1;
+    if (mon_get_local_handler_enabled(1) && mon_get_escape_local_off(1)) {
+        /* 303B ELOFF has escape and local off: the LOCAL character is taken and kept, the program goes on,
+         * and the next 302B goes on at the handler (nd-lang probe M2LO on lane 2, boot 532: the LOCAL typed in
+         * a busy loop after 303B; the loop ran to its end, and the handler came at the 302B; BUGS.md M83). */
+        mon_tin_arrive();
+        ConsoleIO* con = mon_session()->console;
+        if (con && con->peek_char) {
+            const int c = con->peek_char(con->context);
+            if (c >= 0 && mon_local_goes_to_handler((uint8_t)c)) {
+                if (con->read_char) con->read_char(con->context);   /* the LOCAL character is taken */
+                mon_session()->local_kept = true;
+            }
+        }
+        return 0;
+    }
     return mon_console_local_to_handler(ctx);
 }
 

@@ -449,6 +449,11 @@ typedef struct MonSession {
      * and carried out by the next 302B ELON (SINTRAN's FLAGB 5WESC, NPL RP-P2-MONCALLS.NPL; nd-lang
      * probe M2EL on lane 2). Set by mon_console_poll_user_break, cleared by 302B. */
     bool escape_kept;
+    /* The LOCAL character typed while 303B ELOFF had escape and local off, with a 276B handler on: kept,
+     * not taken, and carried out by the next 302B ELON, which goes on at the handler (SINTRAN's FLAGB 5WLOC,
+     * NPL RP-P2-MONCALLS.NPL; nd-lang probe M2LO on lane 2, boot 532). Set by
+     * mon_console_computing_to_handler, cleared by 302B. */
+    bool local_kept;
     /* DFLAG bit 5ALEC of the own terminal, "whole buffer is echoed by driver": set by the driver
      * at a break that leaves the buffer full (FYLLE = HENTE after the byte is put), cleared at
      * any other break by the driver (13-MRES-SINI.NPL lines 89-95) and by a read that finds the

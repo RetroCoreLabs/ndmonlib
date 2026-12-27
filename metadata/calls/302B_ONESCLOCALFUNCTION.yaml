@@ -80,14 +80,16 @@ extraction:
   validated: false
   ocr_corrected: false
 emulation:
-  last_updated: '2026-12-07'
+  last_updated: '2026-12-27'
   verified:
     - claim: 'ND-100 on its terminal: skip return, A 0 (A was 12345B before the call), after a 303B and again when already on.'
       evidence: 'nd-lang docs/measurements/escape-local-off-2026-12-07.md, probe ELOFA (SINTRAN III VSX/500 L on nd100x, lane 2, ND-100 background program on terminal 1)'
     - claim: 'An ESCAPE typed while a program computed after 303B did not break it; the program went on and printed its next letter, and at 302B the call did not come back, no USER BREAK line was written, and the @ prompt came (NPL ELON: 5WESC set and no user escape handler, XBRTWT). Run twice with the same result. An ESCAPE typed after 302B broke the program at once as before.'
       evidence: 'new-planc tools/image/nd100-probes/M2EL.MAC with lane2-commands/M2EL.cmds, SINTRAN III VSX/500 L on nd100x (lane 2), 2026-12-22 (ndmonlib BUGS.md M83)'
+    - claim: 'With a 276B handler on, the LOCAL character (0 on terminal 1) typed while a program computed after 303B was not taken then: the busy loop ran to its end and the program printed its next letter; at 302B it went on at the handler, and the 302B''s own answer never came. At the handler A was 0 and D T X L as at the 302B call (D 3777B, T 1, X 27514B, L 33B).'
+      evidence: 'new-planc tools/image/nd100-probes/M2LO.MAC with lane2-commands/M2LO.cmds, SINTRAN III VSX/500 L on nd100x (lane 2), boot 532, 2026-12-27 (ndmonlib BUGS.md M83)'
   unverified:
-    - 'The ND-500 form, a program with no terminal (NPL RP-P2-MONCALLS.NPL ELON/ELOFF gives 33B), a device that is not a terminal (NPL: 240B), and a LOCAL typed while they are off (NPL: kept as 5WLOC and carried out at 302B; ndmonlib today takes a 276B handler at once). ndmonlib stops the first two by name (ndmonlib BUGS.md M83).'
+    - 'The ND-500 form, a program with no terminal (NPL RP-P2-MONCALLS.NPL ELON/ELOFF gives 33B), a device that is not a terminal (NPL: 240B), and a LOCAL typed in a monitor call''s wait while they are off. ndmonlib stops the first two and the last by name (ndmonlib BUGS.md M83).'
     - 'An ESCAPE kept while they were off with a 300B handler on (NPL goes on at the handler at 302B): stops by name.'
   notes:
     - 'NPL RP-P2-MONCALLS.NPL, ELON/ELOFF: 302B clears FLAGB 5ESCLOFF of the terminal datafield.'
@@ -110,3 +112,8 @@ changes:
     old: 'the kept ESCAPE listed as not built'
     new: 'M2EL listed: an ESCAPE kept while off ends the program at 302B; only the kept LOCAL is open'
     why: 'new-planc probe M2EL on lane 2, 2026-12-22; ndmonlib BUGS M83'
+  - date: '2026-12-27'
+    field: emulation
+    old: 'a LOCAL kept while off listed as not built (ndmonlib took a 276B handler at once)'
+    new: 'M2LO listed: a LOCAL typed while computing is kept and 302B goes on at the handler, A 0, T X L as at the call; a LOCAL in a wait while off stops by name'
+    why: 'new-planc probe M2LO on lane 2, boot 532; ndmonlib BUGS M83'

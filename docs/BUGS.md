@@ -4759,7 +4759,7 @@ normal return, although no ND-500 300B was measured and the manual's 300B page s
 (405B USTBRK is the ND-500 form). It now stops by name, as 302B and 303B do from the ND-500. test_mon_handlers
 test_nd500_300B_stops, 2 checks failed first. The file's out-of-date head comment is corrected.
 
-## M83 - 303B ELOFF and 302B ELON: the flag and the kept ESCAPE are built, the kept LOCAL is not (open, 2026-12-07; ESCAPE built 2026-12-22)
+## M83 - 303B ELOFF and 302B ELON: the flag, the kept ESCAPE and the kept LOCAL are built (open, 2026-12-07; ESCAPE built 2026-12-22, LOCAL 2026-12-27)
 
 Measured on lane 2 (nd-lang `docs/measurements/escape-local-off-2026-12-07.md`, probe ELOFA): from an ND-100
 background program on its terminal, 303B and 302B give the skip return with A 0, twice in a row too. Built
@@ -4775,10 +4775,14 @@ escape_kept_while_escape_local_off, 2 checks failed first. An ESCAPE typed after
 as before (USER BREAK AT 47B in the busy loop).
 
 Open:
-- A LOCAL typed while 5ESCLOFF is set (5WLOC, NPL goes on at the 276B handler at 302B): not built. What ndmonlib does
-  today (read in the code 2026-12-27): mon_local_goes_to_handler and mon_console_local_to_handler do not look at
-  the 5ESCLOFF flag, so with a 276B handler on the LOCAL goes to the handler at once, not at the 302B. Not
-  measured; settled by: a probe like M2EL that types the LOCAL character after 303B with a 276B handler on.
+- A LOCAL typed while 5ESCLOFF is set: built 2026-12-27. Lane 2, new-planc probe M2LO (boot 532, WSL
+  ~/mlow-keep/b532-transcript.txt): with a 276B handler on, the LOCAL (NUL) typed in a busy loop after 303B was not
+  taken; the loop ran to its end, the program printed B, and at the 302B it went on at the handler (its E line came
+  before the 302B's N or S, which never came). The handler got A 0 and D T X L as at the 302B call (D 3777B, T 1,
+  X 27514B, L 33B). mon_console_computing_to_handler now takes and keeps it (MonSession.local_kept), and 302B goes
+  on at the handler with A 0 and the call's T X L. `test_sessions` local_kept_while_escape_local_off, 3 checks
+  failed first. Not measured, stop by name: a LOCAL typed in a wait (1B, 267B, 310B) while off; a 302B with both
+  an ESCAPE and a LOCAL kept; a 302B after the 276B handler was turned off since.
 - With 300B's user escape handler on, NPL goes on at the handler at 302B: not measured, stops by name.
 - Not measured, left as they were: whether the bytes typed before the kept ESCAPE are thrown away; an ESCAPE
   typed during a read (1B and the other input calls) after 303B; what 321B function 7 reads in the next
