@@ -8,6 +8,20 @@ VSX/500 L on the nd100x emulator with its ND-5000 (both emulators, no real ND ha
 written up in nd-lang `docs/measurements/moncalls-lane2-2026-11-30.md` and
 `docs/measurements/moncalls-lane2-break-2026-11-30.md`.
 
+## M250 - LIST-REENTRANT with ND-500 standard domains defined stops by name: real SINTRAN prints one table in the order made, the two kinds mixed (open, 2026-12-27)
+
+Measured on lane 2 (MON lane low boot 472, new-planc row MLB-DSD18B, NLL.IMG, WSL ~/mlow-keep/b472-transcript.txt):
+LIST-REENTRANT printed, under its heading, ND-500 STANDARD DOMAIN: CAT-CAT5-B, ND-500 STANDARD DOMAIN: NC-A, then the
+subsystems BACKUP-SYSTEM-I (0B 1B 130B) and ND-500-MONITOR (11B 11B 132B), then ND-500 STANDARD DOMAIN: LINKAGE-LOADER;
+after DEFINE-STANDARD-DOMAIN DSDTYPED and DSDBARE those two came at the end. So it is one table in the order the entries
+were made, the two kinds mixed, new entries last. The order the pack's own entries were made in is not known.
+
+Not built: ndmonlib keeps the subsystems (SEGMENTS.JSON) and the standard domains (SINTRANX/STANDARD-DOMAINS.json)
+apart, with no order between them. Keeping one would need a field in the shared structs MonReentrant and
+MonStandardDomain and in both files, an interface change that waits for Ronny (plan page Q138). Until then
+run_list_reentrant (src/support/mon_command_line.c) keeps its stop by name when both kinds are there; one kind alone
+prints in its stored order.
+
 ## M249 - 60B 161B (DEFINE-STANDARD-DOMAIN on a :DOM) with a 14-character name stopped by name (fixed, 2026-12-27)
 
 What happened: sintranx m26, IN-FORT-XX-K02 (WSL ~/app-keep/sys-f5k26b-m26, ND-500-MONITOR log T36-1, call #139): the
