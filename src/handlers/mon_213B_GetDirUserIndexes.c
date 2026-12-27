@@ -73,8 +73,7 @@ MonResult mon_work_213B_GetDirUserIndexes(MonContext* ctx, MonArgs_213B* a) {
      * Lower case: system' took the skip as SYSTEM' (boot 460); GETCH (030062B) gives FLPAR the bytes, and whether it
      * raises them was not carved, so lower case is let through as measured. */
     for (size_t i = 0; i < n; i++) {
-        const char c = text[i];
-        if (!((c >= 'A' && c <= 'Z') || (c >= 'a' && c <= 'z') || (c >= '0' && c <= '9') || c == '-' || c == ':')) {
+        if (!mon_flpar_user_byte(text[i])) {
             mon_set_error(ctx, 021);
             return MON_ERROR;
         }

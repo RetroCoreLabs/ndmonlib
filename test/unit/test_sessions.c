@@ -676,9 +676,19 @@ static void user_calls(void)
     call(&s, 0241, "LANE", 0, 0200);
     check(answered(0, 045) && strcmp(s.user, "SYSTEM") == 0,
           "241B, the start of two users: 045B (M2NU D)");
-    call(&s, 0241, "(PACK-ONE:LANE2)", 0, 0200);
-    check(s_ctx.halt_requested && strcmp(s.user, "SYSTEM") == 0,
-          "241B (PACK-ONE:LANE2): stopped by name (one such case measured, 021B)");
+    /* "(" and the other bytes FLPAR kind U turns away: 021B at P+1, the user unchanged. Measured: (PACK-ONE:RONNY)'
+     * gave 021B (M2NU). Carved: SUSCN (L07 006-S3FS) copies the name with 031075B (106412B) and calls FLPAR 046231B
+     * with A 043334B (kind "SU") at 106416B-106420B, the same call MUIDI (213B) makes at 105102B-105104B; FLPAR's
+     * kind U loop (046466B-046471B) sends every byte outside letters, digits, "-", "'" and ":" to 021B. 241B has
+     * no REMCH step, so "." is one of those bytes here. */
+    static const char *const kind_u_021[] = {"(PACK-ONE:LANE2)", "(PACK-ONE:RONNY)", "LA@NE2", "LA;NE2", "LA*NE2",
+                                             "LA)NE2", "LA\"NE2", "LA.NE2"};
+    for (size_t k = 0; k < sizeof kind_u_021 / sizeof kind_u_021[0]; k++) {
+        char what[96];
+        call(&s, 0241, kind_u_021[k], 0, 0200);
+        snprintf(what, sizeof what, "241B %s: 021B at P+1, the user unchanged (FLPAR kind U; M2NU)", kind_u_021[k]);
+        check(answered(0, 021) && !s_ctx.halt_requested && strcmp(s.user, "SYSTEM") == 0, what);
+    }
     call(&s, 0241, "LANE2", 1, 0200);
     check(answered(0, 060) && strcmp(s.user, "SYSTEM") == 0, "241B, wrong word: 060B");
     call(&s, 0241, "RT", 0, 0200);

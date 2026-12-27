@@ -68,14 +68,19 @@ MonResult mon_work_241B_NewUser(MonContext* ctx, MonArgs_241B* a) {
         char full[MON_USER_NAME_MAX], match_why[120];
         /* nd-lang probe M2NU on lane 2 (2026-12-22), as SYSTEM: the start of one user's name is that user (RON'
          * RONNY, SYS' SYSTEM), PACK-ONE: before it the same (PACK-ONE:RONNY'), the start of two users 045B (R',
-         * RONNY and RT); 047B was measured for a name no user has or begins with. "(PACK-ONE:RONNY)'" gave 021B:
-         * one case only, so a name in brackets stops by name. */
-        if (name[0] == '(')
+         * RONNY and RT); 047B was measured for a name no user has or begins with. "(PACK-ONE:RONNY)'" gave 021B.
+         * Carved: SUSCN (L07 006-S3FS) copies the name (031075B, called at 106412B) and calls FLPAR 046231B with
+         * A 043334B, kind "SU" (106416B-106420B), the same call 213B's MUIDI makes (105102B-105104B); its kind U loop
+         * turns away every byte outside letters, digits, "-", "'" and ":" with 021B. 241B has no REMCH step before
+         * it, so "." is one of those bytes here. A name with such a byte never names a user, so the test is made on
+         * this path only. */
+        for (size_t i = 0; i < len; i++)
         {
-            mon_request_halt(
-                ctx, "NewUser (241B) with a name in brackets: one such case was measured (021B), "
-                     "not the rule");
-            return MON_ERROR;
+            if (!mon_flpar_user_byte(name[i]))
+            {
+                mon_set_error(ctx, 021);
+                return MON_ERROR;
+            }
         }
         const int m =
             mon_user_match_shortened(name, len, full, sizeof full, match_why, sizeof match_why);

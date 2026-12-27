@@ -337,6 +337,12 @@ int mon_user_match(const char* text, size_t len, char* name, size_t size, char* 
 int mon_user_match_shortened(const char* text, size_t len, char* name, size_t size, char* why,
                              size_t why_max);
 
+/** Whether SINTRAN III's FLPAR (L07 006-S3FS 046231B) lets the byte c through in a user name (kind U, A 043334B "SU"):
+ * letters (lower case too, as measured), digits, "-", "'" and ":". Every other byte FLPAR's loop (046466B-046471B)
+ * sends to 046616B -> 047031B, error 021B ILLEGAL CHARACTER IN PARAMETER. Callers that make this FLPAR call: 213B
+ * MUIDI (105102B-105104B) and 241B SUSCN (106416B-106420B). */
+bool mon_flpar_user_byte(char c);
+
 /**
  * A number that goes up by one each time the front end sets a running domain
  * (mon_config_set_domain with a known domain). A handler that must tell the first call

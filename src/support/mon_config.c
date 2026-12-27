@@ -1215,6 +1215,11 @@ int mon_user_match(const char* text, size_t len, char* name, size_t size, char* 
     return user_match(text, len, name, size, why, why_max, 0);
 }
 
+bool mon_flpar_user_byte(char c) {
+    return (c >= 'A' && c <= 'Z') || (c >= 'a' && c <= 'z') || (c >= '0' && c <= '9') || c == '-' || c == ':' ||
+           c == '\'';
+}
+
 int mon_user_match_shortened(const char* text, size_t len, char* name, size_t size, char* why,
                              size_t why_max) {
     return user_match(text, len, name, size, why, why_max, 1);
