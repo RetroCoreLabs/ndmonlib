@@ -6346,13 +6346,12 @@ static int file_info(const char* user, const char* name_type, int check_rights, 
      * docs/measurements/program-load-object-entry-2026-12-09.md). A domain placed on the ND-500
      * (:DOM, or DESC with :PSEG and :DSEG) is counted by mon_file_domain_loaded, which
      * mon_config_set_domain calls (nd-lang docs/measurements/domain-load-object-entry-2026-12-09.md);
-     * when that failed, these types are not known. A :LINK file's loads were not measured (BUGS.md M48). */
+     * when that failed, these types are not known. A :LINK file is not opened by placing or running its domain
+     * (lane-2 boot 458, row MHR29B: COBOL-85-K01:LINK and HI-B:LINK kept 1 open and their making dates while
+     * their :PSEG and :DSEG went 1 up; BUGS.md M48), and neither mon_file_domain_loaded nor nd500x's domain
+     * placing reads it, so its count is its real opens, as for any file. */
     {
         static const char* const domain_types[] = {"DOM", "PSEG", "DSEG", "DESC"};
-        if (strcasecmp(colon + 1, "LINK") == 0) {
-            out->last_read = fact_unknown("loads of a :LINK file are not counted (not measured)");
-            out->times_opened = out->last_read;
-        }
         for (k = 0; g_domain_count_why[0] && k < sizeof domain_types / sizeof domain_types[0]; k++) {
             if (strcasecmp(colon + 1, domain_types[k]) != 0) continue;
             out->last_read = fact_unknown(g_domain_count_why);

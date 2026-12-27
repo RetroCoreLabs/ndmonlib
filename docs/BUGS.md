@@ -7198,8 +7198,17 @@ create, a quoted open and COPY-FILE and kept by every open. Open:
   left the :PROG alone. `mon_config_set_domain` (nd500x places every domain through it) now calls
   `mon_file_domain_loaded`, and the walk entry sets word 0 bit 0 on a file placed since the process
   started; the two reentrant commands already counted through their open of the :PROG (tests
-  command_files domain_load_counts, command_line segments). Open: :LINK loads were not measured and stay
-  not known; when SINTRAN III clears word 0 bit 0 (log-out, a new boot) and what it means were not
+  command_files domain_load_counts, command_line segments). **:LINK, measured and built 2026-12-27** (MON lane
+  high, lane-2 boot 458, new-planc row `lane2-commands/MHR29B.cmds` on NLL.IMG; the pack saved after LOGOUT, WSL
+  `~/mlow-keep/b458-pack/ND5000.IMG.gz`, object entries read with the ndfs Python library): COPY-DOMAIN made
+  COBOL-85-K01:LINK and the linkage loader made HI-B:LINK, each with 1 open; after ND COBOL-85-K01 (COMPILE HI)
+  and ND HI-B (printed HI) ran, both :LINK files still had 1 open and the dates of their making, while their
+  :PSEG and :DSEG went 1 up with later read dates (COBOL-85-K01 2 and 2, HI-B 2 and 3). So placing and running a
+  domain does not open its :LINK; ndmonlib's domain placing (mon_file_domain_loaded) and nd500x's do not read it
+  either, and a :LINK's count is now its real opens, as for any file (test command_files domain_load_counts;
+  the IN-NLL-XX-H02 install stopped at 215B of (DOMAIN-USER)SCRATCH-SEG-01:LINK on sintranx m22). Not
+  explained: (DOMAIN-USER)LINKAGE-LOAD-H02:PSEG went from 4 opens (NLL.IMG) to 5 in that boot, although ND
+  LINKAGE-LOADER was started twice. Open: when SINTRAN III clears word 0 bit 0 (log-out, a new boot) and what it means were not
   measured, so ndmonlib keeps it for the life of the process; a domain run more than once was not
   measured (each place counts 1). A program started by a host command line, not from @, is not counted; a load the caller then refuses (bad format) is counted, as what SINTRAN III does
   there was not measured; a file typed with another type (a :C) and a :SNX are not counted; RECOVER and

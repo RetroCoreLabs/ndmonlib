@@ -915,6 +915,7 @@ static void test_domain_load_counts(void) {
     file("SYSTEM", "DESCRIPTION-FILE.DESC", "hello\r\n");
     file("SYSTEM", "LEDX.PSEG", "hello\r\n");
     file("SYSTEM", "LEDX.DSEG", "hello\r\n");
+    file("SYSTEM", "LEDX.LINK", "hello\r\n");
     check(mon_file_info("LANE2", "PH:DOM", &fi, why, sizeof why) == 0 &&
               fi.times_opened.state == MON_FACT_KNOWN && fi.times_opened.value == 0,
           "PH:DOM before any load: its count is known, 0");
@@ -957,6 +958,14 @@ static void test_domain_load_counts(void) {
               fi.times_opened.state == MON_FACT_KNOWN && fi.times_opened.value == 1 &&
               mon_file_walk_entry("SYSTEM", "LEDX:DSEG", w, why, sizeof why) == 0 && (w[1] & 1u) == 1u,
           "LEDX:DSEG opened 1 time, word 0 bit 0 set");
+    /* A :LINK is not opened by placing or running its domain (MON lane high, lane-2 boot 458, row MHR29B, the pack
+     * saved after LOGOUT, entries read with the ndfs library: COBOL-85-K01:LINK and HI-B:LINK kept 1 open and the
+     * dates of their making after ND COBOL-85-K01 and ND HI-B ran, while their :PSEG and :DSEG went 1 up with later
+     * read dates; BUGS M48). Its count is its real opens, as for any file. */
+    check(mon_file_info("SYSTEM", "LEDX:LINK", &fi, why, sizeof why) == 0 &&
+              fi.times_opened.state == MON_FACT_KNOWN && fi.times_opened.value == 0 &&
+              fi.last_read.state != MON_FACT_UNKNOWN,
+          "LEDX:LINK after LEDX was placed: its count is known, still 0");
 }
 
 static void test_program_snx(void) {
