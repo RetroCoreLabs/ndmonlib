@@ -22451,7 +22451,7 @@
    },
    "state": "in progress",
    "handler_file": "src/handlers/mon_334B_GetErrorMessage.c",
-   "stop_sites": 4,
+   "stop_sites": 5,
    "forms": {
     "nd100": {
      "has_form": true,
@@ -22495,6 +22495,11 @@
    },
    "bugs": [
     {
+     "id": "M253",
+     "title": "334B GetErrorMessage: a bad buffer address (ILLEGAL ADDRESS REFERENCE on SINTRAN) is not measured (open, 2026-12-27)",
+     "state": "open"
+    },
+    {
      "id": "M30",
      "title": "334B GetErrorMessage: the bytes after the apostrophe (open)",
      "state": "open"
@@ -22531,11 +22536,16 @@
      "date": "2026-12-11",
      "what": null,
      "by": null
+    },
+    {
+     "date": "2026-12-27",
+     "what": null,
+     "by": null
     }
    ],
    "variant_summary": null,
    "validated_problems": [],
-   "complexity": 10
+   "complexity": 12
   },
   {
    "octal": "335B",

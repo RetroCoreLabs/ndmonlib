@@ -93,6 +93,24 @@ Next: a lane-2 row (MON lane low, boot 8a): run A and run B as above, then the s
 trace on so 1B's A shows for each key and 120B/117B words show what goes to and from the disc. Then make sintranx
 store what SINTRAN III stores, with a test that fails first.
 
+## M253 - 334B GetErrorMessage: a bad buffer address (ILLEGAL ADDRESS REFERENCE on SINTRAN) is not measured (open, 2026-12-27)
+
+What the carve says: SINTRAN's GETXM (NDInsight SINTRAN/NPL-SOURCE/NPL/RP-P2-MONCALLS.NPL, SUBR GETXM; the L07
+carve of 025-S3IRPIT from 107273B) checks the caller's buffer with CHLIM for 100B words from X before it does
+anything else. When CHLIM refuses it, GETXM stores A 153B (ILLEGAL ADDRESS REFERENCE IN MONITOR CALL) and returns
+with no skip, and nothing is written.
+
+What ndmonlib does: from an ND-100 program, a buffer at X above 177700B (100B words would run past 177777B) stops
+by name (src/handlers/mon_334B_GetErrorMessage.c; test "a buffer at 177701B that runs past 177777B stops by name"
+in test/integration/test_mon_handlers.c). Any other address outside the program's area is NOT checked by the
+handler, where SINTRAN may give 153B; what the front end's write does with such an address was not checked. What CHLIM counts as bad (the program's own pages, its
+segments, a 1-bank or 2-bank program) is not carved.
+
+Not built: the 153B answer itself, because no bad buffer was measured. Next: an ND-100 probe on lane 2 that calls
+334B with A 56B and X at 177701B, at the first address past the program's last loaded page, and at 0, with the
+buffer pre-filled with 177777B, and records the skip, A and the buffer for each; then carve CHLIM and build the
+cases measured, with a test that fails first.
+
 ## M252 - 141B DeviceControl (IOSET) has no ND-100 form; the worker's effect is in the device's output data field, not modelled (open, 2026-12-27)
 
 What happens: an ND-100 program's 141B stops by name (no calling.nd100 form; src/handlers/mon_141B_DeviceControl.c is

@@ -157,7 +157,9 @@ emulation:
       note: 'SINTRAN III wrote bytes 0 to 63 and left bytes 64 to 127 as they were, for every number. After the apostrophe the 64 bytes held parts of earlier messages (its own message buffer, not cleared). ndmonlib writes the text and the apostrophe only (ndmonlib docs/BUGS.md M30).'
       verified: true
   not_measured:
-    - 'numbers above 400B other than the ones listed: ndmonlib stops by name (both CPUs)'
+    - 'a number in none of GETXM''s ranges (below 400B, 1000B-1077B, 2000B-2377B, 3200B-3230B, 7600B-7651B, 101400B-101477B, 150700B-150777B; L07 carve of 025-S3IRPIT 107322B-107523B and NPL RP-P2-MONCALLS.NPL SUBR GETXM) gets the default ERTAB(0), ERROR CODE OUTSIDE RANGE (014-S3ERRP 36110B), and the normal return; read, and all 1354 such numbers measured from the ND-100 agree. NOT VALIDATED: that a 334B from the ND-500 reaches GETXM unchanged (LED, 10033B; row MHR29, boot 607). ndmonlib gives the default text for these numbers from the ND-100 only; from the ND-500 a number not measured still stops by name (new-planc docs/measurements/mon334-error-10033-carve-2026-12-27.md; boot 607 did not reach LED''s 334B)'
+    - 'a number inside one of those ranges with no text measured: ndmonlib stops by name (both CPUs)'
+    - 'a bad buffer: GETXM checks it with CHLIM (100B words from X) and gives A 153B with no skip; never measured. From the ND-100 a buffer past 177700B stops by name; other addresses are not checked (ndmonlib docs/BUGS.md M253; probe M253, row MHR-M253)'
   observed_calls:
     - caller: 'LED-B03 and LED-NEW under nd500x --monitor (nd-lang, 2026-12-01): 334B with 56B after the file is read, on the way to WRITE-FILE'
 changes:
@@ -181,3 +183,8 @@ changes:
     old: 'numbers above 377B measured from the ND-100: 400B, 401B, 1000B, 2000B, 402B to 777B (some)'
     new: 'every number above 377B that 64B was measured with, the bytes as written (metadata/sintran_334b_texts_high.txt); 7600B to 7604B stop by name'
     why: 'ndmonlib BUGS.md M47, sintranx PLAN H14; nd-lang probes MON3H and MON3I on lane 2'
+  - date: '2026-12-27'
+    field: emulation.not_measured
+    old: 'numbers above 400B other than the ones listed: ndmonlib stops by name (both CPUs)'
+    new: 'from the ND-100, numbers in none of GETXM''s ranges get ERROR CODE OUTSIDE RANGE (carve); numbers in a range with no text, and ND-500 numbers not measured, stop by name; a buffer past 177700B from the ND-100 stops by name (BUGS M253)'
+    why: 'LED on the ND-500 stopped at 334B with 10033B (row MHR29); carve new-planc docs/measurements/mon334-error-10033-carve-2026-12-27.md'

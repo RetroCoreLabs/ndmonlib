@@ -18,6 +18,7 @@
 #include "mon.h"
 #include "mon_log.h"
 #include "mon_calling_gen.h"
+#include "mon_session.h"
 #include "ndmon/mon_error_text.h"
 
 #include <stdio.h>
@@ -123,13 +124,48 @@ static int nd100_add_tail(MonArgs_334B *a, uint32_t code, char *why, size_t whyn
     return -1;
 }
 
+/* Whether SINTRAN's GETXM (MON 334) takes the number's text from one of its tables. Read in the L07 carve of
+ * 025-S3IRPIT at 107322B-107523B and in the NPL source (RP-P2-MONCALLS.NPL, SUBR GETXM): below ER0 (20B) ERSTB,
+ * below ERM (400B) ERTAB, 3200B-3230B XRTAB, 1000B-1077B ND5T1, 2000B-2377B ND5T2, 7600B-7651B TRAPT,
+ * 101400B-101477B OCTOT, 150700B-150777B NDIXT. Any other number gets the default ERTAB(0), ERROR CODE OUTSIDE
+ * RANGE (segment 014-S3ERRP at 36110B), and the normal return. All 1354 numbers above 377B measured from the
+ * ND-100 that are in none of these ranges gave that text (metadata/sintran_334b_texts_high.txt). new-planc
+ * docs/measurements/mon334-error-10033-carve-2026-12-27.md. */
+static int getxm_in_a_range(uint32_t code)
+{
+    static const struct
+    {
+        uint32_t lo, hi; /* lo <= code < hi */
+    } ranges[] = {
+        {0u, 0400u}, {03200u, 03231u}, {01000u, 01100u}, {02000u, 02400u},
+        {07600u, 07652u}, {0101400u, 0101500u}, {0150700u, 0151000u},
+    };
+    for (size_t k = 0; k < sizeof ranges / sizeof ranges[0]; k++)
+        if (code >= ranges[k].lo && code < ranges[k].hi) return 1;
+    return 0;
+}
+
 MonResult mon_work_334B_GetErrorMessage(MonContext* ctx, MonArgs_334B* a) {
     char text[MON_ERROR_TEXT_MAX];
     const uint32_t code = a->ErrorNo;
 
     mon_log(MON_LOG_INFO, "MON 334B: IN: ErrorNo=%oB", (unsigned int)code);
+    /* GETXM checks the buffer with CHLIM, 100B words from X, and gives A 153B with no skip when it is bad
+     * (RP-P2-MONCALLS.NPL, SUBR GETXM). No bad buffer was measured, so a buffer that runs past 177777B stops by
+     * name; any other address outside the program's area is not checked here (BUGS M253). */
+    if (ctx->caller_nd100 && mon_program()->call.valid && mon_program()->call.x > 0177700u) {
+        mon_request_halt(ctx, "GetErrorMessage (334B) from an ND-100 program with a buffer that runs past 177777B: "
+                              "SINTRAN III's A 153B answer for a bad buffer was not measured");
+        return MON_ERROR;
+    }
     if (ctx->caller_nd100 && code > 0377u && code != 0177777u) {
         const char* bytes = nd100_high_bytes(code);
+        /* in none of GETXM's ranges: the default text; its tail is 177777B's, the same ERTAB(0) bytes */
+        uint32_t tail_code = code;
+        if (!bytes && !getxm_in_a_range(code)) {
+            bytes = "ERROR CODE OUTSIDE RANGE'";
+            tail_code = 0177777u;
+        }
         if (!bytes) {
             char reason[160];
             snprintf(reason, sizeof reason,
@@ -146,7 +182,7 @@ MonResult mon_work_334B_GetErrorMessage(MonContext* ctx, MonArgs_334B* a) {
         if (memchr(bytes, '\'', n) != NULL)
         { /* cut at 64 bytes with no apostrophe: nothing follows */
             char why[192];
-            if (nd100_add_tail(a, code, why, sizeof why) != 0)
+            if (nd100_add_tail(a, tail_code, why, sizeof why) != 0)
             {
                 mon_request_halt(ctx, why);
                 return MON_ERROR;
@@ -160,6 +196,9 @@ MonResult mon_work_334B_GetErrorMessage(MonContext* ctx, MonArgs_334B* a) {
         if (nd500_texts[k].code == code) nd500_text = nd500_texts[k].text;
     /* 402B to 777B: ERROR CODE OUTSIDE RANGE from the ND-100 (probe MONGF: 402B, 410B, 420B, 423B,
      * 424B, 425B, 430B, 500B and 777B all gave it, 2026-12-10). */
+    /* From the ND-500 only the numbers measured on lane 2 are answered. That an ND-500 334B reaches GETXM unchanged,
+     * so that a number in none of its ranges gets the default as from the ND-100, is NOT VALIDATED (LED, 10033B;
+     * boot 607 did not reach the call), so those numbers still stop by name. */
     if (code > 0777u && code != 0177777u && code != 04000u && code != 010000u && !nd500_text) {
         char reason[128];
         snprintf(reason, sizeof reason,

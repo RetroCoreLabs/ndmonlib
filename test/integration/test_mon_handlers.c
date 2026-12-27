@@ -5185,6 +5185,8 @@ static void test_nd100_batch4(void) {
             {056, "NO SUCH FILE NAME'"},
             {01, "ERROR CODE OUTSIDE RANGE'"},
             {01000, "ND-500(0) error:  ND-500(0) open file table is full'"},
+            /* in none of GETXM's ranges: ERTAB(0) and the 0 byte after it (L07 carve, 014-S3ERRP 36110B-36124B) */
+            {010033, "ERROR CODE OUTSIDE RANGE'\0"},
         };
         for (size_t k = 0; k < sizeof em / sizeof em[0]; k++) {
             for (unsigned w = 0; w < 0100; w++) m50_mem[0700 + w] = 0177777u;
@@ -5192,7 +5194,7 @@ static void test_nd100_batch4(void) {
             c.a = (uint16_t)em[k].no; c.d = 022; c.t = 033; c.x = 0700;
             memset(&ctx, 0, sizeof ctx); ctx.mon_number = 0334;
             MonResult rr = mon_nd100_dispatch(&ctx, &c);
-            size_t n = strlen(em[k].text);
+            size_t n = strlen(em[k].text) + (em[k].no == 010033 ? 1u : 0u);
             int same = 1;
             for (size_t i = 0; i < n; i++) {
                 uint16_t w = m50_mem[0700 + i / 2];
@@ -5203,6 +5205,14 @@ static void test_nd100_batch4(void) {
                       c.t == 033 && c.x == 0700 && same,
                   "ND-100 334B: skip, the text and an apostrophe at X, A D T X as loaded (MONGA a, b, f)");
         }
+        /* a buffer that would run past 177777B: SINTRAN's CHLIM (100B words) gives A 153B there, which is not
+         * measured, so it stops by name and writes nothing (BUGS M253) */
+        memset(&c, 0, sizeof c); c.read_word = m50_read; c.write_word = m50_write; c.skip = -1;
+        c.a = 056; c.d = 022; c.t = 033; c.x = 0177701u;
+        memset(&ctx, 0, sizeof ctx); ctx.mon_number = 0334;
+        MonResult rb = mon_nd100_dispatch(&ctx, &c);
+        check(rb != MON_SUCCESS && ctx.halt_requested,
+              "ND-100 334B: a buffer at 177701B that runs past 177777B stops by name (BUGS M253)");
     }
     f = fopen(path, "wb");
     if (f) { if (saved_len) fwrite(saved, 1, saved_len, f); fclose(f); }
@@ -10536,6 +10546,14 @@ static void test_334B_as_sintran(void) {
     }
     check(call_334B(&ctx, 01002) == MON_ERROR && ctx.halt_requested && mock_mem[0x400] == '+',
           "334B 1002B: not measured, stops by name, nothing written");
+    /* From the ND-500, a number in none of GETXM's ranges that was not measured still stops by name: that an ND-500
+     * 334B reaches GETXM unchanged is NOT VALIDATED (LED gives 10033B, row MHR29; boot 607 did not reach the call). */
+    check(call_334B(&ctx, 010033) == MON_ERROR && ctx.halt_requested && mock_mem[0x400] == '+',
+          "334B 10033B from the ND-500: not measured, stops by name");
+    check(call_334B(&ctx, 03201) == MON_ERROR && ctx.halt_requested && mock_mem[0x400] == '+',
+          "334B 3201B: in the RX range with no text read, stops by name");
+    check(call_334B(&ctx, 0150701) == MON_ERROR && ctx.halt_requested && mock_mem[0x400] == '+',
+          "334B 150701B: in the NDIX range with no text read, stops by name");
 }
 
 /* M8: 143B ExecutionInfo gives the owner's directory and user index from
