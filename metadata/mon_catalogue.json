@@ -13,7 +13,7 @@
   },
   "with_variants": 4,
   "validated_mismatches": 0,
-  "open_bugs": 95,
+  "open_bugs": 94,
   "cpu": {
    "nd100": {
     "calls_with_form": 136,
@@ -9543,8 +9543,8 @@
    "bugs": [
     {
      "id": "M225",
-     "title": "123B ReleaseResource from an ND-100 program of its own terminal (device 37 decimal) stops by name; TPE-MON-100-B00's EXIT ends there (open, 2026-12-25)",
-     "state": "open"
+     "title": "123B ReleaseResource from an ND-100 program of its own terminal (device 37 decimal) stops by name; TPE-MON-100-B00's EXIT ends there (fixed 2026-12-27)",
+     "state": "fixed"
     },
     {
      "id": "M14",
