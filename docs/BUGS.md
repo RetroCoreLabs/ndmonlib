@@ -7838,8 +7838,10 @@ Built: 114B for a program whose own machine has no instructions reported stops b
 test_calling "ND-500 114B with no ND-500 instructions reported", failed before).
 Open, both the core lane's (nd500x and sintranx), from the ND-500 lane's reading of the code (nd-lang
 docs/measurements/nd500-registers-2026-12-23.md section 22; NOT VALIDATED by a run):
-- nd500x nd500_mon_glue.c reports the ND-500 instructions (mon_cpu_executed) before mon_dispatch makes the program's
-  own session the one served, so on sintranx the count goes to another session;
+- (fixed) nd500x nd500_mon_glue.c reported the ND-500 instructions (mon_cpu_executed) before mon_dispatch made the
+  program's own session the one served, so on sintranx the count went to another session. nd500x 30bd09b serves the
+  program's session for the count, kept per machine, with a test in test/test_run_stops.c; nd500x 1efc6be6, the pin
+  in nd100x, has it (checked by MON lane low, 2026-12-27);
 - sintranx gives no ND-500 rate (mon_cpu_rate_set); only nd500x's front end does, from an ini key, and the rate is
   not known. Ronny's answer to question 24 is to count emulated time; until a rate is measured on lane 2, 114B after
   the count is fixed stops by name for the missing rate.
