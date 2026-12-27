@@ -592,7 +592,7 @@ static MonResult work_60B(MonContext *ctx, MonArgs_60B *a)
             if (h->place(h->ctx, mon_session(), cpu->domain, cpu->start,
                          cpu->standard ? &std : NULL, cpu->regs, hw, sizeof hw) != 0)
             {
-                snprintf(why, sizeof why, "N500M (60B) function 10B: the domain %s could not be placed: %.60s",
+                snprintf(why, sizeof why, "N500M (60B) function 10B: the domain %s could not be placed: %s",
                          cpu->domain, hw);
                 mon_request_halt(ctx, why);
                 return MON_ERROR;
@@ -637,7 +637,7 @@ static MonResult work_60B(MonContext *ctx, MonArgs_60B *a)
                 return MON_ERROR;
             }
             if (h->run(h->ctx, mon_session(), cpu->regs, hw, sizeof hw) != 0) {
-                snprintf(why, sizeof why, "N500M (60B) function 12B: the domain %s could not be started: %.60s",
+                snprintf(why, sizeof why, "N500M (60B) function 12B: the domain %s could not be started: %s",
                          cpu->domain, hw);
                 mon_request_halt(ctx, why);
                 return MON_ERROR;

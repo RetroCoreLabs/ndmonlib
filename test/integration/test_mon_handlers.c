@@ -3529,11 +3529,16 @@ static struct {
     int      std_given;     /* place() was given a standard-domain record */
     char std_name[32], std_pseg[96], std_dseg[96], std_dom[96];
     uint32_t std_p, std_tha;
+    const char* place_fail;   /* not NULL: place() refuses with this text */
 } d60;
 
 static int d60_place(void* ctx, MonSession* s, const char* name, uint32_t start, const MonNd500StandardDomain* std,
                      uint32_t regs[MON_ND500_REGS], char* why, size_t whyn) {
-    (void)ctx; (void)s; (void)why; (void)whyn;
+    (void)ctx; (void)s;
+    if (d60.place_fail != NULL) {
+        snprintf(why, whyn, "%s", d60.place_fail);
+        return -1;
+    }
     d60.std_given = std != NULL;
     if (std != NULL) {
         snprintf(d60.std_name, sizeof d60.std_name, "%s", std->name);
@@ -4127,6 +4132,17 @@ static void test_nd100_60B_domain_nca06(void) {
     check(n500_raw(&ctx, &c, 056, 0600, 0, 077, 077) == MON_SUCCESS && c.skip == 1 && c.a == 0 &&
               mon_nd500_cpu(0)->have_start && mon_nd500_cpu(0)->start == 0x08000004u,
           "60B 56B: P+2, A 0, the start address kept");
+    /* 10B refused by the host: the stop gives the host's whole reason, not its first 60 characters (sintranx's
+     * placing texts name a file path and a cause, often past 60) */
+    {
+        static const char long_why[] =
+            "the domain file (PACK-ONE:DOMAIN-USER)SOME-LONG-DOMAIN-NAME:DOM could not be read: page 17 is past the end";
+        d60.place_fail = long_why;
+        check(n500_raw(&ctx, &c, 010, 01000, 0, 077, 077) == MON_ERROR && ctx.halt_requested &&
+                  ctx.halt_reason != NULL && strstr(ctx.halt_reason, long_why) != NULL,
+              "60B 10B refused by the host: the stop text holds the host's whole reason");
+        d60.place_fail = NULL;
+    }
     /* 10B: the block at 052100-style buffer (here 01000): 53 registers, high word first */
     for (unsigned i = 0; i < 0160u; i++) m50_mem[01000 + i] = 0125252;
     check(n500_raw(&ctx, &c, 010, 01000, 0, 077, 077) == MON_SUCCESS && c.skip == 1 && c.a == 0 &&
