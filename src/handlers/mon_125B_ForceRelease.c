@@ -39,27 +39,24 @@ MonResult mon_125B_ForceRelease(MonContext* ctx) {
  * a background program (nd-lang probes MFRA, MFRB, MFRC, docs/measurements/moncall-125b-monb3-2026-12-14.md):
  * the program ended at the call with "ERROR 00 AT <n>; ILLEGAL MONITOR CALL" (the address after the MON),
  * "125", and the runtime error report on the error device, as for 124B, 142B, 212B and 342B. The cases
- * measured are the device/flag pairs below; (2240B, 1) is the call of (TCP-IP)TCPP-D02 (its list at 216B,
- * read in its dump). Another user, another device or flag, and any call from an RT program stop by name. */
+ * measured were (2240B, 1), (2240B, 0) and (2241B, 1); (2240B, 1) is the call of (TCP-IP)TCPP-D02 (its list at 216B,
+ * read in its dump). (1, 0), device 1 input part, ended the same way (MON lane high's probe MRGD, boot 420, row
+ * MHR20D): BMCAL (026-S3IMPIT 032247B) refuses a class-1 call from a background program before the routine looks
+ * at the device (docs/measurements/illegal-monitor-call-bmcal-carve-2026-12-26.md in new-planc), so the device and
+ * flag do not matter. Another user and any call from an RT program stop by name. */
 MonResult mon_work_125B_ForceRelease(MonContext* ctx, MonArgs_125B* a) {
-    static const uint16_t measured[][2] = { {02240u, 1u}, {02240u, 0u}, {02241u, 1u} };
     const MonSession* s = mon_session();
-    const uint16_t device_no = (uint16_t)a->DeviceNumber;
-    const uint16_t io_flag = (uint16_t)a->IOFlag;
-    bool known = false;
-    for (size_t i = 0; i < sizeof measured / sizeof measured[0]; i++) {
-        if (measured[i][0] == device_no && measured[i][1] == io_flag) known = true;
-    }
+    (void)a;
     if (s->rt_program != NULL) {
         mon_request_halt(ctx, "ForceRelease (125B) from an RT program: not measured");
         return MON_ERROR;
     }
-    /* Users measured: SYSTEM (MFRA, MFRB, MFRC) and TCP-IP, an ordinary user made with CREATE-USER by SYSTEM
+    /* Users measured: SYSTEM (MFRA, MFRB, MFRC, MRGD) and TCP-IP, an ordinary user made with CREATE-USER by SYSTEM
      * (nd-lang lane2-commands/MFT2.cmds: the same three pairs, the same end). Any other user is not measured. */
     const bool user_measured = strcmp(s->user, "SYSTEM") == 0 || strcmp(s->user, "TCP-IP") == 0;
-    if (!known || !user_measured) {
-        mon_request_halt(ctx, "ForceRelease (125B) from a background program: only users SYSTEM and TCP-IP with the "
-                              "measured devices and flags (2240B both parts, 2241B output) were measured");
+    if (!user_measured) {
+        mon_request_halt(ctx, "ForceRelease (125B) from a background program: only users SYSTEM and TCP-IP were "
+                              "measured");
         return MON_ERROR;
     }
     mon_nd100_illegal_monitor_call(ctx, 0125u, "ForceRelease (125B) from a background program: ILLEGAL MONITOR "

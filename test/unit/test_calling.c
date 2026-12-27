@@ -4367,11 +4367,20 @@ static void test_125B(void)
         check(run_nd100(&ctx, &c, 0125) == MON_SUCCESS && ctx.program_ended,
               "125B from a background program of SYSTEM: ILLEGAL MONITOR CALL, the program ends (MFRA, MFRB, MFRC)");
     }
+    /* MON lane high's probe MRGD on lane 2 (boot 420, row MHR20D, base8, SYSTEM): 125B (1, 0), device 1 input part,
+     * never measured before, printed "S", ERROR 00 AT 5; ILLEGAL MONITOR CALL and 125. BMCAL (026-S3IMPIT 032247B)
+     * refuses the class-1 call from a background program before the routine looks at the device, so every device
+     * and flag ends the same way. */
+    static const uint16_t dev1_in[2] = {1, 0};
+    nd100_list(0216, dev1_in, 2);
+    nd100_init(&c); c.a = 0216;
+    check(run_nd100(&ctx, &c, 0125) == MON_SUCCESS && ctx.program_ended,
+          "MRGD: 125B (1, 0) from a background program: ILLEGAL MONITOR CALL, the program ends");
     static const uint16_t other[2] = {0601, 0};
     nd100_list(0216, other, 2);
     nd100_init(&c); c.a = 0216;
-    check(run_nd100(&ctx, &c, 0125) == MON_ERROR && ctx.halt_requested && !ctx.program_ended,
-          "125B of a device and flag not measured stops by name");
+    check(run_nd100(&ctx, &c, 0125) == MON_SUCCESS && ctx.program_ended,
+          "125B (601B, 0) from a background program: ILLEGAL MONITOR CALL (BMCAL, MRGD)");
     /* User TCP-IP, made with CREATE-USER as SYSTEM on lane 2 (nd-lang lane2-commands/MFT2.cmds, round 4 of
      * the 125B measurements): the same three pairs gave the same end. */
     (void)snprintf(ses->user, sizeof ses->user, "%s", "TCP-IP");

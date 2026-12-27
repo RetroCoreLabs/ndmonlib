@@ -4796,6 +4796,28 @@ static void termination(void)
         check(stat(h1, &st1) == 0 && st1.st_size == 29 && stat(h3, &st3) == 0 && st3.st_size == 29,
               "mlu, mlt: LTA1:DATA and LTA3:DATA hold the 29 bytes");
     }
+    /* The file on the command line at @ (MON lane high's row MHR35, lane-2 boot 436, SYSTEM on base8, nothing
+     * defined; WSL ~/mlow-keep/b436-transcript.txt and the files taken off the pack, b436-get): B,"ZQTH1:TEMP" made
+     * the file and B,ZQTH2:TEMP, a file there holding 300 bytes, was cut to the same 29 bytes (CR LF CR LF NO
+     * TERMINATION DEFINED! CR LF, even parity); each printed one empty line after the echo, asking nothing. */
+    {
+        char h2[256], h1[256];
+        struct stat st1, st2;
+        (void)snprintf(h2, sizeof h2, "%s/SYSTEM/ZQTH2.TEMP", s_root);
+        (void)snprintf(h1, sizeof h1, "%s/SYSTEM/ZQTH1.TEMP", s_root);
+        FILE* fp = fopen(h2, "wb");
+        check(fp != NULL, "MHR35: ZQTH2:TEMP made with 300 bytes");
+        if (fp) {
+            for (int i = 0; i < 300; i++) (void)fputc('X', fp);
+            (void)fclose(fp);
+        }
+        told("LIST-TERMINATION-HANDLING,B,\"ZQTH1:TEMP\"", NULL, NULL, NL);
+        told("LIST-TERMINATION-HANDLING,B,ZQTH2:TEMP", NULL, NULL, NL);
+        check(stat(h1, &st1) == 0 && st1.st_size == 29 && stat(h2, &st2) == 0 && st2.st_size == 29,
+              "MHR35 (boot 436): ZQTH1:TEMP new and ZQTH2:TEMP (300 bytes) each hold the 29 bytes");
+        (void)unlink(h1);
+        (void)unlink(h2);
+    }
     told("ENABLE-TERMINATION-HANDLING,B,,,", NULL, NULL, NL NL "NO TERMINATION DEFINED!" NL NL);
     /* Five parameters, the fifth empty, with nothing defined: the same text (lane 2, lane B 2026-12-22, probe METH
      * through 70B and typed at @; MON lane high's stop in 210733C00-IN) */
