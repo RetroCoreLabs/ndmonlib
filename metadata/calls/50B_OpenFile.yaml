@@ -464,6 +464,11 @@ calling:
       - what: X = address of 'M5MACIMG', A = address of 'DATA', T = 2 opened the file, skipped, and gave file number
           101B in A (100B was the open scratch file).
         evidence: nd-lang docs/measurements/moncalls-m10b-errors-2026-11-30.md (probe MONP5 test 0)
+      - what: >-
+          X = 0 (the name read from the terminal): ESCAPE while the name is typed prints nothing and the call waits;
+          RETURN then gives USER BREAK AT    2176B and the 50B has no return. One ESCAPE (boot 446) and two
+          ESCAPEs (boot 380) behave the same. Why SINTRAN holds the break until RETURN is not carved.
+        evidence: new-planc row MLB-TNCT2, lane 2, TNCT-2039B, MON lane low boots 380 and 446 (ndmonlib BUGS M243)
     source: {doc: manual, page: 369, example: mac, note: 'The ND-100 form has no FileNo input: the number always comes back in A'}
   nd500:
     measured:
@@ -490,6 +495,11 @@ calling:
         first argument, as here. The optional S3No is not read.
 # Every change to this file since 2026-11-30: the field, the old and the new text, and why.
 changes:
+  - date: '2026-12-27'
+    field: calling.nd100.measured
+    old: '(no entry for ESCAPE while the name is read from the terminal)'
+    new: 'ESCAPE waits; RETURN then gives the user break and the call does not return; one or two ESCAPEs the same'
+    why: 'measured on lane 2 (boots 380 and 446); ndmonlib now ends the program the same way (BUGS M243)'
   - date: '2026-12-01'
     field: emulation.verified
     old: "(no entry for the name TERMINAL)"

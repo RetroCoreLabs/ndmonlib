@@ -120,6 +120,16 @@ MonResult mon_work_50B_OpenFile(MonContext* ctx, MonArgs_50B* a) {
                 mon_set_error(ctx, MON_ERR_TERMINAL_NOT_CONNECTED);   /* 316B, nd-lang BUGS.md P14 */
                 return MON_ERROR;
             }
+            /* ESCAPE in the name: the user break, when RETURN has ended the line (the read starts only then,
+             * above). MON lane low boot 380 (new-planc row MLB-TNCT2, lane 2, TNCT-2039B): ESCAPE, ESCAPE
+             * printed nothing for 30 s each; RETURN gave "USER BREAK AT    2176B", the 50B with no return.
+             * Why SINTRAN III holds the break until RETURN is not in the carve read (STRNG 041413B, SINBT
+             * 031000B, FGET 102517B test no escape bit; the terminal byte comes through LOGPH and the driver,
+             * not carved): measured only. BUGS M243. */
+            if (got == MON_TIN_ESCAPE) {
+                (void)mon_escape_ends_program(ctx, "OpenFile (50B)");
+                return MON_ERROR;
+            }
             const int ch = (got == MON_TIN_BYTE) ? (int)tb : -1;
             if (ch < 0) {
                 mon_request_halt(ctx, "OpenFile (50B): the input ended while the file name was read from the terminal");

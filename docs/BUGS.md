@@ -8187,6 +8187,25 @@ Built: 44B now uses mon_user_match_shortened, the rule 213B already uses (COMPS:
 '-'; nd-lang probe MONFH). Test: test_sessions "44B USER-ENV, the start of one user only" (failed before). Not read on
 lane 2: the entry written (the trace has no memory), so that it is the whole user's is NOT VALIDATED for 44B.
 
+## M243 - 50B with the name read from the terminal stopped by name on ESCAPE; SINTRAN III gives the user break at RETURN (fixed 2026-12-27)
+
+What happened: TNCT-2039B (BPUN-FILES) asks "SPECIFY FILE-NAME FOR NCT:" and reads the name with 50B, X = 0. On
+sintranx m28, ESCAPE, ESCAPE, RETURN stopped by name: "OpenFile (50B): the input ended while the file name was read
+from the terminal" (WSL ~/mlow-keep/sx-tnct-m28.txt). On lane 2 (MON lane low boot 380, new-planc row MLB-TNCT2, WSL
+~/mlow-keep/b380-transcript.txt) each ESCAPE printed nothing for 30 s, and RETURN gave "USER BREAK AT    2176B" and
+@; the 50B at P=000132B had no return in the MON trace.
+
+Built: mon_escape_ends_program (src/support/mon_file_table.c), one rule now used by 50B and 503B: with a 300B user
+escape handler on it stops by name (not measured for these calls), else the break is noted and the program ends
+(mon_end_program_user_break). 50B takes it when RETURN has ended the line, as measured. Test: test_mon_handlers,
+"two ESCAPEs then RETURN" (failed before). The carve read (STRNG 041413B, SINBT 031000B, FGET 102517B) tests no escape
+bit; why the break waits for RETURN is not read (the terminal byte comes through LOGPH and the driver, not carved).
+
+One ESCAPE then RETURN (row MLB-TNCT1E, MON lane low boot 446) also gave "USER BREAK AT    2176B": test
+"one ESCAPE then RETURN".
+
+Open: ESCAPE with a 300B handler on; the ND-500 form.
+
 ## M242 - 511B DVIO wrote its prompt twice when nothing was typed yet (fixed, 2026-12-27)
 
 Measured on lane 2, boot 316 (session.log bytes 1900-2700, LINKER-B01 at terminal type 93): at

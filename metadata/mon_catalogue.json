@@ -67,7 +67,7 @@
    {
     "octal": "50B",
     "name": "OpenFile",
-    "score": 30
+    "score": 32
    },
    {
     "octal": "343B",
@@ -4495,6 +4495,10 @@
       {
        "what": "X = address of 'M5MACIMG', A = address of 'DATA', T = 2 opened the file, skipped, and gave file number 101B in A (100B was the open scratch file).",
        "evidence": "nd-lang docs/measurements/moncalls-m10b-errors-2026-11-30.md (probe MONP5 test 0)"
+      },
+      {
+       "what": "X = 0 (the name read from the terminal): ESCAPE while the name is typed prints nothing and the call waits; RETURN then gives USER BREAK AT    2176B and the 50B has no return. One ESCAPE (boot 446) and two ESCAPEs (boot 380) behave the same. Why SINTRAN holds the break until RETURN is not carved.",
+       "evidence": "new-planc row MLB-TNCT2, lane 2, TNCT-2039B, MON lane low boots 380 and 446 (ndmonlib BUGS M243)"
       }
      ],
      "note": null
@@ -4569,6 +4573,11 @@
      "id": "M230",
      "title": "50B of \"(DIR:USER)NAME\" for a missing file answers 73B from the pack's user with no pages (open)",
      "state": "open"
+    },
+    {
+     "id": "M243",
+     "title": "50B with the name read from the terminal stopped by name on ESCAPE; SINTRAN III gives the user break at RETURN (fixed 2026-12-27)",
+     "state": "fixed"
     }
    ],
    "tests": [
@@ -4581,6 +4590,11 @@
    ],
    "variants": null,
    "changes": [
+    {
+     "date": "2026-12-27",
+     "what": null,
+     "by": null
+    },
     {
      "date": "2026-12-01",
      "what": null,
@@ -4684,7 +4698,7 @@
    ],
    "variant_summary": null,
    "validated_problems": [],
-   "complexity": 30
+   "complexity": 32
   },
   {
    "octal": "51B",

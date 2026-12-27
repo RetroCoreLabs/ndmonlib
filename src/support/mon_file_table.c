@@ -2114,6 +2114,24 @@ void mon_end_program_user_break(MonContext* ctx) {
     mon_mode_termination_user_break(); /* the background termination commands, when enabled (mon_mode.h) */
 }
 
+/* An ESCAPE taken from the terminal input inside a monitor call (MON_TIN_ESCAPE) with escape on: the user break.
+ * With a user escape handler set by 300B the case is not measured for these calls, so it stops by name, the
+ * call named in the text. Otherwise the break is noted (321B function 7 reads it) and the program ends as
+ * mon_end_program_user_break does. One rule for 503B (lane 2, probe MPEH) and 50B with the name read from the
+ * terminal (MON lane low boot 380, BUGS M243). Returns true when the program was ended by the break, false when
+ * it was stopped by name. */
+bool mon_escape_ends_program(MonContext* ctx, const char* call) {
+    if (mon_get_user_escape_enabled(1)) {
+        char why[160];
+        snprintf(why, sizeof why, "%s: ESCAPE with a user escape handler (300B) on: not measured", call); /* BUGS.md M84 */
+        mon_request_halt(ctx, why);
+        return false;
+    }
+    mon_last_error_user_break();
+    mon_end_program_user_break(ctx);   /* the program's files closed (lane 2, probe MPEH) */
+    return true;
+}
+
 void mon_file_table_close_terminal(void) {
     mon_session()->terminal_file_open = false;
 }

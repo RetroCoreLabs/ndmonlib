@@ -5854,6 +5854,39 @@ static void test_nd100_50B(void) {
     check(nd100_open(&ctx, &c, NULL, "DATA'", 1) == MON_SUCCESS && c.skip == 1 && c.a >= 0100 && !ctx.halt_requested,
           "ND-100 50B X = 0, ctrl-A on the empty line does nothing: M50N-A opened (MONQZ 4)");
     if (c.skip == 1) mon_file_close((int)c.a);
+    /* ESCAPE while the name is read from the terminal (MON lane low boot 380, new-planc row MLB-TNCT2, lane 2,
+     * TNCT-2039B as BPUN-FILES, WSL ~/mlow-keep/b380-transcript.txt): at "SPECIFY FILE-NAME FOR NCT:" ESCAPE, 30 s,
+     * ESCAPE, 30 s printed nothing; RETURN then gave "USER BREAK AT    2176B" and @, and the 50B (P=000132B) had no
+     * return in the MON trace. So the break comes when RETURN ends the line, and ends the program. BUGS M243. */
+    mon_clear_console_queue();
+    mon_queue_console_input("\033\033");
+    ctx.user_break = 0;
+    check(nd100_open(&ctx, &c, NULL, "DATA'", 1) == MON_SUCCESS && ctx.wait_requested == 1 && !ctx.halt_requested &&
+              ctx.user_break == 0,
+          "ND-100 50B X = 0, two ESCAPEs and no RETURN yet: waits, no break yet (boot 380)");
+    mon_queue_console_input("\r");
+    ctx.halt_requested = 0;
+    ctx.wait_requested = 0;
+    check(nd100_open(&ctx, &c, NULL, "DATA'", 1) == MON_ERROR && ctx.user_break == 1 && ctx.halt_requested,
+          "ND-100 50B X = 0, two ESCAPEs then RETURN: the user break ends the program (boot 380)");
+    ctx.user_break = 0;
+    ctx.halt_requested = 0;
+    mon_clear_console_queue();
+    /* One ESCAPE (MON lane low boot 446, new-planc row MLB-TNCT2, lane 2, TNCT-2039B): ESCAPE then RETURN gave
+     * "USER BREAK AT    2176B" too, so one ESCAPE is enough. BUGS M243. */
+    mon_queue_console_input("\033");
+    ctx.wait_requested = 0;
+    check(nd100_open(&ctx, &c, NULL, "DATA'", 1) == MON_SUCCESS && ctx.wait_requested == 1 && !ctx.halt_requested &&
+              ctx.user_break == 0,
+          "ND-100 50B X = 0, one ESCAPE and no RETURN yet: waits, no break yet (boot 446)");
+    mon_queue_console_input("\r");
+    ctx.halt_requested = 0;
+    ctx.wait_requested = 0;
+    check(nd100_open(&ctx, &c, NULL, "DATA'", 1) == MON_ERROR && ctx.user_break == 1 && ctx.halt_requested,
+          "ND-100 50B X = 0, one ESCAPE then RETURN: the user break ends the program (boot 446)");
+    ctx.user_break = 0;
+    ctx.halt_requested = 0;
+    mon_clear_console_queue();
     /* 220B with X = 0 (nd-lang probe MONUC, lane 2, 2026-12-11): as 50B, no prompt, the name read
      * up to RETURN and echoed with RETURN as a bare CR; a file that exists gave the skip return with
      * 101B in A, NOSUCHFILEX 056B at P+1. */
