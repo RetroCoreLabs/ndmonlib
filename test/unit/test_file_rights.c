@@ -200,6 +200,17 @@ static void test_other_user(void)
           "friend: a user not on the list gets the public tier, N");
     check(mon_rights_for_user(p, "other", &tier, why, sizeof why) == 0 && tier == 0x1F,
           "owner: the owner (any case) gets the own tier");
+    /* SYSTEM on another user's file, not a friend: the public tier, as for any user (BUGS M227). Measured on lane 2,
+     * boot 539 (new-planc lane2-commands/MLB-SYSACC1.cmds, probe nd500-probes/G50V.PLNC): as SYSTEM, LANE2's G50VA
+     * (word 1377B) and G50VB (word 37B) both gave read 111B, write 106B, append 110B. */
+    put_text("OTHER/G50VA.DATA", "ABC"); /* OTHER stands for LANE2: a user SYSTEM is not a friend of */
+    host(p, sizeof p, "OTHER/G50VA.DATA");
+    mon_rights_set(p, 01377u, why, sizeof why);
+    check(mon_rights_for_user(p, "SYSTEM", &tier, why, sizeof why) == 0 && tier == 0,
+          "SYSTEM, not a friend, on LANE2's file word 1377B: public N (lane 2 boot 539)");
+    check(mon_rights_open_error(1, tier, 0) == 0111 && mon_rights_open_error(0, tier, 0) == 0106,
+          "SYSTEM on LANE2's file with public N: sequential read 111B, sequential write 106B (lane 2 boot 539)");
+    host(p, sizeof p, "OTHER/FR.DATA"); /* the checks below go on with OTHER's FR.DATA */
     /* bit 15 (RetroIO's lock) is not looked at */
     mon_xat_set_number(p, MON_XAT_RIGHTS_KEY, 0x8000L | 0x04FF, why, sizeof why);
     check(word_of("OTHER/FR.DATA") == 0x04FF, "bit 15 of rights is not part of the SINTRAN word");

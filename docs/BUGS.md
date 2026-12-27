@@ -8071,7 +8071,7 @@ docs/measurements/nd500-registers-2026-12-23.md section 22; NOT VALIDATED by a r
   the count is fixed stops by name for the missing rate.
 
 
-## M227 - SYSTEM gets the public tier on another user's file, and that is not measured (open)
+## M227 - SYSTEM gets the public tier on another user's file (measured, no change, 2026-12-27)
 
 MON lane low, 2026-12-26. mon_rights_for_user (src/support/mon_file_rights.c, line 147) gives every user that is
 not the owner and not a friend the public tier, (word >> 10) & 0x1F, and SYSTEM is not treated apart. Lane 2 has
@@ -8082,6 +8082,13 @@ and DOMAIN-USER's default 1777B has public none (the real pack has 2077B, public
 Q117). Lane 2 boot 163 (new-planc lane2-commands/MLB163.cmds, probe nd500-probes/G50V.PLNC) measures it: as SYSTEM,
 read, write and append opens of a LANE2 file with public none and one with public R. When it reports, the measured
 rule is built test first and this entry is closed.
+
+Measured, 2026-12-27: lane 2 boot 539 (new-planc lane2-commands/MLB-SYSACC1.cmds, probe nd500-probes/G50V.PLNC), as
+SYSTEM, not a friend of LANE2: LANE2's G50VA:DATA (word 1377B) and G50VB:DATA (word 37B), both public none, gave read
+111B NOT READ ACCESS, write 106B, append 110B. SYSTEM gets the public tier like any other user, as mon_rights_for_user
+already does; nothing changed in the code. A unit test in test/unit/test_file_rights.c holds the measured case. The
+NOTIS lane's reading of why boot 425 still ran UE-LOAD:MODE (files put by ndtool --put get 2377B, public R) is in
+new-planc docs/measurements/notis-lane-2026-12-23.md.
 
 ## M228 - 122B from an ND-100 program answers SERVER-ADM by two device values, not by the mechanism (open)
 
