@@ -659,6 +659,12 @@ static void command_class(void)
     told("LIST-SERVERS", NULL, NULL, protected_text);
     /* a class-0 command passes: an unknown RT program name, ILLEGAL PARAMETER (bak corpus, lane 2) */
     told("LIST-RT-DESCRIPTION XYZ", NULL, NULL, NL "ILLEGAL PARAMETER" NL NL);
+    /* An octal address no RT description is at (MON lane low boot 519, lane 2, row MLB-RTD3, base8, SYSTEM,
+     * ~/mlow-keep/b519-transcript.txt): LIST-RT-DESCRIPTION 147421 printed nothing of its own (the empty line before @
+     * is the prompt's); LIST-RT-PROGRAMS listed no description near 147421B. An address inside the table is not
+     * measured, so it stops by name. */
+    told("LIST-RT-DESCRIPTION 147421", NULL, NULL, "");
+    stops("LIST-RT-DESCRIPTION 100000", NULL);
     told("CREATE-USER", "", NULL, "USER NAME: " NL NL "YOU ARE NOT AUTHORIZED TO DO THIS" NL);
     {
         char why[200];

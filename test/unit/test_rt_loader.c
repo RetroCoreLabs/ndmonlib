@@ -381,8 +381,9 @@ static void rt_commands(void) {
         check(r == MON_COMMAND_NOT_SUPPORTED, "LIST-RT-DESCRIPTION, an empty answer: stops by name (not measured)");
         memset(&step, 0, sizeof step);
         r = mon_command_begin("LIST-RT-DESCRIPTION", NULL, 0, &step);
-        if (r == MON_COMMAND_ASK) r = mon_command_answer("12071", &step);
-        check(r == MON_COMMAND_NOT_SUPPORTED, "LIST-RT-DESCRIPTION, an octal address: stops by name (not measured)");
+        if (r == MON_COMMAND_ASK) r = mon_command_answer("100000", &step);
+        check(r == MON_COMMAND_NOT_SUPPORTED, "LIST-RT-DESCRIPTION, an address in the RT description table: stops by name "
+                                              "(not measured; lane 2 boot 519: 147421, no description there, printed nothing)");
     }
     at("RT TPROG", MON_COMMAND_NOT_SUPPORTED, "");
     /* ABORT of a passive program never started: an empty line (ABORT COSPO on lane 2, nd-lang

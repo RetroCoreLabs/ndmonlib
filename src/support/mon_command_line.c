@@ -4524,8 +4524,19 @@ static int run_list_rt_description(const Fields* f, const char* text, char* why,
     upper(field(&one, 0), name, sizeof name);
     if (name[0] == '\0')
         return no(why, why_max, "LIST-RT-DESCRIPTION with an empty answer to RT-PROGRAM (not measured)");
-    if (strspn(name, "01234567") == strlen(name))
-        return no(why, why_max, "LIST-RT-DESCRIPTION of an RT description address in octal (not measured)");
+    /* An address in octal. Lane 2 boot 519 (row MLB-RTD3, ~/mlow-keep/b519-transcript.txt): 147421, where no RT
+     * description is, printed nothing of its own. An address inside the table of RT descriptions (here ndmonlib's own,
+     * MON_RT_TABLE_BASE + 26B a place, mon_rt.h) was not measured: what real prints for one, or for an address between
+     * two descriptions, is not known, so that stops by name. */
+    if (strspn(name, "01234567") == strlen(name)) {
+        const unsigned long at = strtoul(name, NULL, 8);
+        const unsigned long end = MON_RT_TABLE_BASE + 026ul * MON_RT_PROGRAMS_MAX;
+        if (strlen(name) > 6u || at > 0177777ul)
+            return no(why, why_max, "LIST-RT-DESCRIPTION of an octal number above 177777B (not measured)");
+        if (at >= MON_RT_TABLE_BASE && at < end)
+            return no(why, why_max, "LIST-RT-DESCRIPTION of an address in the RT description table (not measured)");
+        return MON_COMMAND_DONE;
+    }
     /* A background program (BAKnn), which LIST-RT-PROGRAMS lists: lane 2 boot 191 printed BACKGROUND PROGRAM, its
      * wait state, TIMESLICED and CLASS, LAST STARTED, its registers and its reserved datafields, which are not kept
      * here, so it stops by name (BUGS.md M240). Before, it gave ILLEGAL PARAMETER, as a name no program has. */
