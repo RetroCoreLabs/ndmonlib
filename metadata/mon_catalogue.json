@@ -4148,6 +4148,11 @@
      "id": "M81",
      "title": "44B GetUserEntry and the enter count: built as measured, five cases not measured (open, 2026-12-07)",
      "state": "open"
+    },
+    {
+     "id": "M244",
+     "title": "44B GetUserEntry with a shortened name that fits one user stopped by name; SINTRAN III gives that user (fixed 2026-12-27)",
+     "state": "fixed"
     }
    ],
    "tests": [],
@@ -4182,11 +4187,16 @@
      "date": "2026-12-27",
      "what": null,
      "by": null
+    },
+    {
+     "date": "2026-12-27",
+     "what": null,
+     "by": null
     }
    ],
    "variant_summary": null,
    "validated_problems": [],
-   "complexity": 12
+   "complexity": 13
   },
   {
    "octal": "45B",

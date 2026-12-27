@@ -1373,6 +1373,14 @@ static void user_entry(void)
          * mon-analysis/44B-GetUserEntry/CARVE-2026-12-21-MRUSE.md section 3): stops by name */
         /* With the directory before it, the 16 characters are counted after the colon (not measured with a
          * 16-character name: the directory form is in the manual's example, PACK-ONE:P-HANSEN) */
+        /* A shortened name that fits one user only (NOTIS lane boot 389, lane 2, WSL ~/mlow-keep/b389-emulator.err
+         * line 15977: DS-XCOM's 44B of "ND-OPERATION'" on a pack with user ND-OPERATIONS came back with the skip,
+         * A 000330B as loaded). The entry written was not read there (the trace has no memory); that it is the
+         * whole user's, as 213B gives the whole user for a shortened name (nd-lang probe MONFH), is NOT
+         * VALIDATED for 44B. BUGS M244. */
+        call(&b, 044, "USER-ENV", 0300, 0);
+        check(answered(1, 0300) && entry_is(ue_entry, 0),
+              "44B USER-ENV, the start of one user only: the skip, that user's entry (b389)");
         call(&b, 044, "PACK-ONE:USER-ENVIRONMENT", 0300, 0);
         check(answered(1, 0300) && entry_is(ue_entry, 0),
               "44B PACK-ONE:USER-ENVIRONMENT: the same entry");

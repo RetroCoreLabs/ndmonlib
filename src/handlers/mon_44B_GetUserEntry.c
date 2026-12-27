@@ -95,7 +95,10 @@ MonResult mon_work_44B_GetUserEntry(MonContext* ctx, MonArgs_44B* a) {
             /* found: PACK-ONE goes on below; another entered directory stops by name in mon_user_match */
         }
     }
-    const int r = mon_user_match((const char*)a->UserName, len, name, sizeof name, why, sizeof why);
+    /* A shortened name that fits one user only is that user (NOTIS lane boot 389, lane 2: DS-XCOM's
+     * "ND-OPERATION'" with user ND-OPERATIONS gave the skip; BUGS M244), the same rule as 213B
+     * (mon_user_match_shortened, COMPS). That the entry written is the whole user's was not read on lane 2. */
+    const int r = mon_user_match_shortened((const char*)a->UserName, len, name, sizeof name, why, sizeof why);
     if (r < 0) {
         snprintf(reason, sizeof reason, "GetUserEntry (44B): %s", why);
         mon_request_halt(ctx, reason);

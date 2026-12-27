@@ -137,8 +137,10 @@ emulation:
       evidence: 'sintranx headless run 2026-12-07 with the ndmonlib call log; ndmonlib docs/BUGS.md M81'
     - claim: 'A ":" in the name, as SYSTEM: ":SYSTEM" gives SYSTEM''s entry with the skip, as "SYSTEM" and "PACK-ONE:SYSTEM" do; ":" alone P+1 A 045B; ":NOSUCH" and ":LANE2" P+1 A 047B; "::SYSTEM" P+1 A 021B; "XX:SYSTEM" (no directory XX entered) P+1 A 026B. The buffer is untouched on every P+1.'
       evidence: 'nd-lang probe M44C, MON lane low boot 8a (SINTRAN III VSX/500 L on nd100x, lane 2, 2026-12-25), WSL ~/mlow-keep/b8a-transcript.txt lines 282-311; ndmonlib docs/BUGS.md M222'
+    - claim: 'A shortened name that fits one user only gives the skip: DS-XCOM-A06''s "ND-OPERATION''" with user ND-OPERATIONS came back with the skip, A as loaded.'
+      evidence: 'NOTIS lane boot 389 (SINTRAN III VSX/500 L on nd100x, lane 2), WSL ~/mlow-keep/b389-emulator.err line 15977; ndmonlib docs/BUGS.md M244'
   unverified:
-    - A shortened name of one user, user RT, and the ND-500 form (MC29, 21 as the PLANC program printed it, is 025B, LANE2 reading the entry of SYSTEM).
+    - The entry a shortened name writes (lane 2's trace has no memory; ndmonlib writes the whole user's, as 213B gives the whole user), user RT, and the ND-500 form (MC29, 21 as the PLANC program printed it, is 025B, LANE2 reading the entry of SYSTEM).
     - The password word given to RT and SYSTEM only (the manual); LANE2 got its own entry the same as SYSTEM got it, so this was not seen.
     - 'Not measured: 241B NewUser and the enter count; a count at 255 or a log-out at 0; bytes 42-45 of a user that never logged in (ndtool --useradd left 0); two terminals logged in as one user at once; a terminal switched off while logged in.'
 calling:
@@ -210,3 +212,8 @@ changes:
     old: '(a ":" in the name not listed; "::SYSTEM" and "XX:SYSTEM" stopped by name)'
     new: 'the M44C answers for a ":" in the name; "::" 021B and a directory not entered 026B built'
     why: 'nd-lang probe M44C on lane 2 (MON lane low boot 8a); ndmonlib BUGS.md M222'
+  - date: '2026-12-27'
+    field: emulation.verified, emulation.unverified
+    old: 'a shortened name of one user: not measured, stopped by name'
+    new: 'the skip, as measured; the entry it writes not read'
+    why: 'NOTIS lane boot 389 on lane 2; ndmonlib BUGS.md M244'

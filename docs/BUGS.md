@@ -8110,6 +8110,17 @@ seconds, the registers and the reserved datafields. Most of these are not kept h
 it: decide where each field comes from (the session's own program and its registers, the time slicer's class and
 priority, the open files as datafields), then compare line by line with boot 191.
 
+## M244 - 44B GetUserEntry with a shortened name that fits one user stopped by name; SINTRAN III gives that user (fixed 2026-12-27)
+
+What happened: NOTIS-DS D04's DS-XCOM-A06 on sintranx m29 (WSL ~/notis-lane/sx/sds21/monlog/DS-XCOM-A06-20261227-
+062521-T1-2.LOG, call #5804) made 44B with "ND-OPERATION'", the start of the one user ND-OPERATIONS, and ndmonlib
+stopped: "a shortened user name that fits one user". On lane 2 (NOTIS lane boot 389, WSL ~/mlow-keep/b389-emulator.err
+line 15977) the same call, same registers, came back with the skip, A 000330B as loaded.
+
+Built: 44B now uses mon_user_match_shortened, the rule 213B already uses (COMPS: a start of the name, '-' to the next
+'-'; nd-lang probe MONFH). Test: test_sessions "44B USER-ENV, the start of one user only" (failed before). Not read on
+lane 2: the entry written (the trace has no memory), so that it is the whole user's is NOT VALIDATED for 44B.
+
 ## M242 - 511B DVIO wrote its prompt twice when nothing was typed yet (fixed, 2026-12-27)
 
 Measured on lane 2, boot 316 (session.log bytes 1900-2700, LINKER-B01 at terminal type 93): at
