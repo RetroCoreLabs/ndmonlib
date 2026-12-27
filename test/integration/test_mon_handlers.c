@@ -3890,6 +3890,36 @@ static void test_nd100_60B_list_standard_domains(void)
                  "    Program segment  22 : (PACK-ONE:DOMAIN-USER)LINKAGE-LOAD-H02:PSEG;1\r\n"
                  "    Data    segment  22 : (PACK-ONE:DOMAIN-USER)LINKAGE-LOAD-H02:DSEG;1") == 0,
           "60B 132B: the list as boot 200 printed it, with no line end after the last line");
+    /* DEFINE-STANDARD-DOMAIN with the file's :DOM typed (MON lane low boot 472, new-planc row MLB-DSD18B, lane 2, WSL
+     * ~/mlow-keep/b472-transcript.txt): DSDTYPED (SYSTEM)CAT-CAT5-B06:DOM and DSDBARE (SYSTEM)CAT-CAT5-B06 both
+     * listed as "(PACK-ONE:SYSTEM)CAT-CAT5-B06:DOM;1" on both lines, the type once. */
+    f = fopen(path, "wb");
+    if (f != NULL) {
+        fputs("{\"domains\": [{\"name\": \"DSDTYPED\", \"file\": \"(SYSTEM)CAT-CAT5-B06:DOM\", \"p\": 134217732, "
+              "\"tha\": 134362492, \"dom\": true}]}\n", f);
+        fclose(f);
+    }
+    out_len = 0;
+    out_text[0] = '\0';
+    check(nd100_n500m(&ctx, &c, 0132, 0) == MON_SUCCESS && !ctx.halt_requested && c.skip == 1 &&
+              strcmp(out_text,
+                     "\r\n\r\nDSDTYPED            (Standard domain is initialized)\r\n"
+                     "    Program segment   1 : (PACK-ONE:SYSTEM)CAT-CAT5-B06:DOM;1\r\n"
+                     "    Data    segment   1 : (PACK-ONE:SYSTEM)CAT-CAT5-B06:DOM;1") == 0,
+          "60B 132B: a :DOM domain defined with :DOM typed lists the type once (boot 472)");
+    /* another type typed on a :DOM domain, or any type on a :PSEG/:DSEG pair: not measured, stops by name */
+    f = fopen(path, "wb");
+    if (f != NULL) {
+        fputs("{\"domains\": [{\"name\": \"DSDPSEG\", \"file\": \"(SYSTEM)CAT-CAT5-B06:PSEG\", \"p\": 134217732, "
+              "\"tha\": 134362492, \"dom\": true}]}\n", f);
+        fclose(f);
+    }
+    out_len = 0;
+    out_text[0] = '\0';
+    ctx.halt_requested = 0;
+    check(nd100_n500m(&ctx, &c, 0132, 0) == MON_ERROR && ctx.halt_requested && out_len == 0,
+          "60B 132B: a :DOM domain whose file has another type typed: not measured, stops by name");
+    ctx.halt_requested = 0;
     /* a short user name in the file (as DEFINE-STANDARD-DOMAIN may be given it): how SINTRAN prints it is not
      * measured, so it stops by name before anything is printed */
     f = fopen(path, "wb");

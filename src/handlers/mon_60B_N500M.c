@@ -109,7 +109,8 @@ static MonResult work_60B(MonContext *ctx, MonArgs_60B *a);
  * Not measured, so these stop by name before anything is printed: no standard domain; a name of 20 characters or
  * more; a file not "(USER)NAME" or "(PACK-ONE:USER)NAME" with USER a whole user of USERS.JSON (a short user name,
  * as DEFINE-STANDARD-DOMAIN may be given, would be printed by SINTRAN as the user file holds it); P and THA on
- * different segments. 0, or -1 with why set. */
+ * different segments; a file typed with a type other than :DOM on a :DOM domain, any type on a pair, or a version.
+ * 0, or -1 with why set. */
 static int std_domain_line_file(const MonStandardDomain *d, char *file, size_t n, char *why, size_t whyn)
 {
     const char *close = strchr(d->file, ')');
@@ -144,7 +145,19 @@ static int std_domain_line_file(const MonStandardDomain *d, char *file, size_t n
                  "of " MON_CONFIG_USER_FILE ", how SINTRAN prints it is not measured", d->name, d->file, uname);
         return -1;
     }
-    snprintf(file, n, "(PACK-ONE:%s)%s", uname, close + 1);
+    /* The file as typed to DEFINE-STANDARD-DOMAIN may carry its type. A :DOM domain given "(SYSTEM)CAT-CAT5-B06:DOM"
+     * lists ":DOM;1" once, the same as one given no type (MON lane low boot 472, new-planc row MLB-DSD18B, lane 2), so
+     * a typed :DOM is dropped here and the list adds it. Any other type, a :DOM typed on a :PSEG/:DSEG pair, or a
+     * version is not measured and stops by name. */
+    const char *fname = close + 1;
+    const char *ftype = strchr(fname, ':');
+    if (strchr(fname, ';') != NULL || (ftype != NULL && (!d->dom || strcmp(ftype, ":DOM") != 0))) {
+        snprintf(why, whyn, "N500M (60B) function 132B: the standard domain %s's file %s carries a type or version "
+                 "other than :DOM on a :DOM domain: not measured", d->name, d->file);
+        return -1;
+    }
+    const size_t flen = (ftype != NULL) ? (size_t)(ftype - fname) : strlen(fname);
+    snprintf(file, n, "(PACK-ONE:%s)%.*s", uname, (int)flen, fname);
     return 0;
 }
 
