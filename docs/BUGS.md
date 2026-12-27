@@ -142,7 +142,13 @@ stops by name. The floppy directory before the colon is measured by probe M2DUI 
   answers 026B as now. If the floppy's user index comes from the floppy's own user file, ndmonlib needs that from the
   host's entered-directory record (mon_directory_find gives the index today, the users of a floppy are NOT VALIDATED).
 
-## M222 - 44B GetUserEntry with a user name that starts with ":" stops by name; the carve reads ":SYSTEM" as "SYSTEM" (open, 2026-12-24)
+## M222 - 44B GetUserEntry with a user name that starts with ":" stops by name; the carve reads ":SYSTEM" as "SYSTEM" (fixed 2026-12-27; an entered directory other than PACK-ONE open)
+
+Built 2026-12-27 from the same probe (M44C cases 4 and 7, WSL ~/mlow-keep/b8a-transcript.txt lines 298-311):
+`::SYSTEM` P+1 A 021B and `XX:SYSTEM` (no directory XX entered) P+1 A 026B, the buffer untouched, in
+src/handlers/mon_44B_GetUserEntry.c (the directory part goes to mon_directory_find, GDIRI). Which routine refuses
+`::` (GMUSI or a second FLPAR) is not read in the carve. A directory before the ":" that is entered and is not
+PACK-ONE is not measured and still stops by name.
 
 Measured and built for a single leading ":" (2026-12-25): nd-lang probe M44C on lane 2 (MON lane low's boot 8a, as
 SYSTEM, plain pack) gave `:SYSTEM'` SYSTEM's entry with the skip, the same words as `SYSTEM'`; `:` alone 045B;

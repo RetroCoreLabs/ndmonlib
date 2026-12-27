@@ -1332,8 +1332,8 @@ static void user_entry(void)
     check(answered(1, 0300) && entry_is(system_entry, now), "44B SYSTEM by SYSTEM: byte 1 is 2 (case A)");
     /* A ':' with nothing before it (nd-lang probe M44C on lane 2, boot 8a 2026-12-25, as SYSTEM; the NOTIS ID
      * install's :SYSTEM', BUGS M222): :SYSTEM gave SYSTEM's entry, skip; ':' alone 045B; :NOSUCH and :LANE2 (no such
-     * user on that pack) 047B. The carve's FLPAR passes ':' in a user name. "::SYSTEM" gave 021B and XX:SYSTEM 026B:
-     * not built, they stop by name. */
+     * user on that pack) 047B. The carve's FLPAR passes ':' in a user name. "::SYSTEM" gave 021B and XX:SYSTEM 026B
+     * (the same probe, cases 1 and 2). */
     call(&b, 044, ":SYSTEM", 0300, 0);
     check(answered(1, 0300) && entry_is(system_entry, now), "44B :SYSTEM: SYSTEM's entry (M44C 0)");
     call(&b, 044, ":", 0300, 0);
@@ -1341,7 +1341,9 @@ static void user_entry(void)
     call(&b, 044, ":NOSUCH", 0300, 0);
     check(answered(0, 047), "44B :NOSUCH: 047B (M44C 5)");
     call(&b, 044, "::SYSTEM", 0300, 0);
-    check(s_ctx.halt_requested, "44B ::SYSTEM: stops by name (lane 2 gave 021B, not built)");
+    check(answered(0, 021), "44B ::SYSTEM: 021B (M44C)");
+    call(&b, 044, "XX:SYSTEM", 0300, 0);
+    check(answered(0, 026), "44B XX:SYSTEM, no directory XX entered: 026B (M44C)");
 
     /* A 16-character user name (nd-lang probe UE44 on lane 2, docs/measurements/user-entry-16-characters-lane2-
      * 2026-12-21.md section 2): the name fills words 1 to 8, all 16 bytes, with no apostrophe; word 9 is 0. Upper or

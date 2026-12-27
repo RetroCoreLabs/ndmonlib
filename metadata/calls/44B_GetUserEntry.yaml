@@ -135,6 +135,8 @@ emulation:
       evidence: 'nd-lang docs/measurements/user-entry-enter-count-2026-12-07.md, probe MONUS (SINTRAN III VSX/500 L on nd100x, lane 2, ND-100 program), and the user file read off the pack with ndtool'
     - claim: 'COS-CONN-TO-E02 calls 44B for the user logged in at its start, before any XMSG call (MON 44 at 135140B, buffer 4073B).'
       evidence: 'sintranx headless run 2026-12-07 with the ndmonlib call log; ndmonlib docs/BUGS.md M81'
+    - claim: 'A ":" in the name, as SYSTEM: ":SYSTEM" gives SYSTEM''s entry with the skip, as "SYSTEM" and "PACK-ONE:SYSTEM" do; ":" alone P+1 A 045B; ":NOSUCH" and ":LANE2" P+1 A 047B; "::SYSTEM" P+1 A 021B; "XX:SYSTEM" (no directory XX entered) P+1 A 026B. The buffer is untouched on every P+1.'
+      evidence: 'nd-lang probe M44C, MON lane low boot 8a (SINTRAN III VSX/500 L on nd100x, lane 2, 2026-12-25), WSL ~/mlow-keep/b8a-transcript.txt lines 282-311; ndmonlib docs/BUGS.md M222'
   unverified:
     - A shortened name of one user, user RT, and the ND-500 form (MC29, 21 as the PLANC program printed it, is 025B, LANE2 reading the entry of SYSTEM).
     - The password word given to RT and SYSTEM only (the manual); LANE2 got its own entry the same as SYSTEM got it, so this was not seen.
@@ -203,3 +205,8 @@ changes:
     old: 'the entry words: what each one means was not measured; handler: not implemented'
     new: 'the 64-byte user entry, byte by byte, and the enter count as measured; the ND-100 handler builds it'
     why: 'nd-lang docs/measurements/user-entry-enter-count-2026-12-07.md (lane 2, probe MONUS); ndmonlib BUGS.md M81'
+  - date: '2026-12-27'
+    field: emulation.verified
+    old: '(a ":" in the name not listed; "::SYSTEM" and "XX:SYSTEM" stopped by name)'
+    new: 'the M44C answers for a ":" in the name; "::" 021B and a directory not entered 026B built'
+    why: 'nd-lang probe M44C on lane 2 (MON lane low boot 8a); ndmonlib BUGS.md M222'

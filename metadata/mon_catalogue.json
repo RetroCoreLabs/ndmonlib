@@ -4105,7 +4105,7 @@
    },
    "state": "in progress",
    "handler_file": "src/handlers/mon_44B_GetUserEntry.c",
-   "stop_sites": 5,
+   "stop_sites": 8,
    "forms": {
     "nd100": {
      "has_form": true,
@@ -4141,7 +4141,7 @@
    "bugs": [
     {
      "id": "M222",
-     "title": "44B GetUserEntry with a user name that starts with \":\" stops by name; the carve reads \":SYSTEM\" as \"SYSTEM\" (open, 2026-12-24)",
+     "title": "44B GetUserEntry with a user name that starts with \":\" stops by name; the carve reads \":SYSTEM\" as \"SYSTEM\" (fixed 2026-12-27; an entered directory other than PACK-ONE open)",
      "state": "open"
     },
     {
@@ -4177,11 +4177,16 @@
      "date": "2026-12-07",
      "what": null,
      "by": null
+    },
+    {
+     "date": "2026-12-27",
+     "what": null,
+     "by": null
     }
    ],
    "variant_summary": null,
    "validated_problems": [],
-   "complexity": 9
+   "complexity": 12
   },
   {
    "octal": "45B",

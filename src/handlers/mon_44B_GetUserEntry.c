@@ -22,6 +22,7 @@
 #include "mon_session.h"
 
 #include <stdio.h>
+#include "mon_host_files.h"
 #include <string.h>
 #include <strings.h>
 
@@ -51,6 +52,48 @@ MonResult mon_work_44B_GetUserEntry(MonContext* ctx, MonArgs_44B* a) {
     {
         mon_set_error(ctx, MON_ERR_TOO_LONG_PARAMETER); /* 044B */
         return MON_ERROR;
+    }
+    /* A ':' in the name (nd-lang probe M44C on lane 2, MON lane low boot 8a 2026-12-25, as SYSTEM, WSL
+     * ~/mlow-keep/b8a-transcript.txt lines 298-311; BUGS M222). The carve (MRUSE, L07 006-S3FS): SEPST splits the text at
+     * its first ':' into a directory part and a user part; a directory part that is not empty goes to GDIRI 047402B,
+     * the directory look-up (mon_directory_find), then GUSEI. "XX:SYSTEM" with no directory XX entered gave P+1 with
+     * A 026B, the buffer untouched: GDIRI's DIRECTORY NOT ENTERED. "::SYSTEM" gave P+1 with A 021B, the buffer
+     * untouched: the directory part is empty and the user part ":SYSTEM" is refused as an illegal character; which
+     * routine refuses it (GMUSI or the second FLPAR) is not read in the carve. A directory that is entered and is not
+     * PACK-ONE is not measured: mon_user_match stops on it by name. */
+    {
+        size_t colon = len;
+        for (size_t i = 0; i < len; i++)
+            if (a->UserName[i] == ':') { colon = i; break; }
+        if (colon < len && colon == 0u && colon + 1u < len && a->UserName[1] == ':') {
+            mon_set_error(ctx, MON_ERR_ILLEGAL_CHARACTER);   /* 021B, M44C case 4 */
+            return MON_ERROR;
+        }
+        if (colon < len && colon > 0u) {
+            char dir[MON_USER_NAME_MAX + 2];
+            if (colon >= sizeof dir) {
+                mon_request_halt(ctx, "GetUserEntry (44B): a directory name this long before the ':' (not measured)");
+                return MON_ERROR;
+            }
+            memcpy(dir, a->UserName, colon);
+            dir[colon] = '\0';
+            MonDirectoryInfo di;
+            const int d = mon_directory_find(dir, &di);
+            if (d == MON_ERR_DIRECTORY_NOT_ENTERED) {
+                mon_set_error(ctx, MON_ERR_DIRECTORY_NOT_ENTERED);   /* 026B, M44C case 7 */
+                return MON_ERROR;
+            }
+            if (d < 0) {
+                mon_request_halt(ctx, "GetUserEntry (44B): the host gives no list of the entered directories");
+                return MON_ERROR;
+            }
+            if (d != 0) {
+                snprintf(reason, sizeof reason, "GetUserEntry (44B): the directory look-up of %s answered %o (not measured)", dir, (unsigned)d);
+                mon_request_halt(ctx, reason);
+                return MON_ERROR;
+            }
+            /* found: PACK-ONE goes on below; another entered directory stops by name in mon_user_match */
+        }
     }
     const int r = mon_user_match((const char*)a->UserName, len, name, sizeof name, why, sizeof why);
     if (r < 0) {
