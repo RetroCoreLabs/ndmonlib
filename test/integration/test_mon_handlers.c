@@ -7740,6 +7740,7 @@ static void test_nd100_50B(void) {
                 {0127252, "\r\n\r\n", "ND-100 65B A 127252B: an empty text, then the program ends (MONRE)"},
                 {0106160, "\r\n\r\n", "ND-100 65B A 106160B: an empty text, then the program ends (MPAN)"},
                 {010066, "\r\n\r\n", "ND-100 65B A 10066B: an empty text, then the program ends (MB6C)"},
+                {0121504, "\r\n\r\n", "ND-100 65B A 121504B: an empty text, then the program ends (lane 2 boot 618, SIBINTER-MX-E00)"},
             };
             for (size_t k = 0; k < sizeof g / sizeof g[0]; k++) {
                 memset(&c, 0, sizeof c); c.read_word = m50_read; c.write_word = m50_write; c.skip = -1;
@@ -7775,6 +7776,9 @@ static void test_nd100_50B(void) {
                  "65B A 260B: the report's own words (QERD)"},
                 {010066, 0100, ".100B\r\n          SINTRAN III Runtime System\r\n          File-system error\r\n"
                                "          10066B\r\n", "65B A 10066B: the report gives the code in octal (65b-lane2)"},
+                {0121504, 0135115, ".135115B\r\n          SINTRAN III Runtime System\r\n          File-system error\r\n"
+                                 "          121504B\r\n",
+                 "65B A 121504B: the report gives the code in octal, BAKnn.135115B (lane 2 boot 618, SIBINTER-MX-E00)"},
             };
             for (size_t k = 0; k < sizeof g / sizeof g[0]; k++) {
                 char report[512];
