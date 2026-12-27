@@ -49,7 +49,7 @@ added the type again. Built: std_domain_line_file drops a typed :DOM on a :DOM d
 :PSEG/:DSEG pair, or a version stops by name (not measured). Test: test_mon_handlers, "lists the type once (boot 472)"
 (failed before) and "another type typed".
 
-## M247 - 213B GetDirUserIndexes: a "." in the name takes the remote-system path (error code 000260 measured), not carved, stops by name; every other byte FLPAR turns away built (open, 2026-12-27)
+## M247 - 213B GetDirUserIndexes: a "." in the name gives error code 000260 on a machine with no remote system (built); what a machine with a remote system set up answers is not built (open, 2026-12-27)
 
 Measured on lane 2 (SINTRAN III VSX/500 L on nd100x, base8, SYSTEM on terminal 1), MON lane high's probe M213A
 (new-planc `tools/image/nd100-probes/M213A.MAC`, row `lane2-commands/MHR39.cmds`, boot 460): SET-PAR:@DA', @DA',
@@ -61,12 +61,17 @@ user with 0 reserved pages made the install script write an empty directory), no
   kind U, FLPAR's loop sends every byte outside letters, digits, "-", "'" and ":" to 046616B -> 047031B (046466B-046471B),
   A 021B at P+1. So "@" ";" "*" '"' "(" ")" all give 021B. '"' and ")" follow from the carved test and were not measured.
   Lower case takes the skip as upper case (measured; whether GETCH 030062B raises it was not carved).
-- **Open:** a "." is found first by REMCH (061451B, called at 105036B), which reads the whole name up to "'". MUIDI then
-  takes the remote-system path: FLPAR with kind "SF" at 105044B, then FILUS (resident 062300) with X = 13, which runs
-  routine 13 of segment 22B (5FIUS, L07 022-S3RFAC) through PT3FUSER and TOFENTRY (jump to 110000B). That routine is not
-  carved (the segment has no symbols at 110000B), so where the measured error code 000260 comes from is not known, and a
-  "." stops by name. Row MHR40 (probe M213B, boot 475) measures more "." names: an empty system name, other system
-  names, two dots.
+- **Built:** a "." is found first by REMCH (061451B, called at 105036B), which reads the whole name up to "'". MUIDI then
+  takes the remote-system path (FLPAR kind "SF" at 105044B, then FILUS 020274B with X = 13). Row MHR40 (probe M213B,
+  boot 475, WSL ~/mlow-keep/b475-transcript.txt): .SYSTEM', SY.STEM', A.SYSTEM', NODEX.SYSTEM', SYSTEM.SYSTEM', .' and
+  SY.STEM.X' all gave P+1 with A 260B, D T X as loaded; SYSTEM' took the skip. The debugger read of boot 499 (WSL
+  ~/mh-keep/b499-dbg.txt and b499-ring.json) shows why: FILUS switches PCR to page table 3 (020360B), loads X from word
+  112 (020473B = 026001B) and reads ,X 0 with SSPTM cleared, which gives 146142B. SKP IF DA GRE 0 at 020365B fails, so
+  020572B does LDA 34 (260B), STA ,B 2 and the call returns at P+1 (105060B). Routine 13 of segment 22B never runs and
+  the name after the "." is not looked at. ndmonlib answers 260B for every name with a ".".
+- **Open (note):** the word read at 026001B on page table 3 is 146142B on this pack, which has no remote system. On a
+  machine with a remote system set up it would be something else and FILUS would run routine 13 (segment 22B, not
+  carved). sintranx has no remote systems, so no answer for that case is built and none can be reached.
 
 ## M226 - PED-ENG-J's files on sintranx: the host bytes have bit 7 on some bytes in one file and none in another, while both read back in the guest with even parity; what SINTRAN III stores is not measured (open, 2026-12-25)
 

@@ -14152,15 +14152,21 @@ static void test_nd100_243B_213B(void) {
         check(nd100_x(&ctx, &c, 0213, 0100) == MON_ERROR && !ctx.halt_requested && c.skip == 0 && c.a == 021, what);
     }
     /* "." is found by REMCH (061451B-061474B) before FLPAR and sends the name down the remote-system path (MUIDI
-     * 105040B); SY.STEM' gave 260B on lane 2 (boot 460), but that path is not read, so it stops by name (BUGS M247).
-     * S@Y.STEM': REMCH reads the whole name before FLPAR, so the "." is found first here too; what real SINTRAN
-     * answers (FLPAR kind SF may also turn "@" away) is not measured - M213B row MHR40 covers the "." cases. */
-    static const char* const remote[] = {"SY.STEM'", "S@Y.STEM'"};
+     * 105040B). Lane 2, MON lane high's row MHR40 (boot 475, base8, SYSTEM; WSL ~/mlow-keep/b475-transcript.txt and
+     * b475-emulator.err): all seven names below gave P+1 with A 260B and D T X as loaded. The debugger read of boot
+     * 499 (WSL ~/mh-keep/b499-dbg.txt) shows why: FILUS (020274B) switches to page table 3 (020360B), reads the
+     * word at 026001B (LDX 112, LDA ,X 0) and gets 146142B; SKP IF DA GRE 0 (020365B) fails, so 020572B loads
+     * 260B (LDA 34) and the call returns at P+1. The name after the "." is not looked at. S@Y.STEM': REMCH reads
+     * the whole name before FLPAR, so the "." sends it the same way (carve, not measured). That word at 026001B is
+     * the remote-access state of a machine with no remote system: BUGS M247 keeps that as an open note. */
+    static const char* const remote[] = {".SYSTEM'", "SY.STEM'", "A.SYSTEM'", "NODEX.SYSTEM'", "SYSTEM.SYSTEM'",
+                                         ".'", "SY.STEM.X'", "S@Y.STEM'"};
     for (size_t i = 0; i < sizeof remote / sizeof remote[0]; i++) {
         char what[96];
         m50_text(0100, remote[i]);
-        snprintf(what, sizeof what, "ND-100 213B %s: remote system name, stops by name (M247)", remote[i]);
-        check(nd100_x(&ctx, &c, 0213, 0100) == MON_ERROR && ctx.halt_requested, what);
+        snprintf(what, sizeof what, "ND-100 213B %s: P+1, A 260B, D T X as loaded (MHR40, boot 475)", remote[i]);
+        check(nd100_x(&ctx, &c, 0213, 0100) == MON_ERROR && !ctx.halt_requested && c.skip == 0 && c.a == 0260 &&
+                  c.d == 022 && c.t == 033 && c.x == 0100, what);
         ctx.halt_requested = false;
     }
     m50_text(0100, "system'");

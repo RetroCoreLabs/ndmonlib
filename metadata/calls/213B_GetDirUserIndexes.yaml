@@ -164,6 +164,8 @@ calling:
         evidence: "nd-lang tools/image/nd100-probes/MONFH.MAC, SINTRAN III VSX/500 L on nd100x (lane 2, a private copy of the pack), as SYSTEM (tools/image/lane2-nd100.sh); nd-lang docs/measurements/moncall-256b-nd100-2026-12-09.md section 5"
       - what: "X the name, A 11B T 33B loaded, as SYSTEM: SET-PAR:@DA', @DA', SY@STEM', SY;STEM' and SY*STEM' came back at P+1 with A 021B; SY.STEM' at P+1 with A 000260B; system' (lower case) took the skip with T 0, as SYSTEM'. FLPAR (L07 006-S3FS 046424B-046534B, called by MUIDI at 105104B) turns \"@\" away to 047031B (A 021B); with kind U (A 043334B) its loop (046466B-046471B) also turns away \";\", \"*\", '\"', \"(\" and \")\": every byte outside letters, digits, \"-\", \"'\" and \":\" gives 021B, and ndmonlib builds that. \".\" is found first by REMCH (061451B), which sends the name down the remote-system path (FILUS, segment 22B routine 13, not carved), so a \".\" stops by name (BUGS M247)."
         evidence: "new-planc tools/image/nd100-probes/M213A.MAC, row lane2-commands/MHR39.cmds, lane-2 boot 460 (base8, SYSTEM on terminal 1), 2026-12-27"
+      - what: "X the name, A 11B D 22B T 33B loaded, as SYSTEM: .SYSTEM', SY.STEM', A.SYSTEM', NODEX.SYSTEM', SYSTEM.SYSTEM', .' and SY.STEM.X' all came back at P+1 with A 000260B, D T X as loaded; SYSTEM' took the skip with T 0. Debugger read (boot 499): REMCH sends a name with a \".\" to FILUS (020274B), which switches to page table 3 (020360B), reads the word at 026001B (146142B on a pack with no remote system); SKP IF DA GRE 0 (020365B) fails and 020572B loads 260B, return at P+1. The name after the \".\" is not looked at, so ndmonlib answers 260B for every name with a \".\"; a machine with a remote system set up is not built (BUGS M247)."
+        evidence: "new-planc tools/image/nd100-probes/M213B.MAC, row lane2-commands/MHR40.cmds, lane-2 boot 475 (base8, SYSTEM on terminal 1); debugger read of boot 499, 2026-12-27"
   nd500:
     available: false
     note: 'Not generated from this block: no ND-500 form was measured; the ND-500 entry stops by name.'
@@ -183,3 +185,8 @@ changes:
     old: 'only "@" is built, the rest stops by name until carved'
     new: 'every byte FLPAR kind U turns away gives 021B (carved 046466B-046471B); a "." stops by name (remote-system path, not carved)'
     why: 'carve of L07 006-S3FS MUIDI 105012B, REMCH 061451B and FLPAR 046231B; ndmonlib BUGS M247'
+  - date: '2026-12-27'
+    field: calling.nd100.measured
+    old: 'a "." stops by name (remote-system path, not carved)'
+    new: 'a "." gives 260B at P+1, D T X as loaded (no remote system: FILUS 020365B-020572B)'
+    why: 'MON lane high row MHR40 (boot 475) and the debugger read of boot 499; ndmonlib BUGS M247'

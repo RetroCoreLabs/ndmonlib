@@ -56,13 +56,15 @@ MonResult mon_work_213B_GetDirUserIndexes(MonContext* ctx, MonArgs_213B* a) {
     }
     mon_log(MON_LOG_DEBUG, "MON 213B GetDirUserIndexes: IN: UserName='%s'", text);
     /* MUIDI (L07 006-S3FS 105012B) first calls REMCH (061451B-061474B): it reads the name up to the apostrophe and
-     * takes the skip when it meets a "." first, and MUIDI then goes the remote-system path (105040B, FLPAR with the
-     * file-name kind "SF"). SY.STEM' gave 260B there on lane 2 (MON lane high's probe M213A, boot 460), but the path
-     * from 105046B on was not read, so a "." stops by name (BUGS M247). */
+     * takes the skip when it meets a "." first, and MUIDI then goes the remote-system path (105040B). On lane 2
+     * (MON lane high's row MHR40, boot 475) every such name gave P+1 with A 260B, D T X as loaded. Boot 499's
+     * debugger read shows the mechanism: FILUS (020274B) switches to page table 3 (020360B), reads the word at
+     * 026001B (LDX 112; LDA ,X 0) and gets 146142B; SKP IF DA GRE 0 (020365B) fails, so 020572B loads 260B (LDA 34)
+     * and returns at P+1, before the name after the "." is looked at. That word is the remote-access state of a
+     * machine with no remote system, which is all sintranx has (BUGS M247 keeps the remote-system case open). */
     if (strchr(text, '.') != NULL) {
-        snprintf(reason, sizeof reason, "GetDirUserIndexes (213B) '%.34s': remote system name in 213B, path not read",
-                 text);
-        mon_request_halt(ctx, reason);
+        mon_log(MON_LOG_DEBUG, "MON 213B GetDirUserIndexes: '%s': remote system name, no remote system: 260B", text);
+        mon_set_error(ctx, 0260);
         return MON_ERROR;
     }
     /* Then FLPAR (046231B, called at 105104B with A = 043334B "SU", USER NAME): with kind U its loop (046466B-046471B)
