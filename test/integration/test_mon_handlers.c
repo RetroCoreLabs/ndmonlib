@@ -4015,6 +4015,38 @@ static void test_nd100_60B_define_standard_domain(void)
                   strcmp(sd.file, "(ADA-COMMON)LINK-LOAD-ADA") == 0,
               "60B 127B with LINK-LOAD-ADA: kept with its P, THA and file");
     }
+    /* A name of 14 characters (MON lane low boot 376, MLB-DSD16 on NLL.IMG, WSL ~/mlow-keep/b376-dbg.txt):
+     * DEFINE-STANDARD-DOMAIN COBOL-85-K01XY (SYSTEM)COBOL-85-K01 gave the record 434F 424F 4C2D 3835 2D4B 3031 5859
+     * 2753 0042 0800 03D0 0801 F4E4 (hex): the name fills words 0-6 and its apostrophe is the high byte of word 7
+     * (1D53 there for the 12-character COBOL-85-K01 in the same run), P 080003D0 at words 9-10, THA 0801F4E4 at
+     * words 11-12, the domain file "(PACK-ONE:SYSTEM)COBOL-85-K01'". The answer was the skip, A 0, and
+     * LIST-STANDARD-DOMAINS then showed COBOL-85-K01XY (boot 367). */
+    {
+        static const uint16_t k14[] = {0041517, 0041117, 0046055, 0034065, 0026513, 0030061, 0054131, 0023523, 0000102, 0004000, 0001720, 0004001, 0172344, 0000000};
+        static const uint16_t k14f[] = {0024120, 0040503, 0045455, 0047516, 0042472, 0051531, 0051524, 0042515, 0024503, 0047502, 0047514, 0026470, 0032455, 0045460, 0030447};
+        memcpy(&m50_mem[0630], k14, sizeof k14);
+        memset(&m50_mem[01151], 0, 40);
+        memcpy(&m50_mem[01151], k14f, sizeof k14f);
+        memset(&c, 0, sizeof c);
+        c.read_word = m50_read;
+        c.write_word = m50_write;
+        c.skip = -1;
+        c.a = 03511;
+        c.d = 0;
+        c.t = 0177777;
+        c.x = 03526;
+        memset(&ctx, 0, sizeof ctx);
+        ctx.mon_number = 060;
+        check(mon_nd100_dispatch(&ctx, &c) == MON_SUCCESS && c.skip == 1 && c.a == 0 &&
+                  !ctx.halt_requested,
+              "60B 127B with COBOL-85-K01XY (14 characters, apostrophe in word 7): the skip, A 0");
+        MonStandardDomain sd;
+        char w[160];
+        check(mon_standard_domain_find("COBOL-85-K01XY", &sd, w, sizeof w) == 1 &&
+                  sd.p == 0x080003D0u && sd.tha == 0x0801F4E4u &&
+                  strcmp(sd.file, "(PACK-ONE:SYSTEM)COBOL-85-K01") == 0,
+              "60B 127B with COBOL-85-K01XY: kept with its P, THA and file");
+    }
     remove(path);
     memset(&hs, 0, sizeof hs);
     mon_host_services_set(&hs);

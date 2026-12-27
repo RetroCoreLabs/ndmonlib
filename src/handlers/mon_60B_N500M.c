@@ -394,9 +394,12 @@ static MonResult work_60B(MonContext *ctx, MonArgs_60B *a)
          * skip, A 0, D T X as loaded. The same name again: P+1, A 002102B (the monitor printed "Name already
          * used"). A domain that is not there makes no 127B (the monitor prints NO SUCH DOMAIN). SINTRAN keeps the
          * entry in a segment on the pack (SEGFIL0), so it lasts over a restart: here SINTRANX/STANDARD-DOMAINS.json.
-         * The name field is words 0-6, up to 14 bytes with the apostrophe (LINK-LOAD-ADA: the apostrophe in the low
-         * byte of word 6; LLADA2: words 4-6 left over from earlier use, ND-500 lane ~/n500-lane/lla and llb); what a
-         * name of more than 13 characters does is not measured. Words 7-8 (016523 000102) were the same for every
+         * The name is ended by an apostrophe within bytes 0-14 (LINK-LOAD-ADA: the apostrophe in the low byte of
+         * word 6; LLADA2: words 4-6 left over from earlier use, ND-500 lane ~/n500-lane/lla and llb). A name of 14
+         * characters fills words 0-6 and its apostrophe is the high byte of word 7 (MON lane low boot 376, MLB-DSD16:
+         * COBOL-85-K01XY and LINKAGE-LOADER gave word 7 023523, COBOL-85-K01 016523, WSL ~/mlow-keep/b376-dbg.txt;
+         * the skip, A 0 for the new name). No apostrophe within bytes 0-14 (a name of 15 or more) is not measured
+         * and stops. Words 7-8 (016523 000102) were the same for every
          * domain defined, on two packs and two users; their meaning and that of the entry words 1D53 0042 0005 are
          * NOT VALIDATED, so they are not kept. */
         uint8_t rec[26], text[96];
@@ -404,13 +407,13 @@ static MonResult work_60B(MonContext *ctx, MonArgs_60B *a)
         memset(&sd, 0, sizeof sd);
         mon_area_get(&a->Area1, rec, sizeof rec);
         size_t n = 0;
-        while (n < 14u && rec[n] != '\'')
+        while (n < 15u && rec[n] != '\'')
             n++;
-        if (n == 0u || n == 14u)
+        if (n == 0u || n == 15u)
         {
             mon_request_halt(
                 ctx,
-                "N500M (60B) function 127B with a name not ended within the record's words 0-6: "
+                "N500M (60B) function 127B with a name not ended within the record's bytes 0-14: "
                 "not measured");
             return MON_ERROR;
         }
