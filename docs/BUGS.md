@@ -4639,6 +4639,11 @@ Open, each stops by name or is not modelled:
   afterwards is not measured).
 - An RT program: ndmonlib keeps no restart flag for RT programs, so a message to an RT program's armed port does
   not end its 267B. Not measured on lane 2. Settled by: a probe like MONZG with the waiting program RT-loaded.
+- Measured but with no test (2026-12-27): the next wait running its whole time after the restart (MONZF 2,
+  (764B,1) with the answer still queued), both waits running whole with the port not armed (MONZE 1 and 2), and the
+  second (5670B,1) running whole with the port not armed although a message came (MONZH). ndmonlib has no clock a
+  test can step: the waits are real host time (mon_clock_hold in slices), and these are 765B to 5670B basic units
+  (about 10 s to 1 min) each. Settled by: a clock the tests can drive, then the three cases on it.
 
 ## M88 - 14B ClearOutBuffer: built for an ND-100 caller with T 1 on a plain console; the rest stops by name (open, 2026-12-08)
 

@@ -85,13 +85,13 @@
     "score": 27
    },
    {
-    "octal": "144B",
-    "name": "DeviceFunction",
-    "score": 18
-   },
-   {
     "octal": "327B",
     "name": "FileSystemFunction",
+    "score": 19
+   },
+   {
+    "octal": "144B",
+    "name": "DeviceFunction",
     "score": 18
    }
   ]
@@ -21905,6 +21905,10 @@
       {
        "what": "M327F:MAC, the probe source, opened with 50B T 0 as 101B; function 4 with A 101B skipped with A as loaded, D 140000B, T 4, X 1, the 16 words at X kept; function 4 with A 1 (the terminal) skipped with A as loaded, D 114054B, T 4, X 3.",
        "evidence": "nd-lang tools/image/nd100-probes/M327F.MAC, SINTRAN III VSX/500 L on nd100x (lane 2), one run, 2026-12-23 (ndmonlib BUGS M8)"
+      },
+      {
+       "what": "T 1, X 33B, D 22B loaded, as SYSTEM: function 1 with A 73B and with A 1 (logical devices that are no mass-storage file) gave 133B, with A 0 132B, each at P+1 with D T X as loaded.",
+       "evidence": "nd-lang probe MF327, SINTRAN III VSX/500 L on nd100x (lane 2), 2026-12-22 (new-planc docs/measurements/ue-installer-commands-lane2-2026-12-21.md section 5.22)"
       }
      ],
      "note": null
@@ -21992,11 +21996,16 @@
      "date": "2026-12-11",
      "what": null,
      "by": null
+    },
+    {
+     "date": "2026-12-27",
+     "what": null,
+     "by": null
     }
    ],
    "variant_summary": null,
    "validated_problems": [],
-   "complexity": 18
+   "complexity": 19
   },
   {
    "octal": "330B",

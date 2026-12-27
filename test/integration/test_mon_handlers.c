@@ -16821,6 +16821,16 @@ static void test_nd100_315B(void) {
         {4, 0133, 1, 036153, 0274, "function 4 LAMU 133B, 1, 36153B: 274B (M2LA c)"},
         {4, 3, 0, 0, 0276, "function 4 LAMU 3: 276B not connected (M2LA d)"},
         {011, 0, 0, 0, 0277, "function 11B: 277B (MONLC k)"},
+        /* The other MONLB/MONLC rows of the YAML (moncall-315b-nd100-2026-12-11.md), built and not tested until
+         * 2026-12-27 */
+        {0177, 1, 0, 0, 0174, "function 177B: 174B (MONLB, MONLC)"},
+        {7, 1, 0, 0, 0300, "function 7 LAMU 1: 300B (MONLB, MONLC)"},
+        {3, 0, 0, 0, 0271, "function 3 LAMU 0: 271B (MONLB, MONLC)"},
+        {7, 0, 0, 0, 0271, "function 7 LAMU 0: 271B (MONLB, MONLC)"},
+        {4, 077, 0, 0, 0271, "function 4 LAMU 77B: 271B (MONLB, MONLC)"},
+        {4, 0377, 0, 0, 0271, "function 4 LAMU 377B: 271B (MONLB, MONLC)"},
+        {4, 2, 0, 0, 0276, "function 4 LAMU 2: 276B (MONLB, MONLC)"},
+        {012, 0, 0, 0, 0277, "function 12B: 277B (MONLB, MONLC)"},
     };
     for (size_t i = 0; i < sizeof rows / sizeof rows[0]; i++) {
         char w[160];
