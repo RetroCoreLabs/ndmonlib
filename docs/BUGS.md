@@ -5274,6 +5274,9 @@ comes back at the first byte typed, with RestartReason 1 (break restarted) in A,
 of a (764B,1) wait; with nothing typed it runs its time, A 0. With No Wait on and no such 1B, the
 same call ran its whole time although a line was typed. Built: MonSession.tmout_arm, set by that
 1B, and the 104B wait made in slices that end early at a byte waiting (mon_clock_hold_call_until).
+ESCAPE typed during such an armed wait: measured on lane 2, boot 269 (new-planc row MHR21, MONTO case 5,
+(764B,1)): the program ends with "USER BREAK AT 44B", the word after the MON, and @, as in the unarmed wait
+(M2TU). Built: it takes the same user-break path (2026-12-27).
 Not measured, and stopped by name: a 267B after the miss when a byte read or an earlier 267B came
 between; such a 267B with bytes already waiting at its start; 104B after the miss (does a typed
 byte end it?). Also not known: whether a break character is needed when the terminal's break

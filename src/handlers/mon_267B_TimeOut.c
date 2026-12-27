@@ -69,16 +69,6 @@ static int restart_flag_or_typed_byte(void) {
     return restart_flag_set() || typed_byte_waiting();
 }
 
-/* An ESCAPE that would end the program is waiting on the own terminal (device 1), with escape not
- * held by 303B: the test mon_console_poll_user_break makes, but the byte is left where it is. */
-static int escape_break_waiting(void) {
-    mon_tin_arrive();
-    const MonSession* const ss = mon_session();
-    if (!ss->console || !ss->console->peek_char) return 0;
-    const int c = ss->console->peek_char(ss->console->context);
-    return c >= 0 && mon_is_escape_break(1u, (uint8_t)c) && !mon_get_escape_local_off(1u);
-}
-
 /* The ND-500 entry the registry calls: the generated one (CALLG TimeOut, 3, NoTimeUnits,
  * UnitType, RestartReason). The ND-100 entry (A the list; back at P+1, RestartReason in A) is
  * mon_nd100_267B. Both run the work part below. */
@@ -108,14 +98,10 @@ MonResult mon_work_267B_TimeOut(MonContext* ctx, MonArgs_267B* a) {
      * at its start does not end it (nd-lang probe MONZB B and C on lane 2,
      * docs/measurements/moncall-267b-nd100-2026-12-05.md there, section MONZB). */
     const int armed = mon_is_input_no_wait(1u) && s->tmout_arm != 0u && s->tmout_arm != 4u;
-    /* ESCAPE during an ARMED wait (No Wait on, after a 1B miss): not measured. M2TU and VISI-SERVER-A05 were not
-     * armed. Lane 2 may end the wait as it does for a typed byte (A 1) and not end the program, so this stops by
-     * name until new-planc row MHR21 (MONTO with ESCAPE in place of the typed line) is read. BUGS.md M68. */
-    if (armed && ctx->wait_retry && ctx->wait_result == MON_WAIT_WOKEN && escape_break_waiting()) {
-        mon_request_halt(ctx, "267B TimeOut after a 1B miss under No Wait: ESCAPE typed during the wait is not "
-                              "measured"); /* BUGS.md M68, MHR21 */
-        return MON_ERROR;
-    }
+    /* ESCAPE during an ARMED wait (No Wait on, after a 1B miss) ends the program with a user break too, the
+     * same as the unarmed wait: lane 2 boot 269 (new-planc row MHR21, nd-lang probe MONTO case 5, (764B,1)): the
+     * last call was GMON 267B at P=44B with no return, and the screen showed "USER BREAK AT 44B", the word after
+     * the MON, then @ (WSL ~/mlow-keep/b269-*). It does not end the wait as a typed byte does (A 1). BUGS.md M68. */
     if (ctx->wait_retry && ctx->wait_result == MON_WAIT_WOKEN && mon_console_poll_user_break())
     {
         mon_timeq_hold_end(mon_session()); /* out of the time queue */

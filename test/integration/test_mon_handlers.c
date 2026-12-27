@@ -7877,17 +7877,18 @@ static void test_nd100_50B(void) {
                 if (k == 3) {
                     check(r == MON_ERROR && ctx.halt_requested, "ND-100 267B armed with a byte already waiting: stops by name (M68)");
                 } else if (k == 4) {
-                    /* ESCAPE typed during an armed wait: not measured (BUGS M68, new-planc row MHR21 is to measure
-                     * it), so it stops by name and does not end the program with USER BREAK as the unarmed wait does
-                     * (M2TU, VISI-SERVER-A05). */
+                    /* ESCAPE typed during an armed wait ends the program with a user break, as the unarmed wait
+                     * does (M2TU, VISI-SERVER-A05): lane 2 boot 269 (new-planc row MHR21, MONTO case 5, (764B,1)
+                     * after a 1B miss under No Wait) printed "USER BREAK AT 44B", the word after the MON, and @.
+                     * BUGS M68. */
                     check(r == MON_SUCCESS && ctx.wait_requested && !ctx.halt_requested,
                           "ND-100 267B armed (764B,1), ESCAPE case: waits");
                     mon_queue_console_input("\033");
                     memset(&ctx, 0, sizeof ctx); ctx.mon_number = 0267; ctx.waits_made = 1;
                     ctx.instruction_address = 0500; ctx.wait_retry = 1; ctx.wait_result = MON_WAIT_WOKEN;
                     r = mon_nd100_dispatch(&ctx, &c);
-                    check(r == MON_ERROR && ctx.halt_requested && !ctx.user_break,
-                          "ND-100 267B armed: ESCAPE during the wait is not measured, stops by name (M68, MHR21)");
+                    check(r == MON_ERROR && ctx.halt_requested && ctx.user_break,
+                          "ND-100 267B armed: ESCAPE during the wait ends the program with a user break (M68, boot 269)");
                     mon_clear_console_queue();
                 } else if (k == 1) {
                     /* (1,1): the first slice; made again after it, the time is up */
