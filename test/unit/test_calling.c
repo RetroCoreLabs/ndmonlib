@@ -832,6 +832,33 @@ static void test_336B(void)
         check(ok, "ND-100 336B 301B and 303B, devices 2200B-2205B, 2226B-2231B, 2236B, 2237B: P+1, A 174B, "
                   "array kept (MONNA A-F, I-T, W and the five after it)");
     }
+    {
+        /* MONID (2026-12-05): every device number of the manual's list, with the lane-2 pack's definition, words 2-4
+         * (the values of the 336B YAML, emulation.updates_2026_12_05; tested one by one only for three of them until
+         * 2026-12-27) */
+        static const uint16_t def[][4] = {
+            {0560, 1, 0, 0},  {01111, 1, 0, 0}, {01224, 0, 0, 0}, {01231, 0, 0, 0}, {02210, 1, 02202, 0},
+            {02211, 1, 0, 0}, {02212, 1, 0, 0}, {02213, 1, 0, 0}, {02214, 1, 0, 0}, {02215, 1, 0, 0},
+            {02216, 1, 0, 0}, {02217, 1, 0, 0}, {02220, 0, 0, 0}, {02221, 0, 0, 0}, {02222, 0, 0, 0},
+            {02223, 0, 0, 0}, {02224, 0, 0, 0}, {02225, 0, 0, 0}, {02232, 1, 0, 0}, {02233, 1, 0, 0},
+            {02234, 0, 0, 0}, {02235, 0, 0, 0}};
+        int ok = 1;
+        for (size_t i = 0; i < sizeof def / sizeof def[0]; i++) {
+            iomty_case(&c, 0301, 4, def[i][0]);
+            ok &= run_nd100(&ctx, &c, 0336) == MON_SUCCESS && !ctx.halt_requested && c.skip == 1 && c.a == 0 &&
+                  c.d == 1 && c.t == 0113 && c.x == 3 && nd100_mem[04434] == def[i][0] &&
+                  nd100_mem[04435] == def[i][1] && nd100_mem[04436] == def[i][2] && nd100_mem[04437] == def[i][3];
+        }
+        check(ok, "ND-100 336B 301B, every device of the manual's list: skip, A 0, the pack's definition (MONID)");
+    }
+    iomty_case(&c, 0303, 4, 02210);
+    check(run_nd100(&ctx, &c, 0336) == MON_SUCCESS && !ctx.halt_requested && c.skip == 1 && c.a == 0 &&
+              nd100_mem[04435] == 1 && nd100_mem[04436] == 02202 && nd100_mem[04437] == 0,
+          "ND-100 336B 303B device 2210B: as 301B (MONID)");
+    iomty_case(&c, 0303, 4, 07);
+    check(run_nd100(&ctx, &c, 0336) == MON_ERROR && !ctx.halt_requested && c.skip == 0 && c.a == 0174 &&
+              nd100_mem[04435] == 0 && nd100_mem[04436] == 5 && nd100_mem[04437] == 044,
+          "ND-100 336B 303B device 7: P+1, A 174B, array kept (MONID)");
     iomty_case(&c, 0301, 4, 07);
     check(run_nd100(&ctx, &c, 0336) == MON_ERROR && !ctx.halt_requested && c.skip == 0 && c.a == 0174
               && c.d == 1 && c.t == 0113 && c.x == 3 && nd100_mem[04435] == 0 && nd100_mem[04436] == 5,

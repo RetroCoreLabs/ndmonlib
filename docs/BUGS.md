@@ -4754,6 +4754,12 @@ driver (`mon_tin_arrive`) leaves the character in the console for it as it does 
 stops by name there); 503B (ND-500 only); what the character typed in an XFRCV wait does once a message
 comes.
 
+Audit 2026-12-27: the ND-500 entry of 300B (mon_300B_SetEscapeHandling) sets the handler and answers the normal
+return, although no ND-500 300B was measured and the manual's 300B page says ASSEMBLY-500 "Not available" (405B
+USTBRK is the ND-500 form). That answer is not measured. Settled by: an ND-500 probe calling 300B on lane 2, or
+Ronny's word that it stops by name as 302B and 303B do from the ND-500. The file's head comment ("the ESCAPE is
+not delivered") is out of date: the ESCAPE is delivered for 1B, 267B, 310B and a computing program (above).
+
 ## M83 - 303B ELOFF and 302B ELON: the flag and the kept ESCAPE are built, the kept LOCAL is not (open, 2026-12-07; ESCAPE built 2026-12-22)
 
 Measured on lane 2 (nd-lang `docs/measurements/escape-local-off-2026-12-07.md`, probe ELOFA): from an ND-100
@@ -4770,7 +4776,10 @@ escape_kept_while_escape_local_off, 2 checks failed first. An ESCAPE typed after
 as before (USER BREAK AT 47B in the busy loop).
 
 Open:
-- A LOCAL typed while 5ESCLOFF is set (5WLOC, NPL goes on at the 276B handler at 302B): not built.
+- A LOCAL typed while 5ESCLOFF is set (5WLOC, NPL goes on at the 276B handler at 302B): not built. What ndmonlib does
+  today (read in the code 2026-12-27): mon_local_goes_to_handler and mon_console_local_to_handler do not look at
+  the 5ESCLOFF flag, so with a 276B handler on the LOCAL goes to the handler at once, not at the 302B. Not
+  measured; settled by: a probe like M2EL that types the LOCAL character after 303B with a 276B handler on.
 - With 300B's user escape handler on, NPL goes on at the handler at 302B: not measured, stops by name.
 - Not measured, left as they were: whether the bytes typed before the kept ESCAPE are thrown away; an ESCAPE
   typed during a read (1B and the other input calls) after 303B; what 321B function 7 reads in the next
