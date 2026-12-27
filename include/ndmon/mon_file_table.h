@@ -243,6 +243,9 @@ void mon_file_table_mark_job_file(int file_number);
  * file 100B left open, the CPU halted with reason, ctx->program_ended set. MON 0B, MON 400B and a
  * program started by 70B from another one end this way. */
 void mon_end_program(struct MonContext* ctx, const char* reason);
+/* The caller ends because it started another program: as mon_end_program, but its files stay open for that
+ * program's own end to close (BUGS M42, lane 2 boot 673). */
+void mon_end_program_started_another(struct MonContext* ctx, const char* reason);
 
 /* 236B SetPermanentOpen: mark the open file file_number permanently open (OpenFileEntry.permanent). 0: marked;
  * 1: no file of the program is open under that number (nothing done). */

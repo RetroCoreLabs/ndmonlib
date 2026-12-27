@@ -6628,6 +6628,36 @@ static void test_nd100_50B(void) {
         check(mon_nd100_dispatch(&ctx, &c) == MON_SUCCESS && c.skip == 0 && ctx.program_ended &&
                   strcmp(m70_name, "PMONPV") == 0 && strcmp(m70_args, " A1,B2  -X") == 0,
               "ND-100 70B with a program name starts it with the rest of the line, the caller ends (MONPU 03)");
+        /* The caller's own files stay open while the program it started runs (BUGS M42; lane 2 boot 673, new-planc
+         * probes M3EF and M3EG, SYSTEM on base8): M3EF opened M3EF:MAC as 101B and started PM3EG through 317B; M3EG's
+         * 50B got 102B, and its 70B LIST-OPEN-FILES,, listed 100B (the scratch file), 101B M3EF:MAC and 102B M3EG:MAC.
+         * After M3EG ended only 100B was open: the started program's end closes them (mon_end_program). */
+        {
+            const uint16_t fk = (uint16_t)(nd100_open(&ctx, &c, "MPR-A'", "DATA'", 3) == MON_SUCCESS ? c.a : 0);
+            check(fk != 0, "M3EF: the caller opens a file");
+            m50_text(03200, "PMONPV'");
+            memset(&c, 0, sizeof c); c.read_word = m50_read; c.write_word = m50_write; c.skip = -1;
+            c.a = 03200; memset(&ctx, 0, sizeof ctx); ctx.mon_number = 070;
+            check(mon_nd100_dispatch(&ctx, &c) == MON_SUCCESS && ctx.program_ended,
+                  "M3EF: the program is started, the caller ends");
+            const OpenFileEntry* const e = fk ? mon_file_table_get(fk) : NULL;
+            check(e != NULL && e->in_use, "boot 673: the caller's file is still open while the started program runs");
+            memset(&ctx, 0, sizeof ctx);
+            mon_end_program(&ctx, "the started program ends");
+            check(e == NULL || !e->in_use, "boot 673: the started program's end closes the caller's file too");
+            /* The same through 317B, as M3EF made it */
+            const uint16_t fk2 = (uint16_t)(nd100_open(&ctx, &c, "MPR-A'", "DATA'", 3) == MON_SUCCESS ? c.a : 0);
+            m50_text(03200, "PMONPV'");
+            memset(&c, 0, sizeof c); c.read_word = m50_read; c.write_word = m50_write; c.skip = -1;
+            c.a = 03200; memset(&ctx, 0, sizeof ctx); ctx.mon_number = 0317;
+            check(mon_nd100_dispatch(&ctx, &c) == MON_SUCCESS && ctx.program_ended,
+                  "M3EF 317B: the program is started, the caller ends");
+            const OpenFileEntry* const e2 = fk2 ? mon_file_table_get(fk2) : NULL;
+            check(e2 != NULL && e2->in_use, "boot 673 317B: the caller's file is still open while the started program runs");
+            memset(&ctx, 0, sizeof ctx);
+            mon_end_program(&ctx, "the started program ends");
+            check(e2 == NULL || !e2->in_use, "boot 673 317B: the started program's end closes it");
+        }
         m70_answer = 1;
         m50_text(03200, "ZZNOSUCHX'");
         memset(&c, 0, sizeof c); c.read_word = m50_read; c.write_word = m50_write; c.skip = -1;

@@ -890,14 +890,13 @@ MonResult mon_command_line_nd100(MonContext* ctx, const char* line, int allow_co
     const int s = own->start_program ? own->start_program(own->host, name, rest)
                 : g_start_program ? g_start_program(name, rest) : -1;
     if (s == 0) {
-        /* the caller ends as at its own end (MON 0B: its files closed, the scratch file left
-         * open). Measured from an ND-100 caller (lane 2 boot 593, probe M3EA, BUGS M42): the caller's own file was
-         * closed and the scratch file stayed open, once the started program had ended; not separated is whether
-         * SINTRAN closed it at the start or at that end.
+        /* the caller ends. Its files stay open while the started program runs, and that program's end closes
+         * them, the scratch file left open (BUGS M42; lane 2 boots 593 and 673, new-planc probes M3EA, M3EF and
+         * M3EG, from an ND-100 caller).
          * CC-100-A ends its scratch file with 73B and starts CC-COM-100 this way; on lane 2
          * CC-COM-100 then compiled the source CC-100-A had put there */
         mon_last_error_program_chained(); /* 321B function 7 in the program started: M2CS, MOZS */
-        mon_end_program(ctx, "a program started another program; the caller ends, as under SINTRAN III");
+        mon_end_program_started_another(ctx, "a program started another program; the caller ends, as under SINTRAN III");
         mon_set_success(ctx);
         return MON_SUCCESS;
     }

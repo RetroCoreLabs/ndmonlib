@@ -141,6 +141,12 @@ Not built: the 153B answer itself, because no bad buffer was measured. Next: an 
 buffer pre-filled with 177777B, and records the skip, A and the buffer for each; then carve CHLIM and build the
 cases measured, with a test that fails first.
 
+
+**2026-12-27, measured (lane 2 boot 664, row MHR-M253, MON lane high; base8, SYSTEM; MON trace lines 13173-13218):**
+334B A 56B with X 177701B, with X 2000B and with X 0 each took the skip return with A D T X as loaded (A 56B);
+the X 0 buffer held "NO SUCH ". So L07 does not give 153B here, as the NPL source suggested. Not measured: what it
+writes at 177701B-177777B and whether it runs on past 177777B; the probe did not read those words. ndmonlib
+keeps the stop by name until a probe that reads them back has run.
 ## M252 - 141B DeviceControl (IOSET) has no ND-100 form; the worker's effect is in the device's output data field, not modelled (open, 2026-12-27)
 
 What happens: an ND-100 program's 141B stops by name (no calling.nd100 form; src/handlers/mon_141B_DeviceControl.c is
@@ -7838,6 +7844,14 @@ Measured 2026-12-27, lane 2 boot 593 (row M3EA, MON lane high; base8, SYSTEM): t
 only file 100B (the scratch file), as it did before the probe ran. So the caller's own file was closed, as ndmonlib
 already does for an ND-100 caller. Not separated: whether it was closed when the linker started or when the linker
 ended. Still not measured: the same from an ND-500 program, and the empty-program-file case (G31E).
+
+Measured and built 2026-12-27, lane 2 boot 673 (row MHR-M3EF, MON lane high; base8, SYSTEM): new-planc probe M3EF
+opened M3EF:MAC (101B) and started PM3EG through 317B. M3EG's 50B got 102B, and its 70B LIST-OPEN-FILES,, listed 100B
+SCRATCH01:DATA, 101B M3EF:MAC and 102B M3EG:MAC. After M3EG ended, LIST-OPEN-FILES,, at @ listed only 100B. So the
+caller's files are NOT closed when the program starts: they stay open while it runs, and its end closes them.
+ndmonlib closed them at the start; now mon_command.c ends the ND-100 caller with mon_end_program_started_another
+(no close), and the started program's mon_end_program closes them. The ND-500 caller's 317B (the execute_command
+hook in mon_317B_ExecuteCommand.c) still closes them at the start: not measured from an ND-500 program.
 
 ## M41 - Typed-ahead bytes were tested for break and echo when they came in, with the wrong tables (fixed 2026-12-01)
 

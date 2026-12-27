@@ -2084,7 +2084,21 @@ static int terminal_open(const char* name) {
     return 1;
 }
 
+static void end_program(MonContext* ctx, const char* reason, bool close_files);
+
 void mon_end_program(MonContext* ctx, const char* reason) {
+    end_program(ctx, reason, true);
+}
+
+/* The caller ends because it started another program (70B or 317B from an ND-100 program). Its files stay open
+ * while that program runs, and that program's own end closes them (BUGS M42; lane 2 boot 673, new-planc probes
+ * M3EF and M3EG: the started program's 50B got 102B while the caller's file held 101B, its LIST-OPEN-FILES,, listed
+ * both, and after its end only the scratch file 100B was open). */
+void mon_end_program_started_another(MonContext* ctx, const char* reason) {
+    end_program(ctx, reason, false);
+}
+
+static void end_program(MonContext* ctx, const char* reason, bool close_files) {
     /* TERMINAL-STATUS's LAST COMMAND: once a program started by name from @ has ended and the terminal is back at @,
      * it is empty, whether or not the program read input (nd-lang lane B, 2026-12-22, PGTPD and PECHB on lane 2). A
      * program started through 70B by another one ends here too and the other goes on; that was not measured, so the
@@ -2095,7 +2109,7 @@ void mon_end_program(MonContext* ctx, const char* reason) {
         ended->last_command[0] = '\0';
         ended->last_command_answered = false;
     }
-    mon_file_table_close_all_but_scratch(ctx);
+    if (close_files) mon_file_table_close_all_but_scratch(ctx);
     mon_request_halt(ctx, reason);
     ctx->program_ended = 1;
 }
