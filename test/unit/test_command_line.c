@@ -4859,7 +4859,23 @@ static void termination(void)
     /* Five parameters, the fifth empty, with nothing defined: the same text (lane 2, lane B 2026-12-22, probe METH
      * through 70B and typed at @; MON lane high's stop in 210733C00-IN) */
     told("ENABLE-TERMINATION-HANDLING,B,,,,", NULL, NULL, NL NL "NO TERMINATION DEFINED!" NL NL);
+    /* The third parameter spelled out (lane 2 boot 627, row MHR-RTWS0, SYSTEM on terminal 1; the SIBAS E10 installer's
+     * mode file has BACKGROUND,36D,USER-BREAK): with nothing defined, the same text as B,,U. */
+    told("ENABLE-TERMINATION-HANDLING BACKGROUND,,USER-BREAK", NULL, NULL, NL NL "NO TERMINATION DEFINED!" NL NL);
     told("DEFINE-TERMINATION-HANDLING,B,LIST-FILES HELLO", NULL, NULL, NL);
+    /* Boot 627 with the termination defined: USER-BREAK and US as U, FATAL-ERROR as F (the L07 S3CP keyword table at
+     * 037025B holds USER-BREAK and FATAL-ERROR). Other abbreviations were not measured and stop by name. */
+    mon_session()->bg_term = 0;
+    told("ENABLE-TERMINATION-HANDLING BACKGROUND,,USER-BREAK", NULL, NULL, NL "USER-BREAK TERMINATION ENABLED" NL NL);
+    check(mon_session()->bg_term == 1u, "boot 627: ENABLE BACKGROUND,,USER-BREAK: user break on");
+    mon_session()->bg_term = 0;
+    told("ENABLE-TERMINATION-HANDLING BACKGROUND,,FATAL-ERROR", NULL, NULL, NL "FATAL-ERROR TERMINATION ENABLED" NL NL);
+    check(mon_session()->bg_term == 2u, "boot 627: ENABLE BACKGROUND,,FATAL-ERROR: fatal error on");
+    mon_session()->bg_term = 0;
+    told("ENABLE-TERMINATION-HANDLING BACKGROUND,,US", NULL, NULL, NL "USER-BREAK TERMINATION ENABLED" NL NL);
+    check(mon_session()->bg_term == 1u, "boot 627: ENABLE BACKGROUND,,US: user break on");
+    mon_session()->bg_term = 0;
+    stops("ENABLE-TERMINATION-HANDLING BACKGROUND,,FA", NULL);
     told("LIST-TERMINATION-HANDLING B", "", NULL, "OUTPUT FILE: " NL NL NL "LIST-FILES HELLO" NL);
     told("NEXT-TERMINATION-COMMAND LIST-FILES TEST", NULL, NULL, NL);
     told("LIST-TERMINATION-HANDLING B", "", NULL, "OUTPUT FILE: " NL NL NL "LIST-FILES HELLO" NL "LIST-FILES TEST" NL);

@@ -697,7 +697,8 @@ static int release_directory_from_program(const char* params, char* why, size_t 
  * docs/measurements/termination-handling-lane2-2026-12-20.md). After DEFINE-TERMINATION-HANDLING,B,LIST-FILES HELLO,
  * ENABLE of the own terminal (TRM2), each line with an empty line before it and after the last:
  *   - ,B,,, and B,, : USER-BREAK TERMINATION ENABLED, FATAL-ERROR TERMINATION ENABLED;
- *   - B,,U: USER-BREAK TERMINATION ENABLED; B,,F: FATAL-ERROR TERMINATION ENABLED.
+ *   - B,,U: USER-BREAK TERMINATION ENABLED; B,,F: FATAL-ERROR TERMINATION ENABLED; typed at @, BACKGROUND,,USER-BREAK
+ *     and BACKGROUND,,US as U, BACKGROUND,,FATAL-ERROR as F (boot 627, row MHR-RTWS0).
  * Other forms (other abbreviations, a terminal in use by another user, a number that is not decimal, DISABLE or
  * RT with a termination defined, another third parameter) stop by name. */
 static bool decimal(const char* s, long* value);
@@ -723,11 +724,14 @@ static int termination_before_ask(const Fields* f, const char* text, char* why, 
 }
 
 /* The bits of FLBGTERM the third parameter of ENABLE-TERMINATION-HANDLING names: empty both, U user break, F fatal
- * error; 0 for anything else (not measured). */
+ * error; 0 for anything else (not measured). USER-BREAK, US and FATAL-ERROR typed at @ as SYSTEM gave the same lines as
+ * U and F (lane 2 boot 627, row MHR-RTWS0; the L07 S3CP keyword table at 037025B-037042B holds RT, BACKGROUND,
+ * USER-BREAK and FATAL-ERROR, and the question at 033457B is "USER-BREAK OR FATAL-ERROR?"). Other abbreviations of
+ * the two words were not measured. */
 static unsigned termination_bits(const char* t) {
     if (t[0] == '\0') return 3u;
-    if (strcasecmp(t, "U") == 0) return 1u;
-    if (strcasecmp(t, "F") == 0) return 2u;
+    if (strcasecmp(t, "U") == 0 || strcasecmp(t, "US") == 0 || strcasecmp(t, "USER-BREAK") == 0) return 1u;
+    if (strcasecmp(t, "F") == 0 || strcasecmp(t, "FATAL-ERROR") == 0) return 2u;
     return 0u;
 }
 
