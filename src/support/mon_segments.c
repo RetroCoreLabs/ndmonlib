@@ -12,6 +12,7 @@
  * Copyright (c) 2026 Ronny Hansen
  */
 #include "mon_segments.h"
+#include "mon_rt.h"        /* mon_rt_segment: the RT loader's segments share the numbers */
 #include "mon_host_files.h" /* the host's file entry */
 #include "mon_session.h"
 #include "mon_xat.h"   /* mon_json_load_file, mon_json_save_file */
@@ -287,10 +288,13 @@ int mon_segment_number_sixbit(const char* name, size_t len) {
     return -1;
 }
 
+/* A number a named segment has, or an RT-loader segment (mon_rt.h): SINTRAN keeps one segment table, so the two
+ * kinds never share a number (sintranx m32 gave UE-MENU-C 213B, an RT-loader segment's number; the NOTIS lane's
+ * notis-lane-2026-12-23.md, sue9). */
 static bool number_used(const MonSegmentTable* t, unsigned n) {
     for (size_t i = 0; i < t->segment_count; i++)
         if (t->segments[i].number == n) return true;
-    return false;
+    return mon_rt_segment(n) != NULL;
 }
 
 static int add(MonSegmentTable* t, const char* name, unsigned number, const char* file) {

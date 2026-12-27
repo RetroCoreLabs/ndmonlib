@@ -1046,6 +1046,10 @@ static void cosmos_modes(void) {
     {
         unsigned cct = 0;
         check(mon_segment_load("CCT", "(COSMOS-BASIC)TP", &cct, why, sizeof why) == 0, "segment CCT loaded");
+        /* SINTRAN has one segment table: a segment LOAD-REENTRANT-SEGMENT makes never gets a number a loader segment
+         * has (the NOTIS lane, sintranx m32, notis-lane-2026-12-23.md sue9: UE-MENU-C got 213B, which RT-LOADER.json
+         * already gave an RT-loader segment) */
+        check(mon_rt_segment(cct) == NULL, "LOAD-REENTRANT-SEGMENT CCT: not on a number a loader segment has");
         check(mon_reentrant_define("CONNECT-TO", 05314u, 05314u, cct, why, sizeof why) == 0, "CONNECT-TO on CCT");
         check(mon_rt_loader_begin(why, sizeof why) == 0, "RT-LOADER for the reentrant steps");
         n = 0;
