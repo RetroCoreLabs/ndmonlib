@@ -16,6 +16,7 @@
 #include "mon_calling_gen.h"
 #include "mon_file_table.h"
 #include "mon_session.h"
+#include "mon_illegal_call.h" /* mon_runtime_error_block */
 
 #include <string.h>
 
@@ -82,6 +83,22 @@ int mon_nd100_error24(MonNd100Error24 kind, uint16_t at, char* text, size_t text
     if (what == NULL) return -1;
     snprintf(text, text_max, "\n  ERROR 24 AT%7o; %s\n", (unsigned)at, what);
     mon_last_error_error24(at);
+    /* The error device's block, for the host to print after its @ (mon_error_report_take): lane 2 boot 11 (MON
+     * lane low, INSTALL-FH-C01, user SYSTEM on terminal 1, error device 1) after "ERROR 24 AT  24373; PRIVILEGED
+     * INSTRUCTION": "ERROR   * 15B:44B * <date> * BAK01.24373B", "SINTRAN III Runtime System", "Privileged
+     * instruction", the address the line prints and no fourth line. ILLEGAL INSTRUCTION's block was not read on
+     * lane 2 (BUGS M254); a case not measured (another error device, an RT program) is named in the log, as
+     * there is no MonContext here to stop by. */
+    if (kind == MON_ND100_ERROR24_PRIVILEGED) {
+        char report[320];
+        if (mon_runtime_error_block("15B:44B", "Privileged instruction", at, NULL, 0u, "ERROR 24 PRIVILEGED INSTRUCTION",
+                                    report, sizeof report))
+            mon_error_report_set(report);
+        else
+            mon_log(MON_LOG_WARN, "%s (BUGS M254)", report);
+    } else {
+        mon_log(MON_LOG_WARN, "ERROR 24 ILLEGAL INSTRUCTION: the error device's block is not measured (BUGS M254)");
+    }
     /* The program has ended: its files are closed, the scratch file not, as at MON 0B and at a user break
      * (lane 2: DMAC-1915E ended with ERROR 24 after it opened APPM2:BRF for write, and BRF-LINKER's LOAD
      * APPM2 then read the file; nd-lang application lane run dm1). Whether SINTRAN III closes them at the

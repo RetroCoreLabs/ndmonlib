@@ -8,6 +8,19 @@ VSX/500 L on the nd100x emulator with its ND-5000 (both emulators, no real ND ha
 written up in nd-lang `docs/measurements/moncalls-lane2-2026-11-30.md` and
 `docs/measurements/moncalls-lane2-break-2026-11-30.md`.
 
+## M254 - ERROR 24: the error device's block is measured for PRIVILEGED INSTRUCTION only (open, 2026-12-27)
+
+- **What SINTRAN III does.** Lane 2 boot 11 (MON lane low, INSTALL-FH-C01, user SYSTEM on terminal 1, error
+  device 1): after "  ERROR 24 AT  24373; PRIVILEGED INSTRUCTION" and the @, the console got "ERROR   * 15B:44B *
+  <date> * BAK01.24373B", "SINTRAN III Runtime System", "Privileged instruction", with no fourth line.
+- **What this library does.** mon_nd100_error24 stores that block for the host (mon_error_report_take) for
+  PRIVILEGED INSTRUCTION from a background program with error device 1 (test_sessions.c). For ILLEGAL
+  INSTRUCTION, and for any case mon_runtime_error_block does not take as measured (another error device, an RT
+  program), it stores no block and writes a WARN log line naming BUGS M254: there is no MonContext at that point
+  to stop the program by name.
+- **Open.** Measure on lane 2 the block after ERROR 24 ILLEGAL INSTRUCTION (code, text and whether a value
+  line follows), and the privileged case from another error device.
+
 ## M250 - LIST-REENTRANT with ND-500 standard domains defined stops by name: real SINTRAN prints one table in the order made, the two kinds mixed (open, 2026-12-27)
 
 Measured on lane 2 (MON lane low boot 472, new-planc row MLB-DSD18B, NLL.IMG, WSL ~/mlow-keep/b472-transcript.txt):

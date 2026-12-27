@@ -21,6 +21,16 @@
 struct MonContext;
 
 /**
+ * @brief The block SINTRAN III writes on the error device at a run-time error end, into report for
+ * mon_error_report_set: CR LF, "ERROR   * <code> * <date> * BAKnn.<address>B", then "SINTRAN III Runtime System",
+ * text and, when label is not NULL, label padded with dots to 22 characters and value in octal, each indented 10
+ * and ending CR LF. Measured for a background program with error device 1 only (BUGS.md M105): otherwise report
+ * gets why (what names the end) and the result is false.
+ */
+bool mon_runtime_error_block(const char* code, const char* text, unsigned address, const char* label,
+                             unsigned value, const char* what, char* report, size_t report_max);
+
+/**
  * @brief The error device's block after an ILLEGAL MONITOR CALL end ("ERROR   * 15B:0B * <date> * BAKnn.<the
  * address after the MON>B", "SINTRAN III Runtime System", "Illegal monitor call", "Monitor call number...<n>B"),
  * into report, for mon_error_report_set. Measured for a background program with error device 1 (BUGS.md M105);

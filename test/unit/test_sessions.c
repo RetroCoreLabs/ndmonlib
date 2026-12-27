@@ -1491,6 +1491,25 @@ static void nd100_program_end_calls(void)
           "ERROR 24 illegal: the line and the note");
     check(mon_nd100_error24((MonNd100Error24)9, 0100u, text, sizeof text) == -1, "ERROR 24 of no known kind: -1");
 
+    /* The error device's block after ERROR 24 PRIVILEGED INSTRUCTION, for the host to print after its @ (lane 2
+     * boot 11, MON lane low, INSTALL-FH-C01 for user SYSTEM on terminal 1, error device 1: "ERROR 24 AT  24373;
+     * PRIVILEGED INSTRUCTION", @, then "ERROR   * 15B:44B * 1988-12-16 09:34:50 * BAK01.24373B", "SINTRAN III
+     * Runtime System", "Privileged instruction"; no fourth line) */
+    {
+        MonSession bg;
+        mon_session_init(&bg);
+        bg.console = &s_io;
+        bg.background_no = 1u;
+        (void)mon_session_serve(&bg);
+        char report[320];
+        check(mon_nd100_error24(MON_ND100_ERROR24_PRIVILEGED, 024373u, text, sizeof text) == 0 &&
+                  mon_error_report_take(report, sizeof report) > 0u && strncmp(report, "\r\nERROR   * 15B:44B * ", 22) == 0 &&
+                  strstr(report, " * BAK01.24373B\r\n          SINTRAN III Runtime System\r\n          Privileged instruction\r\n") != NULL &&
+                  strcmp(strstr(report, "Privileged instruction\r\n"), "Privileged instruction\r\n") == 0,
+              "ERROR 24 privileged: the error device's block BAK01.<address>B, Privileged instruction (boot 11)");
+        (void)mon_session_serve(&s);
+    }
+
     /* every end puts the echo strategy back; an ESCAPE end also keeps the registers for the next program */
     (void)mon_session_serve(before);
     call(&s, 3, "", 0177777u, 1);

@@ -22,8 +22,8 @@
  * Runtime System", <text> and <label><value>B, each indented 10 and ending CR LF. label is padded with dots to 22
  * characters ("Monitor call number..." and "Segment..............."). Measured for a background program with error
  * device 1 only: the rest stops the program by name and gives false (BUGS.md M105). */
-static bool runtime_error_report(MonContext* ctx, const char* code, const char* text, const char* label,
-                                 unsigned value, const char* what, char* report, size_t report_max) {
+bool mon_runtime_error_block(const char* code, const char* text, unsigned address, const char* label,
+                             unsigned value, const char* what, char* report, size_t report_max) {
     /* The block SINTRAN III then writes on the error device, for the host to print after its @
      * (mon_error_report_take), as for 65B and 205B: CR LF, "ERROR   * 15B:0B * <date> * BAKnn.<the address
      * after the MON>B", "SINTRAN III Runtime System", "Illegal monitor call", "Monitor call number...<n>B",
@@ -36,34 +36,43 @@ static bool runtime_error_report(MonContext* ctx, const char* code, const char* 
     struct tm d;
     if (mon_error_device_get(&dev) && dev != 1u) {
         snprintf(report, report_max, "%s: the report on error device %oB is not measured", what, (unsigned)dev);
-        mon_request_halt(ctx, report);
         return false;
     }
     if (s->rt_program != NULL || s->background_no == 0u) {
         snprintf(report, report_max, "%s from an RT program or a program with no "
                  "background program: the error device's report is not measured", what);
-        mon_request_halt(ctx, report);
         return false;
     }
     if (mon_date_host_to_sintran(mon_clock_now(), &d) == NULL) {
         snprintf(report, report_max, "%s: no time of day for the error device's report", what);
-        mon_request_halt(ctx, report);
         return false;
     }
+    const int k = snprintf(report, report_max,
+                           "\r\nERROR   * %s * %04d-%02d-%02d %02d:%02d:%02d * BAK%02u.%oB\r\n"
+                           "          SINTRAN III Runtime System\r\n"
+                           "          %s\r\n",
+                           code, d.tm_year + 1900, d.tm_mon + 1, d.tm_mday, d.tm_hour, d.tm_min, d.tm_sec,
+                           (unsigned)s->background_no, (unsigned)(uint16_t)address, text);
+    if (label == NULL || k < 0 || (size_t)k >= report_max) return true;
     char dots[24];
     size_t n = strlen(label);
     if (n > 22u) n = 22u;
     memcpy(dots, label, n);
     while (n < 22u) dots[n++] = '.';
     dots[n] = '\0';
-    snprintf(report, report_max,
-             "\r\nERROR   * %s * %04d-%02d-%02d %02d:%02d:%02d * BAK%02u.%oB\r\n"
-             "          SINTRAN III Runtime System\r\n"
-             "          %s\r\n"
-             "          %s%oB\r\n",
-             code, d.tm_year + 1900, d.tm_mon + 1, d.tm_mday, d.tm_hour, d.tm_min, d.tm_sec,
-             (unsigned)s->background_no, (unsigned)(uint16_t)ctx->return_address, text, dots, value);
+    snprintf(report + k, report_max - (size_t)k, "          %s%oB\r\n", dots, value);
     return true;
+}
+
+/* As mon_runtime_error_block for a monitor call's error end: the address is the one after the MON; anything not
+ * measured stops the program by name. */
+static bool runtime_error_report(MonContext* ctx, const char* code, const char* text, const char* label,
+                                 unsigned value, const char* what, char* report, size_t report_max) {
+    if (mon_runtime_error_block(code, text, (unsigned)(uint16_t)ctx->return_address, label, value, what, report,
+                                report_max))
+        return true;
+    mon_request_halt(ctx, report);
+    return false;
 }
 
 bool mon_illegal_call_report(MonContext* ctx, unsigned number, char* report, size_t report_max) {
