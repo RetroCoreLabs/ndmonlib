@@ -162,6 +162,8 @@ calling:
     measured:
       - what: "X the name, A 11B D 22B T 33B loaded. SYSTEM: skip, T 0; RONNY, PACK-ONE:RONNY and RON (the start of RONNY only): T 000007B; UTIL: T 000002B (UTILITY); A D X as loaded. NOUSER 047B; an empty text 045B; R (RONNY and RT) 045B; NODIR:RONNY 026B; (RONNY) 021B; at P+1, D T X as loaded."
         evidence: "nd-lang tools/image/nd100-probes/MONFH.MAC, SINTRAN III VSX/500 L on nd100x (lane 2, a private copy of the pack), as SYSTEM (tools/image/lane2-nd100.sh); nd-lang docs/measurements/moncall-256b-nd100-2026-12-09.md section 5"
+      - what: "X the name, A 11B T 33B loaded, as SYSTEM: SET-PAR:@DA', @DA', SY@STEM', SY;STEM' and SY*STEM' came back at P+1 with A 021B; SY.STEM' at P+1 with A 000260B; system' (lower case) took the skip with T 0, as SYSTEM'. FLPAR (L07 006-S3FS 046424B-046534B, called by MUIDI at 105104B) turns \"@\" away to 047031B (A 021B); where \";\", \"*\" and \".\" are turned away was not carved, so ndmonlib builds only \"@\" and stops by name on the others (BUGS M247)."
+        evidence: "new-planc tools/image/nd100-probes/M213A.MAC, row lane2-commands/MHR39.cmds, lane-2 boot 460 (base8, SYSTEM on terminal 1), 2026-12-27"
   nd500:
     available: false
     note: 'Not generated from this block: no ND-500 form was measured; the ND-500 entry stops by name.'
@@ -171,3 +173,8 @@ changes:
     old: "no calling block"
     new: "calling.nd100: X [directory:]user; skip with the directory index in the left byte of T and the user index in the right, the error in A at P+1"
     why: "DOC-IN-S5-C05 and UE-INSTALL-C stopped at 213B from an ND-100 program (nd-lang docs/not-implemented-stops.md row 3); measured on lane 2 with probe MONFH"
+  - date: '2026-12-27'
+    field: calling.nd100.measured
+    old: '(RONNY) the only character measured to give 021B'
+    new: '"@", ";", "*" give 021B, "." 000260B, lower case as upper case; only "@" is built, the rest stops by name until carved (BUGS M247)'
+    why: 'MON lane high probe M213A, lane-2 boot 460; ndmonlib BUGS M247'

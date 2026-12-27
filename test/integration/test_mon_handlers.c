@@ -13991,6 +13991,28 @@ static void test_nd100_243B_213B(void) {
     m50_text(0100, ":SYSTEM'");
     check(nd100_x(&ctx, &c, 0213, 0100) == MON_SUCCESS && !ctx.halt_requested && c.skip == 1 && c.t == 0 &&
               c.a == 011 && c.d == 022, "ND-100 213B :SYSTEM: skip, T 0, as SYSTEM (MONFQ q)");
+    /* MON lane high's probe M213A on lane 2 (row MHR39, boot 460, base8, SYSTEM; WSL ~/mlow-keep/b460-transcript.txt and
+     * b460-emulator.err): SET-PAR:@DA', @DA', SY@STEM' gave 021B at P+1 (built: FLPAR turns "@" away, carved);
+     * SY;STEM' and SY*STEM' 021B and SY.STEM' 260B at P+1 were measured but not carved, so they stop by name (BUGS
+     * M247); system' the skip with T 0, as SYSTEM'. SET-PAR:@DA' is the text DS-SERVICE-D04 built on sintranx m30. */
+    static const char* const at021[] = {"SET-PAR:@DA'", "@DA'", "SY@STEM'"};
+    for (size_t i = 0; i < sizeof at021 / sizeof at021[0]; i++) {
+        char what[96];
+        m50_text(0100, at021[i]);
+        snprintf(what, sizeof what, "ND-100 213B %s: 021B at P+1 (M213A, boot 460)", at021[i]);
+        check(nd100_x(&ctx, &c, 0213, 0100) == MON_ERROR && !ctx.halt_requested && c.skip == 0 && c.a == 021, what);
+    }
+    static const char* const not_carved[] = {"SY;STEM'", "SY*STEM'", "SY.STEM'"};
+    for (size_t i = 0; i < sizeof not_carved / sizeof not_carved[0]; i++) {
+        char what[96];
+        m50_text(0100, not_carved[i]);
+        snprintf(what, sizeof what, "ND-100 213B %s: measured, not carved, stops by name (M247)", not_carved[i]);
+        check(nd100_x(&ctx, &c, 0213, 0100) == MON_ERROR && ctx.halt_requested, what);
+        ctx.halt_requested = false;
+    }
+    m50_text(0100, "system'");
+    check(nd100_x(&ctx, &c, 0213, 0100) == MON_SUCCESS && !ctx.halt_requested && c.skip == 1 && c.t == 0,
+          "ND-100 213B system (lower case): skip, T 0, as SYSTEM (M213A, boot 460)");
     m50_text(0100, "::SYSTEM'");
     check(nd100_x(&ctx, &c, 0213, 0100) == MON_ERROR && ctx.halt_requested, "ND-100 213B ::SYSTEM: not measured, stops");
     ctx.halt_requested = false;

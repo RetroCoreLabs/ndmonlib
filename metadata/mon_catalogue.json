@@ -14501,6 +14501,10 @@
       {
        "what": "X the name, A 11B D 22B T 33B loaded. SYSTEM: skip, T 0; RONNY, PACK-ONE:RONNY and RON (the start of RONNY only): T 000007B; UTIL: T 000002B (UTILITY); A D X as loaded. NOUSER 047B; an empty text 045B; R (RONNY and RT) 045B; NODIR:RONNY 026B; (RONNY) 021B; at P+1, D T X as loaded.",
        "evidence": "nd-lang tools/image/nd100-probes/MONFH.MAC, SINTRAN III VSX/500 L on nd100x (lane 2, a private copy of the pack), as SYSTEM (tools/image/lane2-nd100.sh); nd-lang docs/measurements/moncall-256b-nd100-2026-12-09.md section 5"
+      },
+      {
+       "what": "X the name, A 11B T 33B loaded, as SYSTEM: SET-PAR:@DA', @DA', SY@STEM', SY;STEM' and SY*STEM' came back at P+1 with A 021B; SY.STEM' at P+1 with A 000260B; system' (lower case) took the skip with T 0, as SYSTEM'. FLPAR (L07 006-S3FS 046424B-046534B, called by MUIDI at 105104B) turns \"@\" away to 047031B (A 021B); where \";\", \"*\" and \".\" are turned away was not carved, so ndmonlib builds only \"@\" and stops by name on the others (BUGS M247).",
+       "evidence": "new-planc tools/image/nd100-probes/M213A.MAC, row lane2-commands/MHR39.cmds, lane-2 boot 460 (base8, SYSTEM on terminal 1), 2026-12-27"
       }
      ],
      "note": null
@@ -14532,6 +14536,11 @@
    },
    "bugs": [
     {
+     "id": "M247",
+     "title": "213B GetDirUserIndexes: \";\" \"*\" \".\" measured (021B, 021B, error code 000260) but not carved, they stop by name; \"@\" built (open, 2026-12-27)",
+     "state": "open"
+    },
+    {
      "id": "M223",
      "title": "213B GetDirUserIndexes with an entered floppy directory before the colon gives 026B (open, 2026-12-25)",
      "state": "open"
@@ -14546,11 +14555,16 @@
      "date": "2026-12-09",
      "what": null,
      "by": null
+    },
+    {
+     "date": "2026-12-27",
+     "what": null,
+     "by": null
     }
    ],
    "variant_summary": null,
    "validated_problems": [],
-   "complexity": 12
+   "complexity": 14
   },
   {
    "octal": "214B",

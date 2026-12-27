@@ -8,6 +8,21 @@ VSX/500 L on the nd100x emulator with its ND-5000 (both emulators, no real ND ha
 written up in nd-lang `docs/measurements/moncalls-lane2-2026-11-30.md` and
 `docs/measurements/moncalls-lane2-break-2026-11-30.md`.
 
+## M247 - 213B GetDirUserIndexes: ";" "*" "." measured (021B, 021B, error code 000260) but not carved, they stop by name; "@" built (open, 2026-12-27)
+
+Measured on lane 2 (SINTRAN III VSX/500 L on nd100x, base8, SYSTEM on terminal 1), MON lane high's probe M213A
+(new-planc `tools/image/nd100-probes/M213A.MAC`, row `lane2-commands/MHR39.cmds`, boot 460): SET-PAR:@DA', @DA',
+SY@STEM', SY;STEM' and SY*STEM' came back at P+1 with A 021B; SY.STEM' at P+1 with A 260B; system' took the skip with
+T 0, as SYSTEM'. SET-PAR:@DA' is the text DS-SERVICE-D04 built on sintranx m30; that came from the run's set-up (a
+user with 0 reserved pages made the install script write an empty directory), not from this call.
+
+- **Built:** "@" gives 021B. It is turned away by FLPAR's character loop (L07 006-S3FS 046424B-046534B, called by MUIDI
+  at 105104B): bytes outside letters, digits, "-", "'", ":" and the kind-dependent ones go to 046616B -> 047031B, A 021B.
+  Lower case was already taken as upper case.
+- **Open:** ";", "*" and "." pass FLPAR for the user part's kind letter (046472B-046521B). Where 021B is set for ";" and
+  "*", and 260B for ".", is not carved; "." may be read as a separator on another path. Until that is carved they stop
+  by name, with the answers above recorded as measured. '"' was not measured.
+
 ## M226 - PED-ENG-J's files on sintranx: the host bytes have bit 7 on some bytes in one file and none in another, while both read back in the guest with even parity; what SINTRAN III stores is not measured (open, 2026-12-25)
 
 What happens (documentation lane, sintranx m8 md5 7373c7de, user SYSTEM, terminal 1, no terminal type set,
