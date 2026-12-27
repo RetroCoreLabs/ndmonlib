@@ -8130,6 +8130,48 @@ seconds, the registers and the reserved datafields. Most of these are not kept h
 it: decide where each field comes from (the session's own program and its registers, the time slicer's class and
 priority, the open files as datafields), then compare line by line with boot 191.
 
+## M246 - COPY-FILE onto an indexed file kept no page count; FILE-STATISTICS on the copy stopped by name (fixed 2026-12-27; a source with a hole not measured)
+
+**Seen.** sintranx m30, NOTIS lane run sds31: the NOTIS-DS D04 installer's COPY-FILE (SYSTEM)DS-SERVICE-D04:PROG <-
+(NOTIS)DS-SERVICE-D04:PROG wrote a side file with no ndfs.pages_in_file, so FILE-STATISTICS on the copy stopped with
+"the pages of an indexed file are not kept". The source's side file held 84 pages, 172032 bytes, no hole.
+
+**SINTRAN III** (lane 2, NOTIS lane boot 389, WSL ~/mlow-keep/b389-transcript.txt lines 234-243): the same copy showed
+"84 PAGES , 172032 BYTES IN FILE", as its source.
+
+**Fixed.** `mon_file_copy` takes the source's pages as FILE-STATISTICS gives them (`file_pages`, the code FILE-STATISTICS
+uses) before the bytes move. When they are known and are the source's bytes rounded up (a file with no hole),
+`copy_pages` keeps that count in the copy's side file, never fewer than the copy had (an indexed file keeps its
+pages, as at a close: `store_written_pages`). Test: test_file_info.c, test_copy (failed before the fix).
+
+**Not measured, so the copy's pages stay not known:** a source with more pages than its bytes fill (a hole, or bytes
+set to 0 by an open with W), and a source whose pages are not known. Whether SINTRAN III counts the pages it writes or
+takes the source's count is NOT VALIDATED: for a source with no hole both give the same.
+
+## M245 - ND-500 CPU time (114B, TIME-USED, the batch end) is instructions over a rate; SINTRAN III counts ND-100 clock ticks (open, 2026-12-27; owner question Q137)
+
+**What ndmonlib does.** `mon_work_114B_GetTimeUsed` (and the ND-500 line of TIME-USED and the batch end's CPU time,
+through `mon_cpu_time_units`) gives the instructions the run library reported (`mon_cpu_executed`) over the machine's
+instructions a second (`mon_cpu_rate_set`). sintranx sets no ND-500 rate, so an ND-500 program's 114B stops by name
+("the host gives no instructions-a-second of this machine's CPU": round 72, row NC-A06).
+
+**What SINTRAN III VSX/500 L does** (carved, L07, NDInsight `tools/sintran-segment-carver/versions/L-VSX-500/re/
+segments-ref/026-S3IMPIT/026-S3IMPIT.asm`, read 2026-12-27): on every basic time unit (20 ms) the level-2 clock routine
+ICLK (033073B) calls 500HIST (133024B), which, when the ND-500 is running, takes the ND-500's current process and adds 1
+to the two-word 500TU at offset -10 of its message buffer in the 5MPM bank (133251B AAX -10, LDDTX, RADD AD1, RADD ADC,
+133255B STDTX; NPL MP-P2-N500.NPL line 280 "Increment nd-500 cpu time used"). An ND-500 MON 114 is answered on level
+12 from the same two words (137252B SAT 114, ... 137260B AAX -10, 137261B LDDTX), not by the ND-100 TUSED worker. The
+lane-2 figure fits: 3750 ticks of 20 ms is 75 s, and TIME-USED then showed 1 MINS 15 SECS (probe GTPC, 114B YAML).
+
+**So** the time is a count of 20 ms ND-100 clock ticks while the process is the ND-500's current process, not
+instructions over a rate. Changing it needs the host to count those ticks: a host API change, put to the owner as Q137
+(the coordinator recommends ticks of the emulated ND-100 clock). Until it is answered nothing is built, and 114B from an
+ND-500 program on sintranx stays a named stop.
+
+**Not measured** (lane-2 row MLB-TU500, probe GTPD, boot 467): who clears 500TU; the test in 500HA (133174B) for a
+tick to count; whether TIME-USED's ND-500 line prints the same count (read at 025-S3IRPIT 072516B into BD5TUSED, not
+followed to the printout).
+
 ## M244 - 44B GetUserEntry with a shortened name that fits one user stopped by name; SINTRAN III gives that user (fixed 2026-12-27)
 
 What happened: NOTIS-DS D04's DS-XCOM-A06 on sintranx m29 (WSL ~/notis-lane/sx/sds21/monlog/DS-XCOM-A06-20261227-

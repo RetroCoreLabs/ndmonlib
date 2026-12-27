@@ -5748,6 +5748,9 @@ static int copy_source(const char* spec, const char* me_upper, char* path, size_
     return 0;
 }
 
+static int file_pages(const char* path, uint64_t size, MonFileFact* out, char* why, size_t why_max);
+static void copy_pages(const char* dpath, const MonFileFact* src_pages, uint64_t src_size);
+
 int mon_file_copy(const char* dest, int dest_new, const char* src, int* bad_side, char* why,
                   size_t why_max) {
     char me_upper[SINTRAN_MAX_USER + 1];
@@ -5788,10 +5791,18 @@ int mon_file_copy(const char* dest, int dest_new, const char* src, int* bad_side
     if (file_dates_sync(spath, text, sizeof text) != 0 ||
         file_dates_sync(dpath, text, sizeof text) != 0)
         return delete_stop(why, why_max, text);
+    /* The source's pages as FILE-STATISTICS gives them, before anything changes (copy_pages) */
+    MonFileFact src_pages;
+    MonHostStat sst;
+    if (mon_hf_stat(spath, &sst) != 0 || !sst.exists)
+        return delete_stop(why, why_max, "COPY-FILE: the source's size is not known");
+    if (file_pages(spath, (uint64_t)sst.size, &src_pages, text, sizeof text) != 0)
+        return delete_stop(why, why_max, text);
     /* The bytes as they are (the host keeps a flagged file 7-bit on both sides) */
     r = copy_host_bytes(spath, dpath, why, why_max);
     if (r) return r;
     if (mon_xat_host_kept(dpath, text, sizeof text) != 0) return delete_stop(why, why_max, text);
+    copy_pages(dpath, &src_pages, (uint64_t)sst.size);
     /* COPY-FILE opened the source for read and the destination for write, one open each (r1 of
      * section 5: FIVE:DATA and the new CP:DATA, then CP:DATA and NEW0:DATA) */
     if (file_dates_opened(spath, true, false, text, sizeof text) != 0 ||
@@ -6090,6 +6101,69 @@ static MonFileFact fact_unknown(const char* why) {
     return f;
 }
 
+/* The pages of the file at path as FILE-STATISTICS gives them (out); size is the host file's bytes. -1 and why when a
+ * side file cannot be read. */
+static int file_pages(const char* path, uint64_t size, MonFileFact* out, char* why, size_t why_max) {
+    uint32_t v = 0, flags = 0;
+    int r = mon_xat_get_u32(path, MON_XAT_FILE_TYPE_FLAGS_KEY, &flags, why, why_max);
+    if (r < 0) return -1;
+    /* The side file's count: a contiguous file's pages, or an indexed file's as kept at its close
+     * (store_written_pages) or by COPY-FILE (copy_pages); marked as not known when a write left a page out */
+    r = mon_xat_get_u32(path, MON_XAT_PAGES_IN_FILE_KEY, &v, why, why_max);
+    if (r < 0) return -1;
+    /* An indexed file's count holds only while the host file is as ndmonlib's last write left it: a count that came
+     * with a file copied off a pack, or a file changed on the host since, says nothing about its pages now */
+    if (r == 1 && !(flags & FILETYPE_CONTIGUOUS) && !mon_xat_host_unchanged(path)) r = 0;
+    const int no_page_yet = mon_xat_get_bool(path, MON_XAT_NO_PAGE_YET_KEY, why, why_max);
+    if (no_page_yet < 0) return -1;
+    uint32_t dpages = 0;
+    const int on_disc = disc_pages(path, &dpages, why, why_max);
+    if (on_disc < 0) return -1;
+    if (on_disc == 1)
+        /* a file on a mounted disc: the pages its entry holds, any type */
+        *out = fact_known(dpages);
+    else if (r == 1 && size <= (uint64_t)v * SINTRAN_PAGE_SIZE)
+        *out = fact_known(v);
+    else if (r == 0 && no_page_yet == 1 && size == 0u && !(flags & FILETYPE_CONTIGUOUS))
+        /* made here, never opened for write nor edited on the host, and empty: no page (QQF1:DATA after an open
+         * for read showed 0 PAGES , 0 BYTES IN FILE; ue-installer-commands-lane2-2026-12-21.md section 5.12) */
+        *out = fact_known(0u);
+    else if (r == 1 && (flags & FILETYPE_CONTIGUOUS))
+        *out = fact_unknown("the host file is longer than the pages the contiguous file was "
+                            "made with");
+    else if (r == 1)
+        *out = fact_unknown("the host file is longer than the pages kept for the indexed file");
+    else
+        *out = fact_unknown("the pages of an indexed file are not kept");
+    return 0;
+}
+
+/* COPY-FILE onto an indexed file: the pages the copy holds. Lane 2 (NOTIS lane, boot 389, the NOTIS-DS D04 installer's
+ * COPY-FILE (SYSTEM)DS-SERVICE-D04:PROG <- (NOTIS)DS-SERVICE-D04:PROG, WSL ~/mlow-keep/b389-transcript.txt lines
+ * 234-243): the copy showed 84 PAGES , 172032 BYTES IN FILE, as its source (84 pages, no hole: 172032 bytes fill 84).
+ * Kept only for that case: a source whose pages are known and are its bytes rounded up. Whether SINTRAN III counts the
+ * pages it writes or takes the source's count is NOT VALIDATED (for a source with no hole both give the same); a
+ * source with a hole, more pages than its bytes fill, or pages not known leaves the copy's pages not known (BUGS
+ * M246). As for any write, an indexed file never loses pages (store_written_pages). */
+static void copy_pages(const char* dpath, const MonFileFact* src_pages, uint64_t src_size) {
+    char why[1300];
+    uint32_t flags = 0, old = 0;
+    /* no type word yet: indexed, as CREATE-FILE makes a file (store_written_pages does the same) */
+    const int rf = mon_xat_get_u32(dpath, MON_XAT_FILE_TYPE_FLAGS_KEY, &flags, why, sizeof why);
+    if (rf < 0 || (rf == 1 && !(flags & FILETYPE_INDEXED))) return;
+    if (src_pages->state != MON_FACT_KNOWN ||
+        (uint64_t)src_pages->value != (src_size + SINTRAN_PAGE_SIZE - 1u) / SINTRAN_PAGE_SIZE)
+        return;
+    if (mon_xat_get_bool(dpath, MON_XAT_PAGE_LEFT_OUT_KEY, why, sizeof why) != 0) return;
+    const int ro = mon_xat_get_u32(dpath, MON_XAT_PAGES_IN_FILE_KEY, &old, why, sizeof why);
+    if (ro < 0) return;
+    uint32_t pages = src_pages->value;
+    if (ro == 1 && old > pages) pages = old;
+    if ((rf == 0 && mon_xat_set_u32(dpath, MON_XAT_FILE_TYPE_FLAGS_KEY, FILETYPE_INDEXED, why, sizeof why) != 0) ||
+        mon_xat_set_u32(dpath, MON_XAT_PAGES_IN_FILE_KEY, pages, why, sizeof why) != 0)
+        mon_log(MON_LOG_WARN, "COPY-FILE: the pages of '%s' not kept: %s", dpath, why);
+}
+
 /* A date key: the word, MON_FACT_NEVER for 0, unknown when the side file has no such key. */
 static int fact_date(const char* path, const char* key, MonFileFact* f, char* why, size_t why_max) {
     uint32_t v = 0;
@@ -6157,7 +6231,7 @@ static int file_info(const char* user, const char* name_type, int check_rights, 
     char path[512], text[1300];
     const char* colon = name_type ? strchr(name_type, ':') : NULL;
     unsigned di, ui, oi;
-    uint32_t v = 0, flags = 0;
+    uint32_t v = 0;
     size_t k;
     struct stat st;
     int r = current_user_upper(me_upper, why, why_max);
@@ -6204,38 +6278,8 @@ static int file_info(const char* user, const char* name_type, int check_rights, 
      * with 0 and with 7 bytes). An indexed file keeps the pages it has got: 5000 bytes set to 0
      * by an open with W stayed 3 PAGES (FIVE:DATA, r2), and a file with holes has fewer than its
      * bytes fill. The host file tells neither, so its pages are not known. */
-    r = mon_xat_get_u32(path, MON_XAT_FILE_TYPE_FLAGS_KEY, &flags, text, sizeof text);
-    if (r < 0) return delete_stop(why, why_max, text);
-    /* The side file's count: a contiguous file's pages, or an indexed file's as kept at its close
-     * (store_written_pages); marked as not known when a write left a page out */
-    r = mon_xat_get_u32(path, MON_XAT_PAGES_IN_FILE_KEY, &v, text, sizeof text);
-    if (r < 0) return delete_stop(why, why_max, text);
-    /* An indexed file's count holds only while the host file is as ndmonlib's last write left it: a count that came
-     * with a file copied off a pack, or a file changed on the host since, says nothing about its pages now */
-    if (r == 1 && !(flags & FILETYPE_CONTIGUOUS) && !mon_xat_host_unchanged(path)) r = 0;
-    const int no_page_yet = mon_xat_get_bool(path, MON_XAT_NO_PAGE_YET_KEY, text, sizeof text);
-    if (no_page_yet < 0)
+    if (file_pages(path, (uint64_t)st.st_size, &out->pages, text, sizeof text) != 0)
         return delete_stop(why, why_max, text);
-    uint32_t dpages = 0;
-    const int on_disc = disc_pages(path, &dpages, text, sizeof text);
-    if (on_disc < 0)
-        return delete_stop(why, why_max, text);
-    if (on_disc == 1)
-        /* a file on a mounted disc: the pages its entry holds, any type */
-        out->pages = fact_known(dpages);
-    else if (r == 1 && (uint64_t)st.st_size <= (uint64_t)v * SINTRAN_PAGE_SIZE)
-        out->pages = fact_known(v);
-    else if (r == 0 && no_page_yet == 1 && st.st_size == 0 && !(flags & FILETYPE_CONTIGUOUS))
-        /* made here, never opened for write nor edited on the host, and empty: no page (QQF1:DATA after an open
-         * for read showed 0 PAGES , 0 BYTES IN FILE; ue-installer-commands-lane2-2026-12-21.md section 5.12) */
-        out->pages = fact_known(0u);
-    else if (r == 1 && (flags & FILETYPE_CONTIGUOUS))
-        out->pages = fact_unknown("the host file is longer than the pages the contiguous file was "
-                                  "made with");
-    else if (r == 1)
-        out->pages = fact_unknown("the host file is longer than the pages kept for the indexed file");
-    else
-        out->pages = fact_unknown("the pages of an indexed file are not kept");
 
     /* A listing stores the dates of a file no SINTRAN program has opened, as its first open would
      * (the same routine, file_dates_sync: the host time 30 years back, read never, opened 0 times,

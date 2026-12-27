@@ -266,6 +266,28 @@ static void test_copy(void) {
     check(info("LANE2", "NEW0:DATA") == 0 && is_time(&fi.created, 9, 35, 24) &&
               is_time(&fi.last_written, 9, 38, 2) && known(&fi.times_opened, 1) && known(&fi.bytes, 5000),
           "NEW0 written over: CREATED kept, written 09.38.02");
+    /* COPY-FILE of an indexed file with known pages, no hole (NOTIS lane, boot 389: the NOTIS-DS D04 installer's copy
+     * of DS-SERVICE-D04:PROG showed 84 PAGES , 172032 BYTES IN FILE, as its source; BUGS M246) */
+    {
+        char sp[512];
+        int64_t mt = 0;
+        file("LANE2", "PGSRC.DATA", 5000);
+        host("LANE2", "PGSRC.DATA", sp, sizeof sp);
+        check(mon_xat_set_u32(sp, MON_XAT_FILE_TYPE_FLAGS_KEY, 8u, why, sizeof why) == 0 &&
+                  mon_xat_set_u32(sp, MON_XAT_PAGES_IN_FILE_KEY, 3u, why, sizeof why) == 0 &&
+                  mon_xat_host_mtime(sp, &mt) == 0 && mon_xat_set_time(sp, MON_XAT_HOST_WRITTEN_KEY, mt, why, sizeof why) == 0 &&
+                  info("LANE2", "PGSRC:DATA") == 0 &&
+                  known(&fi.pages, 3),
+              "a source of 5000 bytes, indexed, 3 pages");
+        check(mon_file_copy("PGDST:DATA", 1, "PGSRC:DATA", &side, why, sizeof why) == 0 &&
+                  info("LANE2", "PGDST:DATA") == 0 && known(&fi.pages, 3) && known(&fi.bytes, 5000),
+              "COPY-FILE \"PGDST:DATA\",PGSRC:DATA: 3 PAGES , 5000 BYTES (boot 389)");
+        /* a source with more pages than its bytes fill (one with a hole, or emptied): not measured */
+        check(mon_xat_set_u32(sp, MON_XAT_PAGES_IN_FILE_KEY, 5u, why, sizeof why) == 0 &&
+                  mon_file_copy("PGDS2:DATA", 1, "PGSRC:DATA", &side, why, sizeof why) == 0 &&
+                  info("LANE2", "PGDS2:DATA") == 0 && unknown(&fi.pages),
+              "a source of 5 pages and 5000 bytes: the copy's pages not known");
+    }
 }
 
 static void test_not_held(void) {
