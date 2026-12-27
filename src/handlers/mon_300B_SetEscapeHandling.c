@@ -27,17 +27,12 @@
  * All three calls drive ONE per-terminal handler state - see
  * mon_terminal_state (user_escape_*) and mon_405B_SwitchUserBreak.c.
  *
- * SCOPE: the handler on/off + address are RECORDED so the call succeeds and a
- * read-back agrees. The ASYNCHRONOUS ESCAPE->transfer is NOT delivered - a
- * headless run never presses ESCAPE, and there is no console->PC-jump path.
- * That is why the registry entry is MON_STATUS_IN_PROGRESS and not VALIDATED.
+ * Built for the ND-100 (below): the call sets the handler, and an ESCAPE typed during 1B, 267B, 310B or while
+ * the program computes goes on at it (mon_console_*_to_handler; BUGS.md M84).
  *
- * PARAMETER WIDTH, UNVERIFIED FOR ND-100: this reads a 32-bit word, as every
- * other handler in this library does. On the ND-100 an INTEGER parameter is 16
- * bits and MON 300B takes its argument in the A register rather than through a
- * CALLG parameter list, so an ND-100 caller may need a different read here.
- * MonContext carries no architecture flag today, so nothing is guessed - the
- * ND-500 path is what is exercised.
+ * The ND-500 entry stops by name: no ND-500 300B was measured, and the manual's 300B page says ASSEMBLY-500
+ * "Not available" (405B USTBRK is the ND-500 form). Until 2026-12-27 it set the handler and gave the normal
+ * return, an answer nobody measured (BUGS.md M84).
  */
 
 #include "mon.h"
@@ -55,16 +50,9 @@ MonResult mon_work_300B_SetEscapeHandling(MonContext* ctx, MonArgs_300B* a) {
     return MON_SUCCESS;
 }
 
+/* ND-500: not measured, and not available from the ND-500 by the manual's 300B page (BUGS.md M84). */
 MonResult mon_300B_SetEscapeHandling(MonContext* ctx) {
-    uint32_t address = (ctx->arg_count >= 1) ? mon_read_param_word(ctx, 0) : 0;
-    MON_LOG_IN_WORD(ctx, 0, "EscapeHandler");
-
-    /* EUSEL carries no device number - it applies to the calling program's own
-     * terminal. Device 1 == "own terminal", as MON 71B/72B DESCF/EESCF and MON
-     * 405B USTBRK use. */
-    mon_set_user_escape_handler(1, true, address);
-
-    mon_log(MON_LOG_DEBUG, MON_ID_300B ": user escape ON, handler 0%o", address);
-    mon_set_success(ctx);
-    return MON_SUCCESS;
+    mon_request_halt(ctx, "SetEscapeHandling (300B) from an ND-500 program was not measured on SINTRAN III (the "
+                          "manual: not available from the ND-500; 405B is the ND-500 form)");
+    return MON_ERROR;
 }

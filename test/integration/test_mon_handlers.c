@@ -16292,6 +16292,23 @@ static MonResult nd100_call4(MonContext* ctx, MonNd100* c, uint32_t mon, uint16_
  * blocks 0, 1 and 2 gave the skip with A as loaded, and the next 1B gave the byte at 0, 512 and 1024 (the default
  * block of 512 bytes); block 0 again gave byte 0 again. A block past the end and a file number below 100B other than
  * 1 (77B gave 133B there, one point) were not built: they stop by name. */
+/* 300B SetEscapeHandling from an ND-500 program: not measured, and the manual's 300B page (ND-860228.2 p.442) says
+ * ASSEMBLY-500 "Not available"; 405B USTBRK is the ND-500 form. So it stops by name, as 302B and 303B do from the
+ * ND-500 (BUGS.md M84). Until 2026-12-27 it set the handler and gave the normal return. */
+static void test_nd500_300B_stops(void) {
+    MonContext ctx;
+    printf("== 300B from an ND-500 program ==\n");
+    check(mon_is_implemented(0300), "300B: registered as implemented, so mon_dispatch runs its handler");
+    memset(&ctx, 0, sizeof ctx);
+    ctx.mon_number = 0300;
+    ctx.arg_count = 1;
+    (void)mon_dispatch(&ctx);
+    check(ctx.halt_requested && ctx.halt_reason &&
+              strstr(ctx.halt_reason, "SetEscapeHandling (300B) from an ND-500 program") != NULL,
+          "300B through mon_dispatch (ND-500 form): stops by name (M84)");
+    check(!mon_get_user_escape_enabled(1u), "300B from the ND-500: no handler set");
+}
+
 static void test_nd100_77B_set_start_block(void) {
     MonContext ctx;
     MonNd100 c;
@@ -17365,6 +17382,7 @@ int main(void) {
     test_open_empty_directory_with_user();
     test_41B_object_entry_221B_file();
     test_nd100_77B_set_start_block();
+    test_nd500_300B_stops();
     test_nd100_144B_access2_m144b();
     test_nd100_144B_access3_m144u();
     test_fullfilename_256B_abbreviation();

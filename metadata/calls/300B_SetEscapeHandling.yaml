@@ -128,3 +128,8 @@ changes:
     old: 'registers while computing, D in the 1B case and 310B not measured; 310B with a handler stops by name'
     new: 'ESCAPE in 310B and while computing as measured and built; D is the program''s own'
     why: 'nd-lang probes EUSLD, EUSLE, LOCFC, LOCFG (lane 2); ndmonlib BUGS.md M84'
+  - date: '2026-12-27'
+    field: calling.nd500
+    old: 'the ND-500 entry set the handler and gave the normal return (not measured)'
+    new: 'the ND-500 entry stops by name'
+    why: 'no ND-500 300B measured; the manual 300B page: ASSEMBLY-500 Not available, 405B is the ND-500 form; ndmonlib BUGS M84'

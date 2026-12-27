@@ -15706,6 +15706,11 @@
      "date": "2026-12-10",
      "what": null,
      "by": null
+    },
+    {
+     "date": "2026-12-27",
+     "what": null,
+     "by": null
     }
    ],
    "variant_summary": null,
@@ -19520,7 +19525,7 @@
    },
    "state": "in progress",
    "handler_file": "src/handlers/mon_300B_SetEscapeHandling.c",
-   "stop_sites": 0,
+   "stop_sites": 1,
    "forms": {
     "nd100": {
      "has_form": true,
@@ -19565,7 +19570,9 @@
      "state": "open"
     }
    ],
-   "tests": [],
+   "tests": [
+    "test_nd500_300B_stops"
+   ],
    "variants": null,
    "changes": [
     {
@@ -19582,11 +19589,16 @@
      "date": "2026-12-08",
      "what": null,
      "by": null
+    },
+    {
+     "date": "2026-12-27",
+     "what": null,
+     "by": null
     }
    ],
    "variant_summary": null,
    "validated_problems": [],
-   "complexity": 3
+   "complexity": 4
   },
   {
    "octal": "301B",
@@ -19720,6 +19732,11 @@
    "changes": [
     {
      "date": "2026-12-07",
+     "what": null,
+     "by": null
+    },
+    {
+     "date": "2026-12-27",
      "what": null,
      "by": null
     }
@@ -21692,8 +21709,16 @@
      "available": true,
      "measured": [
       {
-       "what": "not in a MODE or batch job, D T X 22 33 44: A -1 gives A 0; A 5 gives A 5; A -1 then gives A 0 (not the 5 set before); A 0 gives 0, A -1 then 0. Back at P+1 every time, D T X as loaded. Inside a job, and -1 after a job, not measured.",
+       "what": "not in a MODE or batch job, D T X 22 33 44: A -1 gives A 0; A 5 gives A 5; A -1 then gives A 0 (not the 5 set before); A 0 gives 0, A -1 then 0. Back at P+1 every time, D T X as loaded.",
        "evidence": "nd-lang tools/image/nd100-probes/MONLA.MAC, SINTRAN III VSX/500 L on nd100x (lane 2), private pack copy, SYSTEM on terminal 1, 2026-12-10 (nd-lang docs/measurements/moncall-217b-67b-325b-nd100-2026-12-10.md)"
+      },
+      {
+       "what": "As SYSTEM, at @ first: -1 0, 5 5, -1 0. Then a MODE job with that 5 set just before: -1 0, 5 5, -1 5. At @ after the job: -1 5, 5 5, -1 5. A mask set at @ before any job is not read back, a job starts at 0 and keeps what it sets, and @ after it reads the job's mask.",
+       "evidence": "new-planc tools/image/nd100-probes/Q325.MAC with lane2-commands/Q325.cmds, SINTRAN III VSX/500 L on nd100x (lane 2), 2026-12-23 (ndmonlib BUGS.md, the 325B entry)"
+      },
+      {
+       "what": "Five MODE jobs in a row each read 0 first, also after a job left 1 or 4. In a job 1, 4 and 5 were read back (in the job and at @ after it); 2, 10B and 20B gave A as loaded, then read 0. In a batch job: -1 0, 4 as loaded, -1 0. The output of each job was the same with every mask. Other masks in a job (3, 40B and up), masks other than 4 in a batch job, 325B at @ after a batch job, and a mask at @ after a job other than the job's are not measured.",
+       "evidence": "new-planc tools/image/nd100-probes/Q325A.MAC, Q3251, Q3252, Q3254, Q32510 and Q32520 with lane2-commands/Q325E.cmds, SINTRAN III VSX/500 L on nd100x (lane 2), 2026-12-23 (ndmonlib BUGS.md, the 325B entry)"
       }
      ],
      "note": null
@@ -21739,11 +21764,16 @@
      "date": "2026-12-10",
      "what": null,
      "by": null
+    },
+    {
+     "date": "2026-12-27",
+     "what": null,
+     "by": null
     }
    ],
    "variant_summary": null,
    "validated_problems": [],
-   "complexity": 8
+   "complexity": 10
   },
   {
    "octal": "326B",

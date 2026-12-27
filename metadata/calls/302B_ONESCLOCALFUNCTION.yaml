@@ -84,8 +84,11 @@ emulation:
   verified:
     - claim: 'ND-100 on its terminal: skip return, A 0 (A was 12345B before the call), after a 303B and again when already on.'
       evidence: 'nd-lang docs/measurements/escape-local-off-2026-12-07.md, probe ELOFA (SINTRAN III VSX/500 L on nd100x, lane 2, ND-100 background program on terminal 1)'
+    - claim: 'An ESCAPE typed while a program computed after 303B did not break it; the program went on and printed its next letter, and at 302B the call did not come back, no USER BREAK line was written, and the @ prompt came (NPL ELON: 5WESC set and no user escape handler, XBRTWT). Run twice with the same result. An ESCAPE typed after 302B broke the program at once as before.'
+      evidence: 'new-planc tools/image/nd100-probes/M2EL.MAC with lane2-commands/M2EL.cmds, SINTRAN III VSX/500 L on nd100x (lane 2), 2026-12-22 (ndmonlib BUGS.md M83)'
   unverified:
-    - 'The ND-500 form, a program with no terminal (NPL RP-P2-MONCALLS.NPL ELON/ELOFF gives 33B), a device that is not a terminal (NPL: 240B), and an ESCAPE or LOCAL typed while they are off (NPL: kept as 5WESC/5WLOC and carried out at 302B). ndmonlib stops the first two by name; the delay is not built (ndmonlib BUGS.md M83).'
+    - 'The ND-500 form, a program with no terminal (NPL RP-P2-MONCALLS.NPL ELON/ELOFF gives 33B), a device that is not a terminal (NPL: 240B), and a LOCAL typed while they are off (NPL: kept as 5WLOC and carried out at 302B; ndmonlib today takes a 276B handler at once). ndmonlib stops the first two by name (ndmonlib BUGS.md M83).'
+    - 'An ESCAPE kept while they were off with a 300B handler on (NPL goes on at the handler at 302B): stops by name.'
   notes:
     - 'NPL RP-P2-MONCALLS.NPL, ELON/ELOFF: 302B clears FLAGB 5ESCLOFF of the terminal datafield.'
 calling:
@@ -102,3 +105,8 @@ changes:
     old: '(none)'
     new: 'the answers as measured; calling.nd100 from the manual example (MON 302, JMP ERROR, normal return)'
     why: 'nd-lang docs/measurements/escape-local-off-2026-12-07.md, probe ELOFA (SINTRAN III VSX/500 L on nd100x, lane 2, ND-100 background program on terminal 1)'
+  - date: '2026-12-27'
+    field: emulation
+    old: 'the kept ESCAPE listed as not built'
+    new: 'M2EL listed: an ESCAPE kept while off ends the program at 302B; only the kept LOCAL is open'
+    why: 'new-planc probe M2EL on lane 2, 2026-12-22; ndmonlib BUGS M83'

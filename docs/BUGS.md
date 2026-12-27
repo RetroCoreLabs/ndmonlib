@@ -4754,11 +4754,10 @@ driver (`mon_tin_arrive`) leaves the character in the console for it as it does 
 stops by name there); 503B (ND-500 only); what the character typed in an XFRCV wait does once a message
 comes.
 
-Audit 2026-12-27: the ND-500 entry of 300B (mon_300B_SetEscapeHandling) sets the handler and answers the normal
-return, although no ND-500 300B was measured and the manual's 300B page says ASSEMBLY-500 "Not available" (405B
-USTBRK is the ND-500 form). That answer is not measured. Settled by: an ND-500 probe calling 300B on lane 2, or
-Ronny's word that it stops by name as 302B and 303B do from the ND-500. The file's head comment ("the ESCAPE is
-not delivered") is out of date: the ESCAPE is delivered for 1B, 267B, 310B and a computing program (above).
+Built 2026-12-27 (audit): the ND-500 entry of 300B (mon_300B_SetEscapeHandling) set the handler and gave the
+normal return, although no ND-500 300B was measured and the manual's 300B page says ASSEMBLY-500 "Not available"
+(405B USTBRK is the ND-500 form). It now stops by name, as 302B and 303B do from the ND-500. test_mon_handlers
+test_nd500_300B_stops, 2 checks failed first. The file's out-of-date head comment is corrected.
 
 ## M83 - 303B ELOFF and 302B ELON: the flag and the kept ESCAPE are built, the kept LOCAL is not (open, 2026-12-07; ESCAPE built 2026-12-22)
 

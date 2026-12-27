@@ -113,6 +113,8 @@ emulation:
       evidence: 'nd-lang docs/measurements/escape-local-chars-2026-12-07.md, probe ELOCB (SINTRAN III VSX/500 L on nd100x, lane 2, ND-100 background program of SYSTEM on terminal 1)'
     - claim: 'Terminal 39 (another terminal of the same machine): the same answers as terminal 1 for A 000033B, 000433B, 000033B; 230B after each gave what was set.'
       evidence: 'nd-lang docs/measurements/escape-local-other-terminal-lane2-2026-12-10.md (SINTRAN III VSX/500 L on nd100x, lane 2, ND-100 background programs of SYSTEM on terminal 39, a telnet terminal, after SET-AVAILABLE; the same probes on terminal 1 in the same run)'
+    - claim: 'A 066433B (local character 155B, escape 33B), the form ERFAR-S, START-OSEBERG and UTBILDNING give it, as user LANE2 on terminal 1, T 1: back at P+1 with A and T as loaded; 230B after it gave 066433B.'
+      evidence: 'new-planc tools/image/nd100-probes/M2EC.MAC with lane2-commands/M2EC.cmds, SINTRAN III VSX/500 L on nd100x (lane 2), user LANE2, 2026-12-22 (new-planc docs/measurements/test-system-layout-2026-12-13.md, the 227B row)'
   unverified:
     - 'An escape character other than 33B (stops by name); whether the new local character then works as the LOCAL key; a program with no terminal; an RT program; the ND-500 form.'
 calling:
@@ -137,3 +139,8 @@ changes:
     old: 'a terminal other than 1 not measured, stopped by name'
     new: 'terminal 39 measured: the same answers; built for every terminal, a program with no terminal stops by name'
     why: 'nd-lang docs/measurements/escape-local-other-terminal-lane2-2026-12-10.md, ELOCB on terminal 39'
+  - date: '2026-12-27'
+    field: emulation
+    old: 'probe M2EC tested but not listed'
+    new: 'M2EC listed: A 066433B as LANE2, P+1 with A T as loaded, 230B 066433B'
+    why: 'new-planc probe M2EC on lane 2, 2026-12-22'
