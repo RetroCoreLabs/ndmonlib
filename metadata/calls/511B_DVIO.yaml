@@ -230,11 +230,14 @@ emulation:
         prompt-then-read, the OUT-parameter write (the 412B guard), buffer separation,
         and suspend-on-empty leaving the count untouched.
     - claim: >-
-        On an empty device the input phase requests a WAIT: the MON is left
-        UNCOMMITTED, the CPU rewinds to the CALLG and re-dispatches on resume. The
-        PROMPT IS RE-WRITTEN on that retry - which is correct: SINTRAN's DVIO
-        re-prompts when the line is not yet available.
-      evidence: 'mon_511B_DVIO.c; shares the 503B/1B STOP_WAIT_INPUT model (commits 26f665d, 7819a36).'
+        On an empty device the input phase requests a wait: the call is made again when
+        input comes, and the prompt is NOT written again (SINTRAN III writes it once: LINKER-B01's
+        NDL(ADV) field clear came out once, then the echo of the line typed after it).
+      evidence: 'lane 2 boot 316 (session.log bytes 1900-2700, LINKER-B01 at terminal type 93); ndmonlib BUGS M242'
+    - claim: 'Another terminal, a number with no device: 11B, 777B, 44B, 47B, 1040B and 100B (no file open with it), at the console and at terminal 47B: 1013B in W1, nothing printed, the returned count and the buffer as they were. An open file number was not asked and stops by name.'
+      evidence: 'nd-lang probe GTNV (a direct call), SINTRAN III VSX/500 L on nd100x with its ND-5000 (lane 2), nd-lang docs/measurements/terminal-numbers-2026-12-02.md; ndmonlib BUGS M55'
+    - claim: 'Another terminal whose output part the program reserved (122B): the text came out there and the program waited for input from that terminal; XY CR typed there was echoed XY and came back as 3 bytes as typed (D8 59 8D), the rest of the buffer as it was, W1 0. A second 511B after 123B had released the input part wrote nothing and never returned. Not built (no way to read another terminal): stops by name.'
+      evidence: 'nd-lang probes GTOT and GTOV, lane 2, nd-lang docs/measurements/terminal-numbers-2026-12-02.md section 8; ndmonlib BUGS M55'
 
   unverified:
     - >-
@@ -312,3 +315,8 @@ changes:
     old: 'an open file number gave 1013B (inference from 100B with no file open)'
     new: 'an open file number stops by name; a number with no file open gives 1013B'
     why: 'nd-lang probe GTNV asked 100B with no file open; the open-file case is not measured; ndmonlib BUGS M55'
+  - date: '2026-12-27'
+    field: emulation
+    old: 'GTNV, GTOT and GTOV not listed; the prompt said to be written again on a retry'
+    new: 'GTNV, GTOT and GTOV listed; the prompt is written once (boot 316)'
+    why: 'nd-lang docs/measurements/terminal-numbers-2026-12-02.md; lane 2 boot 316; ndmonlib BUGS M55 and M242'

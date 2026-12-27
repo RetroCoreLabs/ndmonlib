@@ -6615,6 +6615,12 @@ them, as measured (test test_nd100_m17_36B_307B_output). A full output buffer (a
 2, whose terminal takes the bytes as fast as they come; host output here never waits either, so that case does not
 arise.
 
+Audit 2026-12-27, answers with no measurement (left as they are until lane 2 answers; new-planc probe M3NW,
+lane2-commands/M3NW.cmds): a No Wait flag of 2 or more is taken as on (only 0 and 1 change anything measured; 2
+gave the normal return, its effect not read); a device number other than those asked (1, 2, 0, 777B, 100B,
+177777B, and MONTW's 47B, 44B, 61B, 1040B, 11B, 77777B) gives 1003B (177777B from the ND-100), an open file's
+number included. M3NW asks an open file's number, devices 5 and 41B, and flags 2 and 3 followed by a 1B.
+
 ## M18 - 66B, 1B, 62B, 76B: numbers that are no file or terminal, and the scratch file (fixed 2026-11-30, ND-100 part built; other cases open)
 
 Measured under SINTRAN III VSX/500 L on nd100x with its ND-5000, twice on two boots, from both
@@ -7760,6 +7766,12 @@ address; after 134B the last error is as it was (also M105). Still a stop by nam
 by name (no SINTRAN III end to measure) and after other ends not measured (400B, faults). Not built: on lane 2 the
 last error came back after a restart on the same pack, even after it was read and cleared; where it is kept was
 not found.
+
+Audit 2026-12-27, an answer with no measurement (left as it is until lane 2 answers; new-planc probes M3EA and
+M3EB): when 317B ends the caller, by starting another program (Q31I, Q31K, Q31O) or on an empty program file
+(G31E, NO SUCH PAGE), ndmonlib closes the caller's files as at MON 0B (mon_file_table_close_all_for_exit in
+mon_317B_ExecuteCommand.c). Nobody measured that. M3EA and M3EB open the probe's own source, make that 317B, and
+type LIST-OPENED-FILES before and after.
 
 ## M41 - Typed-ahead bytes were tested for break and echo when they came in, with the wrong tables (fixed 2026-12-01)
 

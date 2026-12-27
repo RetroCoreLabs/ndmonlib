@@ -52,10 +52,8 @@
  *   - function above 8 (unsigned, -1 too) -> the normal return, W1 174B,
  *     nothing written (direct call, probe G321N); function 0 with a
  *     descriptor: W1 201B, nothing written (probe G321P).     [measured]
- *   - w1 on success: the ND-100 worker leaves A = the param-block base and
- *     conveys its real result via the skip-return, not via A. The linker's
- *     wrapper pre-zeroes its result slot, so we return w1 = 0 ("no error").
- *                                                              [inference]
+ *   - w1 on success: 0. Measured from direct calls on lane 2 (probes G321J to G321M: no error return, W1 0);
+ *     the ND-100 worker conveys its result via the skip return, not via A.          [measured]
  *
  * THE LINKER HELP CRASH IS NOT 321B. Measured in nd500x (its
  * docs/HELP-CRASH-ADVANCED-CMD-REGISTRATION.md, section "MON 321B in the
@@ -325,7 +323,7 @@ MonResult mon_321B_UEAdministrator(MonContext* ctx) {
     }
 
     /* The worker's success epilogue at 066644B takes the skip return (K clear);
-     * w1 = 0 (inference, see the contract above). */
+     * w1 = 0 (measured, G321J to G321M; see the contract above). */
     if (ctx->set_i1) {
         ctx->set_i1(ctx->cpu, 0);
     }
