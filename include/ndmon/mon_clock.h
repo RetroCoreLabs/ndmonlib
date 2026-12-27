@@ -65,8 +65,9 @@ void mon_clock_set_offset_zero(void);
  * the clock is pinned. Both from one reading of the host clock, so they belong together. */
 time_t mon_clock_now_units(uint32_t* units);
 
-/* The one date rule of ndmonlib (owner's decision 2026-12-02, nd-lang
- * docs/analysis-sintran-dates.md section 6), for the clock calls, the stored file dates and 41B:
+/* The one date rule of ndmonlib (owner's decision 2026-12-02; the rule as written in new-planc
+ * docs/measurements/dates-built-2026-12-02.md, "The rule:"; the lane-2 readings in sintranx
+ * src/docs/analysis-sintran-dates.md, the sections named below), for the clock calls, the stored file dates and 41B:
  *   - SINTRAN III's date is the host's local date MON_DATE_YEARS_BACK years back, fixed;
  *   - it runs on past 2000 as SINTRAN III's own clock does (2001, 2013 and 2014 seen on lane 2,
  *     section 1; only UPDAT, 111B, refuses a year outside 1982 to 2000);

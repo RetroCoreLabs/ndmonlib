@@ -4754,7 +4754,7 @@ static int file_dates_new(const char* host_path, char* why, size_t why_max) {
     return mon_xat_host_kept(host_path, why, why_max);
 }
 
-/* Before an open counts (owner's decision 2026-12-02, nd-lang docs/analysis-sintran-dates.md
+/* Before an open counts (owner's decision 2026-12-02, sintranx src/docs/analysis-sintran-dates.md
  * section 6). A file put in by hand, with none of the four keys, gets them here: created and
  * written from the host's modification time (the host keeps no creation time), read 0, count 0.
  * A file with some of them (off a pack) keeps those and gets the dates it lacks the same way; a
