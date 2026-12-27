@@ -689,8 +689,10 @@ static MonResult work_60B(MonContext *ctx, MonArgs_60B *a)
         }
         memcpy(cpu->regs, regs, 37u * sizeof regs[0]);   /* 37 to 52 stay as the program wrote them */
         if (how != MON_ND500_END_PROGRAM) {
-            snprintf(why, sizeof why, "N500M (60B) function 12B: the domain %s stopped other than by its own end: "
-                     "not measured", cpu->domain);
+            /* the host's text for the stop (sintranx gives the inner halt's own text, a MON call stopped by name
+             * for one) is carried on, so the real stop is not hidden behind this one */
+            snprintf(why, sizeof why, "N500M (60B) function 12B: the domain %s stopped other than by its own end: %s",
+                     cpu->domain, hw[0] != '\0' ? hw : "not measured");
             mon_request_halt(ctx, why);
             return MON_ERROR;
         }

@@ -3608,6 +3608,7 @@ static struct {
     char std_name[32], std_pseg[96], std_dseg[96], std_dom[96];
     uint32_t std_p, std_tha;
     const char* place_fail;   /* not NULL: place() refuses with this text */
+    const char* end_other;    /* not NULL: poll() ends the domain other than by its own end, with this text */
 } d60;
 
 static int d60_place(void* ctx, MonSession* s, const char* name, uint32_t start, const MonNd500StandardDomain* std,
@@ -3658,6 +3659,10 @@ static MonNd500DomainState d60_poll(void* ctx, MonSession* s, uint32_t regs[MON_
     }
     regs[0] = 0x08001234u;
     *how = MON_ND500_END_PROGRAM;
+    if (d60.end_other != NULL) {
+        *how = MON_ND500_END_OTHER;
+        snprintf(why, whyn, "%s", d60.end_other);
+    }
     return MON_ND500_DOMAIN_STOPPED;
 }
 
@@ -4343,6 +4348,19 @@ static void test_nd100_60B_domain_nca06(void) {
     check(mon_nd100_dispatch(&ctx, &c) == MON_SUCCESS && !ctx.wait_requested && c.skip == 1 && c.a == 0 &&
               m50_mem[0720] == 0 && m50_mem[0721] == 0 && d60.runs == 1 && mon_nd500_cpu(0)->regs[0] == 0x08001234u,
           "60B 12B RUNN after the domain ended: P+2, A 0, stop reason 0 0");
+    /* 12B when the domain halts inside a MON call of its own (the app lane, sintranx m31, ~/app-keep/sys-hwl2-m31
+     * run.log: 114B GetTimeUsed stopped by name): the stop text carries the host's text for that halt, not only
+     * "stopped other than by its own end" */
+    {
+        static const char inner[] = "MON 114B GetTimeUsed: no instructions-a-second (not measured)";
+        d60.end_other = inner;
+        m50_mem[0720] = 015331; m50_mem[0721] = 031;
+        check(n500_raw(&ctx, &c, 012, 0720, 0730, 0, 0) == MON_ERROR && ctx.halt_requested &&
+                  ctx.halt_reason != NULL && strstr(ctx.halt_reason, "stopped other than by its own end") != NULL &&
+                  strstr(ctx.halt_reason, inner) != NULL,
+              "60B 12B, the domain halted inside a MON call: the stop text holds the inner halt's text");
+        d60.end_other = NULL;
+    }
     mon_host_services_set(NULL);
     mon_nd500_forget();
 }
