@@ -581,6 +581,33 @@ static void test_two_programs(void) {
     check(key(path, MON_XAT_OPEN_COUNT_KEY) == before + 2u * OPENS, "the open count holds every open of both");
 }
 
+/* The pages of a contiguous file whose side file gives no ndfs.pages_in_file but the disc's own count,
+ * ndfs.disc_pages_in_file: a file on an entered disc image, which sintranx serves from its object entry
+ * (sintranx src/host/sx_discs.c refuses ndfs.pages_in_file there). App lane, 2026-12-27: LOAD of
+ * (ND-COBOL:FLOPPY-USER)COBOL-1B-H03PRE from the floppy stopped sintranx m34 in 117B with "a file that is
+ * not indexed with no pages in its side file"; real SINTRAN read the file (boots 639, 642: "Brl message:
+ * File does not contain BRF-code"). */
+static void test_disc_pages(void) {
+    char path[512];
+    uint32_t pages = 0;
+    host("LANE2", "DISCCONT.BRF", path, sizeof path);
+    file("LANE2", "DISCCONT.BRF", 5000);
+    check(mon_xat_set_u32(path, MON_XAT_FILE_TYPE_FLAGS_KEY, FILETYPE_CONTIGUOUS, why, sizeof why) == 0,
+          "a contiguous file's flags kept");
+    why[0] = '\0';
+    check(mon_file_host_pages(path, &pages, why, sizeof why) != 0 && why[0],
+          "a contiguous file with no page count of either kind still stops by name");
+    check(mon_xat_set_u32(path, MON_XAT_DISC_PAGES_KEY, 7u, why, sizeof why) == 0, "the disc's page count kept");
+    pages = 0;
+    why[0] = '\0';
+    check(mon_file_host_pages(path, &pages, why, sizeof why) == 0 && pages == 7u,
+          "a contiguous file on a disc holds the pages its entry gives (ndfs.disc_pages_in_file)");
+    check(mon_xat_set_u32(path, MON_XAT_PAGES_IN_FILE_KEY, 9u, why, sizeof why) == 0, "the host page count kept");
+    pages = 0;
+    check(mon_file_host_pages(path, &pages, why, sizeof why) == 0 && pages == 9u,
+          "ndfs.pages_in_file, when kept, is the count");
+}
+
 int main(void) {
     setenv("TZ", "UTC", 1);
     tzset();
@@ -595,6 +622,7 @@ int main(void) {
     test_listing_stores();
     test_host_edit();
     test_two_programs();
+    test_disc_pages();
     teardown();
     printf("\n%s: %d failure(s)\n", failures ? "FAILED" : "passed", failures);
     return failures ? 1 : 0;

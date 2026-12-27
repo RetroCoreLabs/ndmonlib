@@ -6474,6 +6474,16 @@ int mon_file_host_pages(const char* path, uint32_t* pages, char* why, size_t why
         *pages = v;
         return 0;
     }
+    /* A file on an entered disc image keeps no ndfs.pages_in_file (the host refuses it there: it is
+     * ndmonlib's own count, held against the USERS.JSON quota); its object entry's pages come as
+     * ndfs.disc_pages_in_file (sintranx sx_discs.c). Those are the pages the file holds on the disc, the
+     * same count for a contiguous file. App lane 2026-12-27: COBOL-1B-H03PRE:BRF on the ND-COBOL floppy. */
+    r = mon_xat_get_u32(path, MON_XAT_DISC_PAGES_KEY, &v, why, why_max);
+    if (r < 0) return -1;
+    if (r == 1) {
+        *pages = v;
+        return 0;
+    }
     if (!(flags & FILETYPE_INDEXED)) {
         snprintf(why, why_max, "%s: a file that is not indexed with no pages in its side file", path);
         return -1;
