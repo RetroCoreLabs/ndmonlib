@@ -402,3 +402,8 @@ add_executable(test_batch
 )
 target_link_libraries(test_batch PRIVATE mon)
 add_test(NAME batch COMMAND test_batch)
+
+# The commit a dump names follows HEAD at build time (cmake/mon_commit_stamp.cmake writes the header on every build).
+add_test(NAME commit_stamp COMMAND ${CMAKE_COMMAND}
+    -DHEADER=${CMAKE_BINARY_DIR}/generated/ndmonlib_commit.h -DSRC_DIR=${CMAKE_SOURCE_DIR}
+    -P ${CMAKE_CURRENT_SOURCE_DIR}/check_commit_stamp.cmake)

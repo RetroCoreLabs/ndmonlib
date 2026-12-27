@@ -20,9 +20,9 @@
 #include <sys/stat.h> /* stat: SHELL-DUMP of a dump that is not there */
 #include <time.h>
 
-#ifndef NDMONLIB_COMMIT
-#define NDMONLIB_COMMIT "unknown"
-#endif
+/* NDMONLIB_COMMIT: the commit the library was built at, written on every build by
+ * cmake/mon_commit_stamp.cmake (it is "unknown" outside a git checkout). */
+#include "ndmonlib_commit.h"
 
 /* ---- Growing bytes ------------------------------------------------------------------------ */
 

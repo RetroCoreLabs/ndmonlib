@@ -82,20 +82,17 @@ endif()
 target_sources(mon PRIVATE "${NDMONLIB_XMSG_TABLES_C}")
 target_include_directories(mon PRIVATE "${CMAKE_CURRENT_SOURCE_DIR}/external/libxmsg/src")
 
-# The commit a dump names (mon_dump.c): the one the build was configured at.
-find_package(Git QUIET)
-set(NDMONLIB_COMMIT "unknown")
-if(GIT_FOUND)
-    execute_process(COMMAND ${GIT_EXECUTABLE} describe --always --dirty
-        WORKING_DIRECTORY ${CMAKE_CURRENT_SOURCE_DIR}
-        OUTPUT_VARIABLE NDMONLIB_COMMIT_OUT OUTPUT_STRIP_TRAILING_WHITESPACE ERROR_QUIET
-        RESULT_VARIABLE NDMONLIB_COMMIT_RESULT)
-    if(NDMONLIB_COMMIT_RESULT EQUAL 0)
-        set(NDMONLIB_COMMIT "${NDMONLIB_COMMIT_OUT}")
-    endif()
-endif()
-set_source_files_properties(src/support/mon_dump.c PROPERTIES
-    COMPILE_DEFINITIONS "NDMONLIB_COMMIT=\"${NDMONLIB_COMMIT}\"")
+# The commit a dump names (mon_dump.c): the one the library is BUILT at. cmake/mon_commit_stamp.cmake writes
+# generated/ndmonlib_commit.h on every build (a target that always runs); it used to be taken once at configure
+# time, so a build folder configured once named an old commit in every dump. ctest commit_stamp checks it.
+set(NDMONLIB_COMMIT_H "${CMAKE_CURRENT_BINARY_DIR}/generated/ndmonlib_commit.h")
+add_custom_target(ndmonlib_commit_stamp
+    COMMAND ${CMAKE_COMMAND} -DOUT=${NDMONLIB_COMMIT_H} -DSRC_DIR=${CMAKE_CURRENT_SOURCE_DIR}
+        -P ${CMAKE_CURRENT_SOURCE_DIR}/cmake/mon_commit_stamp.cmake
+    BYPRODUCTS ${NDMONLIB_COMMIT_H}
+    COMMENT "ndmonlib: commit name for dumps")
+add_dependencies(mon ndmonlib_commit_stamp)
+target_include_directories(mon PRIVATE "${CMAKE_CURRENT_BINARY_DIR}/generated")
 
 # Include directories - use same approach as nd500x (add all for both target AND callers)
 target_include_directories(mon PUBLIC
