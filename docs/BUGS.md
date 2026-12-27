@@ -8,15 +8,23 @@ VSX/500 L on the nd100x emulator with its ND-5000 (both emulators, no real ND ha
 written up in nd-lang `docs/measurements/moncalls-lane2-2026-11-30.md` and
 `docs/measurements/moncalls-lane2-break-2026-11-30.md`.
 
-## M249 - 60B 161B (DEFINE-STANDARD-DOMAIN on a :DOM) with a 14-character name stops by name: its apostrophe is in record word 7, which 161B wants 0 (open, 2026-12-27)
+## M249 - 60B 161B (DEFINE-STANDARD-DOMAIN on a :DOM) with a 14-character name stopped by name (fixed, 2026-12-27)
 
 What happened: sintranx m26, IN-FORT-XX-K02 (WSL ~/app-keep/sys-f5k26b-m26, ND-500-MONITOR log T36-1, call #139): the
 list 000161 000525 011105 000000 000027, the record 046111 047113 040507 042455 046117 040504 042522 023400 000000 130000
-006721 130041 051420 ("LINKAGE-LOADER'"), the apostrophe the high byte of word 7. m26 stopped at "a name not ended within
-the record's words 0-6"; since e88e5cf the name is taken (bytes 0-14, measured for 127B, boot 376), but 161B then stops at
-"record words 7-8 not 0 0", as only 8-character names were measured for 161B (words 7-8 0 0). The program after it then
-stopped too (321B), as a knock-on. Not built: the 161B record with a 14-character name is not measured. Queued: new-planc
-row MLB-DSD19, MON lane low boot 481 (14 and 13 characters on (SYSTEM)CAT-CAT5-B06:DOM, and LINKAGE-LOADER again).
+006721 130041 051420 ("LINKAGE-LOADER'"). m26 stopped at "a name not ended within the record's words 0-6"; after e88e5cf
+the name was taken (bytes 0-14, measured for 127B, boot 376), but 161B then stopped at "record words 7-8 not 0 0", as only
+short names were measured for 161B. The program after it then stopped too (321B), as a knock-on.
+
+Measured on lane 2 (MON lane low boot 481, new-planc row MLB-DSD19, NLL.IMG, WSL ~/mlow-keep/b481-transcript.txt and
+b481-emulator.err): DEFINE-STANDARD-DOMAIN DSD14CHARNAMEX and DSD13CHARNAME on (SYSTEM)CAT-CAT5-B06:DOM each gave the
+skip, A 0, and both were listed after; LINKAGE-LOADER again gave "Name already used", P+1 with A 002102B. The real record
+words were NOT seen (no debugger, the MON trace has the registers only); the only 14-character 161B record seen is m26's.
+
+Built, as the name rule: one name reader for 127B and 161B (the apostrophe within bytes 0-14); a name whose apostrophe is
+in word 7 is a 14-character name and is accepted for 161B. The bytes after it in words 7-8 are not measured: anything but
+0 there stops by name. Test: test_mon_handlers, "a 14-character name, the apostrophe in word 7" (failed before) and "a
+byte not 0 after it". Open: a 15-character or longer name (row MLB-DSD17, boot 456).
 
 ## M248 - 60B 132B (LIST-STANDARD-DOMAINS) printed ":DOM:DOM;1" for a :DOM domain defined with its :DOM typed (fixed, 2026-12-27)
 

@@ -431,11 +431,22 @@ static MonResult work_60B(MonContext *ctx, MonArgs_60B *a)
             return MON_ERROR;
         }
         memcpy(sd.name, rec, n);
-        if (dom && (rec[14] | rec[15] | rec[16] | rec[17]) != 0u)
+        /* 161B: record words 7-8 (bytes 14-17) were 0 0 in every short name measured. A name whose apostrophe is
+         * in word 7 (byte 14) is a 14-character name, and real SINTRAN accepts it for 161B (MON lane low boot 481,
+         * new-planc row MLB-DSD19: DSD14CHARNAMEX, the skip, A 0). Its record words were not seen there (no
+         * debugger), only sintranx m26's (LINKAGE-LOADER', word 7 023400B, word 8 0). So the apostrophe itself
+         * may be in those bytes; any other byte there not 0 is not measured and stops. BUGS M249. */
+        if (dom)
         {
-            mon_request_halt(
-                ctx, "N500M (60B) function 161B with record words 7-8 not 0 0: not measured");
-            return MON_ERROR;
+            for (size_t i = 14u; i < 18u; i++)
+            {
+                if (i != n && rec[i] != 0u)
+                {
+                    mon_request_halt(
+                        ctx, "N500M (60B) function 161B with record words 7-8 not 0 0 after the name: not measured");
+                    return MON_ERROR;
+                }
+            }
         }
         sd.dom = dom;
         sd.p = ((uint32_t)rec[18] << 24) | ((uint32_t)rec[19] << 16) | ((uint32_t)rec[20] << 8) |

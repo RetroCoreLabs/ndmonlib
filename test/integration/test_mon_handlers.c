@@ -4011,6 +4011,41 @@ static void test_nd100_60B_define_standard_domain_dom(void)
           ":DSEG, P, THA");
     memset(&hs, 0, sizeof hs);
     mon_host_services_set(&hs);
+    /* A 14-character name, its apostrophe the high byte of word 7 (MON lane low boot 481, new-planc row MLB-DSD19,
+     * lane 2: DSD14CHARNAMEX on (SYSTEM)CAT-CAT5-B06:DOM gave the skip, A 0, and it was listed). The record is
+     * m26's (LINKAGE-LOADER', word 7 023400B, word 8 0): the real record words were not seen (no debugger). BUGS M249. */
+    static const uint16_t name14[8] = {046111, 047113, 040507, 042455, 046117, 040504, 042522, 023400};
+    mon_nd500_forget();
+    remove(path);
+    memcpy(&m50_mem[0525], name14, sizeof name14);
+    m50_mem[0525 + 8] = 0;
+    memcpy(&m50_mem[011101 & 07777], file, sizeof file); /* the 10B above used that memory */
+    memset(&c, 0, sizeof c);
+    c.read_word = m50_read;
+    c.write_word = m50_write;
+    c.skip = -1;
+    c.a = 02565;
+    memset(&ctx, 0, sizeof ctx);
+    ctx.mon_number = 060;
+    r = mon_nd100_dispatch(&ctx, &c);
+    if (ctx.halt_requested)
+        printf("  stopped: %s\n", ctx.halt_reason);
+    check(r == MON_SUCCESS && c.skip == 1 && c.a == 0 && !ctx.halt_requested,
+          "60B 161B with a 14-character name, the apostrophe in word 7: the skip, A 0 (boot 481)");
+    /* the byte after that apostrophe not 0: not measured, stops by name */
+    mon_nd500_forget();
+    remove(path);
+    m50_mem[0525 + 7] = 023401;
+    memset(&c, 0, sizeof c);
+    c.read_word = m50_read;
+    c.write_word = m50_write;
+    c.skip = -1;
+    c.a = 02565;
+    memset(&ctx, 0, sizeof ctx);
+    ctx.mon_number = 060;
+    r = mon_nd100_dispatch(&ctx, &c);
+    check(ctx.halt_requested, "60B 161B with a 14-character name and a byte not 0 after it: stops by name");
+    memcpy(&m50_mem[0525], rec, sizeof rec);
     /* record words 7-8 other than the 0 0 measured: not measured, stops by name */
     mon_nd500_forget();
     remove(path);

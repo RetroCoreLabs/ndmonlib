@@ -5402,8 +5402,8 @@
    "bugs": [
     {
      "id": "M249",
-     "title": "60B 161B (DEFINE-STANDARD-DOMAIN on a :DOM) with a 14-character name stops by name: its apostrophe is in record word 7, which 161B wants 0 (open, 2026-12-27)",
-     "state": "open"
+     "title": "60B 161B (DEFINE-STANDARD-DOMAIN on a :DOM) with a 14-character name stopped by name (fixed, 2026-12-27)",
+     "state": "fixed"
     },
     {
      "id": "M248",
@@ -12139,8 +12139,8 @@
    "bugs": [
     {
      "id": "M249",
-     "title": "60B 161B (DEFINE-STANDARD-DOMAIN on a :DOM) with a 14-character name stops by name: its apostrophe is in record word 7, which 161B wants 0 (open, 2026-12-27)",
-     "state": "open"
+     "title": "60B 161B (DEFINE-STANDARD-DOMAIN on a :DOM) with a 14-character name stopped by name (fixed, 2026-12-27)",
+     "state": "fixed"
     },
     {
      "id": "M200",
