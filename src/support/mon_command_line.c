@@ -1771,8 +1771,13 @@ static int list_dirs_from_program(const char* params, char* why, size_t why_max)
     char dir[FIELD_MAX], out[FIELD_MAX], line[160];
     MonDirectoryInfo d;
     const char* p = params ? params : "";
+    const char* const start = p;
     while (*p == ' ') p++;
-    if (*p == ',') p++; /* the comma that ends the command word (MPBU) */
+    /* The comma that ends the command word (MPBU: LIST-DIRECTORIES-ENTERED,,<file>). After a space the command word
+     * has already ended, and the comma separates the fields: LIST-DIRECTORIES ,<file> is an empty directory name and
+     * the file (the NOTIS lane's run l2/nfr1 on lane 2, at @: "LIST-DIRECTORIES ,(SYSTEM)NOTIS-LD2:TEMP" wrote the
+     * list of every entered directory, as ",TERMINAL" printed it; new-planc docs/measurements/notis-lane-2026-12-23.md). */
+    if (*p == ',' && p == start) p++;
     memset(&f, 0, sizeof f);
     /* INSTALL-UNIQ's line LIST-DIRECTORIES-ENTERED,,,, (four empty fields after the command word's comma) and
      * LIST-DIRECTORIES-ENTERED,,TERMINAL: the list on the terminal (nd-lang probe MPEJ cases 01 and 03, lane 2,

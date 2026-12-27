@@ -1478,6 +1478,22 @@ static void test_capitals(void) {
             for (size_t i = 0; same && i < ugot; i++) same = (u[i] & 0177) == (unsigned char)want[i] &&
                                                              !(__builtin_parity(u[i] & 0377) & 1);
             check(same, "MPBU: the file holds CR LF CR LF, the directory's line, CR LF, even parity, 49 bytes");
+            /* The same with a space after the command word: LIST-DIRECTORIES ,<file> (the NOTIS DS installer's
+             * "LIST-DIRECTORIES ,(SYSTEM)TEMP-FILE-1D:TEMP"). The space ends the command word, so the comma is the
+             * field separator: an empty directory name, then the file. Lane 2, the NOTIS lane's run l2/nfr1 at @
+             * (new-planc docs/measurements/notis-lane-2026-12-23.md, the DS friend and directory section): "LIST-DIRECTORIES
+             * ,(SYSTEM)NOTIS-LD2:TEMP" wrote the same lines as ",TERMINAL" printed, one per entered directory,
+             * CR LF CR LF first, even parity. */
+            file("LANE2", "QQU2.TEMP", "OLD TEXT");
+            expect_text(ld, " ,QQU2:TEMP", MON_COMMAND_DONE, "", "nfr1: a space, then ,<file>: nothing printed");
+            (void)snprintf(host, sizeof host, "%s/LANE2/QQU2.TEMP", root);
+            fp = fopen(host, "rb");
+            const size_t u2got = fp ? fread(u, 1, sizeof u, fp) : 0;
+            if (fp) fclose(fp);
+            int same2 = u2got == sizeof want - 1u;
+            for (size_t i = 0; same2 && i < u2got; i++) same2 = (u[i] & 0177) == (unsigned char)want[i] &&
+                                                                !(__builtin_parity(u[i] & 0377) & 1);
+            check(same2, "nfr1: a space, then ,<file>: the file holds the list as ,,<file> gives it");
             /* INSTALL-UNIQ's line LIST-DIRECTORIES-ENTERED,,,, - an empty name and an empty output file - and
              * LIST-DIRECTORIES-ENTERED,,TERMINAL (nd-lang probe MPEJ cases 01 and 03, lane 2, SYSTEM,
              * docs/measurements/317b-lane2-2026-12-17.md): the list on the terminal, CR LF CR LF, the directory's
