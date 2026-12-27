@@ -16334,6 +16334,35 @@ static void test_nd500_511B_open_file(void) {
     if (fno >= 0) (void)mon_file_close(fno);
 }
 
+/* M17, the cases the 2026-12-27 audit found answered with no measurement, measured on lane 2 (new-planc probe
+ * M3NW, boot 556, user SYSTEM on terminal 1; WSL ~/mlow-keep/b556-transcript.txt): 307B of an open file's number
+ * (101B), of device 5 and of device 41B gave A 177777B; flags 2 and 3 on the own terminal gave A 0 and put input in
+ * No Wait (the 1B after each came back at once, P+1, A 3); flag 0 then A 0 and No Wait off. */
+static void test_nd100_307B_m3nw(void) {
+    MonContext ctx;
+    MonNd100 c;
+    printf("== M17: 307B of an open file, devices 5 and 41B, flags 2 and 3 (M3NW) ==\n");
+    make_file("M3NWT.DATA", 4);
+    const int fno = mon_file_open("M3NWT", "DATA", 1);
+    check(fno >= 0100, "M3NW: a file is open");
+    memset(m50_mem, 0, sizeof m50_mem);
+    (void)nd100_list3(&ctx, &c, 0307, (uint16_t)(fno < 0 ? 0 : fno), 0, 1);
+    check(!ctx.halt_requested && c.skip == 0 && c.a == 0177777, "M3NW a: 307B of an open file's number: A 177777B");
+    (void)nd100_list3(&ctx, &c, 0307, 5, 0, 1);
+    check(!ctx.halt_requested && c.skip == 0 && c.a == 0177777, "M3NW b: 307B of device 5: A 177777B");
+    (void)nd100_list3(&ctx, &c, 0307, 041, 0, 1);
+    check(!ctx.halt_requested && c.skip == 0 && c.a == 0177777, "M3NW c: 307B of device 41B: A 177777B");
+    for (uint16_t flag = 2; flag <= 3; flag++) {
+        mon_set_input_no_wait(1u, false);
+        (void)nd100_list3(&ctx, &c, 0307, 1, 0, flag);
+        check(!ctx.halt_requested && c.skip == 0 && c.a == 0 && mon_is_input_no_wait(1u),
+              "M3NW d, g: 307B of device 1, flag 2 or 3: A 0, input in No Wait");
+        (void)nd100_list3(&ctx, &c, 0307, 1, 0, 0);
+        check(!ctx.halt_requested && c.a == 0 && !mon_is_input_no_wait(1u), "M3NW f, i: flag 0: A 0, No Wait off");
+    }
+    if (fno >= 0) (void)mon_file_close(fno);
+}
+
 static void test_nd500_300B_stops(void) {
     MonContext ctx;
     printf("== 300B from an ND-500 program ==\n");
@@ -17423,6 +17452,7 @@ int main(void) {
     test_nd100_77B_set_start_block();
     test_nd500_300B_stops();
     test_nd500_511B_open_file();
+    test_nd100_307B_m3nw();
     test_nd100_144B_access2_m144b();
     test_nd100_144B_access3_m144u();
     test_fullfilename_256B_abbreviation();

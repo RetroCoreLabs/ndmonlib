@@ -20078,6 +20078,10 @@
      "available": true,
      "measured": [
       {
+       "what": "From an ND-100 program on terminal 1: 307B of an open file's number (101B), of device 5 and of device 41B returned A 177777B; No Wait flags 2 and 3 on device 1 returned A 0 and put input in No Wait (the next 1B came back at once, P+1, A 3); flag 0 then A 0.",
+       "evidence": "new-planc tools/image/nd100-probes/M3NW.MAC with lane2-commands/M3NW.cmds, SINTRAN III VSX/500 L on nd100x (lane 2), boot 556, 2026-12-27 (ndmonlib BUGS.md M17)"
+      },
+      {
        "what": "The list form in A as the YAML has it: device 1 returned A 0 for every IOFlag and flag; devices 0, 777B, 100B and 177777B returned A 177777B; never a skip (cases 01 to 11).",
        "evidence": "nd-lang tests/moncall/golden/nd100/M307.out, SINTRAN III VSX/500 L on nd100x, twice on two boots (docs/measurements/moncall-t2-2026-11-30.md)"
       },
@@ -20128,6 +20132,7 @@
    "tests": [
     "test_36B_307B",
     "test_m17_36B_307B_as_sintran",
+    "test_nd100_307B_m3nw",
     "test_nd100_m17_36B_307B_output",
     "test_nowait_307B_36B_as_sintran"
    ],
@@ -20162,11 +20167,16 @@
      "date": "2026-12-22",
      "what": null,
      "by": null
+    },
+    {
+     "date": "2026-12-27",
+     "what": null,
+     "by": null
     }
    ],
    "variant_summary": null,
    "validated_problems": [],
-   "complexity": 7
+   "complexity": 8
   },
   {
    "octal": "310B",

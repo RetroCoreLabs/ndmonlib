@@ -147,6 +147,8 @@ emulation:
 calling:
   nd100:
     measured:
+    - what: 'From an ND-100 program on terminal 1: 307B of an open file''s number (101B), of device 5 and of device 41B returned A 177777B; No Wait flags 2 and 3 on device 1 returned A 0 and put input in No Wait (the next 1B came back at once, P+1, A 3); flag 0 then A 0.'
+      evidence: 'new-planc tools/image/nd100-probes/M3NW.MAC with lane2-commands/M3NW.cmds, SINTRAN III VSX/500 L on nd100x (lane 2), boot 556, 2026-12-27 (ndmonlib BUGS.md M17)'
     - what: 'The list form in A as the YAML has it: device 1 returned A 0 for every IOFlag and flag; devices 0, 777B, 100B and 177777B returned A 177777B; never a skip (cases 01 to 11).'
       evidence: 'nd-lang tests/moncall/golden/nd100/M307.out, SINTRAN III VSX/500 L on nd100x, twice on two boots (docs/measurements/moncall-t2-2026-11-30.md)'
     - what: 'Device 1, IOFlag 1 and 2, flag 1, then 0: P+1, A 0 each time. After IOFlag 1 flag 1, 2000 bytes by 2B all came out, none took the error return; after IOFlag 2 flag 1, a 1B with nothing typed still waited (input not in No Wait). 36B the same.'
@@ -222,3 +224,8 @@ changes:
     new: "'177777' with error_status_source"
     why: 'The ND-100 entry is generated now (ndmonlib work part mon_work_307B_TerminalNoWait); the return needs the value A gets on an error, measured in nd-lang tests/moncall M307 (nd-lang BUGS.md P10)'
   - {date: '2026-12-22', field: calling.nd100.measured, old: '(what No Wait on output and IOFlag 2 change not measured)', new: 'IOFlag 1 and 2: nothing kept for output, input not in No Wait (M2NW, M2NX, M2NV)', why: 'BUGS M17 closed by measuring it'}
+  - date: '2026-12-27'
+    field: calling
+    old: 'an open file''s number, devices other than those asked, and flags 2 and 3 answered with no measurement'
+    new: 'those answers measured (M3NW, boot 556): A 177777B for the file and devices 5 and 41B; flags 2 and 3 put input in No Wait'
+    why: 'new-planc probe M3NW on lane 2, boot 556; ndmonlib BUGS M17'
