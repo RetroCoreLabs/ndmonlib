@@ -5630,7 +5630,8 @@ Open, each stops by name:
   tell the file's start from the segment's first word), a segment or subsystem name already there, another user;
 - the forms not measured: another user than SYSTEM gets PROTECTED COMMAND from the command class
   (M61) at the prompt; a missing parameter, a file that is not there, a segment name already given,
-  LIST-REENTRANT with a name;
+  LIST-REENTRANT with a name more than one ND-500 standard domain fits, or a domain and a subsystem (a name
+  several subsystems fit lists them all, an exact name included: MON lane low boot 524, row MLB-LREA1, 2026-12-27);
 - the "ND-500 STANDARD DOMAIN:" lines LIST-REENTRANT printed on lane 2 (ndmonlib keeps no standard
   domains of the ND-500 monitor);
 - which number is taken (M64); the ND-500 form of 322B (CALLG GetSegmentNo, 1, SegmentName; W1).

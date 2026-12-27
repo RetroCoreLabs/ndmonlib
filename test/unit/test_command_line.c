@@ -2813,6 +2813,23 @@ static void reentrant_other_user(void)
         if (strcmp(mon_reentrant_at(i)->name, "LIST-SYSTEMS") == 0) ls = mon_reentrant_at(i);
     check(ls != NULL && ls->start == 2u && ls->restart == 3u && ls->segment == (unsigned)cct,
           "DEFINE-REENTRANT-PROGRAM LIST-SYSTEMS 2 3 CCT: start 2B, restart 3B, CCT's segment");
+    /* A name more than one subsystem fits (MON lane low boot 524, lane 2, row MLB-LREA1, a copy of the NOTIS pack
+     * wp1w-ds, SYSTEM, ~/mlow-keep/b524-transcript.txt): every subsystem the name fits is listed under the one heading,
+     * in the table's order, and a name that is ALL of one subsystem's name lists the others it abbreviates as well
+     * (UE-ME-C listed UE-MENU-C and UE-ME-C; U-M the same two; UE- six; NOTIS three). Here: NOTIS is all of the
+     * subsystem NOTIS and the start of NOTIS-DS; C-T fits CONNECT-TO part by part, and no other. */
+    told("DEFINE-REENTRANT-PROGRAM NOTIS 2 3 CCT", NULL, NULL, "");
+    {
+        char want[400];
+        (void)snprintf(want, sizeof want,
+                       "           START RESTART SEGMENT   NAME" NL "              0B      1B    134B   NOTIS-DS" NL
+                       "              2B      3B%7oB   NOTIS" NL, (unsigned)cct);
+        told("LIST-REENTRANT NOTIS", NULL, NULL, want);
+        (void)snprintf(want, sizeof want,
+                       "           START RESTART SEGMENT   NAME" NL "              0B%7oB%7oB   CONNECT-TO" NL,
+                       05314u, (unsigned)cct);
+        told("LIST-REENTRANT C-T", NULL, NULL, want);
+    }
     told("DEFINE-REENTRANT-PROGRAM LIST-SYSTEMS 2 3 CCT", NULL, NULL, "NAME ALREADY USED ON REENTRANT SUBSYSTEM" NL);
     told("DUMP-PROGRAM-REENTRANT CONNECT-TO (UTILITY)CTPUB-E:PROG CCU", NULL, NULL,
          "NAME ALREADY USED ON REENTRANT SUBSYSTEM" NL);

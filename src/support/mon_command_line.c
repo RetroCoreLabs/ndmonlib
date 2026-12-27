@@ -5051,7 +5051,12 @@ static int run_list_reentrant(const Fields* f, const char* text, char* why, size
         for (size_t i = 0; mon_reentrant_at(i); i++)
             if (mon_sintran_comps(want, mon_reentrant_at(i)->name) != 0) fit++;
         if (fit + dfit == 0) return MON_COMMAND_DONE;
-        if (fit + dfit > 1) return no(why, why_max, "LIST-REENTRANT with a name more than one entry fits (not measured)");
+        /* A name several subsystems fit lists them all, in the table's order, a name that is all of one of them
+         * included (MON lane low boot 524, lane 2, row MLB-LREA1: UE-ME-C listed UE-MENU-C and UE-ME-C). Not measured:
+         * a name two ND-500 standard domains fit, or a domain and a subsystem (their order). */
+        if (dfit > 1 || (dfit > 0 && fit > 0))
+            return no(why, why_max, "LIST-REENTRANT with a name more than one ND-500 standard domain, or a domain and a "
+                                    "subsystem, fit (not measured)");
     }
     mon_command_put_line(NULL, "           START RESTART SEGMENT   NAME\r\n");
     if (domain != NULL) {
