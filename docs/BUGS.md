@@ -2213,7 +2213,13 @@ program's registers (nd100x trace, core lane).
     this directory. What GDFKN's T is (which directory it chooses, and when it differs from the user's own) is not read.
     DECTS leaves CUSER, USDI and USNO as MENSY set them; whether 220B or MON puts the caller's own values back is not
     read.
-  So for MR22U the code predicts, NOT VALIDATED until 8a: as SYSTEM, 03 (QQNOUSER) gives 047B at P+1 and 05 gives 21B at
+  - **Measured and built 2026-12-27 (MR22U, run 8a, ~/mlow-keep b8a transcript, as SYSTEM, T 1, D 17B, type
+    'SYMB'', ZQP1:SYMB there):** 01 (SYSTEM)ZQP1', 02 ZQP1', 04 (PACK-ONE:SYSTEM)ZQP1' and 06 ()ZQP1' opened (skip,
+    A 101B, D T kept); 03 (QQNOUSER)ZQP1' gave 047B at P+1; 05 (A:B:SYSTEM)ZQP1' gave 021B at P+1. Built: the
+    SEPUS second-colon (and, by the carve only, quote) check in 220B for SYSTEM and RT (mon_220B_DirectOpen.c);
+    test test_mon_handlers MR22U, 1 check failed before (026B in place of 021B). Still open: the six names as
+    LANE2 (run 8a has them, not yet read), and MENSY's 060B for a user with a password (not measured).
+  So for MR22U the code predicted, before 8a: as SYSTEM, 03 (QQNOUSER) gives 047B at P+1 and 05 gives 21B at
   P+1; 01 and 04 go through MENSY (060B if SYSTEM has a password on the pack, otherwise on to the 50B open of ZQP1 and
   DECTS); 06, the empty ( ), gets A -1 from SEPUS and goes straight on to the 50B open (103326B); 02 is a plain 50B.
   As LANE2, TUSRT refuses, so all six go the 50B way (103210B, mode 0).

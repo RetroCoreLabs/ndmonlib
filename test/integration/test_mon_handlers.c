@@ -2791,6 +2791,84 @@ static void test_nd100_220B_zero_bytes(void) {
         snprintf(what, sizeof what, "MR50C %s: %s gives 021B at P+1", mon == 050u ? "50B" : "220B", cm[ci].what);
         check(ok, what);
     }
+    /* 220B with a user part in the name, as SYSTEM (nd-lang probe MR22U, MON lane low's run 8a on lane 2, WSL
+     * ~/mlow-keep/b8a-transcript.txt; BUGS.md M156): SYSTEM's ZQP1:SYMB there, A the type 'SYMB'', T 1, D 17B. Each
+     * open that skipped gave A 101B, the file number, D T as loaded, and was closed again before the next:
+     * 01 (SYSTEM)ZQP1, 02 ZQP1, 04 (PACK-ONE:SYSTEM)ZQP1 and 06 ()ZQP1 opened the file; 03 (QQNOUSER)ZQP1 gave 047B and
+     * 05 (A:B:SYSTEM)ZQP1 gave 021B, at P+1. */
+    {
+        static const struct
+        {
+            const char *name;
+            int skip;
+            unsigned a;
+        } uc[] = {
+            {"(SYSTEM)ZQP1'", 1, 0}, {"ZQP1'", 1, 0}, {"(QQNOUSER)ZQP1'", 0, 047},
+            {"(PACK-ONE:SYSTEM)ZQP1'", 1, 0}, {"(A:B:SYSTEM)ZQP1'", 0, 021}, {"()ZQP1'", 1, 0},
+        };
+        /* SYSTEM's own folder with ZQP1.SYMB in it, and a USERS.JSON naming SYSTEM; both put back as they were. */
+        char sysdir[1024], sysfile[1100], ujson[1024];
+        snprintf(sysdir, sizeof sysdir, "%s/SYSTEM", root);
+        snprintf(sysfile, sizeof sysfile, "%s/ZQP1.SYMB", sysdir);
+        snprintf(ujson, sizeof ujson, "%s/" MON_CONFIG_USER_FILE, root);
+        const int had_dir = access(sysdir, F_OK) == 0;
+        const int had_json = access(ujson, F_OK) == 0;
+        if (!had_dir) (void)mkdir(sysdir, 0755);
+        if (!had_json)
+        {
+            FILE *uf = fopen(ujson, "w");
+            if (uf)
+            {
+                fputs("{ \"users\": [\n  { \"name\": \"SYSTEM\", \"directory_index\": 0, \"user_index\": 0 }\n] }\n", uf);
+                fclose(uf);
+            }
+        }
+        mon_config_set_current_user("SYSTEM");
+        for (size_t i = 0; i < sizeof uc / sizeof uc[0]; i++)
+        {
+            MonContext ctx;
+            MonNd100 c;
+            char what[120];
+            mon_file_table_reset();
+            FILE *zf = fopen(sysfile, "wb");
+            if (zf)
+            {
+                fputs("xxxxxxxxxx", zf);
+                fclose(zf);
+            }
+            memset(m50_mem, 0, sizeof m50_mem);
+            const size_t len = strlen(uc[i].name);
+            for (size_t b = 0; b < len; b++)
+                m50_mem[0100 + b / 2] |= (uint16_t)((uint8_t)uc[i].name[b] << ((b & 1u) ? 0 : 8));
+            m50_mem[0200] = 051531;
+            m50_mem[0201] = 046502;
+            m50_mem[0202] = 023400; /* 'SYMB'' */
+            memset(&c, 0, sizeof c);
+            c.read_word = m50_read;
+            c.write_word = m50_write;
+            c.skip = -1;
+            c.x = 0100;
+            c.a = 0200;
+            c.t = 1;
+            c.d = 017;
+            memset(&ctx, 0, sizeof ctx);
+            ctx.mon_number = 0220;
+            const MonResult r = mon_nd100_dispatch(&ctx, &c);
+            const int ok = uc[i].skip ? (!ctx.halt_requested && c.skip == 1 && c.a >= 0100 && c.a <= 0177 &&
+                                         c.d == 017 && c.t == 1)
+                                      : (r == MON_ERROR && !ctx.halt_requested && c.skip == 0 && c.a == uc[i].a &&
+                                         c.d == 017 && c.t == 1);
+            if (!ok)
+                printf("     got r %d skip %d A %o D %o T %o halt %d %s\n", (int)r, c.skip, c.a, c.d, c.t,
+                       ctx.halt_requested, ctx.halt_reason ? ctx.halt_reason : "");
+            snprintf(what, sizeof what, "MR22U 220B as SYSTEM: %s", uc[i].name);
+            check(ok, what);
+        }
+        mon_file_table_reset();
+        (void)unlink(sysfile);
+        if (!had_dir) (void)rmdir(sysdir);
+        if (!had_json) (void)unlink(ujson);
+    }
     mon_config_set_current_user("TESTUSER");
 }
 

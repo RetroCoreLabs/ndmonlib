@@ -45,6 +45,7 @@
 #include "mon_config.h"
 #include "mon_session.h"
 #include "mon_rt.h"
+#include "mon_errors.h"
 #include <string.h>
 #include <strings.h>
 
@@ -67,6 +68,28 @@ MonResult mon_work_220B_DirectOpen(MonContext* ctx, MonArgs_220B* a) {
         mon_request_halt(ctx, "DirectOpen (220B) from an RT program that was not started by user SYSTEM "
                               "or RT is not built");
         return MON_ERROR;
+    }
+    /* SYSTEM and RT: SEPUS (043100B) takes the "(...)" user part out of a name from an ND-100 program's memory
+     * (006-S3FS 103213B-103222B, BUGS.md M156). It skips leading spaces and one leading quote; inside the ( ) a
+     * second colon, a quote or an apostrophe gives A 21B, and 220B leaves at 103313B with 21B at P+1. Measured on
+     * lane 2 for the second colon (probe MR22U, run 8a, as SYSTEM: "(A:B:SYSTEM)ZQP1'" gave 021B, D T as loaded).
+     * The quote inside ( ) is by the carve only. SEPUS's 44B (a user part of 44B bytes) is not built here: such a
+     * name is refused further on. The 0-byte and comma checks of 50B's open (FLPAR, before TUSRT) also give 021B. */
+    if (owner_rights && ctx->caller_nd100 && !a->FileName_from_terminal) {
+        uint32_t k = 0;
+        while (k < a->FileName_len && a->FileName[k] == 040u) k++;
+        if (k < a->FileName_len && a->FileName[k] == 042u) k++;
+        if (k < a->FileName_len && a->FileName[k] == 050u) {
+            unsigned colons = 0;
+            for (k++; k < a->FileName_len && a->FileName[k] != 051u && a->FileName[k] != 0u; k++) {
+                const uint8_t ch = a->FileName[k];
+                if (ch == 072u && ++colons < 2u) continue;
+                if (ch == 072u || ch == 042u || ch == 047u) {
+                    mon_set_error(ctx, MON_ERR_ILLEGAL_CHARACTER); /* 021B */
+                    return MON_ERROR;
+                }
+            }
+        }
     }
     /* 0 bytes in a name from an ND-100 program: 021B, in 50B's open below (probes MDSB and M2ZN, BUGS M156). */
     MonArgs_50B o;
