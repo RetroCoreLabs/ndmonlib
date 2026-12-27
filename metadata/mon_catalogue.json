@@ -9497,6 +9497,10 @@
      "available": true,
      "measured": [
       {
+       "what": "A the address of a list (47B, IOFlag), from TPE-MON-100-B00 at EXIT on its own terminal 47B, twice: IOFlag 7 and 1061B (the program read them through addresses 0 and 1). A 0, back at P+1, both times.",
+       "evidence": "new-planc tools/image/lane2-commands/MLB-TPE2.cmds, SINTRAN III VSX/500 L on nd100x (lane 2), boot 482 2026-12-27, the lists read with the debugger at 054527B and 054531B"
+      },
+      {
        "what": "A the address of a list of two addresses, device 1, output part then input part, from an RT program that had been refused both parts by 122B (-1), the console logged in: back at P+1 both times (the program went on to its MON 0 right after the second call and ended there; a skip return would have jumped over that MON 0). What the call leaves in A was not seen.",
        "evidence": "nd-lang tools/image/nd100-probes/DEV1B.MAC, SINTRAN III VSX/500 L on nd100x (lane 2), run 3 2026-12-05 (nd-lang docs/measurements/rt-loading-lane2-2026-12-05.md section 4)"
       },
@@ -9565,11 +9569,16 @@
      "date": "2026-12-06",
      "what": null,
      "by": null
+    },
+    {
+     "date": "2026-12-27",
+     "what": null,
+     "by": null
     }
    ],
    "variant_summary": null,
    "validated_problems": [],
-   "complexity": 9
+   "complexity": 10
   },
   {
    "octal": "124B",

@@ -4214,6 +4214,19 @@ static void test_105B_124B(void)
     nd100_init(&c); c.a = 0300;
     check(run_nd100(&ctx, &c, 0123) == MON_SUCCESS && !ctx.halt_requested && c.skip == 0 && c.a == 0,
           "RTY5 J: 123B of the free part gives A 0 at P+1");
+    /* Lane 2 boot 482 (2026-12-27, MLB-TPE2): TPE-MON's two 123B at EXIT on its own terminal 47B passed IOFlag
+     * 7 and 1061B (read through addresses 0 and 1); real gave A 0 at P+1 both times. The L07 carve of RELES
+     * (mon-analysis/122B-ReserveResource/RPIT-WORKER-AND-SERVER-ADM-2026-12-25.md): flag 0 takes the input
+     * part, any other value the output part. */
+    const uint16_t rel7[2] = {047, 7}, rel1061[2] = {047, 01061};
+    nd100_list(0300, rel7, 2);
+    nd100_init(&c); c.a = 0300;
+    check(run_nd100(&ctx, &c, 0123) == MON_SUCCESS && !ctx.halt_requested && c.skip == 0 && c.a == 0,
+          "boot 482: 123B (47B, IOFlag 7) gives A 0 at P+1");
+    nd100_list(0300, rel1061, 2);
+    nd100_init(&c); c.a = 0300;
+    check(run_nd100(&ctx, &c, 0123) == MON_SUCCESS && !ctx.halt_requested && c.skip == 0 && c.a == 0,
+          "boot 482: 123B (47B, IOFlag 1061B) gives A 0 at P+1");
     nd100_list(0300, other, 3);
     nd100_init(&c); c.a = 0300;
     check(run_nd100(&ctx, &c, 0124) == MON_SUCCESS && !ctx.halt_requested && c.skip == 0 && c.a == 0177777

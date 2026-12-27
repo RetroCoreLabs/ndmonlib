@@ -88,7 +88,7 @@ Next: a lane-2 row (MON lane low, boot 8a): run A and run B as above, then the s
 trace on so 1B's A shows for each key and 120B/117B words show what goes to and from the disc. Then make sintranx
 store what SINTRAN III stores, with a test that fails first.
 
-## M225 - 123B ReleaseResource from an ND-100 program of its own terminal (device 37 decimal) stops by name; TPE-MON-100-B00's EXIT ends there (open, 2026-12-25)
+## M225 - 123B ReleaseResource from an ND-100 program of its own terminal (device 37 decimal) stops by name; TPE-MON-100-B00's EXIT ends there (fixed 2026-12-27)
 
 What happens (documentation lane, sintranx m8 md5 7373c7de, user SYSTEM, the second terminal, 37D / 45B, no
 terminal type set, KERMIT and ACCOUNTS run before in the same window; its root and log are deleted): ESC, an empty
@@ -100,6 +100,18 @@ release of the program's own terminal is not measured.
 
 Next: a lane-2 row (MON lane low, boot 8a) with the same lines on a second terminal, MON trace on: A and the skip
 after the 123B at P=054527B, and what is printed. Then build the measured answer with a test that fails first.
+
+Measured (lane 2 boot 482, 2026-12-27, new-planc tools/image/lane2-commands/MLB-TPE2.cmds, lists read with the
+debugger): TPE-MON's EXIT on terminal 47B makes two 123B. The first list is 005247B 000000B: device 47B, and the
+IOFlag word is address 0, which held 7. The second list is 065471B 000001B: device 47B, IOFlag through address 1,
+which held 1061B. Real gave A 0 at P+1 both times. The L07 carve of RELES (NDInsight
+mon-analysis/122B-ReserveResource/RPIT-WORKER-AND-SERVER-ADM-2026-12-25.md, shared device lookup step 3) takes the
+input part for IOFlag 0 and the output part for any other value.
+
+Fix: both 123B paths in src/handlers/mon_123B_ReleaseResource.c turn the flag into the part with one helper
+(reles_part), so 7 and 1061B release the output part. Test test/unit/test_calling.c "boot 482" (failed first).
+Not checked: what sintranx holds at addresses 0 and 1 of TPE-MON when it runs. If the word there is 0, the call
+asks for the input part of the program's own terminal, and that case was not measured on lane 2.
 
 ## M224 - a program started from its :PROG file gets RSEGM 0 in ndmonlib; what SINTRAN III leaves there is not carved, and start-up stubs that read it loop (open, 2026-12-25)
 

@@ -35,8 +35,17 @@
  *   free part (nobody held it) gave A 0 at P+1. The carve's no-op is BRELE 010610B (see
  *   mon_release_device).
  * A bad device number or IOFlag was not measured from an ND-100 program: stopped by name. */
+/* The part RELES works on. L07 carve of RELES (NDInsight mon-analysis/122B-ReserveResource/
+ * RPIT-WORKER-AND-SERVER-ADM-2026-12-25.md, "Shared device lookup" step 3, read in the bytes): IOFlag 0 takes the
+ * input part, any other value the output part. Measured on lane 2 boot 482: TPE-MON's 123B with IOFlag 7 and 1061B
+ * on its own terminal gave A 0 at P+1. */
+static uint8_t reles_part(uint32_t io_flag) {
+    return io_flag == 0u ? (uint8_t)IO_FLAG_INPUT : (uint8_t)IO_FLAG_OUTPUT;
+}
+
 MonResult mon_work_123B_ReleaseResource(MonContext* ctx, MonArgs_123B* a) {
-    const int result = mon_release_device(a->DeviceNumber, (uint8_t)a->IOFlag);
+    const uint8_t part = reles_part(a->IOFlag);
+    const int result = mon_release_device(a->DeviceNumber, part);
     if (result == 0) {
         a->Status = 0u;                       /* MONYK J */
         mon_set_success(ctx);
@@ -47,7 +56,7 @@ MonResult mon_work_123B_ReleaseResource(MonContext* ctx, MonArgs_123B* a) {
         mon_set_success(ctx);
         return MON_SUCCESS;
     }
-    if (result == -1 && mon_is_device_reserved(a->DeviceNumber, (uint8_t)a->IOFlag)) {
+    if (result == -1 && mon_is_device_reserved(a->DeviceNumber, part)) {
         a->Status = 0177777u;                 /* MONYK L: another program holds it, it stays so */
         mon_set_success(ctx);
         return MON_SUCCESS;
@@ -68,7 +77,7 @@ MonResult mon_123B_ReleaseResource(MonContext* ctx) {
 
     /* Read input parameters */
     uint32_t device_no = (uint32_t)mon_file_number_nd500((int)mon_read_param_word(ctx, 0)); /* the program's number to the slot, once (docs/FILE-NUMBER-SPACES.md) */
-    uint32_t io_flag = mon_read_param_word(ctx, 1);
+    const uint32_t io_flag = reles_part(mon_read_param_word(ctx, 1));
 
     MON_LOG_IN_WORD(ctx, 0, "DeviceNumber");
     MON_LOG_IN_WORD(ctx, 1, "IOFlag");
