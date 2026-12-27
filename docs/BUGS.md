@@ -88,6 +88,30 @@ Next: a lane-2 row (MON lane low, boot 8a): run A and run B as above, then the s
 trace on so 1B's A shows for each key and 120B/117B words show what goes to and from the disc. Then make sintranx
 store what SINTRAN III stores, with a test that fails first.
 
+## M251 - 60B: the CR LF at the first 15B after the boot is a copy of output, not the mechanism (open, 2026-12-27)
+
+What ndmonlib does: src/handlers/mon_60B_N500M.c, case 015u, writes CR LF to the caller's terminal (put_text) on the
+first 15B after the boot (cpu->started). It was built from the MRVA, MRVC and MRVD runs on lane 2
+(new-planc docs/measurements/moncall-60b-104b-users-monb2-2026-12-14.md section 3), where a CR LF showed after the
+probe's first 15B.
+
+What the traces show (read 2026-12-27, MON lane low): the CR LF is not written by the 60B call. A SINTRAN program
+writes it with its own MON 2B at P=061406B, device 1 (T=1), B=176200B, A=15B then 12B:
+- WSL ~/laneB-keep/qmrvj/emulator.err lines 10204-10206, just before the start-up ND-500-MON-J 15B returns
+  (GMON line 8578, GRET line 10208). The probe PMRVH ran on the console in between, so the CR LF landed in its
+  output.
+- WSL ~/mlow-keep/b484-emulator.err (boot 484, MLB-NFSP3) lines 6179-6181, just before the start-up 15B returns
+  (6183), before log-in; the same code writes "> Lo..." at 7343-7355, and CR LF again at 10204-10206 and
+  11272-11274, but not during NFS-PLACE-PC's 60B calls (9815, 9922).
+So on real the line goes to the console (device 1) when an ND-500 event finishes, whatever terminal the caller is
+on. Not known: which program owns 061406B, what event makes it write, and which terminal PC, PM and FS ran on in
+boot 484.
+
+Kept as it is: the put_text stays until the mechanism is measured and built (coordinator, 2026-12-27).
+Next: lane-2 row MLB-CRLF1 (new-planc tools/image/lane2-commands/MLB-CRLF1.cmds): a stop at 061406B (level, PCR,
+RTREF 004007B and the RT description), a stop at the start-up 15B's return, and LIST-RT-DESCRIPTION to name
+the owner of B=176200B. Then carve that program, then build with a test that fails first.
+
 ## M225 - 123B ReleaseResource from an ND-100 program of its own terminal (device 37 decimal) stops by name; TPE-MON-100-B00's EXIT ends there (fixed 2026-12-27)
 
 What happens (documentation lane, sintranx m8 md5 7373c7de, user SYSTEM, the second terminal, 37D / 45B, no

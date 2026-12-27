@@ -70,14 +70,14 @@
     "score": 32
    },
    {
-    "octal": "343B",
-    "name": "Configuration",
+    "octal": "60B",
+    "name": "N500M",
     "score": 29
    },
    {
-    "octal": "60B",
-    "name": "N500M",
-    "score": 28
+    "octal": "343B",
+    "name": "Configuration",
+    "score": 29
    },
    {
     "octal": "122B",
@@ -1960,6 +1960,11 @@
    },
    "bugs": [
     {
+     "id": "M251",
+     "title": "60B: the CR LF at the first 15B after the boot is a copy of output, not the mechanism (open, 2026-12-27)",
+     "state": "open"
+    },
+    {
      "id": "M190",
      "title": "ESCAPE after 60B 15B set the ESC restart address: SINTRAN restarts the program, not built (open, 2026-12-23)",
      "state": "open"
@@ -1970,7 +1975,7 @@
    "changes": [],
    "variant_summary": null,
    "validated_problems": [],
-   "complexity": 8
+   "complexity": 9
   },
   {
    "octal": "16B",
@@ -5411,6 +5416,11 @@
      "state": "fixed"
     },
     {
+     "id": "M251",
+     "title": "60B: the CR LF at the first 15B after the boot is a copy of output, not the mechanism (open, 2026-12-27)",
+     "state": "open"
+    },
+    {
      "id": "M203",
      "title": "60B: the file form of an ND-500 start (ND (USER)NAME) has no 130B; the 6B names the domain (built); the host's place of it open (open, 2026-12-24)",
      "state": "open"
@@ -5531,7 +5541,7 @@
    ],
    "variant_summary": null,
    "validated_problems": [],
-   "complexity": 28
+   "complexity": 29
   },
   {
    "octal": "61B",
