@@ -8,6 +8,23 @@ VSX/500 L on the nd100x emulator with its ND-5000 (both emulators, no real ND ha
 written up in nd-lang `docs/measurements/moncalls-lane2-2026-11-30.md` and
 `docs/measurements/moncalls-lane2-break-2026-11-30.md`.
 
+## M255 - RT-LOADER WRITE-SEGMENT 0: ndmonlib keeps no RT common area, so the listing is not given (open, 2026-12-27)
+
+Measured twice on lane 2 as SYSTEM in the RT LOADER (nd-lang command file MWS0 2026-12-23, and boot 627 row
+MHR-RTWS0 2026-12-27, the same bytes): `WRITE-SEGMENT 0,,` printed CR LF, then these three lines, each ending CR LF,
+then the `*` prompt:
+
+    RTCOMMON LOGICAL ADDRESS AREA ON PIT.1:  164000 177777
+    FIRST PHYSICAL PAGE IN RTCOMMON:          14072
+    NUMBER OF PAGES IN RTCOMMON:                  6
+
+`WRITE-SEGMENT 0` with no commas asked `OUTPUT FILE: ` (boot 627; what follows the answer was not measured).
+
+The address range and the page count were set when the pack's SINTRAN was generated. The physical page is where that
+SINTRAN put the area in its own memory. ndmonlib has no RT common area (MON 406B AccessRTCommon is not built, and
+its worker has not been carved), so printing these lines would copy another machine's answer. WRITE-SEGMENT 0
+stops by name (mon_rt_loader.c). Whether ndmonlib should keep an RT common area is new-planc question 64 for Ronny.
+
 ## M254 - ERROR 24: the error device's block is measured for PRIVILEGED INSTRUCTION only (open, 2026-12-27)
 
 - **What SINTRAN III does.** Lane 2 boot 11 (MON lane low, INSTALL-FH-C01, user SYSTEM on terminal 1, error
@@ -7815,6 +7832,12 @@ now type LIST-OPEN-FILES,, and M3EA is queued again. Boot 557 did show 317B 'BRF
 (Brl:) and EXIT giving @. Correction: from an ND-100 program an empty program file does not end the caller. Boot
 558 (M3EB) printed NO SUCH PAGE and 317B came back at P+1 with A as loaded (43B); the program went on, as M2CE
 measured and ndmonlib already does. So that case has no file question.
+
+Measured 2026-12-27, lane 2 boot 593 (row M3EA, MON lane high; base8, SYSTEM): the ND-100 probe opened M3EA:MAC with
+50B (file 101B), then 317B 'BRF-LINKER-C01' started the linker. After the linker's EXIT, LIST-OPEN-FILES,, listed
+only file 100B (the scratch file), as it did before the probe ran. So the caller's own file was closed, as ndmonlib
+already does for an ND-100 caller. Not separated: whether it was closed when the linker started or when the linker
+ended. Still not measured: the same from an ND-500 program, and the empty-program-file case (G31E).
 
 ## M41 - Typed-ahead bytes were tested for break and echo when they came in, with the wrong tables (fixed 2026-12-01)
 
