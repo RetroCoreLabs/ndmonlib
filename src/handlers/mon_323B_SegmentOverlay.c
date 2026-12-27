@@ -18,7 +18,7 @@
  *
  * Measured on lane 2 (nd-lang probe MONSO, docs/measurements/nd100-compilers-shell-2026-11-30.md
  * section 22): SegmentNo 0 with (0, 100B, 104B, 23B, 1), the same with flag 0, all 0,
- * (177B, 1, 0, 0), (0, 101B, 0, 0): P+1, A T X as loaded, D 000116B; (201B, 0, 0, 0): "ERROR 15
+ * (177B, 1, 0, 0), (0, 101B, 0, 0): P+1, A T X as loaded; (201B, 0, 0, 0): "ERROR 15
  * AT 57; ILLEGAL SEGMENT NUMBER", the program stopped. PLANC-100-A-I01 and -B-I01 give
  * (0, 0, 100B, 104B, 23B, 1).
  *
@@ -38,7 +38,8 @@
  * The parameter list is read through MonNd100.read_list_word, the alternative page table as SINTRAN's GET6
  * reads it (mon_calling.h): after MON 33B a 1-bank program's list comes from page table 2 (nd-lang probes
  * ESPLG, ESPLH, ESPLI on lane 2, docs/measurements/core-round30-2026-12-14.md section 1).
- * D is left as it was (lane 2 gave 116B to MONSO and left 23B for PLANC-100-A; not carved).
+ * D is left as it was: lane 2 boot 516 logged D 001111B back as loaded, and SPLRE never writes the saved D. The
+ * 116B probe MONSO printed was its own letter "N" (STD RD stores A, then D; BUGS.md M45).
  */
 
 #include "mon.h"

@@ -3654,6 +3654,22 @@ known here.
 - Printing it would need an ERS watchdog in ndmonlib: a new service that keeps the SSI table and the message texts.
   Put to Ronny as Question 39 on nd-lang's plan page (docs/measurements/test-system-layout-2026-12-13.md); not built.
 
+**2026-12-27, 331B from SINTRAN's own start-up RT programs (lane 2 boot 493, row MHR37, debugger; WSL
+~/mlow-keep/b493-emulator.err lines 92-105, 4199-4228, 4834-4863, and b493-dbg.txt; open, nothing built).** Four 331B
+calls came during start-up, before anyone logged in, all back at the skip return with A 0 and D T X as loaded:
+- call 1, P=004076B (A list 004057B): skip, A 0. Its function word was not read (the stop had the wrong page-table
+  filter).
+- call 2, P=004204B (A list 004127B, X 125674B, B 126514B): function 16B (the word read at MSYSU 132621B). Skip, A 0.
+- call 3, P=113127B (A list 031535B, D 1, T 2, X 031550B, B 031726B): function 17B. Skip, A 0. The console then printed
+  "WARNING * 1050B:35B * ... * PROMAN.113127B / Processor Manager - PROMAN / No domino controllers found in system".
+- call 4, P=030212B (A list 030177B, D 32B, T 3, X 7, B 030156B): function 17B. Skip, A 0. The console then printed
+  "INFO * 1012B:0B * ... * MTSERV.30212B / MTAD Server / MTAD server initiated and started".
+The program name and address in each message are the caller and its 331B's P, so function 17B (D9FLE, DFLEA, 9FLEA
+above) is how these programs hand a message to the ERS watchdog, which prints it on the console. That matches
+ER-S3WD-MANA-D01's 17B and its WARNING 1170B:1B. The 16B function's effect, and the words of all four parameter lists,
+were not read (the lists sit in the callers' page tables, and the reads went through page table 8). This adds no
+buildable case: an RT program's 331B still stops by name, and an answer for 17B would need the ERS watchdog (Question 39).
+
 205B (DEBUG, 025-S3IRPIT 105075B): function 0 and functions above 17B are built (below).
 Measured 2026-12-13 on lane 2 with DAP breakpoints in the worker while DEBUGGER:PROG ran (NDInsight
 tools/sintran-segment-carver/versions/L-VSX-500/re/mon-analysis/205B-Debug/README.md, "Measured on
@@ -7463,8 +7479,12 @@ or first page of 201B only behind page table 2 (ESPLI, ESPLJ) gave ERROR 15 AT 2
 int16 parameters through MonNd100.read_list_word (mon_calling.h); nd100x sets it to a read with status bit
 0 set. Not carved, so not changed: how the area parameters, strings and OUT words of other calls are
 reached (the list entry of an area is still read with read_word).
-- D at the return: lane 2 gave 000116B to MONSO (D held 1111B) but left 000023B for
-  PLANC-100-A-I01. The source is not carved, so D is left as it was.
+- D at the return is the caller's D, as ndmonlib leaves it (settled 2026-12-27). The "000116B" MONSO printed is not D:
+  at NRM the probe does `SAA 116` ("N") and then `STD RD`, which stores A in RD and D in RT, and `STT RT` then writes
+  T over that. So MONSO's D column is the letter N, and D itself was never printed. Lane 2 boot 516 (row MHR43B,
+  WSL ~/mlow-keep/b516-emulator.err) logs `[GRET 323B] P+1 A=000140 D=001111 T=002222 X=003333`. The debugger, on page
+  table 8 where SPLRE runs, read D 001111B at SPLRE 071066B; SPLRE itself never writes the saved D (ZDREG). That fits
+  PLANC-100-A-I01 getting its D (23B) back.
 
 ## M44 - The terminal's scratch file: what is not measured (open)
 
