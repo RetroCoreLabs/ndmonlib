@@ -2598,12 +2598,15 @@ static void test_reentrant_subsystems(void) {
     check(program("NOTIS-DS", path, sizeof path, why, sizeof why) == MON_COMMAND_START_REENTRANT &&
               out_len == 0 && found_is("NOTIS-DS", 94) && strstr(why, "NOTIS-DS") != NULL,
           "NOTIS-DS as LANE2: the subsystem, why names it for a caller that cannot start one");
-    /* A whole subsystem name of 17 characters: lane 2, after a NOTIS log-in with NOTIS-CALC-SW-D03 listed by
-     * LIST-REENTRANT, gave "NOTIS-CALC-SW-D03", CR LF, TOO LONG PARAMETER (application lane, 2026-12-23,
-     * ~/app-l2/nclseg): the length is refused before the table look-up */
-    check(program("NOTIS-CALC-SW-D03", path, sizeof path, why, sizeof why) == MON_COMMAND_DONE &&
-              strcmp(out, "\"NOTIS-CALC-SW-D03\"\r\nTOO LONG PARAMETER\r\n\r\n") == 0,
-          "a subsystem name of 17 characters: TOO LONG PARAMETER");
+    /* A whole subsystem name of 17 characters in the table is looked up and started: lane 2 boots 585 and 629
+     * (new-planc tools/image/lane2-commands/NOTIS-UE1C.cmds and NOTIS-UE1D.cmds, 2026-12-27) started
+     * NOTIS-CALC-SW-D03, listed by LIST-REENTRANT, as SYSTEM and, in 629, after a log-in as NOTIS; the
+     * not-listed QQQQQ-CALC-SW-D03 gave TOO LONG PARAMETER each time (test_command_line.c, two_piece_bank).
+     * An earlier note here (application lane, 2026-12-23, ~/app-l2/nclseg, no longer on disc) said TOO LONG
+     * PARAMETER for NOTIS-CALC-SW-D03 after a NOTIS log-in; the two boots with the table shown did not repeat it. */
+    check(program("NOTIS-CALC-SW-D03", path, sizeof path, why, sizeof why) == MON_COMMAND_START_REENTRANT &&
+              out_len == 0,
+          "a subsystem name of 17 characters in the table: started (lane 2 boots 585, 629)");
     /* A name of 16 characters still goes to the look-up: NO SUCH FILE NAME (lane 2, ~/laneB-keep/qlen) */
     check(program("ABCDEFGHIJKLMNOP", path, sizeof path, why, sizeof why) == MON_COMMAND_DONE &&
               strcmp(out, "\"ABCDEFGHIJKLMNOP\"\r\nNO SUCH FILE NAME\r\n\r\n") == 0,

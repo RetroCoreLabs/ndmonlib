@@ -2975,6 +2975,20 @@ static void two_piece_bank(void)
     prog_file("SYSTEM/IR-UPD.PROG", 0122436, 05000, 0176573, 0x2525, 0x5252);
     told("DUMP-PROGRAM-REENTRANT NOTIS-CALC-SW-D03 (SYSTEM)IR-UPD IRUPSWG", NULL, NULL, "");
     check(subsystem("NOTIS-CALC-SW-D03") != NULL, "a subsystem name of 17 characters is taken (lane 2 NTS)");
+    {
+        /* lane 2 boot 585: the table look-up comes before the 16-character check */
+        char path[256], why[256];
+        const char* args = NULL;
+        check(mon_command_program("NOTIS-CALC-SW-D03", path, sizeof path, &args, why, sizeof why) ==
+                  MON_COMMAND_START_REENTRANT,
+              "a 17-character name in the reentrant table starts (lane 2 boot 585)");
+        s_n = 0;
+        s_out[0] = '\0';
+        check(mon_command_program("QQQQQ-CALC-SW-D03", path, sizeof path, &args, why, sizeof why) ==
+                      MON_COMMAND_DONE &&
+                  strcmp(s_out, "\"QQQQQ-CALC-SW-D03\"" NL "TOO LONG PARAMETER" NL NL) == 0,
+              "a 17-character name not in the table: TOO LONG PARAMETER (lane 2 boot 585)");
+    }
     ok = seg_words((unsigned)mon_segment_number("IRUPSWG", 7), 128, &w);
     for (unsigned v = 05000u; ok && v <= 0176573u; v++) ok = w[0100u * 1024u + v] == prog_word(v, 0x5252);
     for (unsigned v = 0176574u; ok && v <= 0177777u; v++) ok = w[0100u * 1024u + v] == prog_word(v - 0140000u, 0x5252);
