@@ -13992,21 +13992,28 @@ static void test_nd100_243B_213B(void) {
     check(nd100_x(&ctx, &c, 0213, 0100) == MON_SUCCESS && !ctx.halt_requested && c.skip == 1 && c.t == 0 &&
               c.a == 011 && c.d == 022, "ND-100 213B :SYSTEM: skip, T 0, as SYSTEM (MONFQ q)");
     /* MON lane high's probe M213A on lane 2 (row MHR39, boot 460, base8, SYSTEM; WSL ~/mlow-keep/b460-transcript.txt and
-     * b460-emulator.err): SET-PAR:@DA', @DA', SY@STEM' gave 021B at P+1 (built: FLPAR turns "@" away, carved);
-     * SY;STEM' and SY*STEM' 021B and SY.STEM' 260B at P+1 were measured but not carved, so they stop by name (BUGS
-     * M247); system' the skip with T 0, as SYSTEM'. SET-PAR:@DA' is the text DS-SERVICE-D04 built on sintranx m30. */
-    static const char* const at021[] = {"SET-PAR:@DA'", "@DA'", "SY@STEM'"};
-    for (size_t i = 0; i < sizeof at021 / sizeof at021[0]; i++) {
+     * b460-emulator.err). SET-PAR:@DA' is the text DS-SERVICE-D04 built on sintranx m30. system' took the skip with
+     * T 0, as SYSTEM' (below). */
+    /* FLPAR with kind U (the user part): every byte outside letters, digits, "-", "'" and ":" gives 021B at P+1 (L07
+     * 006-S3FS 046466B-046471B -> 046616B -> 047031B). Measured: @ ; * (boot 460) and ( (MONFH p); '"' and ")" follow
+     * from the same carved test. */
+    static const char* const kind_u_021[] = {"SET-PAR:@DA'", "@DA'", "SY@STEM'", "SY;STEM'", "SY*STEM'", "SY\"STEM'",
+                                             "SY)STEM'"};
+    for (size_t i = 0; i < sizeof kind_u_021 / sizeof kind_u_021[0]; i++) {
         char what[96];
-        m50_text(0100, at021[i]);
-        snprintf(what, sizeof what, "ND-100 213B %s: 021B at P+1 (M213A, boot 460)", at021[i]);
+        m50_text(0100, kind_u_021[i]);
+        snprintf(what, sizeof what, "ND-100 213B %s: 021B at P+1 (FLPAR kind U)", kind_u_021[i]);
         check(nd100_x(&ctx, &c, 0213, 0100) == MON_ERROR && !ctx.halt_requested && c.skip == 0 && c.a == 021, what);
     }
-    static const char* const not_carved[] = {"SY;STEM'", "SY*STEM'", "SY.STEM'"};
-    for (size_t i = 0; i < sizeof not_carved / sizeof not_carved[0]; i++) {
+    /* "." is found by REMCH (061451B-061474B) before FLPAR and sends the name down the remote-system path (MUIDI
+     * 105040B); SY.STEM' gave 260B on lane 2 (boot 460), but that path is not read, so it stops by name (BUGS M247).
+     * S@Y.STEM': REMCH reads the whole name before FLPAR, so the "." is found first here too; what real SINTRAN
+     * answers (FLPAR kind SF may also turn "@" away) is not measured - M213B row MHR40 covers the "." cases. */
+    static const char* const remote[] = {"SY.STEM'", "S@Y.STEM'"};
+    for (size_t i = 0; i < sizeof remote / sizeof remote[0]; i++) {
         char what[96];
-        m50_text(0100, not_carved[i]);
-        snprintf(what, sizeof what, "ND-100 213B %s: measured, not carved, stops by name (M247)", not_carved[i]);
+        m50_text(0100, remote[i]);
+        snprintf(what, sizeof what, "ND-100 213B %s: remote system name, stops by name (M247)", remote[i]);
         check(nd100_x(&ctx, &c, 0213, 0100) == MON_ERROR && ctx.halt_requested, what);
         ctx.halt_requested = false;
     }

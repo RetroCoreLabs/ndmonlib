@@ -8,7 +8,7 @@ VSX/500 L on the nd100x emulator with its ND-5000 (both emulators, no real ND ha
 written up in nd-lang `docs/measurements/moncalls-lane2-2026-11-30.md` and
 `docs/measurements/moncalls-lane2-break-2026-11-30.md`.
 
-## M247 - 213B GetDirUserIndexes: ";" "*" "." measured (021B, 021B, error code 000260) but not carved, they stop by name; "@" built (open, 2026-12-27)
+## M247 - 213B GetDirUserIndexes: a "." in the name takes the remote-system path (error code 000260 measured), not carved, stops by name; every other byte FLPAR turns away built (open, 2026-12-27)
 
 Measured on lane 2 (SINTRAN III VSX/500 L on nd100x, base8, SYSTEM on terminal 1), MON lane high's probe M213A
 (new-planc `tools/image/nd100-probes/M213A.MAC`, row `lane2-commands/MHR39.cmds`, boot 460): SET-PAR:@DA', @DA',
@@ -16,12 +16,16 @@ SY@STEM', SY;STEM' and SY*STEM' came back at P+1 with A 021B; SY.STEM' at P+1 wi
 T 0, as SYSTEM'. SET-PAR:@DA' is the text DS-SERVICE-D04 built on sintranx m30; that came from the run's set-up (a
 user with 0 reserved pages made the install script write an empty directory), not from this call.
 
-- **Built:** "@" gives 021B. It is turned away by FLPAR's character loop (L07 006-S3FS 046424B-046534B, called by MUIDI
-  at 105104B): bytes outside letters, digits, "-", "'", ":" and the kind-dependent ones go to 046616B -> 047031B, A 021B.
-  Lower case was already taken as upper case.
-- **Open:** ";", "*" and "." pass FLPAR for the user part's kind letter (046472B-046521B). Where 021B is set for ";" and
-  "*", and 260B for ".", is not carved; "." may be read as a separator on another path. Until that is carved they stop
-  by name, with the answers above recorded as measured. '"' was not measured.
+- **Built:** MUIDI (L07 006-S3FS 105012B) calls FLPAR 046231B at 105104B with A = 043334B (kind "SU", user name). With
+  kind U, FLPAR's loop sends every byte outside letters, digits, "-", "'" and ":" to 046616B -> 047031B (046466B-046471B),
+  A 021B at P+1. So "@" ";" "*" '"' "(" ")" all give 021B. '"' and ")" follow from the carved test and were not measured.
+  Lower case takes the skip as upper case (measured; whether GETCH 030062B raises it was not carved).
+- **Open:** a "." is found first by REMCH (061451B, called at 105036B), which reads the whole name up to "'". MUIDI then
+  takes the remote-system path: FLPAR with kind "SF" at 105044B, then FILUS (resident 062300) with X = 13, which runs
+  routine 13 of segment 22B (5FIUS, L07 022-S3RFAC) through PT3FUSER and TOFENTRY (jump to 110000B). That routine is not
+  carved (the segment has no symbols at 110000B), so where the measured error code 000260 comes from is not known, and a
+  "." stops by name. Row MHR40 (probe M213B, boot 475) measures more "." names: an empty system name, other system
+  names, two dots.
 
 ## M226 - PED-ENG-J's files on sintranx: the host bytes have bit 7 on some bytes in one file and none in another, while both read back in the guest with even parity; what SINTRAN III stores is not measured (open, 2026-12-25)
 

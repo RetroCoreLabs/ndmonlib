@@ -55,22 +55,25 @@ MonResult mon_work_213B_GetDirUserIndexes(MonContext* ctx, MonArgs_213B* a) {
         return MON_ERROR;
     }
     mon_log(MON_LOG_DEBUG, "MON 213B GetDirUserIndexes: IN: UserName='%s'", text);
+    /* MUIDI (L07 006-S3FS 105012B) first calls REMCH (061451B-061474B): it reads the name up to the apostrophe and
+     * takes the skip when it meets a "." first, and MUIDI then goes the remote-system path (105040B, FLPAR with the
+     * file-name kind "SF"). SY.STEM' gave 260B there on lane 2 (MON lane high's probe M213A, boot 460), but the path
+     * from 105046B on was not read, so a "." stops by name (BUGS M247). */
+    if (strchr(text, '.') != NULL) {
+        snprintf(reason, sizeof reason, "GetDirUserIndexes (213B) '%.34s': remote system name in 213B, path not read",
+                 text);
+        mon_request_halt(ctx, reason);
+        return MON_ERROR;
+    }
+    /* Then FLPAR (046231B, called at 105104B with A = 043334B "SU", USER NAME): with kind U its loop (046466B-046471B)
+     * sends every byte outside letters (101B-132B), digits, "-", "'" and ":" to 046616B -> 047031B, A 021B at P+1.
+     * Measured: (RONNY) (MONFH p); @ ; * in SET-PAR:@DA', @DA', SY@STEM', SY;STEM', SY*STEM' (M213A, boot 460).
+     * Lower case: system' took the skip as SYSTEM' (boot 460); GETCH (030062B) gives FLPAR the bytes, and whether it
+     * raises them was not carved, so lower case is let through as measured. */
     for (size_t i = 0; i < n; i++) {
         const char c = text[i];
-        /* 021B at P+1: (RONNY) (MONFH p); "@" in SET-PAR:@DA', @DA' and SY@STEM' (MON lane high's probe M213A, lane-2
-         * boot 460). The L07 carve shows where "@" is turned away: FLPAR's character loop (006-S3FS 046424B-046534B,
-         * called by MUIDI at 105104B) sends every byte outside letters, digits, "-", "'", ":" and the kind-dependent
-         * ones to 046616B -> 047031B, A 021B. ";" and "*" (021B) and "." (260B) were measured too, but they pass FLPAR
-         * for the user part's kind letter and where they are turned away is not carved, so they stop by name below
-         * (BUGS M247). */
-        if (c == '(' || c == ')' || c == '@') {
-            mon_set_error(ctx, 021);
-            return MON_ERROR;
-        }
         if (!((c >= 'A' && c <= 'Z') || (c >= 'a' && c <= 'z') || (c >= '0' && c <= '9') || c == '-' || c == ':')) {
-            snprintf(reason, sizeof reason, "GetDirUserIndexes (213B) '%.34s': the character %03o (not measured)",
-                     text, (unsigned)(unsigned char)c);
-            mon_request_halt(ctx, reason);
+            mon_set_error(ctx, 021);
             return MON_ERROR;
         }
     }
