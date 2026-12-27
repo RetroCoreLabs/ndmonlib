@@ -4195,6 +4195,37 @@ static void test_nd100_60B_define_standard_domain(void)
                   strcmp(sd.file, "(PACK-ONE:SYSTEM)COBOL-85-K01") == 0,
               "60B 127B with COBOL-85-K01XY: kept with its P, THA and file");
     }
+    /* A name of 17 characters (MON lane low boot 497, MLB-DSD17 on NLL.IMG, WSL ~/mlow-keep/b497-dbg.txt):
+     * DEFINE-STANDARD-DOMAIN COBOL-85-K01XYZWV gave the record 041517 041117 046055 034065 026513 030061 054131
+     * 055127 053047 004000 001720 004001 172344: the name fills bytes 0-16 and its apostrophe is byte 17 (the low
+     * byte of word 8); no 016523 000102 words then, and P and THA are still at words 9-12. The answer was the skip,
+     * A 0, and LIST-REENTRANT showed COBOL-85-K01XYZWV. */
+    {
+        static const uint16_t k17[] = {0041517, 0041117, 0046055, 0034065, 0026513, 0030061, 0054131, 0055127, 0053047, 0004000, 0001720, 0004001, 0172344, 0000000};
+        static const uint16_t k17f[] = {0024120, 0040503, 0045455, 0047516, 0042472, 0051531, 0051524, 0042515, 0024503, 0047502, 0047514, 0026470, 0032455, 0045460, 0030447};
+        memcpy(&m50_mem[0630], k17, sizeof k17);
+        memset(&m50_mem[01151], 0, 40);
+        memcpy(&m50_mem[01151], k17f, sizeof k17f);
+        memset(&c, 0, sizeof c);
+        c.read_word = m50_read;
+        c.write_word = m50_write;
+        c.skip = -1;
+        c.a = 03511;
+        c.d = 0;
+        c.t = 0177777;
+        c.x = 03526;
+        memset(&ctx, 0, sizeof ctx);
+        ctx.mon_number = 060;
+        check(mon_nd100_dispatch(&ctx, &c) == MON_SUCCESS && c.skip == 1 && c.a == 0 &&
+                  !ctx.halt_requested,
+              "60B 127B with COBOL-85-K01XYZWV (17 characters, apostrophe in byte 17): the skip, A 0");
+        MonStandardDomain sd;
+        char w[160];
+        check(mon_standard_domain_find("COBOL-85-K01XYZWV", &sd, w, sizeof w) == 1 &&
+                  sd.p == 0x080003D0u && sd.tha == 0x0801F4E4u &&
+                  strcmp(sd.file, "(PACK-ONE:SYSTEM)COBOL-85-K01") == 0,
+              "60B 127B with COBOL-85-K01XYZWV: kept with its P, THA and file");
+    }
     remove(path);
     memset(&hs, 0, sizeof hs);
     mon_host_services_set(&hs);

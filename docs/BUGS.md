@@ -99,11 +99,15 @@ addresses (625B 156B 157B 160B): DeviceNo 1, IOFlag 1, RTProgram 0, CtrlFlag 0. 
 goes level 14 (072175B), 13 (033672B), 2 (CALLP 032201B), 4, 2, then the worker IOSET at 044021B on LEVEL 1, then 2
 and back. IOSET fetches the parameters, takes the device's data fields with LOGPH (010376B), takes the output field
 (053622B) for IOFlag not 0, tests bits 14 and 13 of field word 3, then runs the device's own routine through the
-field (,X -3 / -4), here 046174B: it clears bit 15 of word 40B, zeroes words 26B, 30B, 32B and 34B, and copies word
-24B to 22B (all through the T/X physical access). A 0 is stored for the caller (STA ,B 12).
+field (,X -3 / -4), here CTRTO 046174B. CTRTO's word offsets come from its table IDSTA 046241B (22, 16, 17, 21, 13,
+15, 20): it clears bit 15 of word 22B, zeroes words 16B, 17B, 21B and 13B, and copies word 15B to 20B, all through
+the T/X physical access, in the structure that the output field's words -3/-4 point at (not in the data field
+itself; NDInsight tools/sintran-segment-carver/versions/L-VSX-500/re/mon-analysis/141B-DeviceControl/
+IOSET-RING-2026-12-27.md). A 0 is stored for the caller (STA ,B 12). Corrected 2026-12-27: this entry first named
+words 22B-40B, read from P-relative LDX constants, which was wrong.
 
 Not built: ndmonlib has no model of those data field words, and their names are not carved. Answering A 0 without
-the effect would copy the answer. Next: carve the terminal output data field layout (offsets 22B-40B) from the L07
+the effect would copy the answer. Next: carve the layout of that structure (offsets 13B-22B) from the L07
 symbol lists as an NDInsight note, then build only this case (device 1, IOFlag 1, CtrlFlag 0) with a test that fails
 first; every other case stops by name.
 
@@ -130,6 +134,12 @@ Kept as it is: the put_text stays until the mechanism is measured and built (coo
 Next: lane-2 row MLB-CRLF1 (new-planc tools/image/lane2-commands/MLB-CRLF1.cmds): a stop at 061406B (level, PCR,
 RTREF 004007B and the RT description), a stop at the start-up 15B's return, and LIST-RT-DESCRIPTION to name
 the owner of B=176200B. Then carve that program, then build with a test that fails first.
+Measured since (boots 501 and 506, WSL ~/mlow-keep/b501-dbg.txt, b506-dbg.txt): the order is the start-up 15B,
+the CR at 061405B (level 1, RTREF 147421B, PCR 025606B), then the 15B's skip return, so the CR LF is written
+inside the 15B. The same code then writes "> Loading Swapper" and "> Allocating memory ...", and nothing during
+NFS-PLACE-PC, FS or PM. The owner is not named: 147421B read physically, through page table 0 and in the data
+space is not an RT description (the symbol lists name 147421B CSTCK), and LIST-RT-DESCRIPTION ALL is ILLEGAL
+PARAMETER. Next step for the owner: follow the RTREF chain word, or LIST-RT-DESCRIPTION with a program name.
 
 ## M225 - 123B ReleaseResource from an ND-100 program of its own terminal (device 37 decimal) stops by name; TPE-MON-100-B00's EXIT ends there (fixed 2026-12-27)
 

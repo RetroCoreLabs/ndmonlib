@@ -411,8 +411,11 @@ static MonResult work_60B(MonContext *ctx, MonArgs_60B *a)
          * word 6; LLADA2: words 4-6 left over from earlier use, ND-500 lane ~/n500-lane/lla and llb). A name of 14
          * characters fills words 0-6 and its apostrophe is the high byte of word 7 (MON lane low boot 376, MLB-DSD16:
          * COBOL-85-K01XY and LINKAGE-LOADER gave word 7 023523, COBOL-85-K01 016523, WSL ~/mlow-keep/b376-dbg.txt;
-         * the skip, A 0 for the new name). No apostrophe within bytes 0-14 (a name of 15 or more) is not measured
-         * and stops. Words 7-8 (016523 000102) were the same for every
+         * the skip, A 0 for the new name). A name of 17 characters fills bytes 0-16 with its apostrophe in byte 17,
+         * just before P (MON lane low boot 497, MLB-DSD17: COBOL-85-K01XYZWV, record words 0-8 041517 ... 055127
+         * 053047, the skip, A 0, WSL ~/mlow-keep/b497-dbg.txt). No apostrophe within bytes 0-17 (a name of 18 or
+         * more, which would reach P) is not measured and stops. 15 and 16 characters are not measured either; they
+         * are taken the same way, since the apostrophe ends the name in every length seen. Words 7-8 (016523 000102) were the same for every
          * domain defined, on two packs and two users; their meaning and that of the entry words 1D53 0042 0005 are
          * NOT VALIDATED, so they are not kept. */
         uint8_t rec[26], text[96];
@@ -420,13 +423,13 @@ static MonResult work_60B(MonContext *ctx, MonArgs_60B *a)
         memset(&sd, 0, sizeof sd);
         mon_area_get(&a->Area1, rec, sizeof rec);
         size_t n = 0;
-        while (n < 15u && rec[n] != '\'')
+        while (n < 18u && rec[n] != '\'')
             n++;
-        if (n == 0u || n == 15u)
+        if (n == 0u || n == 18u)
         {
             mon_request_halt(
                 ctx,
-                "N500M (60B) function 127B with a name not ended within the record's bytes 0-14: "
+                "N500M (60B) function 127B with a name not ended within the record's bytes 0-17: "
                 "not measured");
             return MON_ERROR;
         }

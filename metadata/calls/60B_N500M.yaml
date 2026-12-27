@@ -688,7 +688,7 @@ calling:
     params:
       - {name: FuncCode, loc: list, index: 0, kind: int16, source: {doc: manual, note: 'ND-60.136.04A chapter 10; NDInsight mon-analysis/60B-N500M/README.md: params[0] = subfunction code'}}
       - {name: Param1, loc: list, index: 1, kind: int16, source: {doc: measured, note: 'the second list entry: the register number for 0B (5 in MRVB), the escape address for 15B'}}
-      - {name: Area1, loc: list, index: 1, kind: area, source: {doc: measured, note: 'the first parameter as an area: 23B the control-store address and 25B the start address (two words, high first; SYSTEM-CONFIG), 170B the CPU type written (two words; MRVK)'}}
+      - {name: Area1, loc: list, index: 1, kind: area, source: {doc: measured, note: 'the first parameter as an area: 23B the control-store address and 25B the start address (two words, high first; SYSTEM-CONFIG), 170B the CPU type written (two words; MRVK); 127B the record: the name ended by an apostrophe within bytes 0-17 (17 characters fill bytes 0-16, apostrophe in byte 17: COBOL-85-K01XYZWV, MON lane low boot 497, the skip, A 0), P at words 9-10, THA at words 11-12'}}
       - {name: Area2, loc: list, index: 2, kind: area, source: {doc: measured, note: '23B the word count (two words, 0 and 11B in SYSTEM-CONFIG), 170B the microprogram version written (two words; MRVK)'}}
       - {name: Area3, loc: list, index: 3, kind: area, source: {doc: measured, note: '23B the data area (SYSTEM-CONFIG)'}}
       - {name: Area4, loc: list, index: 4, kind: area, source: {doc: measured, note: '127B the domain file text ending with an apostrophe, "(PACK-ONE:ADA-COMMON)ADA-COMPILER-A00''" (ND-500 lane 2026-12-23, nd-lang docs/measurements/nd500-registers-2026-12-23.md section 16)'}}
