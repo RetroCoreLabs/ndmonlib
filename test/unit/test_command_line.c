@@ -3604,6 +3604,36 @@ static void rt_on_off(void)
 
 #define FRIEND_READ(slot, name) NL "FRIEND " #slot " : " name NL "              ACCESS : READ" NL
 
+/* A friend name of 16 characters, as SINTRAN III VSX/500 L took it on lane 2 (MON lane low boot 343, SYSTEM on base8u,
+ * WSL ~/mlow-keep/b343-transcript.txt lines 54-125): DELETE-FRIEND USER-ENVIRONMENT with no such friend printed
+ * NO SUCH FRIEND; CREATE-FRIEND USER-ENVIRONMENT made friend 1 with READ; DELETE-FRIEND USER-ENVIRONMENT deleted it
+ * with nothing printed; CREATE-FRIEND USER-ENVIRONMENT,RW gave READ as for a short name; DELETE-FRIEND USER-ENV (the
+ * start of the name) deleted it and the slot stayed free. */
+static void friends_long_name(void)
+{
+    char why[200];
+    (void)mon_config_create_user("USER-ENVIRONMENT", why, sizeof why);   /* 051B when an earlier test made it */
+    (void)mon_config_create_user("GAMES", why, sizeof why);
+    check(mon_session_set_user(NULL, "SYSTEM") == MON_PASSWORD_OK, "SYSTEM for the long friend name");
+    {
+        MonFriendSlot none[MON_FRIEND_SLOTS];
+        memset(none, 0, sizeof none);
+        check(mon_config_write_friend_slots("SYSTEM", none, why, sizeof why) == 0, "SYSTEM with no friends");
+    }
+    told("DELETE-FRIEND USER-ENVIRONMENT", NULL, NULL, NL "NO SUCH FRIEND" NL);
+    told("CREATE-FRIEND USER-ENVIRONMENT", NULL, NULL, "");
+    told("LIST-FRIENDS ,,", NULL, NULL, FRIEND_READ(0, "USER-ENVIRONMENT"));
+    told("DELETE-FRIEND USER-ENVIRONMENT", NULL, NULL, "");
+    told("LIST-FRIENDS ,,", NULL, NULL, "");
+    told("CREATE-FRIEND USER-ENVIRONMENT,RW", NULL, NULL, "");
+    told("CREATE-FRIEND GAMES", NULL, NULL, "");
+    told("LIST-FRIENDS ,,", NULL, NULL, FRIEND_READ(0, "USER-ENVIRONMENT") FRIEND_READ(1, "GAMES"));
+    told("DELETE-FRIEND USER-ENV", NULL, NULL, "");
+    told("LIST-FRIENDS ,,", NULL, NULL, FRIEND_READ(1, "GAMES"));
+    told("DELETE-FRIEND GAMES", NULL, NULL, "");
+    told("LIST-FRIENDS ,,", NULL, NULL, "");
+}
+
 /* CREATE-FRIEND, DELETE-FRIEND, SET-FRIEND-ACCESS, LIST-FRIENDS, SET-INITIAL-FRIEND-ACCESS, each case as SINTRAN III
  * VSX/500 L printed it on lane 2 (nd-lang docs/measurements/friends-2026-12-09.md, command files FRA1 as LANE2 and
  * RONNY, FRA2 as SYSTEM and FRX). */
@@ -5002,6 +5032,7 @@ int main(void)
     clear_device();
     rt_on_off();
     friends();
+    friends_long_name();
     list_rt_commands();
     binary_commands();
     binary_through_host();

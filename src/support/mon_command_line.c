@@ -3428,7 +3428,9 @@ static int friend_user(const char* text, uint32_t no_user, char* name, size_t si
      * CREATE-FRIEND (13) was taken as a name */
     if (len >= 17u) return MON_ERR_TOO_LONG_PARAMETER;
     if (len == 0u) { (void)no(why, why_max, "an empty friend name (not measured)"); return -1; }
-    if (len > 13u) { (void)no(why, why_max, "a friend name of 14 to 16 characters (not measured)"); return -1; }
+    /* 16 characters is a name like any other (MON lane low boot 343: CREATE-FRIEND, DELETE-FRIEND and its start
+     * USER-ENV for USER-ENVIRONMENT, WSL ~/mlow-keep/b343-transcript.txt); 14 and 15 were not typed */
+    if (len == 14u || len == 15u) { (void)no(why, why_max, "a friend name of 14 or 15 characters (not measured)"); return -1; }
     for (const char* q = text; *q; q++) {
         if (!isalnum((unsigned char)*q) && *q != '-')
             { (void)no(why, why_max, "a character other than A-Z, 0-9 and - in a friend name (not measured)"); return -1; }
