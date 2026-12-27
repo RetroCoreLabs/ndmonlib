@@ -193,6 +193,8 @@ calling:
     return: {form: k_flag, error_reg: W1}
     source: {doc: manual, page: 299, example: assembly_500, note: 'CALLG GetUserName, 3, UserName, DirectoryIndex, UserIndex; IF K GO ERROR; SysId optional'}
     measured:
+      - what: 'Direct call 37000000214B, (0,0): four arguments with remote flag 0 or 1 answered as three (LANE2'', routine value 0, the flag kept); five arguments with remote flag 1 and -1: the normal return with W1 1015B, nothing written, the flag kept.'
+        evidence: 'nd-lang probe M2U7 on lane 2 (SINTRAN III VSX/500 L on nd100x), user LANE2, 2026-12-23; ndmonlib commit 8b62acb'
       - what: 'Direct call 37000000214B, the name a 16-byte descriptor over 043B bytes: three arguments (0,0), (0,0), (0,11B), (0,0) gave the normal return, the name, the apostrophe and 0 to byte 16; five arguments (0,0) and (0,11B), remote flag 0, a 64-byte remote-system descriptor, gave the normal return with W1 1015B and nothing written.'
         evidence: 'nd-lang tools/image/nd500-probes/M2U5.PLNC (DEFINE-ENTRY GU and GV 37000000214B P), SINTRAN III VSX/500 L on nd100x (lane 2), user LANE2, 2026-12-22'
       - what: Three arguments - the name, an apostrophe, zero bytes to 16; 250B for an

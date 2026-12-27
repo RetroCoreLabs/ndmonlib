@@ -8251,6 +8251,23 @@ static void test_nd100_50B(void) {
                 check(!ctx.halt_requested && c.skip == (int)g[k].skip && c.a == g[k].ra && c.d == g[k].rd &&
                           c.t == g[k].rt && c.x == 3, g[k].what);
             }
+            /* T 13B A 1 (nd-lang probe M2DT, lane 2, 2026-12-17): P+1, 33B in A, D 7 and T kept, X 3 */
+            memset(&c, 0, sizeof c); c.read_word = m50_read; c.write_word = m50_write; c.skip = -1;
+            c.t = 013; c.a = 1; c.d = 7; c.x = 3; memset(&ctx, 0, sizeof ctx); ctx.mon_number = 0263;
+            mon_nd100_dispatch(&ctx, &c);
+            check(!ctx.halt_requested && c.skip == 0 && c.a == 033 && c.d == 7 && c.t == 013 && c.x == 3,
+                  "ND-100 263B T 13B A 1: 33B in A at P+1, D and T kept (M2DT)");
+            /* T 100B, the scratch file open from log in, A 0 and A 1 (nd-lang probe MONQK cases 6 and 7):
+             * the skip, A 0 D 0 T 7, X 3 */
+            check(mon_ensure_scratch_file() == 0100, "ND-100 263B: the scratch file is open as 100B");
+            for (uint16_t io = 0; io < 2u; io++) {
+                memset(&c, 0, sizeof c); c.read_word = m50_read; c.write_word = m50_write; c.skip = -1;
+                c.t = 0100; c.a = io; c.d = 7; c.x = 3; memset(&ctx, 0, sizeof ctx); ctx.mon_number = 0263;
+                mon_nd100_dispatch(&ctx, &c);
+                check(!ctx.halt_requested && c.skip == 1 && c.a == 0 && c.d == 0 && c.t == 7 && c.x == 3,
+                      io == 0 ? "ND-100 263B T 100B A 0: skip, A 0 D 0 T 7 (MONQK 6)"
+                              : "ND-100 263B T 100B A 1: skip, A 0 D 0 T 7 (MONQK 7)");
+            }
             memset(&c, 0, sizeof c); c.read_word = m50_read; c.write_word = m50_write; c.skip = -1;
             c.t = 1; c.a = 3; memset(&ctx, 0, sizeof ctx); ctx.mon_number = 0263;
             check(mon_nd100_dispatch(&ctx, &c) == MON_ERROR && ctx.halt_requested,

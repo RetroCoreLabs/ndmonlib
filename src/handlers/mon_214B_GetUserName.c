@@ -42,8 +42,8 @@
  * ND-100 (nd-lang probe M2UL) and the ND-500 (M2U6) the 16 bytes and no apostrophe. More than
  * 16: SINTRAN III refuses such a user, stopped by name.
  *
- * ND-100 form: the manual's MAC example (ND-860228.2 EN page 299), not measured on lane 2:
- * A the address of the 16 bytes, X the directory index in its left byte and the user index
+ * ND-100 form: the manual's MAC example (ND-860228.2 EN page 299), measured on lane 2 with nd-lang
+ * probes MONUX and M2UL (see the ND-100 notes below): A the address of the 16 bytes, X the directory index in its left byte and the user index
  * in its right byte, the skip return on success, P+1 with the error in A. Bit 15 of X asks
  * for a remote user (T: the remote system's name); not measured, stopped by name. The
  * answers are the ND-500 ones above. The fetch and return are generated from the YAML
