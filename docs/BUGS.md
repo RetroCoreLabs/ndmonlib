@@ -8,6 +8,26 @@ VSX/500 L on the nd100x emulator with its ND-5000 (both emulators, no real ND ha
 written up in nd-lang `docs/measurements/moncalls-lane2-2026-11-30.md` and
 `docs/measurements/moncalls-lane2-break-2026-11-30.md`.
 
+## M264 - A remote file name (<channel>.<file>, for example KARK.(OTS-CRS-BRF-1)HELP-PICD01) is not handled; parked until the network phase is decided (open, 2026-12-28)
+
+Where it came from: the app lane ran (OTS-CRS-SOURC-1)LOAD-PICDISP-01:MODE on sintranx m37. RT-LOADER stopped at
+"LOAD KARK.(OTS-CRS-BRF-1)HELP-PICD01,,,,," with "LOAD with no file or more than three parameters (not measured)".
+That stop comes from the five commas (src/support/mon_rt_loader.c load(): cut() makes 6 fields), not from the name.
+
+Read:
+- [V] ND-60.134.2 (SINTRAN III Communication Guide) page 31: "the syntax of a remote file name is: <channel
+  name>.<local file name>", for example KANAL4.(SYS)FTNLIBR:BRF and CHANNEL-1.(PACK-ONE:PER)FILA:SYMB;2. Only one
+  level of remote connection. The file number from a remote open is the channel's logical device number.
+- [V] ND-60.051.8 (RT Loader) page 46: the loader's file names may be "in remote computer systems".
+- [V] ndmonlib's path code (src/support/mon_path.c) has no remote or channel handling.
+- [I] With three fields or fewer, the KARK. name would fail in the file step (mon_file_host_path); which text it
+  gives is not read.
+
+Decision: remote file access is network work, parked until Ronny decides the network phase (plan Phase 4). Nothing is
+built. To do then: a stop by name for a remote file name wherever a file name is taken, measured on lane 2 against
+a machine with and without the channel.
+The empty-field case (LOAD file,,) is a separate question, measured by the app lane's row MLA-PICD1.
+
 ## M263 - 370B from an ND-100 program: SINTRAN III L07 sends it to its error routine; ndmonlib has no entry and stops by name (open, 2026-12-28)
 
 Where it came from: NOTIS DRAW3-B04 has one 370B site in a static scan of the program file (new-planc
