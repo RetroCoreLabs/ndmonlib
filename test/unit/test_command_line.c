@@ -2703,7 +2703,13 @@ static void segments(void)
     told("LOAD-REENTRANT-SEGMENT (SYSTEM)NO-SUCH-PROG XX1", NULL, NULL, NL "NO SUCH FILE NAME" NL NL);
     told("LOAD-REENTRANT-SEGMENT (SYSTEM)DS-SEG1-D04 ABCDEFGHIJKLMNOPQ", NULL, NULL, NL "ILLEGAL SEGMENT NAME" NL NL);
     check(mon_segment_number("XX1", 3) == -1, "no segment XX1 after NO SUCH FILE NAME");
-    stops("LOAD-REENTRANT-SEGMENT (SYSTEM)DS-SEG1-D04", NULL);        /* no segment name: the question, its answer not measured */
+    /* The questions (MON lane low boot 209, lane 2, base8, as SYSTEM at @, ~/mlow-keep/b209-session.log): the file and
+     * no segment name asked "SEGMENT NAME: ", the answer LRSI made the segment and printed nothing more; the bare
+     * command asked "FILE NAME:" (no blank after the colon), then "SEGMENT NAME: ", and LRSJ was made the same way. */
+    told("LOAD-REENTRANT-SEGMENT (SYSTEM)DS-SEG1-D04", "LRSI", NULL, "SEGMENT NAME: LRSI" NL);
+    check(mon_segment_number("LRSI", 4) > 0, "LRSI made after the SEGMENT NAME question");
+    told("LOAD-REENTRANT-SEGMENT", "(SYSTEM)DS-SEG1-D04", "LRSJ", "FILE NAME:(SYSTEM)DS-SEG1-D04" NL "SEGMENT NAME: LRSJ" NL);
+    check(mon_segment_number("LRSJ", 4) > 0, "LRSJ made after both questions");
     stops("LOAD-REENTRANT-SEGMENT (SYSTEM)DS-SEG1-D04 LRSF X", NULL); /* a third parameter: what it does is not known */
     segment_pages();   /* the pages are there after a new start (SEGMENTS/<n>.SEG) */
     segment_overlay();

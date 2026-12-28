@@ -6650,7 +6650,7 @@ static const Row rows[] = {
     {"ENTER", PROMPT, NULL, run_enter, {NULL}, false, true, NULL, JOB_NOT_MEASURED, false},
     {"CLEAR-PASSWORD", PROMPT, NULL, run_clear_password, {NULL}, false, true, NULL, JOB_NOT_MEASURED, false},
     {"CHANGE-PASSWORD", PROMPT, NULL, NULL, {NULL}, false, true, NULL, JOB_NOT_MEASURED, false},
-    {"LOAD-REENTRANT-SEGMENT", PROMPT, NULL, run_load_reentrant, {NULL}, false, false, NULL, JOB_NOT_MEASURED, false},
+    {"LOAD-REENTRANT-SEGMENT", PROMPT, NULL, run_load_reentrant, {"FILE NAME:", "SEGMENT NAME: "}, false, false, NULL, JOB_NOT_MEASURED, false},
     {"DUMP-PROGRAM-REENTRANT", PROMPT, NULL, run_dump_program_reentrant, {NULL}, false, false, NULL,
      JOB_NOT_MEASURED, false},
     {"DEFINE-REENTRANT-PROGRAM", PROMPT, NULL, run_define_reentrant_program, {NULL}, false, false, NULL,
