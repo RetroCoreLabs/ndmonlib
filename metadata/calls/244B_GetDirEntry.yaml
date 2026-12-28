@@ -128,7 +128,7 @@ emulation:
     sends for a remote GetDirEntry (one routine, mon_file_directory_entry, the owner's decision
     2026-12-09): the name PACK-ONE' in bytes 10 to 25, 0 in bytes 0 to 9 and 26 to 37, the free
     pages (a ceiling of 524288 pages of 2048 bytes less the pages of the host files) in bytes 38
-    to 41, high word first. Directory 1 to 55B: skip, A 1, 25B words of 0; 56B to 77777B: P+1 with 174B; bit 15 set: P+1 with 021B (lane 2, MONRH, MONRI). The ND-500 entry stops by name (no ND-500 form measured; it gave -1 before).
+    to 41, high word first. Directory 1 to 55B: skip, A 1, 25B words of 0; 56B to 77777B: P+1 with 174B; bit 15 set: P+1 with 021B (lane 2, MONRH, MONRI). A directory entered at the index (a floppy on FLOPPY-DISC-1 units 0 and 1): skip, A 3 or 1 from the device-name entry's flags (bits 10 and 6), and all 21 words: word 0 100000B for a single-user device, word 1 the device entry's word 16B plus the unit times 10000B, word 2 044B in the high byte and the name index in the low byte, word 3 the index times 2 plus 2500B, word 4 the unit's word through the device entry's word 17B, words 5 to 20 the directory's record from the host (bytes 2016 to 2047 of its first page). Another device, a third unit or no record from the host stop by name (BUGS M207). The ND-500 entry stops by name (no ND-500 form measured; it gave -1 before).
   verified:
     - claim: "Directory 0 on the lane-2 pack: skip, A 1, PACK-ONE' in words 5 to 9 (ndmonlib gives the same name and flag)."
       evidence: "nd-lang tools/image/nd100-probes/MONWE.MAC row e (nd-lang docs/measurements/nd100-calling-forms-batch4-2026-12-09.md); ndmonlib test_mon_handlers test_nd100_batch4"
@@ -176,3 +176,8 @@ changes:
     old: 'every index 1 to 55B answers an entry of zeros and A 1'
     new: 'an index the host lists as an entered directory (not the main one) stops by name; lane 2 gave A 3 and the directory record (APPGB), which the host does not give (BUGS M207)'
     why: 'UE-INSTALL-C on sintranx: Floppy directory not found'
+  - date: '2026-12-28'
+    field: emulation
+    old: 'an entered directory other than the main one stops by name'
+    new: 'an entered floppy on FLOPPY-DISC-1 units 0 and 1: skip, A 3, all 21 words (words 0 to 4 from the device-name entry as the L07 code builds them, words 5 to 20 the record the host reads)'
+    why: 'the owner answered Question 67 (give all 21 words); lane 2 boots 308, 584, 248 and APPGB give the words the tests compare'

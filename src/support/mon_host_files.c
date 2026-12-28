@@ -328,6 +328,29 @@ int mon_hf_dir_count(void)
     return h->dir_count ? h->dir_count(h->ctx) : missing("dir_count", NULL);
 }
 
+/* FLOPPY-DISC-1 on the lane-2 SINTRAN III VSX/500 L07:
+ * - words 0 to 15B: 245B GetNameEntry name index 1 (MON lane high probe MHNE): "FLOPPY-DISC-1'", 0, 0, 000232B,
+ *   000400B, 020401B, 030656B, 001146B;
+ * - words 13B, 16B and 17B: read live at D:166352B by the ND-500 lane (new-planc docs/measurements/
+ *   nd500-registers-2026-12-23.md sections 28 to 30): 020401B (the flags GNFLA reads), 001145B, 177623B (ENNNT);
+ * - the unit words through 177623B: unit 0 117732B (stepped at COLDE 133047B, section 29), unit 1 117735B (APPGB's
+ *   244B at 051B);
+ * - 244B word 2's high byte 044B: every measured answer (APPGB units 0 and 1, boots 4, 308 and 584; 022001B with
+ *   name index 1). Where COLDE takes it from is not carved (B+2, 244b-colde-trace section 3.4). */
+static const MonSintranDevice s_devices[] = {
+    {"FLOPPY-DISC-1",
+     {043114u, 047520u, 050131u, 026504u, 044523u, 041455u, 030447u, 0u,
+      0u, 000232u, 000400u, 020401u, 030656u, 001146u, 001145u, 0177623u},
+     2u, {0117732u, 0117735u}, 044u},
+};
+
+const MonSintranDevice* mon_sintran_device(const char* name) {
+    if (!name) return NULL;
+    for (size_t i = 0; i < sizeof s_devices / sizeof s_devices[0]; i++)
+        if (strcmp(s_devices[i].name, name) == 0) return &s_devices[i];
+    return NULL;
+}
+
 int mon_hf_dir_entry(int i, MonDirectoryInfo* out)
 {
     const MonDirectoryHost* h = mon_host_files();

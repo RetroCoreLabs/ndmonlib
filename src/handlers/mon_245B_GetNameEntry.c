@@ -59,6 +59,18 @@ MonResult mon_work_245B_GetNameEntry(MonContext* ctx, MonArgs_245B* a) {
         for (int i = 0; i < listed; i++) {
             MonDirectoryInfo d;
             if (mon_hf_dir_entry(i, &d) == 0 && !d.is_main && d.has_name_index && d.name_index == (int)index) {
+                /* The device-name entry as the lane-2 system holds it (mon_sintran_device): words 0 to 15B, the
+                 * buffer's words 14 and 15 not written (MON lane high probe MHNE, name index 1 with FLOPPY-DISC-1
+                 * entered: the skip, A D T X as loaded). A device with no measured entry stops by name. */
+                const MonSintranDevice* dev = mon_sintran_device(d.device);
+                if (dev) {
+                    for (int w = 0; w < 14; w++) {
+                        a->NameTableEntry[2 * w] = (uint8_t)(dev->entry[w] >> 8);
+                        a->NameTableEntry[2 * w + 1] = (uint8_t)(dev->entry[w] & 0377u);
+                    }
+                    a->NameTableEntry_len = sizeof a->NameTableEntry;
+                    return MON_SUCCESS;
+                }
                 snprintf(why, sizeof why,
                          "GetNameEntry (245B) name index %oB, device %s (entered as %s): the name entry of an "
                          "entered device was not measured on SINTRAN III", /* BUGS M209 */

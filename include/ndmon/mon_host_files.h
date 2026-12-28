@@ -87,6 +87,14 @@ typedef struct MonDirectoryInfo {
     uint32_t pages_unreserved;
     uint32_t pages_unused;
     uint32_t largest_free_area;
+    /* A directory on a SINTRAN disc image other than the main one: its own record on the disc, bytes 2016 to 2047
+     * of its first page as 16 big-endian words, read by the host from the image (the owner's answer to Question
+     * 67, 2026-12-28). 244B GetDirEntry gives them as its words 5 to 20 (lane 2: APPGB, boots 4, 308 and 584,
+     * byte-equal to the floppy images). Words 0 to 4 and A are SINTRAN's own and are worked out in ndmonlib from
+     * the device-name entry (mon_sintran_device). has_dir_record false: the host gives none, and 244B stops by
+     * name (BUGS M207). */
+    bool     has_dir_record;
+    uint16_t dir_record[16];
     /* The name index 243B GetDirNameIndex gives in A: SINTRAN's number for the device name (DISC-75MB-1,
      * FLOPPY-DISC-1, DISC-SCSI-1 ...), not for the unit. Measured on lane 2 (nd-lang probes MONFK and MONFK2, the
      * ND-500 lane, 2026-12-24): the main pack's device 0, then 1, 2 ... in the order the device names were first
@@ -160,6 +168,22 @@ int  mon_hf_remove(const char* path);
 int  mon_hf_rename(const char* from, const char* to);
 int  mon_hf_dir_count(void);
 int  mon_hf_dir_entry(int i, MonDirectoryInfo* out);
+
+/* SINTRAN's device-name entry for one device name, as the generated L07 system on lane 2 holds it: words 0 to 17B,
+ * and the word found through word 17B for each unit. It is SINTRAN's own data (not on any disc), taken from the
+ * running system, each value with where it was read. 244B GetDirEntry works its words 0 to 4 and A out from it, as
+ * COLDE, GDIEN and GNFLA do (new-planc docs/measurements/244b-colde-trace-2026-12-26.md). Only FLOPPY-DISC-1 is
+ * measured; any other name gives NULL and the caller stops by name (BUGS M207). */
+typedef struct MonSintranDevice {
+    const char* name;        /* the device name, e.g. FLOPPY-DISC-1 */
+    uint16_t    entry[16];   /* the device-name entry, words 0 to 17B */
+    unsigned    units;       /* the units measured */
+    uint16_t    unit_word[2];/* the word at (entry word 17B) + unit, 244B's word 4 */
+    uint8_t     dir_w2_high; /* 244B word 2's high byte (measured; where SINTRAN takes it from is not carved) */
+} MonSintranDevice;
+
+const MonSintranDevice* mon_sintran_device(const char* name);
+
 /* The bytes of a file through mon_host_files(), as the entry's functions answer. A file is closed through
  * the same entry it was opened with: the host-services table is set once at start. */
 int  mon_hf_open(const char* path, const char* mode, MonHostFile** out);

@@ -16918,7 +16918,7 @@
    "bugs": [
     {
      "id": "M207",
-     "title": "244B GetDirEntry: every directory index but 0 is answered as not entered (open, 2026-12-24)",
+     "title": "244B GetDirEntry: every directory index but 0 is answered as not entered (part open, 2026-12-28)",
      "state": "open"
     },
     {
@@ -16927,7 +16927,9 @@
      "state": "open"
     }
    ],
-   "tests": [],
+   "tests": [
+    "test_nd100_244B_entered_floppy_words"
+   ],
    "variants": null,
    "changes": [
     {
@@ -16947,6 +16949,11 @@
     },
     {
      "date": "2026-12-24",
+     "what": null,
+     "by": null
+    },
+    {
+     "date": "2026-12-28",
      "what": null,
      "by": null
     }
@@ -17034,7 +17041,7 @@
    "bugs": [
     {
      "id": "M209",
-     "title": "245B GetNameEntry: the name index of an entered device was answered as no device (open, 2026-12-24)",
+     "title": "245B GetNameEntry: the name index of an entered device was answered as no device (part open, 2026-12-28)",
      "state": "open"
     },
     {
@@ -17065,6 +17072,11 @@
     },
     {
      "date": "2026-12-24",
+     "what": null,
+     "by": null
+    },
+    {
+     "date": "2026-12-28",
      "what": null,
      "by": null
     }

@@ -1037,7 +1037,15 @@ MODE lines in reentrant_ambiguous_and_missing_file, 2 checks failed first). Stil
 measured: LOAD-REENTRANT-SEGMENT of an ambiguous name, and DUMP-PROGRAM-REENTRANT of a missing file. A missing file in
 LOAD-REENTRANT-SEGMENT stops by name everywhere (not measured).
 
-## M209 - 245B GetNameEntry: the name index of an entered device was answered as no device (open, 2026-12-24)
+## M209 - 245B GetNameEntry: the name index of an entered device was answered as no device (part open, 2026-12-28)
+
+**Built 2026-12-28 (the owner's answer to Question 67).** With FLOPPY-DISC-1 entered, 245B gives its device-name entry
+words 0 to 15B as MON lane high's probe MHNE read them (the skip, A D T X as loaded, buffer words 14 and 15 not
+written). The entry is one table, `mon_sintran_device` in `src/support/mon_host_files.c`, shared with 244B. Test:
+`test_nd100_244B_entered_floppy_words` in `test/integration/test_mon_handlers.c`. **Still open:** any other device
+name (DISC-SCSI-1, FLOPPY-DISC-2 ...) has no measured entry and stops by name; the array GNAMA copies from (127510B)
+is filled while SINTRAN runs, by code not yet found.
+
 
 mon_245B_GetNameEntry.c gave 14 words of 0 for every name index 1 to 23B. Lane 2's zeros (nd-lang probes MB9B to
 MB9E, M2NE) were measured with only the main pack entered. Since 243B gives an entered device its name index
@@ -1093,7 +1101,22 @@ through another page table, or the array at 127510B holds a copy. Neither is rea
 measurement: on a running L07, read 127526B-127543B in the file system's address space and 166352B-166367B, and compare
 them. This is lane-2 work; nothing is built.
 
-## M207 - 244B GetDirEntry: every directory index but 0 is answered as not entered (open, 2026-12-24)
+## M207 - 244B GetDirEntry: every directory index but 0 is answered as not entered (part open, 2026-12-28)
+
+**Built 2026-12-28 (the owner's answer to Question 67: give all 21 words).** An entered floppy on FLOPPY-DISC-1
+units 0 and 1 gets the skip, A and all 21 words. Words 5 to 20 are the directory's record, which the host reads
+from the image (`MonDirectoryInfo.dir_record`, new). Words 0 to 4 and A are built from the device-name entry
+(`mon_sintran_device`) as the L07 code does it (new-planc `docs/measurements/244b-colde-trace-2026-12-26.md`). The
+test `test_nd100_244B_entered_floppy_words` compares boots 308 and 584 word for word, boot 248's skip and A 3, and
+APPGB's unit 1 words; it failed 4 checks before the build.
+
+**Still open:**
+- sintranx must fill `has_dir_record` and `dir_record` (its `src/host/sx_discs.c`); until it does, 244B there
+  stops by name as before.
+- Word 2's high byte 044B is the measured value; the D it is built from (244b-colde-trace section 3.4) was not
+  followed.
+- Other devices, and units past 1, have no measured entry and stop by name.
+
 
 mon_244B_GetDirEntry.c gives 21 zero words and A 1 ("no directory entered") for every index other than 0, and never
 asks the host which directories are entered. On sintranx (fd2d585, ndmonlib 12e43f3, the application lane's run

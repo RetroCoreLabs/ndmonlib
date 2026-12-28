@@ -37,6 +37,8 @@ MonResult mon_244B_GetDirEntry(MonContext* ctx) {
  * from the host files). The flag is 1, what lane 2 gave for PACK-ONE (the manual: 1 or 5 spare-track
  * allocation, 3 none).
  *
+ * An entered directory other than the main one: entered_directory below (BUGS M207).
+ *
  * Other directory indexes, measured on lane 2 with nd-lang probes MONRH and MONRI
  * (docs/measurements/moncall-244b-260b-221b-nd100-2026-12-11.md): 1 to 55B skip with A 1 and an
  * entry of 25B words of 0 (no directory entered there: the host has one directory, index 0);
@@ -47,6 +49,53 @@ MonResult mon_244B_GetDirEntry(MonContext* ctx) {
  * Stop by name (BUGS M105): a root whose pages cannot be counted or pass the 1 GB ceiling. */
 #define GDIEN_FLAG_PACK_ONE 1u
 #define GDIEN_LAST_INDEX 055u   /* lane 2: 55B skipped, 56B gave 174B (MONRI) */
+
+/* The answer for an entered directory other than the main one: skip, A and 21 words. Lane 2 measured it for floppies
+ * on FLOPPY-DISC-1 (APPGB at 050B and 051B; MON lane low's boot 4; boots 308 and 584; boot 248 the skip and A 3), and
+ * the L07 code says where each word comes from (new-planc docs/measurements/244b-colde-trace-2026-12-26.md; the ND-500
+ * lane's live reads, nd500-registers-2026-12-23.md sections 27 to 30):
+ *   - A: GDIEN asks GNFLA 050323B for word 13B of the device-name entry; 3 when its bits 10 (002000B) and 6 (000100B)
+ *     are both 0, else 1 (FLOPPY-DISC-1 020401B: 3).
+ *   - word 0: 100000B when bit 13 (single user) of that word is set, else 0: COLDE leaves A 0 after GDIRT
+ *     (133013B-133017B) and BSET ONE 150 DA at 133023B sets bit 15 when bit 13 is 1 (244b-colde-trace section 3.4).
+ *   - word 1: word 16B of the device-name entry with the unit in the top four bits (001145B, 011145B for unit 1).
+ *   - word 2: the high byte as measured for the device (044B; the low byte of B+2, built from a D whose source was not
+ *     followed, section 3.4), the low byte the name index (GNFLA reads it back).
+ *   - word 3: the directory index * 2 + 2500B (MPY and ADD at 133035B-133036B, the words at 133165B and 133166B).
+ *   - word 4: the unit's word through word 17B of the device-name entry (117732B unit 0, 117735B unit 1).
+ *   - words 5 to 20: the directory's record on the disc, bytes 2016 to 2047 of its first page, from the host.
+ * Not measured, so stopped by name: no record from the host, a device name with no measured entry (DISC-SCSI-1,
+ * FLOPPY-DISC-2 ...), a unit past the measured ones, and no name index. */
+static MonResult entered_directory(MonContext* ctx, MonArgs_244B* a, const MonDirectoryInfo* d, char* why,
+                                   size_t why_max) {
+    const MonSintranDevice* dev = mon_sintran_device(d->device);
+    const char* miss = NULL;
+    if (!d->has_dir_record) miss = "the host gives no directory record for an entered directory";
+    else if (!dev) miss = "the device-name entry of this device was not measured on SINTRAN III";
+    else if (d->unit < 0 || (unsigned)d->unit >= dev->units) miss = "this unit was not measured on SINTRAN III";
+    else if (!d->has_name_index || d->name_index < 0 || d->name_index > 0377) miss = "the host gives no name index";
+    if (miss) {
+        snprintf(why, why_max, "GetDirEntry (244B) from the ND-100, directory %oB (%s on %s unit %d): %s", /* M207 */
+                 (unsigned)d->index, d->name, d->device, d->unit, miss);
+        mon_request_halt(ctx, why);
+        return MON_ERROR;
+    }
+    const uint16_t flags = dev->entry[013];
+    uint16_t w[21];
+    w[0] = (flags & 020000u) ? 0100000u : 0u;
+    w[1] = (uint16_t)(dev->entry[016] | ((unsigned)d->unit << 12));
+    w[2] = (uint16_t)(((unsigned)dev->dir_w2_high << 8) | (unsigned)d->name_index);
+    w[3] = (uint16_t)((unsigned)d->index * 2u + 02500u);
+    w[4] = dev->unit_word[d->unit];
+    for (int k = 0; k < 16; k++) w[5 + k] = d->dir_record[k];
+    for (int k = 0; k < 21; k++) {
+        a->DirEntry[2 * k] = (uint8_t)(w[k] >> 8);
+        a->DirEntry[2 * k + 1] = (uint8_t)(w[k] & 0377u);
+    }
+    a->DirEntry_len = MON_FILE_DIR_ENTRY_BYTES;
+    a->Flag = ((flags & 002000u) == 0u && (flags & 000100u) == 0u) ? 3u : 1u;
+    return MON_SUCCESS;
+}
 
 MonResult mon_work_244B_GetDirEntry(MonContext* ctx, MonArgs_244B* a) {
     static char why[300];   /* mon_request_halt keeps the pointer */
@@ -61,23 +110,13 @@ MonResult mon_work_244B_GetDirEntry(MonContext* ctx, MonArgs_244B* a) {
         return MON_ERROR;
     }
     if (index != 0u) {
-        /* A directory entered at this index (sintranx: a floppy at DIR INDEX 40 = 050B). Lane 2 (application lane,
-         * probe APPGB, ~/app-keep/gdir, 2026-12-24) gave the skip with A 3 and the directory's own record: words 5 to
-         * 20 are the bytes 2016 to 2047 of the floppy's first page (the name, the object, user and bit file pointers,
-         * the unreserved pages; compared with both floppy images), words 0 to 4 are written by SINTRAN when it enters
-         * the directory (filler on the disc). The host gives no such record (MonDirectoryInfo has none), so stop by
-         * name rather than answer "nothing entered" (BUGS M207). */
+        /* A directory entered at this index (sintranx: a floppy at DIR INDEX 40 = 050B): the 21 words SINTRAN
+         * gives (the owner's answer to Question 67, 2026-12-28; BUGS M207). */
         const int listed = mon_hf_dir_count();
         for (int i = 0; i < listed; i++) {
             MonDirectoryInfo d;
-            if (mon_hf_dir_entry(i, &d) == 0 && !d.is_main && d.index == (int)index) {
-                snprintf(why, sizeof why,
-                         "GetDirEntry (244B) from the ND-100, directory %oB (%s on %s unit %d): the host gives "
-                         "no directory record for an entered directory", /* BUGS.md M207 */
-                         (unsigned)index, d.name, d.device, d.unit);
-                mon_request_halt(ctx, why);
-                return MON_ERROR;
-            }
+            if (mon_hf_dir_entry(i, &d) == 0 && !d.is_main && d.index == (int)index)
+                return entered_directory(ctx, a, &d, why, sizeof why);
         }
         if (listed < 0) {
             mon_request_halt(ctx, "GetDirEntry (244B) from the ND-100: the host gives no list of entered "

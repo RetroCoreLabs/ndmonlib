@@ -14085,6 +14085,152 @@ static void test_nd100_70B_release_directory_short(void)
     mon_host_services_set(&old);
 }
 
+/* 244B for an entered floppy whose directory record the host reads from the image (BUGS M207, the owner's answer to
+ * Question 67, 2026-12-28: give all 21 words). Words 5 to 20 are the host's record (bytes 2016 to 2047 of the
+ * floppy's first page); words 0 to 4 and A are worked out as the L07 code does (COLDE, GDIEN, GNFLA; new-planc
+ * docs/measurements/244b-colde-trace-2026-12-26.md) from FLOPPY-DISC-1's device-name entry as measured on lane 2.
+ * The real answers compared:
+ *   - boot 308 (row MHR24, INSTALL-GAMES-NO, T 050B, X 17B): 100000 001145 022001 002620 117732, "ND-10624A'PART1'",
+ *     040000 000774 040000 000776 0 000462 0 000001, A 3;
+ *   - boot 584 (row MHR28, INST-RP-100-C02, 211065C02-EN-01D at T 050B): the same words 0-4, the name, the same 13-20;
+ *   - boot 248 (UE C03 install, T 050B, X 667B): the skip with A 3 (its words were not traced);
+ *   - APPGB (application lane, T 051B, FLOPPY-DISC-1 unit 1, 210518C03-XX-01D): 100000 011145 022001 002622 117735. */
+static int gq_unit;              /* the floppy's unit */
+static int gq_index;             /* its directory index (40 = 050B) */
+static uint16_t gq_rec[16];      /* the record the host reads */
+static int gq_has_rec;
+static const char *gq_device = "FLOPPY-DISC-1";
+static int gq_dir_count(void *ctx) { (void)ctx; return 2; }
+static int gq_dir_entry(void *ctx, int i, MonDirectoryInfo *out)
+{
+    (void)ctx;
+    if (i < 0 || i > 1) return -1;
+    memset(out, 0, sizeof *out);
+    if (i == 0) {
+        snprintf(out->name, sizeof out->name, "%s", "PACK-ONE");
+        snprintf(out->device, sizeof out->device, "%s", "DISC-75MB-1");
+        out->is_main = out->is_default = true;
+        return 0;
+    }
+    snprintf(out->name, sizeof out->name, "%s", "ENTERED-FLOPPY");
+    snprintf(out->device, sizeof out->device, "%s", gq_device);
+    out->index = gq_index;
+    out->unit = gq_unit;
+    out->has_name_index = true;
+    out->name_index = 1;
+    out->has_dir_record = gq_has_rec != 0;
+    memcpy(out->dir_record, gq_rec, sizeof gq_rec);
+    return 0;
+}
+static void gq_record(const char *name16, const uint16_t tail[8])
+{
+    for (int w = 0; w < 8; w++)
+        gq_rec[w] = (uint16_t)(((unsigned char)name16[2 * w] << 8) | (unsigned char)name16[2 * w + 1]);
+    for (int w = 0; w < 8; w++) gq_rec[8 + w] = tail[w];
+}
+static int gq_run(MonContext *ctx, MonNd100 *c, uint16_t t, uint16_t x, const uint16_t want[21], const char *what)
+{
+    int same = 1;
+    memset(m50_mem, 0377, sizeof m50_mem);
+    memset(c, 0, sizeof *c);
+    c->read_word = m50_read; c->write_word = m50_write; c->skip = -1;
+    c->d = 027; c->t = t; c->x = x; c->a = x;
+    memset(ctx, 0, sizeof *ctx);
+    ctx->mon_number = 0244;
+    const MonResult r = mon_nd100_dispatch(ctx, c);
+    if (want) for (int w = 0; w < 21; w++) if (m50_mem[x + w] != want[w]) same = 0;
+    if (ctx->halt_requested) printf("  244B stopped: %s\n", ctx->halt_reason);
+    check(r == MON_SUCCESS && !ctx->halt_requested && c->skip == 1 && c->a == 3 && c->d == 027 && c->t == t &&
+              c->x == x && same, what);
+    return same;
+}
+static void test_nd100_244B_entered_floppy_words(void)
+{
+    static const uint16_t tail[8] = {040000, 000774, 040000, 000776, 0, 000462, 0, 000001};
+    static const uint16_t tail_sw[8] = {040000, 001146, 040000, 000776, 0, 000462, 0, 000001};
+    uint16_t want[21];
+    static MonDirectoryHost fake;
+    MonContext ctx;
+    MonNd100 c;
+    printf("== 244B for an entered floppy: all 21 words (boots 308, 584, 248, APPGB; M207, Q67) ==\n");
+    const MonHostServices old = *mon_host_services();
+    MonHostServices h = old;
+    fake = *mon_host_files_builtin();
+    fake.dir_count = gq_dir_count;
+    fake.dir_entry = gq_dir_entry;
+    h.directories = &fake;
+    mon_host_services_set(&h);
+    gq_has_rec = 1; gq_device = "FLOPPY-DISC-1";
+
+    /* boot 308 */
+    gq_unit = 0; gq_index = 40;
+    gq_record("ND-10624A'PART1'", tail);
+    want[0] = 0100000; want[1] = 001145; want[2] = 022001; want[3] = 002620; want[4] = 0117732;
+    memcpy(want + 5, gq_rec, sizeof gq_rec);
+    gq_run(&ctx, &c, 050, 017, want, "244B T 050B, ND-10624A'PART1' unit 0: skip, A 3, the 21 words of boot 308");
+    /* boot 584 */
+    gq_record("211065C02-EN-01D", tail);
+    memcpy(want + 5, gq_rec, sizeof gq_rec);
+    gq_run(&ctx, &c, 050, 0400, want, "244B T 050B, 211065C02-EN-01D: skip, A 3, the 21 words of boot 584");
+    /* boot 248 (only the skip and A were traced) and APPGB's 050B words for the same floppy */
+    gq_record("210518C03-SW-01D", tail_sw);
+    memcpy(want + 5, gq_rec, sizeof gq_rec);
+    gq_run(&ctx, &c, 050, 0667, want, "244B T 050B, 210518C03-SW-01D X 667B: skip, A 3 (boot 248), APPGB's words");
+    /* APPGB T 051B: unit 1, directory index 41 */
+    gq_unit = 1; gq_index = 41;
+    gq_record("210518C03-XX-01D", tail);
+    want[1] = 011145; want[3] = 002622; want[4] = 0117735;
+    memcpy(want + 5, gq_rec, sizeof gq_rec);
+    gq_run(&ctx, &c, 051, 0400, want, "244B T 051B, 210518C03-XX-01D unit 1: skip, A 3, APPGB's 21 words");
+
+    /* not measured, so stopped by name: no record from the host, unit 2, another device name */
+    gq_unit = 0; gq_index = 40; gq_has_rec = 0;
+    memset(&c, 0, sizeof c); c.read_word = m50_read; c.write_word = m50_write; c.skip = -1; c.t = 050; c.x = 0400;
+    memset(&ctx, 0, sizeof ctx); ctx.mon_number = 0244;
+    (void)mon_nd100_dispatch(&ctx, &c);
+    check(ctx.halt_requested, "244B T 050B with no record from the host: stops by name");
+    gq_has_rec = 1; gq_unit = 2;
+    memset(&c, 0, sizeof c); c.read_word = m50_read; c.write_word = m50_write; c.skip = -1; c.t = 050; c.x = 0400;
+    memset(&ctx, 0, sizeof ctx); ctx.mon_number = 0244;
+    (void)mon_nd100_dispatch(&ctx, &c);
+    check(ctx.halt_requested, "244B T 050B on FLOPPY-DISC-1 unit 2 (not measured): stops by name");
+    gq_unit = 0; gq_device = "DISC-SCSI-1";
+    memset(&c, 0, sizeof c); c.read_word = m50_read; c.write_word = m50_write; c.skip = -1; c.t = 050; c.x = 0400;
+    memset(&ctx, 0, sizeof ctx); ctx.mon_number = 0244;
+    (void)mon_nd100_dispatch(&ctx, &c);
+    check(ctx.halt_requested, "244B T 050B on DISC-SCSI-1 (its device-name entry not measured): stops by name");
+    gq_device = "FLOPPY-DISC-1";
+
+    /* 245B name index 1 with FLOPPY-DISC-1 entered (MON lane high probe MHNE, A 11B, D 22B): the skip, the device-name
+     * entry's words 0 to 15B, buffer words 14 and 15 not written, A D T X as loaded */
+    {
+        static const uint16_t want245[14] = {043114, 047520, 050131, 026504, 044523, 041455, 030447,
+                                             000000, 000000, 000232, 000400, 020401, 030656, 001146};
+        int same = 1;
+        for (int w = 0; w < 16; w++) m50_mem[0200 + w] = 052525;
+        memset(&c, 0, sizeof c);
+        c.read_word = m50_read; c.write_word = m50_write; c.skip = -1;
+        c.a = 011; c.d = 022; c.t = 1; c.x = 0200;
+        memset(&ctx, 0, sizeof ctx);
+        ctx.mon_number = 0245;
+        const MonResult r245 = mon_nd100_dispatch(&ctx, &c);
+        for (int w = 0; w < 14; w++) if (m50_mem[0200 + w] != want245[w]) same = 0;
+        if (ctx.halt_requested) printf("  245B stopped: %s\n", ctx.halt_reason);
+        check(r245 == MON_SUCCESS && !ctx.halt_requested && c.skip == 1 && c.a == 011 && c.d == 022 && c.t == 1 &&
+                  c.x == 0200,
+              "245B name index 1, FLOPPY-DISC-1: skip, A D T X as loaded (MHNE)");
+        check(same && m50_mem[0216] == 052525 && m50_mem[0217] == 052525,
+              "245B name index 1: device-name entry words 0-15B, buffer words 14 and 15 not written (MHNE)");
+        gq_device = "DISC-SCSI-1";
+        memset(&ctx, 0, sizeof ctx); ctx.mon_number = 0245;
+        memset(&c, 0, sizeof c); c.read_word = m50_read; c.write_word = m50_write; c.skip = -1; c.t = 1; c.x = 0200;
+        (void)mon_nd100_dispatch(&ctx, &c);
+        check(ctx.halt_requested, "245B name index 1 on DISC-SCSI-1 (its entry not measured): stops by name");
+        gq_device = "FLOPPY-DISC-1";
+    }
+    mon_host_services_set(&old);
+}
+
 static void test_nd100_243B_entered_floppy(void)
 {
     MonContext ctx;
@@ -14183,8 +14329,8 @@ static void test_nd100_243B_entered_floppy(void)
     }
     /* 245B for the name index of an entered device (BUGS M209): 243B gives FLOPPY-DISC-1 name index 1 here
      * (MONFJ), and lane 2's 1 to 23B zeros (MB9B to MB9E, M2NE) were measured with nothing but the main pack
-     * entered. FLOPPY-DISC-1's entry was not measured: it stops by name, never the zeros of an unused index. Name
-     * index 2, given to no device here, keeps the zeros. */
+     * entered. FLOPPY-DISC-1's entry is the measured one (MHNE, mon_sintran_device), never the zeros of an unused
+     * index. Name index 2, given to no device here, keeps the zeros. */
     {
         static const uint16_t nidx[2] = {1, 2};
         for (int k = 0; k < 2; k++) {
@@ -14198,8 +14344,9 @@ static void test_nd100_243B_entered_floppy(void)
             const MonResult r245 = mon_nd100_dispatch(&ctx, &c);
             for (int w = 0; w < 14; w++) if (m50_mem[0200 + w] != 0) zeros = 0;
             if (k == 0)
-                check(r245 == MON_ERROR && ctx.halt_requested && m50_mem[0200] == 052525,
-                      "ND-100 245B name index 1, FLOPPY-DISC-1 entered: stops by name, buffer not written (M209)");
+                check(r245 == MON_SUCCESS && !ctx.halt_requested && c.skip == 1 && m50_mem[0200] == 043114,
+                      "ND-100 245B name index 1, FLOPPY-DISC-1 entered: skip, its device-name entry (MHNE; was a "
+                      "stop until the owner's answer to Q67)");
             else
                 check(r245 == MON_SUCCESS && !ctx.halt_requested && c.skip == 1 && zeros,
                       "ND-100 245B name index 2, no device given it: skip, 14 words of 0 (MB9B)");
@@ -17490,6 +17637,7 @@ int main(void) {
     test_nd100_256B_entered_floppy();
     test_nd100_243B_213B();
     test_nd100_243B_entered_floppy();
+    test_nd100_244B_entered_floppy_words();
     test_nd100_70B_release_directory_short();
     test_221B_pages_as_sintran();
     test_executecommand_317B();
