@@ -8560,6 +8560,13 @@ LIST-SEGMENT.
 
 ## M234 - LIST-SEGMENT, LIST-SPOOLING-QUEUE, LIST-SPOOLING-FORM, LIST-REMOTE-QUEUE, LIST-TITLE, LIST-EXECUTION-QUEUE: only the empty answer built (open, 2026-12-26)
 
+**2026-12-28, LIST-SEGMENT of a name no segment has, built (MON lane high; the owner's answer to Q127: ndmonlib may keep
+its own segment list).** Lane 2, boot 772 (row MLA-PICD1, as SYSTEM, ~/mlow-keep/b772-session.log line 178):
+LIST-SEGMENT PICD01 printed CR LF "ILLEGAL SEGMENT NAME" CR LF CR LF, then @. ndmonlib gives that for a name on the
+line that is in neither SINTRAN's own segment names nor the host's segment list (mon_segment_number_sixbit, as UNFIX
+uses). Test: test_command_line list_commands_lst1 (failed first). Still stopped by name: a number, a name a segment
+has (its print: Q156, boot 766), and a name typed as the answer to the question.
+
 MON lane high. Lane 2, boot 192 (row LST1, user SYSTEM on terminal 1, ~/mlow-keep/b192-session.log offsets 2104 to
 3004; new-planc docs/measurements/list-commands-2026-12-26.md). These had no row in mon_command_line.c. Built at the
 @ prompt (tests list_commands_lst1 in test_command_line; 10 checks failed first):

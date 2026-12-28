@@ -626,6 +626,13 @@ static void list_commands_lst1(void)
     told("LIST-REMOTE-QUEUE", "", NULL, "REMOTE COMPUTER: " NL NL "AMBIGUOUS FILE NAME" NL NL);
     stops("LIST-SEGMENT 1", NULL);
     stops("LIST-SEGMENT", "1");
+    /* A name in neither segment list (SINTRAN's own names, ndmonlib's SEGMENTS.JSON): lane 2, boot 772 (row
+     * MLA-PICD1, ~/mlow-keep/b772-session.log line 178): after the echo CR LF, "ILLEGAL SEGMENT NAME" CR LF CR LF,
+     * then @. A name that is in a list keeps its stop (its print is not measured), and so does the name typed as the
+     * answer to the question (not measured). */
+    told("LIST-SEGMENT PICD01", NULL, NULL, NL "ILLEGAL SEGMENT NAME" NL NL);
+    stops("LIST-SEGMENT S3CP", NULL);
+    stops("LIST-SEGMENT", "PICD01");
     stops("LIST-SPOOLING-QUEUE LINE-PRINTER", NULL);
     stops("LIST-REMOTE-QUEUE", "NODE1");
     stops("LIST-TITLE", NULL);

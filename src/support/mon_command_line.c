@@ -4635,6 +4635,14 @@ static int run_list_segment(const Fields* f, const char* text, char* why, size_t
         mon_command_put_text("ILLEGAL SEGMENT NUMBER\r\n");
         return MON_COMMAND_DONE;
     }
+    /* A name on the command line that no segment has, in SINTRAN's own names or in the host's segment list
+     * (mon_segment_number_sixbit looks in both, as UNFIX does): lane 2, boot 772 (row MLA-PICD1, LIST-SEGMENT PICD01
+     * as SYSTEM, ~/mlow-keep/b772-session.log line 178) printed CR LF "ILLEGAL SEGMENT NAME" CR LF CR LF. A number,
+     * a name that a segment has, and the name typed as the answer to the question were not measured: they stop. */
+    const char* name = field(f, 0);
+    if (f->n == 1 && (f->answered & 1u) == 0 && name[0] != '\0' && !isdigit((unsigned char)name[0]) &&
+        mon_segment_number_sixbit(name, strlen(name)) == -1)
+        return refuse_framed(MON_ERR_ILLEGAL_SEGMENT_NAME);
     return no(why, why_max, "LIST-SEGMENT of a segment: SINTRAN's own segment table, not kept here"); /* BUGS.md M234 */
 }
 
