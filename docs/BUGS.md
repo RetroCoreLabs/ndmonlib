@@ -87,6 +87,30 @@ SINTRAN put the area in its own memory. ndmonlib has no RT common area (MON 406B
 its worker has not been carved), so printing these lines would copy another machine's answer. WRITE-SEGMENT 0
 stops by name (mon_rt_loader.c). Whether ndmonlib should keep an RT common area is new-planc question 64 for Ronny.
 
+**2026-12-28, where the three values come from: the L07 carve (MON lane high).** [V] = read in the L07 bytes, [I] = read in
+the NPL source only (a different revision) or worked out.
+- Boot 718 (row MHR-RTWS1, base8): `WRITE-SEGMENT 0` asks `OUTPUT FILE: `, and an empty answer prints the same three
+  lines and the `*` prompt. `WRITE-SEGMENT 0,,` prints them at once, with no question. [V, lane 2]
+- The size: CCNOX = 117552B holds 000006 in 044-S3IDPIT (and in its save copy 053-S3SDPIT). CCSTART = 117553B holds 0
+  there, meaning no fixed first physical page was given. [V] The generation file sets CCNO:000006 ("6K RTCOMMON IF 12
+  SIBAS PROCESSES"; 0.SIN-GEN.NPL line 421) [I].
+- The code that places it, XOVF1, is in the resident code at 044353B (SINTRAN-DATA_commoncode). [V] `LDA I` of the
+  pool word 044421B = 117552B (CCNOX), `JAZ`. Then the first CCTAB word. Then `LDA I` of 044422B = 117553B (CCSTART),
+  `JAF`. If CCSTART is 0: `LDA ,B -167` (the last physical page), `LDX I` CCNOX, `JPL I` to 057652B (YGETAREA, [I] by the
+  NPL), `JPL I` 044424B (the error stop, [I]), `SUB I` CCNOX, `AAA 1`, `STA I` CCSTART (044366B-044371B). So CCSTART =
+  the last physical page - 6 + 1. Then 200B - CCNOX + 161000B and the loop at 044400B-044407B, which fills one CCTAB pair
+  (logical page word, physical page) for each page. This is the same as XOVF1 in PH-P2-OPPSTART.NPL lines 625-632.
+- Lane 2's memory: machine.ini (new-planc tools/image/lane2-lib.sh) has [mfbus] base_page 04100B and part 0
+  pages 4096. 04100B + 10000B = 14100B, so the last physical page is 14077B [V, config]. 14077B - 6 + 1 = 14072B, the
+  FIRST PHYSICAL PAGE that boot 718 printed. That the start-up's last physical page (B-167) is 14077B on that machine
+  was worked out from the config, not read live [I].
+- The logical area: 164000B is page 72B, so 164000-177777 is pages 72B-77B, which is 6 pages. The CCTAB word is
+  161000B + 200B - 6 = 161172B. How "PIT.1" and page 72B are taken from it (ARTFPAGE = 004270B, ARTLPAGE = 004271B,
+  set at 051744B in the NPL) was not read in the bytes [OPEN].
+- So for a build: the size comes from the generation (6), the logical pages are the top 6 of the 64 (72B-77B), and
+  the physical start depends on how much memory the machine has. sintranx has no model of physical memory, so this
+  stays open, behind question 64.
+
 ## M254 - ERROR 24: the error device's block is measured for PRIVILEGED INSTRUCTION only (open, 2026-12-27)
 
 - **What SINTRAN III does.** Lane 2 boot 11 (MON lane low, INSTALL-FH-C01, user SYSTEM on terminal 1, error
