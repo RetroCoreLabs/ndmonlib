@@ -130,6 +130,18 @@ void mon_last_error_program_start(void) {
     mon_session()->error_report[0] = '\0'; /* a report the host did not take is not carried on */
 }
 
+/* An ND-500 program runs under the ND-500 monitor, an ND-100 program of the same terminal that started it and goes on
+ * after it ends: the m38 MON log of LED-FORTRAN-A01 has the ND-500 program's own 0B, then the monitor's 0B. So its start
+ * is no end of the program before, and nothing is made unknown. Lane 2, boot 758 (new-planc row MHR-U7N7): after
+ * PLANC-100-A-I01, ND LED-FORTRAN-A01 and its EXIT, the next PLANC's 321B function 7 gave the same skip and words of 0
+ * as when it ran alone (BUGS M42). */
+void mon_last_error_nd500_program_start(void) {
+    MonLastError* e = &mon_session()->last_error;
+    e->program_running = true;
+    e->end_tail_written = false;
+    mon_session()->error_report[0] = '\0';
+}
+
 void mon_error_report_set(const char *text)
 {
     MonSession *s = mon_session();

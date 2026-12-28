@@ -435,6 +435,7 @@ void mon_program_page_table_switched(bool alternative)
 void mon_program_load(MonCpuKind cpu, const char* name, uint32_t start_address) {
     MonProgram* p = mon_program();
     MonDomainInfo domain = p->domain;  /* the domain is set by mon_config_set_domain, kept */
+    const bool was_running_nd100 = p->loaded && p->cpu == MON_CPU_ND100 && mon_session()->last_error.program_running;
     memset(p, 0, sizeof *p);
     p->domain = domain;
     p->cpu = cpu;
@@ -452,7 +453,11 @@ void mon_program_load(MonCpuKind cpu, const char* name, uint32_t start_address) 
     p->started = (int64_t)time(NULL);
     snprintf(p->command_line, sizeof p->command_line, "%s", mon_session()->command_buffer);
     mon_session()->program_no++;
-    mon_last_error_program_start();
+    /* An ND-500 program is started by the ND-500 monitor, an ND-100 program of the terminal still running (M42) */
+    if (cpu == MON_CPU_ND500 && was_running_nd100)
+        mon_last_error_nd500_program_start();
+    else
+        mon_last_error_program_start();
     /* S3CP RECOVER 070430B clears UEFLG bits 6 and 2 when a program is started by name (070213B the same for a
      * reentrant subsystem); its end leaves them. Lane 2 (nd-lang probe M2UF4): after a program ended with bit 2
      * set, errors typed at @ printed nothing until the next program was started (BUGS.md M192). Whether the

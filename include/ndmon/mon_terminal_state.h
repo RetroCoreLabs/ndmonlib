@@ -440,6 +440,9 @@ typedef struct MonLastError {
 } MonLastError;
 void mon_last_error_set(uint32_t code);
 void mon_last_error_program_start(void);
+/* An ND-500 program started by the ND-500 monitor, which is an ND-100 program of the same terminal and goes on after
+ * it: no end of the program before (BUGS M42, boot 758). */
+void mon_last_error_nd500_program_start(void);
 void mon_last_error_program_exit(void);   /* 0B */
 void mon_last_error_program_abort(void);  /* 65B: the code was set with its text */
 void mon_last_error_user_break(void);

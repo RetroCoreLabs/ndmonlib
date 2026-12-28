@@ -7925,6 +7925,14 @@ after a program that ended neither by 0B, 65B nor a user break: not measured", a
 Open: the words real writes at X in each run. Boot 743 read X through the program page table (a plain address in the
 debugger), so its 045065 172777 005063 are program code, not the answer. Boot 758 (row MHR-U7N7) reads them through
 the data page table. Nothing is built until then.
+Boot 758 (row MHR-U7N7, WSL ~/mlow-keep/b758-dbg.txt): the stop hit at both PLANC starts with the same registers
+(PCR 004404, A=7 D=11 T=0 X=010036 B=010264), and the 8 words at dspace:010036 were 0 both times; no hit inside LED.
+**Built 2026-12-28.** The cause was the start path, not 321B: mon_program_load took the ND-500 program's start
+(LED, started by the ND-500 monitor, an ND-100 program of the same terminal that runs on and ends with its own 0B
+after LED's) as the end of a program not measured, and set the user-break bits unknown, which a later 0B does not
+clear. An ND-500 program started while an ND-100 program of the terminal runs now leaves the last error as it is
+(mon_last_error_nd500_program_start). Test: test_321B_fn7_after_nd500_program_M42 (failed first). Two ND-100 starts
+with no end between them still stop by name. To confirm on sintranx: the m39 LED-FORTRAN-A01 compare with boot 727.
 
 **2026-12-25, another user from an ND-500 program built (MON lane high).** The lane-2 answers already in this entry are now given: -1 gives 127B FILE NUMBER OUT OF RANGE; a number that is no terminal but a device ndmonlib knows (2 and 3, as measured) gives 311B THE SPECIFIED DEVICE IS NOT A TERMINAL, by the same rule as the ND-100 worker. Nothing is read or written. A terminal number as the user, and any other number, still stop by name: not measured from the ND-500. Test: test_mon_handlers "ND-500 321B for user 2 and 3 (function 1)".
 

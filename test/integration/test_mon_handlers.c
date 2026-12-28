@@ -9839,6 +9839,12 @@ static void test_nd100_msed(void) {
         {"SET-ERROR-DEVICE X'", "\r\nILLEGAL PARAMETER\r\n"},
         {"SET-ERROR-DEVICE 1'", ""},
         {"GET-ERROR-DEVICE'", "ERROR DEVICE:      1"},
+        /* Boot 760 (probe MSEE, MON lane low ~/mlow-keep/b760-transcript.txt): a D ending is decimal, as CLPAR reads it */
+        {"SET-ERROR-DEVICE   37'", ""},
+        {"SET-ERROR-DEVICE 1D'", ""},
+        {"GET-ERROR-DEVICE'", "ERROR DEVICE:      1"},
+        {"SET-ERROR-DEVICE 37B'", "ILLEGAL UNIT"},
+        {"GET-ERROR-DEVICE'", "ERROR DEVICE:      1"},
     };
     for (size_t k = 0; k < sizeof cases / sizeof cases[0]; k++) {
         out_len = 0; out_text[0] = '\0';
@@ -11265,6 +11271,38 @@ static void test_callcommand_70B_set_permanent_open(void) {
           "SET-PERMANENT-OPEN with no number (SINTRAN asks; not measured): stops by name");
     mon_set_call_command(NULL);
 }
+/* M42: an ND-500 program started from the ND-500 monitor, then the next ND-100 program's 321B function 7. Lane 2, boot
+ * 758 (new-planc row MHR-U7N7, MON lane low, 2026-12-28): PLANC-100-A-I01, then ND LED-FORTRAN-A01 and its EXIT, then
+ * PLANC-100-A-I01 again. At the second PLANC's 321B function 7 (177226B) real gave the skip with the same registers as
+ * the first, and the words at X read through the data page table were 0. sintranx m38 stopped by name there. The
+ * ND-500 monitor is an ND-100 program of the terminal that goes on after the ND-500 program ends (m38 MON log: the
+ * ND-500 program's own 0B, then the monitor's 0B), so the ND-500 program's start is no end of the program before. */
+static void test_321B_fn7_after_nd500_program_M42(void) {
+    MonContext ctx;
+    MonArgs_0B a0;
+    uint16_t w[3] = {7, 7, 7};
+    printf("== M42: 321B function 7 after an ND-500 program run from the ND-500 monitor (boot 758) ==\n");
+    mon_terminal_state_reset();
+    memset(&ctx, 0, sizeof ctx);
+    memset(&a0, 0, sizeof a0);
+    mon_program_load(MON_CPU_ND100, "PLANC-100-A-I01", 0);
+    (void)mon_work_0B_ExitFromProgram(&ctx, &a0);
+    mon_program_load(MON_CPU_ND100, "ND-500-MONITOR", 0);
+    mon_program_load(MON_CPU_ND500, "LED-FORTRAN-A01", 0);
+    (void)mon_work_0B_ExitFromProgram(&ctx, &a0);   /* LED's EXIT: its own 0B */
+    (void)mon_work_0B_ExitFromProgram(&ctx, &a0);   /* the monitor's 0B */
+    mon_program_load(MON_CPU_ND100, "PLANC-100-A-I01", 0);
+    const uint32_t n = mon_last_error_take(w);
+    check(n == 2u && w[0] == 0u && w[1] == 0u,
+          "321B function 7 after PLANC, LED and its EXIT: two words 0 0 (boot 758), not a stop");
+    /* Two ND-100 programs with no end between them stay what they were: not measured */
+    mon_terminal_state_reset();
+    mon_program_load(MON_CPU_ND100, "A", 0);
+    mon_program_load(MON_CPU_ND100, "B", 0);
+    check(mon_last_error_take(w) == 0u, "an ND-100 program started while another had not ended: still not measured");
+    mon_terminal_state_reset();
+}
+
 /* M192: 321B function 3 with the word 000004B sets UEFLG bit 2, and SINTRAN's error lister (ERLIS, S3ERRP 060033B)
  * then skips the print (060071B). UE-INSTALL-C01 on lane 2 (lane B run queinst3): with the bit set, "CREATE-FILE
  * UE-INSTALL-C:PROG 0" on a file that was there printed nothing inside the 317B, and function 7 then gave 000076B
@@ -17621,6 +17659,7 @@ int main(void) {
     test_uelogin_320B_M8();
     test_callcommand_70B_create_file_M10();
     test_ueflg_bit2_keeps_error_M192();
+    test_321B_fn7_after_nd500_program_M42();
     test_callcommand_70B_set_file_access_nd500();
     test_callcommand_70B_errors_nd500_M9E();
     test_callcommand_70B_set_permanent_open();

@@ -21256,6 +21256,7 @@
     }
    ],
    "tests": [
+    "test_321B_fn7_after_nd500_program_M42",
     "test_321B_fn7_break_and_chain",
     "test_321B_nd500_function_outside",
     "test_321B_nd500_functions_3_to_8"
