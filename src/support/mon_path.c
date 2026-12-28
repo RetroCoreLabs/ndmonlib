@@ -514,6 +514,11 @@ static int name_part(const char** pp, const char* end, const char* ends, char* o
         /* '#' in a name: 021B from 54B (nd-lang probe MOND5 j, D5#4:DATA, as SYSTEM and LANE2;
          * docs/measurements/moncall-54b-nd100-2026-12-09.md) */
         if (c == '#') return 17;
+        /* byte 250B first, then 002B: 021B from 54B, 14 times, P+1 (lane 2 boot 705, row MLB-FE54D: PFTNH2 linked
+         * with FORT48-2BANK-E0, as SYSTEM, X 005055B; MON trace and a debugger read at the MON 54). Whether SINTRAN
+         * strips bit 7 first (250B would then be '(') was not read, so only this byte is taken. NOT
+         * VALIDATED: that the debugger's D-space read at X is the page table SINTRAN reads the name through. */
+        if ((unsigned char)c == 0250u) return 17;
         if (!name_char(c)) {
             snprintf(text, sizeof text, "the character '%c' in a %s (not measured)", c, what);
             return stop(why, why_max, text);

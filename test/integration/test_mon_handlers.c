@@ -13309,6 +13309,15 @@ static void test_nd100_54B(void) {
     m50_text(0100, "D5#4:DATA'");
     check(nd100_regs(&ctx, &c, 054, 011, 0100) == MON_ERROR && c.skip == 0 && c.a == 021,
           "ND-100 54B D5#4:DATA: 021B (MOND5 j)");
+    /* name words that are not text: lane 2 boot 705 (row MLB-FE54D, PFTNH2 linked with FORT48-2BANK-E0, as SYSTEM):
+     * 14 x 54B with X 005055B, whose words are 124002B 000123B 124011B ... (bytes 250B 002B, then a 0 byte), all
+     * answered 021B at P+1, D and X as loaded (MON trace, b705-emulator.err; the words read with the debugger's
+     * D-space read at the MON 54, NOT VALIDATED as the page table SINTRAN reads the name through). */
+    memset(&m50_mem[0100], 0, 8u * sizeof m50_mem[0]);
+    m50_mem[0100] = 0124002u; m50_mem[0101] = 0000123u; m50_mem[0102] = 0124011u; m50_mem[0103] = 0054626u;
+    check(nd100_regs(&ctx, &c, 054, 0132, 0100) == MON_ERROR && !ctx.halt_requested && c.skip == 0 && c.a == 021 &&
+              c.d == 022 && c.t == 033 && c.x == 0100,
+          "ND-100 54B name bytes 250B 002B: 021B at P+1, D T X as loaded (lane 2 boot 705)");
     make_user_file("OTHER", "TEST.SYMB");
     m50_text(0100, "(OTHER)TEST:SYMB'");
     check(nd100_regs(&ctx, &c, 054, 011, 0100) == MON_ERROR && c.skip == 0 && c.a == 070 &&
