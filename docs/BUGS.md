@@ -8,6 +8,25 @@ VSX/500 L on the nd100x emulator with its ND-5000 (both emulators, no real ND ha
 written up in nd-lang `docs/measurements/moncalls-lane2-2026-11-30.md` and
 `docs/measurements/moncalls-lane2-break-2026-11-30.md`.
 
+## M259 - LED-FORTRAN-A01 on terminal type 2 after its 334B: real waits in 503B InputString; sintranx not yet compared (open, 2026-12-28)
+
+**Read in lane-2 boot 727** (MON lane high; row MHR-LEDT2, LED-FORTRAN-A01 on HELLO500, terminal type 2;
+~/mlow-keep/b727-emulator.err). [V] = read in that log, [I] = worked out, [OPEN] = not known.
+- [V] After the 334B for 10033B (answered, see M30), LED made 504B OutputString (3 arguments, the last holding CR LF),
+  then 503B InputString (14 arguments: device 1, 75B bytes at most; its buffer still held "EXIT"), resume address
+  0x0803F10E.
+- [V] No answer to that 503B is in the log before the row's recovery. After it only the swapper's own calls and
+  mailbox traffic follow, ending in MICFU 30B messages with STOPR 0x000E.
+- [V] The recovery printed "*** N500 USER BREAK WHEN EXECUTING MONITOR CALL AT: 1 770416B ***". 0x0803F10E is segment 1,
+  address 770416B, the 503B's resume address. So LED was waiting in 503B for a line from the terminal when the break
+  came; it did not take the EXIT the row typed. [OPEN] why not (the row typed EXIT 30 s before the recovery).
+- [V] The MON 377B logged after the 503B is the ND-500 swapper's own call, not LED's: it comes from 0x08008255 in the
+  swapper (segment 1, X5CPU 0, its own trap block at 0x14F000), and the boot log has 717 of them. [I] By the swapper
+  carve (NDInsight SINTRAN/ND500/swapper/swapper-k01-handlers.md section 2), sub-function 1 is how the swapper waits
+  for its next message. No 377B YAML exists in ndmonlib; it is not a call a program makes.
+- [OPEN] sintranx: m37 stops at the 334B before this point (fixed in 4de61c9a). The compare of 504B, 503B and the
+  ending waits for a sintranx build that carries 4de61c9a (m39).
+
 ## M258 - A domain load that could not be counted made every later domain file's count unknown (fixed 2026-12-28; the owner of a :PSEG/:DSEG standard domain stays open)
 
 **Found** (MON lane high) in sintranx m37 run sys-t13-m37, logged in as SYSTEM on a fresh test root. The session
