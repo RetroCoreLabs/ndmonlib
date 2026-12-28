@@ -8797,3 +8797,17 @@ waits, and 511B skips its prompt for the call marked. Test: test_reads_wait_outs
 without a host that waits outside the call. Not measured: whether the second prompt caused the
 later difference after a typed ESC (sintranx waited in 503B, real ended the linker); that case is
 to be run again.
+
+## M267 - ENTER-DIRECTORY: the stop text for a host answer of -1 names the wrong reason (open, 2026-12-28)
+
+run_enter_directory and enter_directory_from_program (src/support/mon_command_line.c) print "the host has no
+discs to enter (no enter_dir)" for every -1 from mon_hf_enter_dir. But the host interface (mon_host_files.h,
+enter_dir) defines -1 as "the host cannot tell", and sintranx's d_enter_dir answers -1 for several cases: a disc
+name it has no drive for, another unit of the main pack's drive, an empty floppy unit, and a first ENTER of the
+main pack under another name. So the text is wrong for all of them. The command still stops by name (it does not
+give a false answer), but the reason is wrong. The host cannot say which case it is through -1, and a new code
+for the interface is not something this lane may add on its own, so the text stays and the case stays open here.
+What real SINTRAN does for an empty floppy unit, measured once (WSL ~/n500-lane/r1/session.log line 110, nd100x,
+floppy unit 0 loaded, unit 1 empty): `ENTER-DIRECTORY ,FLOPPY-DISC-1,1` printed CR LF, then
+"DEVICE ERROR (DEVICE-FUNCTION READ-LAST-STATUS TO GET STATUS)" and @. To be measured again on base8 as SYSTEM
+for units 0 and 1 with no floppy in either (new-planc row MHR-FLEMP1); then built test-first.
