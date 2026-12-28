@@ -8,7 +8,7 @@ VSX/500 L on the nd100x emulator with its ND-5000 (both emulators, no real ND ha
 written up in nd-lang `docs/measurements/moncalls-lane2-2026-11-30.md` and
 `docs/measurements/moncalls-lane2-break-2026-11-30.md`.
 
-## M259 - LED-FORTRAN-A01 on terminal type 2 after its 334B: real waits in 503B InputString; sintranx not yet compared (open, 2026-12-28)
+## M259 - LED-FORTRAN-A01 on terminal type 2: after the error text, real waits for a terminal line; sintranx not yet compared (open, 2026-12-28)
 
 **Read in lane-2 boot 727** (MON lane high; row MHR-LEDT2, LED-FORTRAN-A01 on HELLO500, terminal type 2;
 ~/mlow-keep/b727-emulator.err). [V] = read in that log, [I] = worked out, [OPEN] = not known.
