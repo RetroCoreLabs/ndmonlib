@@ -9839,6 +9839,12 @@ static void test_nd100_msed(void) {
         {"SET-ERROR-DEVICE X'", "\r\nILLEGAL PARAMETER\r\n"},
         {"SET-ERROR-DEVICE 1'", ""},
         {"GET-ERROR-DEVICE'", "ERROR DEVICE:      1"},
+        /* Boot 760 (probe MSEE, MON lane low ~/mlow-keep/b760-transcript.txt): a D ending is decimal, as CLPAR reads it */
+        {"SET-ERROR-DEVICE   37'", ""},
+        {"SET-ERROR-DEVICE 1D'", ""},
+        {"GET-ERROR-DEVICE'", "ERROR DEVICE:      1"},
+        {"SET-ERROR-DEVICE 37B'", "ILLEGAL UNIT"},
+        {"GET-ERROR-DEVICE'", "ERROR DEVICE:      1"},
     };
     for (size_t k = 0; k < sizeof cases / sizeof cases[0]; k++) {
         out_len = 0; out_text[0] = '\0';

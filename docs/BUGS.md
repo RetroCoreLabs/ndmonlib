@@ -8,6 +8,20 @@ VSX/500 L on the nd100x emulator with its ND-5000 (both emulators, no real ND ha
 written up in nd-lang `docs/measurements/moncalls-lane2-2026-11-30.md` and
 `docs/measurements/moncalls-lane2-break-2026-11-30.md`.
 
+## M266 - Which units SET-ERROR-DEVICE takes is not built; units other than the measured ones stop by name (open, 2026-12-28)
+
+- [V] The number is read as CLPAR reads it, decimal the default: lane 2 boot 760 (MON lane low, row new-planc
+  tools/image/lane2-commands/MLB-DDSED.cmds, probe MSEE, WSL ~/mlow-keep/b760-transcript.txt), SYSTEM. At the @ prompt
+  SET-ERROR-DEVICE 36D, 39D, 44B and 1 each gave an empty line and the prompt; GET-ERROR-DEVICE then gave 36, 39, 36
+  and 1. Through 70B 36D, 36, 39D, 44B, 1D, 39 and 1 came back at P+1 with nothing printed, GET giving 36, 36, 39, 36,
+  1 and 39. Both paths now read the number with decimal_or_d (mon_command_line.c).
+- [OPEN] Which units are taken. Taken: 1, 36, 37, 39; ILLEGAL UNIT: 0, 31 (37B), 200. The code keeps those values and
+  stops by name for any other unit (at the @ prompt any unit but 1). ENABLE-TERMINATION-HANDLING looks its number up in
+  the device table DV000 and checks the datafield with GBTIN (new-planc
+  docs/measurements/enable-termination-number-carve-2026-12-28.md); whether SET-ERROR-DEVICE does the same is NOT
+  VALIDATED: its ILLEGAL UNIT branch is to be read in the carve, then a lane-2 row with a terminal unit, a unit whose
+  datafield is not a terminal and a unit with no entry.
+
 ## M265 - The user an RT program's session holds is not measured; RT's rights come from one helper (open, 2026-12-28)
 
 - [V] An RT program has user RT's rights for 44B: lane 2, NOTIS lane row new-planc

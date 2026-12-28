@@ -5151,10 +5151,15 @@ static int run_batch(const Fields* f, const char* text, char* why, size_t why_ma
     return MON_COMMAND_DONE;
 }
 
-/* SET-ERROR-DEVICE 1: an empty line, the prompt. Other devices and the bare form are not measured. */
+/* SET-ERROR-DEVICE 1: an empty line, the prompt. The number is read as CLPAR reads it, decimal the default
+ * (boot 760, row MLB-DDSED: 36D, 39D, 44B and 1 each gave the empty line and the prompt, and GET-ERROR-DEVICE
+ * then 36, 39, 36 and 1). Which units SINTRAN takes is not built (BUGS M266): other units than 1 stop by name, as
+ * do the bare form and a text CLPAR refuses. */
 static int run_set_error_device(const Fields* f, const char* text, char* why, size_t why_max) {
+    long n;
     (void)text;
-    if (f->n != 1 || strcmp(field(f, 0), "1") != 0) return no(why, why_max, "SET-ERROR-DEVICE other than 1");
+    if (f->n != 1 || !decimal_or_d(field(f, 0), &n)) return no(why, why_max, "SET-ERROR-DEVICE with no number or not a number");
+    if (n != 1) return no(why, why_max, "SET-ERROR-DEVICE of a unit other than 1 (not measured)");
     mon_error_device_set(1u);
     mon_command_put_text("\r\n");
     return MON_COMMAND_DONE;
@@ -5177,17 +5182,17 @@ static int set_error_device_from_program(const char* params, char* why, size_t w
         return no(why, why_max, "SET-ERROR-DEVICE through 70B with more than one parameter (not measured)");
     if (f.n == 0 || f.f[0][0] == '\0')
         return no(why, why_max, "SET-ERROR-DEVICE through 70B with no number (SINTRAN asks LOGICAL UNIT NUMBER:)");
-    if (!decimal(field(&f, 0), &n)) {
+    /* The number as CLPAR reads it, decimal the default (boot 760, probe MSEE: 36, 36D, 39, 39D, 1D and 44B = 36
+     * were taken). A text CLPAR refuses: X gave ILLEGAL PARAMETER (MSED); a digits-and-B text that is not octal
+     * (9B, NOT OCTAL NUMBER in other commands) was not measured here. */
+    if (!decimal_or_d(field(&f, 0), &n)) {
         const char* q = field(&f, 0);
         const bool digits_b = strspn(q, "0123456789") > 0 && strcmp(q + strspn(q, "0123456789"), "B") == 0;
-        if (strcmp(q, "37B") == 0) {   /* MSED case 9: 37B (31) gave ILLEGAL UNIT */
-            mon_command_put_text("ILLEGAL UNIT");
-            return MON_COMMAND_DONE;
-        }
-        if (digits_b) return no(why, why_max, "SET-ERROR-DEVICE through 70B with an octal number (only 37B measured)");
+        if (digits_b) return no(why, why_max, "SET-ERROR-DEVICE through 70B with a B number that is not octal (not measured)");
         return refuse(MON_ERR_ILLEGAL_PARAMETER);
     }
-    if (n == 0 || n == 200) {
+    /* ILLEGAL UNIT measured for 0, 200 and 31 (37B, MSED case 9); which units SINTRAN takes is BUGS M266 */
+    if (n == 0 || n == 31 || n == 200) {
         mon_command_put_text("ILLEGAL UNIT");
         return MON_COMMAND_DONE;
     }
