@@ -557,6 +557,17 @@ static void test_copy_short_names(void) {
                     "a user the floppy does not have: NO SUCH USER NAME");
         expect_text(mon_command_copy_file, "\"UE3:PROG\",(2:FLOPPY-USER)UE-INSTALL:PROG", MON_COMMAND_DONE,
                     "", "2 is the start of 210518C02-EN-01D only");
+        /* A program started as (short directory:short user)NAME: lane 2 boot 659 (MLB-ACCSHORT, SYSTEM, WSL
+         * ~/mlow-keep/b659-transcript.txt): after ENTER-DIRECTORY ,FLOPPY-DISC-1,0 of 210185E02-XX-01D,
+         * (210185:F-U)INST-ACC-100-E:PROG typed at @ ran the installer (its banner came). The short user is found among
+         * the entered directory's users as every command finds it (mon_name_owner), not as a folder of that name. */
+        {
+            char ppath[512], pwhy[200] = "";
+            const int pr = mon_file_find_program("(210518:FL-US)UE-INSTALL-C01:PROG", ppath, sizeof ppath, pwhy,
+                                                 sizeof pwhy);
+            check(pr == 0 && strstr(ppath, "FLOPPY-USER") != NULL && strstr(ppath, "UE-INSTALL-C01.PROG") != NULL,
+                  "(210518:FL-US)UE-INSTALL-C01:PROG: a short directory and a short user start the floppy's program");
+        }
         /* LIST-FILES of the entered floppy: lane 2, FLE2 (nd-lang docs/measurements/core-round29-2026-12-14.md,
          * SYSTEM): LIST-FILES (210518C03-SW-01D:FLOPPY-USER),TERMINAL listed FILE 0 : (210518C03-SW-01D:FLOPPY-USER)
          * UE-ERMSG-EN-D00:ERR;1 to FILE 16 : ...UE-ACTIV-SW-C02:RPRT;1, in the floppy's own file numbers (not in

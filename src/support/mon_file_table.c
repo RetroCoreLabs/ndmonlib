@@ -5988,6 +5988,21 @@ static int find_program_any(const char* spec, char* path, size_t path_max, char*
                                                             "(its answer there was not measured)"
                                                           : "a program name in a directory that cannot be "
                                                             "looked up, or a short name for two (not measured)");
+        /* The user, whole or short, among that directory's users as every command finds it (mon_name_owner): lane 2
+         * boot 659 (MLB-ACCSHORT, SYSTEM): (210185:F-U)INST-ACC-100-E:PROG typed at @ after ENTER-DIRECTORY of the
+         * floppy ran the installer. A short user that fits two users there (045B), or none (046B), at a program name
+         * was not measured. */
+        {
+            char owhy[200] = "";
+            const int ro = mon_name_owner(&fn, owhy, sizeof owhy);
+            if (ro == 045)
+                return delete_stop(why, why_max, "a program name with a short user that fits two users of the "
+                                                 "directory (not measured)");
+            if (ro < 0) return delete_stop(why, why_max, owhy);
+            if (ro != 0)
+                return delete_stop(why, why_max, "a program name with a user the directory does not have "
+                                                 "(not measured)");
+        }
 #ifdef _WIN32
         const char sep = 0x5c; /* the separator mon_translate_path puts between the parts (mon_path.c PATH_SEP) */
 #else
