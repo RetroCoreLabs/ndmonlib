@@ -121,7 +121,7 @@ static MonResult create_file(MonContext* ctx, const char* filename, uint32_t sta
 
     /* Translate SINTRAN path to host path
      * mon_translate_path handles:
-     * - SCRATCH-NNNNN files auto-routed to SCRATCH directory
+     * - a SCRATCH-NNNNN name in the current user's folder, like any name (boot 714, BUGS M257)
      * - Parent directory auto-creation
      * - Extension from filename (NAME:EXT format)
      */

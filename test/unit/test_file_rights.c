@@ -16,6 +16,7 @@
 #include "mon_errors.h"
 #include "mon_file_rights.h"
 #include "mon_file_table.h"
+#include "mon_path.h"
 #include "mon_xat.h"
 
 static int g_failed = 0;
@@ -118,6 +119,13 @@ static void test_default_and_create(void)
     check(word_of("TESTUSER/QNEW.DATA") == 0x04FF, "quoted: the new file has the default word");
     host(p, sizeof p, "TESTUSER/QNEW.DATA");
     check(mon_xat_get_number(p, MON_XAT_RIGHTS_KEY, &v, why, sizeof why) == 1, "quoted: written into its side file");
+    /* a name that starts SCRATCH- is the maker's own file, like any other name: on lane 2 (boot 714, row MLB-SCRN)
+     * SYSTEM's CREATE-FILE SCRATCH-TEST:DATA made (PACK-ONE:SYSTEM)SCRATCH-TEST:DATA, and (SCRATCH)SCRATCH-TEST
+     * listed nothing */
+    char want[600];
+    host(want, sizeof want, "TESTUSER/SCRATCH-TEST.DATA");
+    check(mon_translate_path("SCRATCH-TEST", "DATA", p, sizeof p) == 0 && strcmp(p, want) == 0,
+          "SCRATCH-TEST:DATA lies in the maker's folder, not in SCRATCH (boot 714)");
     (void)w;
 }
 
@@ -185,11 +193,11 @@ static void test_other_user(void)
     check(open_answer("(SYSTEM)NAMES", 1) == 0, "another user's file, public R: access 1 opens (G50S 22)");
     check(set_access("(SYSTEM)NAMES:DATA", "R", "RWA", "RWACD") == MON_ERR_NOT_DIRECTORY_ACCESS,
           "another user's file, public R: 237B gives 070B (G50S 20)");
-    /* a SCRATCH-NNNNN name lies in the SCRATCH folder on the host but is the user's own file:
+    /* a SCRATCH-NNNNN name is the user's own file and lies in the user's own folder (boot 714):
      * NC makes SCRATCH-00001:CAT with 221B and opens it again with access 2 */
-    put_text("SCRATCH/SCRATCH-00001.CAT", "");
+    put_text("TESTUSER/SCRATCH-00001.CAT", "");
     check(open_answer("SCRATCH-00001:CAT", 2) == 0,
-          "scratch: SCRATCH-00001:CAT in the SCRATCH folder opens for access 2 (the NC compile)");
+          "scratch: SCRATCH-00001:CAT in the own folder opens for access 2 (the NC compile)");
     /* a friend: OTHER lists TESTUSER=R; OTHER's file word public N, friend RW, own RWACD */
     put_text("OTHER/FR.DATA", "ABC");
     host(p, sizeof p, "OTHER/FR.DATA");

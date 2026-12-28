@@ -265,14 +265,10 @@ int mon_translate_path(const char* sintran_name, const char* sintran_type,
         }
     }
 
-    /* Handle SCRATCH file naming convention:
-     * Files starting with "SCRATCH-" should go to SCRATCH directory
-     * even if no (SCRATCH) prefix was given. This handles cases where
-     * programs create companion files for scratch files. */
-    if (user[0] == '\0' && strncmp(name, "SCRATCH-", 8) == 0) {
-        strcpy(user, "SCRATCH");
-        mon_log(MON_LOG_DEBUG, "Auto-routing '%s' to SCRATCH directory", name);
-    }
+    /* A name that starts SCRATCH- with no user given is the current user's, like any other name. Measured on lane 2
+     * (boot 714, row MLB-SCRN, BUGS M257): SYSTEM's CREATE-FILE SCRATCH-TEST:DATA made (PACK-ONE:SYSTEM)SCRATCH-TEST,
+     * (SCRATCH)SCRATCH-TEST listed nothing, and the pack's SCRATCH-SEG-01 files are SYSTEM's. Until then such a name
+     * was sent to user SCRATCH here (from the first commit, not measured). */
 
     /* Use current user if not specified */
     if (user[0] == '\0') {

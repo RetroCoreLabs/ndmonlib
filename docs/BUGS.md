@@ -8,6 +8,24 @@ VSX/500 L on the nd100x emulator with its ND-5000 (both emulators, no real ND ha
 written up in nd-lang `docs/measurements/moncalls-lane2-2026-11-30.md` and
 `docs/measurements/moncalls-lane2-break-2026-11-30.md`.
 
+## M257 - Names that start SCRATCH-: four places still treat them apart, not measured (open, 2026-12-28)
+
+**SINTRAN III** (lane 2 boot 714, row MLB-SCRN, base8, user SYSTEM): CREATE-FILE SCRATCH-TEST:DATA,0 made
+(PACK-ONE:SYSTEM)SCRATCH-TEST:DATA (file 132); LIST-FILES (SCRATCH)SCRATCH-TEST and (SCRATCH)SCRATCH- listed
+nothing; the pack's SCRATCH-SEG-01:PSEG and :DSEG are SYSTEM's (files 59, 60). So such a name is the maker's file,
+like any other name.
+
+**Fixed with this entry:** `mon_translate_path` sent a SCRATCH- name with no user given to user SCRATCH (from the
+first commit, not measured). It now goes to the current user (test_file_rights: SCRATCH-TEST:DATA, and NC's
+SCRATCH-00001:CAT in the own folder).
+
+**Not measured, still keyed on SCRATCH-:**
+- `mon_path.c` (the SYSTEM-candidate test): a SCRATCH- name is never looked for in SYSTEM;
+- `mon_file_table.c` near 2788: the same exemption in the SYSTEM scan;
+- `mon_file_table.c` near 2876: no access check for a SCRATCH- name;
+- `mon_221B_CreateFile.c` `is_scratch_file`: the replace handling of a SCRATCH- name.
+Whether real SINTRAN treats these names apart in any of these ways was not read or measured.
+
 ## M256 - ENABLE-TERMINATION-HANDLING of a terminal nobody uses, with a termination defined: where SINTRAN keeps it is not modelled (open, 2026-12-28)
 
 Measured on lane 2 boot 690 (row MHR-ETHN, SYSTEM on terminal 1, nobody logged in on terminal 36), after
