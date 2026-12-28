@@ -8,6 +8,65 @@ VSX/500 L on the nd100x emulator with its ND-5000 (both emulators, no real ND ha
 written up in nd-lang `docs/measurements/moncalls-lane2-2026-11-30.md` and
 `docs/measurements/moncalls-lane2-break-2026-11-30.md`.
 
+## M263 - 370B from an ND-100 program: SINTRAN III L07 sends it to its error routine; ndmonlib has no entry and stops by name (open, 2026-12-28)
+
+Where it came from: NOTIS DRAW3-B04 has one 370B site in a static scan of the program file (new-planc
+docs/measurements/notis-lane-2026-12-23.md, DRAW section). A static site can be a data word that looks like MON, so it
+is not proof that the program makes the call. No lane-2 run has shown a program reach it yet (rows NOTIS-DRAW1 and
+NOTIS-DRAW3, boots 744/745).
+
+Read in the L07 carve:
+- [V] No call YAML exists (metadata/calls has no 370B file), and the carve's MON-CALL-INDEX has no row for it.
+- [V] The level-14 table (MGOTA 071233B in 026-S3IMPIT) gives 072163B for 370B, not MFELL 072114B. So the call never
+  reaches the monitor call table on level 2. The monitor call table (MCTAB 005620B in 044-S3IDPIT) word for 370B is 0.
+- [V] 072163B (symbols OPSCR / LAPRO) is the same entry for 163B and for 346B-372B (kernel browser, L07). Its code:
+  A := T, a call to 9ERR 012210B (resident, SYMBOL-1-LIST), F stored, then a jump through 072262B (072126B).
+- [I] 9ERR is SINTRAN's error routine, and this shared entry is the path for monitor call numbers that do nothing on
+  this system. What the program then gets (an error message, the program ended, or a return) is not read and not
+  measured.
+
+ndmonlib today: [V] no entry in the ND-100 call table, so the call stops by name ("not built").
+To do, only after a lane-2 run shows a program reaching it: measure what real SINTRAN does (message text, whether the
+program goes on), then the YAML, a failing test, and the handler.
+
+## M262 - 204B from an ND-100 program: SINTRAN III L07 runs BRPNT in 025-S3IRPIT; ndmonlib has no entry and stops by name (open, 2026-12-28)
+
+Where it came from: NOTIS DRAW1-B04 and DRAW3-B04 have three static 204B sites each (same scan as M263, same warning:
+a site is not proof of a call). No lane-2 run has shown a program reach it yet.
+
+Read in the L07 carve:
+- [V] No call YAML exists. The carve's MON-CALL-INDEX lists 204B with worker BRPNT 104554B (025-S3IRPIT), no folder
+  (not analysed). The level-14 table gives MFELL 072114B, so it is a normal call passed to level 2, and the monitor
+  call table word is 104554B.
+- [V] BRPNT's first words, as listed: LDA I through 104746B (004004B), a SKP on A, a jump to 104777B; then calls to
+  000374B and (after SAA 4, MST PIE) to 021154B with A from 004010B (CURPR); X from 004007B and its word 21 kept at
+  104553B; then four LDDTX/STD pairs copy 8 words to ,B 0-7. Which way the first SKP goes is not read.
+- [I] The name BRPNT (SYMBOL-2-LIST) and the kernel browser's "MON 204B handler" suggest a breakpoint call used by a
+  debugger. What it does, its calling form (registers in, registers out, return to P+1 or P+2) and what real
+  SINTRAN returns are not read and not measured. The ND-60.133 Real Time Guide lines that name 204B are about a
+  segment number and device 203B, not this call.
+
+ndmonlib today: [V] no entry in the ND-100 call table, so the call stops by name ("not built").
+To do, only after a lane-2 run shows a program reaching it: carve BRPNT to its returns, measure on lane 2, then the
+YAML, a failing test, and the handler.
+
+## M261 - 203B from an ND-100 program: the L07 monitor call table has no worker for it; ndmonlib has no entry and stops by name (open, 2026-12-28)
+
+Where it came from: NOTIS DRAW1-B04 has one static 203B site (same scan as M263, same warning). No lane-2 run has
+shown a program reach it yet.
+
+Read in the L07 carve:
+- [V] No call YAML exists, and the carve's MON-CALL-INDEX has no row for 203B.
+- [V] The level-14 table gives MFELL 072114B, so the call is passed to level 2 (CALLP 032201B). The monitor call table
+  word for 203B (005620B + 203B = 006023B, read in 044-S3IDPIT.bin) is 0.
+- [I] CALLP tests the word it fetched (JAZ at 032204B), and the symbol ILMER follows at 032214B, so a 0 word most
+  likely leads to an "illegal monitor call" error. The path from the JAZ to that error is not read, and what the
+  program then sees is not measured.
+
+ndmonlib today: [V] no entry in the ND-100 call table, so the call stops by name ("not built").
+To do, only after a lane-2 run shows a program reaching it: measure the real answer (message, program ended or not),
+then the YAML, a failing test, and the handler.
+
 ## M260 - A user switch kept after a program is stopped: sintranx leaves the terminal as the new user, real not measured (open, 2026-12-28)
 
 **Seen** (app lane, sintranx m37 run ~/app-keep/sys-t15c-37; MON lane low read it): after UE-INSTALL-C01, the closing
