@@ -5205,14 +5205,35 @@ static void test_nd100_batch4(void) {
                       c.t == 033 && c.x == 0700 && same,
                   "ND-100 334B: skip, the text and an apostrophe at X, A D T X as loaded (MONGA a, b, f)");
         }
-        /* a buffer that would run past 177777B: SINTRAN's CHLIM (100B words) gives A 153B there, which is not
-         * measured, so it stops by name and writes nothing (BUGS M253) */
+        /* X 177701B, where 100B words would run past 177777B: lane 2 boot 704 (probe M253B, base8, SYSTEM) took
+         * the skip return with A D T X as loaded and wrote "NO SUCH FILE NAME'" and its tail "AM" at 177701B-177712B;
+         * 177713B-177720B and words 0-7 kept their 177777B (BUGS M253). The test memory is 4096 words (address
+         * & 07777), so 177701B is word 07701. */
+        for (unsigned w = 07700; w < 010000; w++) m50_mem[w] = 0177777u;
+        for (unsigned w = 0; w < 010; w++) m50_mem[w] = 0177777u;
         memset(&c, 0, sizeof c); c.read_word = m50_read; c.write_word = m50_write; c.skip = -1;
         c.a = 056; c.d = 022; c.t = 033; c.x = 0177701u;
         memset(&ctx, 0, sizeof ctx); ctx.mon_number = 0334;
         MonResult rb = mon_nd100_dispatch(&ctx, &c);
-        check(rb != MON_SUCCESS && ctx.halt_requested,
-              "ND-100 334B: a buffer at 177701B that runs past 177777B stops by name (BUGS M253)");
+        static const uint16_t b704[10] = {047117, 020123, 052503, 044040, 043111,
+                                          046105, 020116, 040515, 042447, 040515};
+        int same704 = 1;
+        for (unsigned i = 0; i < 10; i++)
+            if (m50_mem[07701 + i] != b704[i]) same704 = 0;
+        for (unsigned w = 07713; w < 010000; w++)
+            if (m50_mem[w] != 0177777u) same704 = 0;
+        for (unsigned w = 0; w < 010; w++)
+            if (m50_mem[w] != 0177777u) same704 = 0;
+        check(rb == MON_SUCCESS && !ctx.halt_requested && c.skip == 1 && c.a == 056 && c.d == 022 && c.t == 033 &&
+                  c.x == 0177701u && same704,
+              "ND-100 334B: X 177701B: skip, the text, apostrophe and tail at 177701B-177712B, nothing more (boot 704)");
+        /* a text whose words would run past 177777B is not measured: X 177777B with 56B (10 words) stops by name */
+        memset(&c, 0, sizeof c); c.read_word = m50_read; c.write_word = m50_write; c.skip = -1;
+        c.a = 056; c.d = 022; c.t = 033; c.x = 0177777u;
+        memset(&ctx, 0, sizeof ctx); ctx.mon_number = 0334;
+        MonResult rw = mon_nd100_dispatch(&ctx, &c);
+        check(rw != MON_SUCCESS && ctx.halt_requested,
+              "ND-100 334B: a text that would run past 177777B stops by name (BUGS M253)");
     }
     f = fopen(path, "wb");
     if (f) { if (saved_len) fwrite(saved, 1, saved_len, f); fclose(f); }

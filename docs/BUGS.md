@@ -158,6 +158,14 @@ cases measured, with a test that fails first.
 the X 0 buffer held "NO SUCH ". So L07 does not give 153B here, as the NPL source suggested. Not measured: what it
 writes at 177701B-177777B and whether it runs on past 177777B; the probe did not read those words. ndmonlib
 keeps the stop by name until a probe that reads them back has run.
+
+**2026-12-28, measured (lane 2 boot 704, probe M253B, MON lane high; base8, SYSTEM):** 334B A 56B with X 177701B,
+with 177701B-177777B and words 0-77B filled with 177777B first, took the skip return with A 56B and wrote 10 words at
+177701B-177712B: "NO SUCH FILE NAME'" and the tail "AM" (047117 020123 052503 044040 043111 046105 020116 040515
+042447 040515). 177713B-177720B and words 0-7 kept 177777B. So CHLIM's 100B-word check did not refuse this buffer,
+and SINTRAN wrote only the text's words. ndmonlib now answers it the same way. Still a stop by name: a text whose
+words would run past 177777B (for example X 177777B), because what SINTRAN writes there is not measured. The 153B
+answer is still not seen on L07.
 ## M252 - 141B DeviceControl (IOSET) has no ND-100 form; the worker's effect is in the device's output data field, not modelled (open, 2026-12-27)
 
 What happens: an ND-100 program's 141B stops by name (no calling.nd100 form; src/handlers/mon_141B_DeviceControl.c is

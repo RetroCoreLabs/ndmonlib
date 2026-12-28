@@ -145,19 +145,33 @@ static int getxm_in_a_range(uint32_t code)
     return 0;
 }
 
+/* From an ND-100 program: whether the words the answer writes from X (the bytes in a->Buffer, two to a word) run
+ * past 177777B. That was not measured (boot 704 had them end at 177712B), so the caller stops by name. */
+static int nd100_past_end(const MonContext* ctx, const MonArgs_334B* a)
+{
+    if (!ctx->caller_nd100 || !mon_program()->call.valid) return 0;
+    const uint32_t words = (a->Buffer_len + 1u) / 2u;
+    return words > 0u && (uint32_t)mon_program()->call.x + words - 1u > 0177777u;
+}
+
+/* The stop for nd100_past_end. */
+static MonResult nd100_stop_past_end(MonContext* ctx)
+{
+    mon_request_halt(ctx, "GetErrorMessage (334B) from an ND-100 program with a text that runs past 177777B: "
+                          "what SINTRAN III writes there was not measured");
+    return MON_ERROR;
+}
+
 MonResult mon_work_334B_GetErrorMessage(MonContext* ctx, MonArgs_334B* a) {
     char text[MON_ERROR_TEXT_MAX];
     const uint32_t code = a->ErrorNo;
 
     mon_log(MON_LOG_INFO, "MON 334B: IN: ErrorNo=%oB", (unsigned int)code);
-    /* GETXM checks the buffer with CHLIM, 100B words from X, and gives A 153B with no skip when it is bad
-     * (RP-P2-MONCALLS.NPL, SUBR GETXM). No bad buffer was measured, so a buffer that runs past 177777B stops by
-     * name; any other address outside the program's area is not checked here (BUGS M253). */
-    if (ctx->caller_nd100 && mon_program()->call.valid && mon_program()->call.x > 0177700u) {
-        mon_request_halt(ctx, "GetErrorMessage (334B) from an ND-100 program with a buffer that runs past 177777B: "
-                              "SINTRAN III's A 153B answer for a bad buffer was not measured");
-        return MON_ERROR;
-    }
+    /* GETXM checks the buffer with CHLIM, 100B words from X (RP-P2-MONCALLS.NPL, SUBR GETXM), but on L07 a buffer
+     * at 177701B, where 100B words would run past 177777B, was taken: lane 2 boot 704 (probe M253B) gave the skip
+     * and wrote the text, apostrophe and tail at 177701B-177712B and nothing more. What SINTRAN writes when the text
+     * itself runs past 177777B was not measured, so that case stops by name (nd100_past_end, below); any other
+     * address outside the program's area is not checked here (BUGS M253). */
     if (ctx->caller_nd100 && code > 0377u && code != 0177777u) {
         const char* bytes = nd100_high_bytes(code);
         /* in none of GETXM's ranges: the default text; its tail is 177777B's, the same ERTAB(0) bytes */
@@ -188,6 +202,7 @@ MonResult mon_work_334B_GetErrorMessage(MonContext* ctx, MonArgs_334B* a) {
                 return MON_ERROR;
             }
         }
+        if (nd100_past_end(ctx, a)) return nd100_stop_past_end(ctx);
         mon_set_success(ctx);
         return MON_SUCCESS;
     }
@@ -225,6 +240,7 @@ MonResult mon_work_334B_GetErrorMessage(MonContext* ctx, MonArgs_334B* a) {
             mon_request_halt(ctx, why);
             return MON_ERROR;
         }
+        if (nd100_past_end(ctx, a)) return nd100_stop_past_end(ctx);
     }
     mon_set_success(ctx);
     return MON_SUCCESS;
