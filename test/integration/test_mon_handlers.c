@@ -10597,10 +10597,13 @@ static void test_334B_as_sintran(void) {
     }
     check(call_334B(&ctx, 01002) == MON_ERROR && ctx.halt_requested && mock_mem[0x400] == '+',
           "334B 1002B: not measured, stops by name, nothing written");
-    /* From the ND-500, a number in none of GETXM's ranges that was not measured still stops by name: that an ND-500
-     * 334B reaches GETXM unchanged is NOT VALIDATED (LED gives 10033B, row MHR29; boot 607 did not reach the call). */
-    check(call_334B(&ctx, 010033) == MON_ERROR && ctx.halt_requested && mock_mem[0x400] == '+',
-          "334B 10033B from the ND-500: not measured, stops by name");
+    /* 10033B from the ND-500, measured on lane 2 (boot 727, row MHR-LEDT2: LED-FORTRAN-A01 on terminal type 2): the
+     * normal return and "ERROR CODE OUTSIDE RANGE'" (BUGS M253 note 2026-12-28). Another number in none of GETXM's
+     * ranges, not measured from the ND-500, still stops by name. */
+    check(call_334B(&ctx, 010033) == MON_SUCCESS && !ctx.error_flag && got_334B("ERROR CODE OUTSIDE RANGE"),
+          "334B 10033B from the ND-500: ERROR CODE OUTSIDE RANGE' (boot 727)");
+    check(call_334B(&ctx, 010034) == MON_ERROR && ctx.halt_requested && mock_mem[0x400] == '+',
+          "334B 10034B from the ND-500: not measured, stops by name");
     check(call_334B(&ctx, 03201) == MON_ERROR && ctx.halt_requested && mock_mem[0x400] == '+',
           "334B 3201B: in the RX range with no text read, stops by name");
     check(call_334B(&ctx, 0150701) == MON_ERROR && ctx.halt_requested && mock_mem[0x400] == '+',

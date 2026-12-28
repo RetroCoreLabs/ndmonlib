@@ -7236,6 +7236,13 @@ words 140B-141B (050B/022000B), held the probe's 334B output "88. 8.17'" and the
 fired after a MOVEW at 001210B on level 1 with B = the saved B of RTRES (RT description 023337B), so the woken RT
 program writes the buffer itself (its copy routine at 001163B-001212B, name not known). Not found: where the 64-byte
 count is set (message word 13B read 0, then 177777B, never 334B).
+
+**2026-12-28, 10033B from the ND-500 measured (MON lane high).** Lane-2 boot 727 (row MHR-LEDT2, LED-FORTRAN-A01 on
+terminal type 2): LED's ND-500 334B for 10033B returned normally, and the answer's first 32 bytes were
+"ERROR CODE OUTSIDE RANGE'", a 0 byte, then six spaces (the emulator log shows only 32 of the 64). 334B now answers
+10033B from the ND-500 with GETXM's default text and the apostrophe; other numbers in none of GETXM's ranges, not
+measured from the ND-500, still stop by name. The 0 byte and the spaces after the apostrophe are not written, as for
+the other ND-500 numbers here. Test: test_mon_handlers "334B 10033B from the ND-500".
 ## M31 - 400B ErrorReturn: the error code is not kept (open)
 
 SINTRAN III VSX/500 L ended the program at 400B and printed nothing (nd-lang probe G400 on lane 2,

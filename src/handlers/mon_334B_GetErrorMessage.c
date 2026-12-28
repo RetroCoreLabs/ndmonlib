@@ -211,10 +211,12 @@ MonResult mon_work_334B_GetErrorMessage(MonContext* ctx, MonArgs_334B* a) {
         if (nd500_texts[k].code == code) nd500_text = nd500_texts[k].text;
     /* 402B to 777B: ERROR CODE OUTSIDE RANGE from the ND-100 (probe MONGF: 402B, 410B, 420B, 423B,
      * 424B, 425B, 430B, 500B and 777B all gave it, 2026-12-10). */
-    /* From the ND-500 only the numbers measured on lane 2 are answered. That an ND-500 334B reaches GETXM unchanged,
-     * so that a number in none of its ranges gets the default as from the ND-100, is NOT VALIDATED (LED, 10033B;
-     * boot 607 did not reach the call), so those numbers still stop by name. */
-    if (code > 0777u && code != 0177777u && code != 04000u && code != 010000u && !nd500_text) {
+    /* From the ND-500 only the numbers measured on lane 2 are answered. 10033B was measured (boot 727, row MHR-LEDT2:
+     * LED-FORTRAN-A01 on terminal type 2): the normal return and "ERROR CODE OUTSIDE RANGE'", GETXM's default. The byte
+     * after the apostrophe was 0 there; ndmonlib writes the text and the apostrophe only, as for the other ND-500
+     * numbers (BUGS M30). That every number in none of GETXM's
+     * ranges gets the default from the ND-500 is NOT VALIDATED, so the numbers not measured still stop by name. */
+    if (code > 0777u && code != 0177777u && code != 04000u && code != 010000u && code != 010033u && !nd500_text) {
         char reason[128];
         snprintf(reason, sizeof reason,
                  "GetErrorMessage (334B) for error number %oB was not measured on SINTRAN III", (unsigned)code);
