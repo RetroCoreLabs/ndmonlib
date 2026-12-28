@@ -94,9 +94,11 @@ WHO-IS-ON shows terminal 36 as SCRATCH. [V] The installer's last program (UE-INS
 NewUser (MON 241B) to SCRATCH, then sintranx stopped the program at its GetDirEntry (MON 244B) STOP for directory 50B
 on the floppy. OldUser (MON 242B) never ran, so the session user stays SCRATCH (mon_241B_NewUser.c sets it; only
 mon_242B_OldUser.c puts it back). [V] This is not the SCRATCH- name rule (M257).
-- [OPEN] What real SINTRAN shows after a program that switched user ends without switching back: by a normal end
-  (MON 0), and when it is stopped or ESCAPEd. Row new-planc tools/image/lane2-commands/MLB-NUAB.cmds (PMONUS key H to RT,
-  then MON 0 or ESCAPE, then WHO-IS-ON) measures both. Until then sintranx keeps the new user in both cases, not measured.
+- [V] A normal end (MON 0) with no OldUser keeps the new user on real SINTRAN: lane-2 boot 748 (row new-planc
+  tools/image/lane2-commands/MLB-NUAB.cmds, SYSTEM, PMONUS key H = NewUser to RT, skip return A=1, then MON 0):
+  WHO-IS-ON then gave "===> 1 RT" (~/mlow-keep/b748-transcript.txt). sintranx does the same.
+- [OPEN] A program stopped or ESCAPEd after a NewUser: not measured. Boot 748's second case ran as RT already (left so
+  by the first case), so its "1 RT" after ESCAPE (USER BREAK AT 4B) says nothing. sintranx keeps the new user here too.
 - [I] On real SINTRAN the installer would not have stopped at that 244B, so it would have run its own 242B; the 244B
   STOP is the first fault here.
 
