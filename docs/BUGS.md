@@ -8752,6 +8752,12 @@ instructions over a rate. Changing it needs the host to count those ticks: a hos
 (the coordinator recommends ticks of the emulated ND-100 clock). Until it is answered nothing is built, and 114B from an
 ND-500 program on sintranx stays a named stop.
 
+**Measured 2026-12-28** (lane 2, boot 786, row MLB-GTPW2, probe GTPW, MON lane low): an ND-500 program's 114B did not move
+over a 5 s 104B hold and moved only while the program ran, in steps of 1 (20 steps in a 114B loop, about one per two
+113B basic units: fits ticks spent inside the 114B call not counting, NOT VALIDATED). nd500x never writes 500TU
+(ndbus_servicer.c), so on lane 2 the count is SINTRAN's own clock code. The ND-500 reader is MP-P2-N500.NPL 137052
+(IF A=2TUSED ... AAX 500TU; LDDTX); the adder 500H2 133021 counts only when GETC5PROC gives a process.
+
 **Not measured** (lane-2 row MLB-TU500, probe GTPD, boot 467): who clears 500TU; the test in 500HA (133174B) for a
 tick to count; whether TIME-USED's ND-500 line prints the same count (read at 025-S3IRPIT 072516B into BD5TUSED, not
 followed to the printout).
