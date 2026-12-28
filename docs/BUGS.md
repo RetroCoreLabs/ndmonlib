@@ -32,13 +32,19 @@ mon_242B_OldUser.c puts it back). [V] This is not the SCRATCH- name rule (M257).
   mailbox traffic follow, ending in MICFU 30B messages with STOPR 0x000E.
 - [V] The recovery printed "*** N500 USER BREAK WHEN EXECUTING MONITOR CALL AT: 1 770416B ***". 0x0803F10E is segment 1,
   address 770416B, the 503B's resume address. So LED was waiting in 503B for a line from the terminal when the break
-  came; it did not take the EXIT the row typed. [OPEN] why not (the row typed EXIT 30 s before the recovery).
+  came.
+- [V] Corrected 2026-12-28: LED did take the EXIT. Its last three 503B calls read "HELLO500" CR, "HELP" CR and "EXIT" CR
+  (each byte with its parity bit; log lines 199701-200034). Straight after EXIT came the 334B for 10033B (line 200118),
+  then 504B with CR LF, then the 503B that waited. So on terminal type 2 LED's EXIT fails with error 10033B: LED fetches
+  the text, prints only CR LF and waits for another command. On type 93 (boot 588) EXIT gives "<Exit LED Editor>".
+  [I] Why EXIT fails on type 2 is LED's own code, not a monitor call question. The line end CR is enough (HELLO500 and
+  HELP were read the same way).
 - [V] The MON 377B logged after the 503B is the ND-500 swapper's own call, not LED's: it comes from 0x08008255 in the
   swapper (segment 1, X5CPU 0, its own trap block at 0x14F000), and the boot log has 717 of them. [I] By the swapper
   carve (NDInsight SINTRAN/ND500/swapper/swapper-k01-handlers.md section 2), sub-function 1 is how the swapper waits
   for its next message. No 377B YAML exists in ndmonlib; it is not a call a program makes.
-- [OPEN] sintranx: m37 stops at the 334B before this point (fixed in 4de61c9a). The compare of 504B, 503B and the
-  ending waits for a sintranx build that carries 4de61c9a (m39).
+- [OPEN] sintranx: m37 stops at that 334B (fixed in 4de61c9a). With m39 sintranx should answer the 334B, write CR LF
+  and wait in 503B for the next line, as real did; that compare is what is left.
 
 ## M258 - A domain load that could not be counted made every later domain file's count unknown (fixed 2026-12-28; the owner of a :PSEG/:DSEG standard domain stays open)
 
