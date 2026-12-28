@@ -687,6 +687,18 @@ static void command_class(void)
      * name: what log-in does with the bit (5UEAL, datafield word 25B) is not carved. */
     told("UE-AUTOMATIC-LOGIN Y,0", NULL, NULL, NL);
     check(type("UE-AUTOMATIC-LOGIN Y,1", NULL, NULL, NULL) != MON_COMMAND_DONE, "UE-AUTOMATIC-LOGIN Y,1 stops by name");
+    /* Lane 2 boot 691 (row NOTIS-UEAL1, SYSTEM on terminal 1, terminal 39 a telnet terminal; nd-lang
+     * docs/measurements/notis-lane-2026-12-23.md, boot 691 section): with no parameters it asks ALL TERMINALS ? ,
+     * then ENABLE=1/DISABLE=0: , then after N TERMINAL NUMBER: ; N,0,39 printed nothing of its own (the @ back, as
+     * Y,0); N,2,39 printed ILLEGAL PARAMETER. Turning it on (N,1,39, Y,1, N,1,0) needs a place per terminal and the
+     * UE log-in, neither built: they stop by name. */
+    asked("UE-AUTOMATIC-LOGIN", NULL, NULL, "ALL TERMINALS ? ");
+    asked("UE-AUTOMATIC-LOGIN N", NULL, NULL, "ENABLE=1/DISABLE=0: ");
+    asked("UE-AUTOMATIC-LOGIN N,1", NULL, NULL, "TERMINAL NUMBER: ");
+    told("UE-AUTOMATIC-LOGIN N,0,39", NULL, NULL, NL);
+    told("UE-AUTOMATIC-LOGIN N,2,39", NULL, NULL, NL "ILLEGAL PARAMETER" NL NL);
+    stops("UE-AUTOMATIC-LOGIN N,1,39", NULL);
+    stops("UE-AUTOMATIC-LOGIN N,1,0", NULL);
     batch_and_start();
     check(mon_session_set_user(NULL, "LANE2") == MON_PASSWORD_OK, "LANE2");
 }

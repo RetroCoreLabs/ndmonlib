@@ -3606,6 +3606,12 @@ with Para3 0) for a user other than SYSTEM; user RT (its PASST not read); any ch
 (frame word B+17B not read). TELNET-SERV-B05 of SYSTEM still stops at 12B 0 6 272B (handing out real memory
 pages: the owner's question 4 in nd-lang docs/measurements/test-system-layout-2026-12-13.md).
 
+Seen in the round logs 2026-12-28 (WSL `~/ts62-work/mon-logs`, MON lane high): every 315B call there is answered
+from a measurement and none stops. OR-MAIN-EN-C00 (round 78, log 20261227-231339): function 4 on LAMU 133B, 271B
+(probe M2LA). TELNET-SERV-B05 (round 79, log 20261228-104455) and XBU0001R (round 78, log 20261227-233535):
+function 12B, 25B at P+1, the user check (MT51) for the user they run as in the round. Still open, each stops by
+name: function 12B as SYSTEM (a real LAMU create and connect, new-planc question Q129), and the forms above.
+
 ## M115 - ND-100 forms of 67B, 217B and 325B (2026-12-10): built as measured; other devices, indexes above 377B, 325B with masks not measured open (open, 2026-12-10; MODE and batch jobs built 2026-12-23)
 
 Measured on lane 2 with nd-lang probe MONLA (SYSTEM on terminal 1, private pack copy), nd-lang

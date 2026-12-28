@@ -6227,14 +6227,52 @@ static int ue_automatic_login_from_program(const char *params, char *why, size_t
 }
 
 /* UE-AUTOMATIC-LOGIN at @ (lane B section 5.25, runs MUAL1T to MUAL3T as SYSTEM): Y 0 prints nothing of its own and
- * gives the @ back - the empty line before the @ as CC gives it. */
-static int run_ue_automatic_login(const Fields *f, const char *text, char *why, size_t why_max)
+ * gives the @ back - the empty line before the @ as CC gives it. Lane 2 boot 691 (row NOTIS-UEAL1, SYSTEM on terminal
+ * 1, terminal 39 a telnet terminal; nd-lang docs/measurements/notis-lane-2026-12-23.md, boot 691 section):
+ *   - no parameters: ALL TERMINALS ? , ENABLE=1/DISABLE=0: , then after N TERMINAL NUMBER: (answered N, 1, 39);
+ *   - N,0,39: nothing of its own, the @ back, and the log-in at 39 was SINTRAN's own again. ndmonlib never logs in
+ *     into UE, so turning it off for one terminal of the system leaves nothing to change, as Y 0 does;
+ *   - N,2,39: ILLEGAL PARAMETER.
+ * Turning it on (Y,1 for all terminals, N,1,39, N,1,0 the own terminal) made the next log-in go into UE on real;
+ * that needs a place per terminal (as BUGS M256) and the UE log-in (new-planc Q146), neither built, so those stop by
+ * name. Other forms (N,0 of another number or of 0, a first answer other than Y or N, the Y path through the
+ * questions) are not measured and stop by name. */
+static int ue_automatic_login_at_prompt(const Fields *f, char *why, size_t why_max)
 {
-    (void)text;
+    long n = 0;
+    const char *all = field(f, 0);
+    const char *en = field(f, 1);
+    const bool no_all = strcasecmp(all, "N") == 0;
+    if (f->n == 3 && no_all && strcmp(en, "2") == 0 && decimal(field(f, 2), &n) && n == 39)
+        return refuse_framed(MON_ERR_ILLEGAL_PARAMETER);
+    if (f->n == 3 && no_all && strcmp(en, "0") == 0 && decimal(field(f, 2), &n) && n > 0 && n <= 03777 &&
+        is_terminal((uint32_t)n))
+    {
+        mon_command_put_text("\r\n");
+        return MON_COMMAND_DONE;
+    }
+    if ((f->answered & 1u) != 0u && !no_all)
+        return no(why, why_max, "UE-AUTOMATIC-LOGIN at @: Y given at the question ALL TERMINALS ? (not measured)");
     const int r = ue_automatic_login_off(f, "at @", why, why_max);
     if (r == MON_COMMAND_DONE)
         mon_command_put_text("\r\n");
     return r;
+}
+
+/* The questions: none until the line has stopped; after Y and the second answer, no third question (Y,0 and Y,1
+ * are complete with two). */
+static int ue_automatic_login_before_ask(const Fields *f, const char *text, char *why, size_t why_max)
+{
+    (void)text;
+    if (f->n == 2 && strcasecmp(field(f, 0), "Y") == 0)
+        return ue_automatic_login_at_prompt(f, why, why_max);
+    return MON_COMMAND_ASK;
+}
+
+static int run_ue_automatic_login(const Fields *f, const char *text, char *why, size_t why_max)
+{
+    (void)text;
+    return ue_automatic_login_at_prompt(f, why, why_max);
 }
 
 long long mon_command_hold_wait_ms(void) {
@@ -6678,7 +6716,8 @@ static const Row rows[] = {
     {"DELETE-REENTRANT", PROMPT, NULL, run_delete_reentrant, {"NAME: "}, false, false, NULL, JOB_NOT_MEASURED, false},
     {"HOLD", PROMPT | MON_DOOR_70B_ND100, hold_from_program, run_hold, {"NO. OF UNITS: ", "TIME UNIT: "}, false, false, NULL, JOB_ASKS, false},
     {"PRLS", MON_DOOR_70B_ND100, prls_from_program, NULL, {NULL}, false, false, NULL, JOB_NOT_MEASURED, false},
-    {"UE-AUTOMATIC-LOGIN", PROMPT | MON_DOOR_70B_ND100, ue_automatic_login_from_program, run_ue_automatic_login, {NULL}, false, false, NULL,
+    {"UE-AUTOMATIC-LOGIN", PROMPT | MON_DOOR_70B_ND100, ue_automatic_login_from_program, run_ue_automatic_login,
+     {"ALL TERMINALS ? ", "ENABLE=1/DISABLE=0: ", "TERMINAL NUMBER: "}, false, false, ue_automatic_login_before_ask,
      JOB_NOT_MEASURED, false},
     {"TERMINAL-STATUS", PROMPT | MON_DOOR_70B_ND100, terminal_status_from_program, run_terminal_status,
      {"TERMINAL NUMBER: ", "INTERVAL(SEC.): "}, false, false, NULL,
