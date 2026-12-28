@@ -19,6 +19,12 @@ behind it, so the form stops by name (mon_command_line.c termination_handling). 
 for a terminal with no one logged in, and what a later log-in or background program on that terminal sees. The
 other boot 690 forms (1D, 3777D, DISABLE of the own terminal) are built.
 
+**2026-12-28 (lane 2 boot 710, row MHR-ETHB, MON lane high):** with a termination defined, 39, 39D, 47, 15 and 17B
+(terminals 47B, 47B, 57B, 17B, 17B, nobody on them) also printed USER-BREAK TERMINATION ENABLED, so they stop by name
+here too. The same boot settled the number base: no ending and D are decimal, B is octal (1B was the own terminal;
+8, 17 and 15B are no terminal and printed NO BACKGROUND PROGRAM DEFINED!). ndmonlib now reads the number with S3CP's
+CLPAR reader.
+
 ## M255 - RT-LOADER WRITE-SEGMENT 0: ndmonlib keeps no RT common area, so the listing is not given (open, 2026-12-27)
 
 Measured twice on lane 2 as SYSTEM in the RT LOADER (nd-lang command file MWS0 2026-12-23, and boot 627 row

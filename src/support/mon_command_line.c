@@ -772,7 +772,7 @@ static int termination_handling(const Fields* f, const char* text, bool enable, 
         return no(why, why_max, "TERMINATION-HANDLING with a third parameter other than U or F: not measured");
     const bool own = t[0] == '\0' || (decimal_or_d(t, &n) && n == (long)mon_session()->terminal_no);
     if (t[0] != '\0' && !decimal_or_d(t, &n))
-        return no(why, why_max, "TERMINATION-HANDLING with a terminal number that is not decimal: not measured");
+        return no(why, why_max, "TERMINATION-HANDLING with a terminal number S3CP does not read as a number: not measured");
     /* another terminal with a third parameter: only the boot 690 forms (SYSTEM, background) */
     if (f->n > 2 && !own && !(system && k == 1))
         return no(why, why_max, "TERMINATION-HANDLING with a third parameter: not measured");
@@ -2597,16 +2597,15 @@ static bool decimal(const char* s, long* value) {
     return true;
 }
 
-/* decimal(), or decimal digits with a D at the end (the S3CP number reader at 036012B keeps a D or B suffix and
- * takes D as decimal; 1D and 36D measured in ENABLE-TERMINATION-HANDLING, lane 2 boot 690). A B suffix was not
- * measured and is refused. */
+/* A number as S3CP's CLPAR reads it with decimal the default (s3cp_clpar_number, 'D'): no ending or a D ending is
+ * decimal, a B ending octal. Measured in ENABLE-TERMINATION-HANDLING on lane 2: 1D and 36D (boot 690); 39, 39D, 47,
+ * 15, 8 and 17 decimal, 17B, 1B and 15B octal (boot 710, row MHR-ETHB). False when CLPAR refuses the text (for
+ * example 9B, NOT OCTAL NUMBER); what this command prints then was not measured. */
 static bool decimal_or_d(const char* s, long* value) {
-    const size_t len = strlen(s);
-    char digits[16];
-    if (len < 2u || len >= sizeof digits || s[len - 1u] != 'D') return decimal(s, value);
-    memcpy(digits, s, len - 1u);
-    digits[len - 1u] = '\0';
-    return decimal(digits, value);
+    S3cpOut out;
+    if (s3cp_clpar_number(s, 'D', &out) != S3CP_OK) return false;
+    *value = (long)out.value;
+    return true;
 }
 
 /* The terminal a command names: 0 and *t; 1 refused and printed. Empty: the own terminal. A number
