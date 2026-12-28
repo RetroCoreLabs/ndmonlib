@@ -4862,6 +4862,10 @@ static void termination(void)
     /* The third parameter spelled out (lane 2 boot 627, row MHR-RTWS0, SYSTEM on terminal 1; the SIBAS E10 installer's
      * mode file has BACKGROUND,36D,USER-BREAK): with nothing defined, the same text as B,,U. */
     told("ENABLE-TERMINATION-HANDLING BACKGROUND,,USER-BREAK", NULL, NULL, NL NL "NO TERMINATION DEFINED!" NL NL);
+    /* Lane 2 boot 690 (row MHR-ETHN, SYSTEM on terminal 1, nobody on terminal 36): a terminal number with a D at the
+     * end is decimal; with nothing defined, the own terminal (1D) and terminal 36D gave the same text. */
+    told("ENABLE-TERMINATION-HANDLING BACKGROUND,1D,USER-BREAK", NULL, NULL, NL NL "NO TERMINATION DEFINED!" NL NL);
+    told("ENABLE-TERMINATION-HANDLING BACKGROUND,36D,USER-BREAK", NULL, NULL, NL NL "NO TERMINATION DEFINED!" NL NL);
     told("DEFINE-TERMINATION-HANDLING,B,LIST-FILES HELLO", NULL, NULL, NL);
     /* Boot 627 with the termination defined: USER-BREAK and US as U, FATAL-ERROR as F (the L07 S3CP keyword table at
      * 037025B holds USER-BREAK and FATAL-ERROR). Other abbreviations were not measured and stop by name. */
@@ -4905,6 +4909,24 @@ static void termination(void)
     told("ENABLE-TERMINATION-HANDLING BACKGROUND,,,,,U", NULL, NULL,
          NL "USER-BREAK TERMINATION ENABLED" NL NL "FATAL-ERROR TERMINATION ENABLED" NL NL);
     check(mon_session()->bg_term == 3u, "ENABLE BACKGROUND,,,,,U: the U in the sixth place is not looked at");
+    /* Boot 690 with the termination defined: 1D and 1 are the own terminal; 3777D, no terminal, NO BACKGROUND PROGRAM
+     * DEFINED! with no empty line before; DISABLE of the own terminal printed a DISABLED line for each kind named,
+     * both for BACKGROUND,, (whether or not it was on). Terminals 36 and 36D (no session there) printed USER-BREAK
+     * TERMINATION ENABLED, but where that terminal's setting is kept is not modelled: they stop by name (BUGS M256). */
+    mon_session()->bg_term = 0;
+    told("ENABLE-TERMINATION-HANDLING BACKGROUND,1D,USER-BREAK", NULL, NULL, NL "USER-BREAK TERMINATION ENABLED" NL NL);
+    check(mon_session()->bg_term == 1u, "boot 690: ENABLE BACKGROUND,1D,USER-BREAK: user break on");
+    told("ENABLE-TERMINATION-HANDLING BACKGROUND,1,USER-BREAK", NULL, NULL, NL "USER-BREAK TERMINATION ENABLED" NL NL);
+    told("ENABLE-TERMINATION-HANDLING BACKGROUND,1D,FATAL-ERROR", NULL, NULL, NL "FATAL-ERROR TERMINATION ENABLED" NL NL);
+    check(mon_session()->bg_term == 3u, "boot 690: ENABLE BACKGROUND,1D,FATAL-ERROR: fatal error on too");
+    stops("ENABLE-TERMINATION-HANDLING BACKGROUND,36,USER-BREAK", NULL);
+    stops("ENABLE-TERMINATION-HANDLING BACKGROUND,36D,USER-BREAK", NULL);
+    told("ENABLE-TERMINATION-HANDLING BACKGROUND,3777D,USER-BREAK", NULL, NULL, "NO BACKGROUND PROGRAM DEFINED!" NL NL);
+    told("DISABLE-TERMINATION-HANDLING BACKGROUND,1D,USER-BREAK", NULL, NULL, NL "USER-BREAK TERMINATION DISABLED" NL NL);
+    check(mon_session()->bg_term == 2u, "boot 690: DISABLE BACKGROUND,1D,USER-BREAK: user break off");
+    told("DISABLE-TERMINATION-HANDLING BACKGROUND,,", NULL, NULL,
+         NL "USER-BREAK TERMINATION DISABLED" NL NL "FATAL-ERROR TERMINATION DISABLED" NL NL);
+    check(mon_session()->bg_term == 0u, "boot 690: DISABLE BACKGROUND,,: both off");
     stops("DISABLE-TERMINATION-HANDLING B,", NULL);
     told("DEFINE-TERMINATION-HANDLING,B,UE-INSTALL-C ?/CONT", NULL, NULL, NL);
     told("LIST-TERMINATION-HANDLING B", "", NULL, "OUTPUT FILE: " NL NL NL "UE-INSTALL-C ?/CONT" NL);

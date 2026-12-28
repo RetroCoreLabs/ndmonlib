@@ -8,6 +8,17 @@ VSX/500 L on the nd100x emulator with its ND-5000 (both emulators, no real ND ha
 written up in nd-lang `docs/measurements/moncalls-lane2-2026-11-30.md` and
 `docs/measurements/moncalls-lane2-break-2026-11-30.md`.
 
+## M256 - ENABLE-TERMINATION-HANDLING of a terminal nobody uses, with a termination defined: where SINTRAN keeps it is not modelled (open, 2026-12-28)
+
+Measured on lane 2 boot 690 (row MHR-ETHN, SYSTEM on terminal 1, nobody logged in on terminal 36), after
+`DEFINE-TERMINATION-HANDLING,B,LIST-FILES HELLO`: `ENABLE-TERMINATION-HANDLING BACKGROUND,36,USER-BREAK` and
+`BACKGROUND,36D,USER-BREAK` each printed CR LF, `USER-BREAK TERMINATION ENABLED`, CR LF, CR LF, as the own terminal
+does. SINTRAN keeps that setting for terminal 36, which has no session in ndmonlib (the own terminal's is
+`MonSession.bg_term`). Printing the line without keeping the setting anywhere would be an answer with nothing
+behind it, so the form stops by name (mon_command_line.c termination_handling). Not known: where SINTRAN keeps it
+for a terminal with no one logged in, and what a later log-in or background program on that terminal sees. The
+other boot 690 forms (1D, 3777D, DISABLE of the own terminal) are built.
+
 ## M255 - RT-LOADER WRITE-SEGMENT 0: ndmonlib keeps no RT common area, so the listing is not given (open, 2026-12-27)
 
 Measured twice on lane 2 as SYSTEM in the RT LOADER (nd-lang command file MWS0 2026-12-23, and boot 627 row

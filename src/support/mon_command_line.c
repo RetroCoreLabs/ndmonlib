@@ -699,9 +699,18 @@ static int release_directory_from_program(const char* params, char* why, size_t 
  *   - ,B,,, and B,, : USER-BREAK TERMINATION ENABLED, FATAL-ERROR TERMINATION ENABLED;
  *   - B,,U: USER-BREAK TERMINATION ENABLED; B,,F: FATAL-ERROR TERMINATION ENABLED; typed at @, BACKGROUND,,USER-BREAK
  *     and BACKGROUND,,US as U, BACKGROUND,,FATAL-ERROR as F (boot 627, row MHR-RTWS0).
- * Other forms (other abbreviations, a terminal in use by another user, a number that is not decimal, DISABLE or
- * RT with a termination defined, another third parameter) stop by name. */
+ * Lane 2 boot 690 (row MHR-ETHN, SYSTEM on terminal 1, nobody on terminal 36), each with USER-BREAK or FATAL-ERROR:
+ *   - a terminal number with D at the end is decimal: 1D is the own terminal, as 1 is;
+ *   - nothing defined: 1D and 36D printed NO TERMINATION DEFINED! as the own terminal does;
+ *   - defined: 3777D (no terminal) printed NO BACKGROUND PROGRAM DEFINED! with no empty line before;
+ *   - defined: DISABLE of the own terminal printed a DISABLED line for each kind named (U, F, or both when empty),
+ *     whether it was on or not, and turned them off;
+ *   - defined: 36 and 36D printed USER-BREAK TERMINATION ENABLED; where SINTRAN keeps that for a terminal with no
+ *     session is not modelled, so they stop by name (BUGS M256).
+ * Other forms (other abbreviations, a terminal in use by another user, a number that is not decimal, RT with a
+ * termination defined, DISABLE with fewer than three parameters, another third parameter) stop by name. */
 static bool decimal(const char* s, long* value);
+static bool decimal_or_d(const char* s, long* value);
 
 static int termination_kind(const char* t) {
     if (strcasecmp(t, "B") == 0 || strcasecmp(t, "BACKGROUND") == 0) return 1;
@@ -761,31 +770,47 @@ static int termination_handling(const Fields* f, const char* text, bool enable, 
         return no(why, why_max, "TERMINATION-HANDLING with more than three parameters: not measured");
     if (f->n > 2 && bits == 0u)
         return no(why, why_max, "TERMINATION-HANDLING with a third parameter other than U or F: not measured");
-    const bool own = t[0] == '\0' || (decimal(t, &n) && n == (long)mon_session()->terminal_no);
-    if (t[0] != '\0' && !decimal(t, &n))
+    const bool own = t[0] == '\0' || (decimal_or_d(t, &n) && n == (long)mon_session()->terminal_no);
+    if (t[0] != '\0' && !decimal_or_d(t, &n))
         return no(why, why_max, "TERMINATION-HANDLING with a terminal number that is not decimal: not measured");
-    if (f->n > 2 && !own) return no(why, why_max, "TERMINATION-HANDLING with a third parameter: not measured");
+    /* another terminal with a third parameter: only the boot 690 forms (SYSTEM, background) */
+    if (f->n > 2 && !own && !(system && k == 1))
+        return no(why, why_max, "TERMINATION-HANDLING with a third parameter: not measured");
     if (!system && (k == 2 || !own)) return refuse_framed(MON_ERR_NOT_AUTHORIZED);
     if (own && mon_system()->term_count == 0u) {
         mon_command_put_text("\r\n\r\nNO TERMINATION DEFINED!\r\n\r\n");
         return MON_COMMAND_DONE;
     }
     if (own) {
-        if (!enable) return no(why, why_max, "DISABLE-TERMINATION-HANDLING with a termination defined: not measured");
-        if (k != 1) return no(why, why_max, "ENABLE-TERMINATION-HANDLING RT with a termination defined: not measured");
+        if (k != 1) return no(why, why_max, "TERMINATION-HANDLING RT with a termination defined: not measured");
+        if (!enable) {
+            if (f->n < 3) return no(why, why_max, "DISABLE-TERMINATION-HANDLING with fewer than three parameters: not measured");
+            mon_session()->bg_term = (uint16_t)(mon_session()->bg_term & ~bits);
+            if (bits & 1u) mon_command_put_text("\r\nUSER-BREAK TERMINATION DISABLED\r\n");
+            if (bits & 2u) mon_command_put_text("\r\nFATAL-ERROR TERMINATION DISABLED\r\n");
+            mon_command_put_text("\r\n");
+            return MON_COMMAND_DONE;
+        }
         mon_session()->bg_term = (uint16_t)(mon_session()->bg_term | bits);
         if (bits & 1u) mon_command_put_text("\r\nUSER-BREAK TERMINATION ENABLED\r\n");
         if (bits & 2u) mon_command_put_text("\r\nFATAL-ERROR TERMINATION ENABLED\r\n");
         mon_command_put_text("\r\n");
         return MON_COMMAND_DONE;
     }
-    if (mon_system()->term_count != 0u)
-        return no(why, why_max, "TERMINATION-HANDLING of another terminal with a termination defined: not measured");
+    const bool defined = mon_system()->term_count != 0u;
     if (k == 1) {
         for (MonSession* o = mon_system()->sessions; o; o = o->next)
             if ((long)o->terminal_no == n) return no(why, why_max, "TERMINATION-HANDLING by SYSTEM of another user's terminal: not measured");
-        if (n > 0 && n <= 03777 && is_terminal((uint32_t)n))
-            return no(why, why_max, "TERMINATION-HANDLING by SYSTEM of a terminal nobody uses: not measured");
+        if (n > 0 && n <= 03777 && is_terminal((uint32_t)n)) {
+            if (defined || !enable || f->n < 3)
+                return no(why, why_max, "TERMINATION-HANDLING by SYSTEM of a terminal nobody uses: not modelled"); /* BUGS M256 */
+            mon_command_put_text("\r\n\r\nNO TERMINATION DEFINED!\r\n\r\n");   /* 36D, boot 690 */
+            return MON_COMMAND_DONE;
+        }
+        /* no terminal: 9999 with nothing defined and no third parameter (TSL3), 3777D,USER-BREAK with one defined
+         * (boot 690); the other two forms are not measured */
+        if (defined != (f->n > 2) || !enable)
+            return no(why, why_max, "TERMINATION-HANDLING by SYSTEM of no terminal in this form: not measured");
         mon_command_put_text("NO BACKGROUND PROGRAM DEFINED!\r\n\r\n");
         return MON_COMMAND_DONE;
     }
@@ -2570,6 +2595,18 @@ static bool decimal(const char* s, long* value) {
     if (n == 0 || n > 9u || strspn(s + (neg ? 1 : 0), "0123456789") != n) return false;
     *value = strtol(s, &end, 10);
     return true;
+}
+
+/* decimal(), or decimal digits with a D at the end (the S3CP number reader at 036012B keeps a D or B suffix and
+ * takes D as decimal; 1D and 36D measured in ENABLE-TERMINATION-HANDLING, lane 2 boot 690). A B suffix was not
+ * measured and is refused. */
+static bool decimal_or_d(const char* s, long* value) {
+    const size_t len = strlen(s);
+    char digits[16];
+    if (len < 2u || len >= sizeof digits || s[len - 1u] != 'D') return decimal(s, value);
+    memcpy(digits, s, len - 1u);
+    digits[len - 1u] = '\0';
+    return decimal(digits, value);
 }
 
 /* The terminal a command names: 0 and *t; 1 refused and printed. Empty: the own terminal. A number
