@@ -8,6 +8,19 @@ VSX/500 L on the nd100x emulator with its ND-5000 (both emulators, no real ND ha
 written up in nd-lang `docs/measurements/moncalls-lane2-2026-11-30.md` and
 `docs/measurements/moncalls-lane2-break-2026-11-30.md`.
 
+## M260 - A user switch kept after a program is stopped: sintranx leaves the terminal as the new user, real not measured (open, 2026-12-28)
+
+**Seen** (app lane, sintranx m37 run ~/app-keep/sys-t15c-37; MON lane low read it): after UE-INSTALL-C01, the closing
+WHO-IS-ON shows terminal 36 as SCRATCH. [V] The installer's last program (UE-INSTALL-C-...-T36-9.LOG) made call #45,
+NewUser (MON 241B) to SCRATCH, then sintranx stopped the program at its GetDirEntry (MON 244B) STOP for directory 50B
+on the floppy. OldUser (MON 242B) never ran, so the session user stays SCRATCH (mon_241B_NewUser.c sets it; only
+mon_242B_OldUser.c puts it back). [V] This is not the SCRATCH- name rule (M257).
+- [OPEN] What real SINTRAN shows after a program that switched user ends without switching back: by a normal end
+  (MON 0), and when it is stopped or ESCAPEd. Row new-planc tools/image/lane2-commands/MLB-NUAB.cmds (PMONUS key H to RT,
+  then MON 0 or ESCAPE, then WHO-IS-ON) measures both. Until then sintranx keeps the new user in both cases, not measured.
+- [I] On real SINTRAN the installer would not have stopped at that 244B, so it would have run its own 242B; the 244B
+  STOP is the first fault here.
+
 ## M259 - LED-FORTRAN-A01 on terminal type 2: after the error text, real waits for a terminal line; sintranx not yet compared (open, 2026-12-28)
 
 **Read in lane-2 boot 727** (MON lane high; row MHR-LEDT2, LED-FORTRAN-A01 on HELLO500, terminal type 2;
