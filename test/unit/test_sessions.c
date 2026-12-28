@@ -787,6 +787,23 @@ static void user_calls(void)
     check(answered(1, 5) && strcmp(s.user, "SYSTEM") == 0, "M2NW 6: 242B goes back to SYSTEM, the user logged in");
     check(mon_session_set_user(&s, "SYSTEM") == MON_PASSWORD_OK, "SYSTEM again");
     s.old_user[0] = '\0';
+    /* A NewUser, then the program stopped by ESCAPE with no OldUser (MON lane low boot 761, row new-planc
+     * tools/image/lane2-commands/MLB-NUAB2.cmds, WSL ~/mlow-keep/b761-transcript.txt, BUGS M260): PMONUS key H, 241B
+     * to RT, took the skip with A 1; ESCAPE gave USER BREAK AT 4B; WHO-IS-ON then showed terminal 1 as RT. */
+    call(&s, 0241, "RT", 0, 0200);
+    check(answered(1, 1) && strcmp(s.user, "RT") == 0, "NUAB2 H: 241B RT as SYSTEM");
+    {
+        MonSession* was = mon_system()->serving;
+        mon_system()->serving = &s;
+        memset(&s_ctx, 0, sizeof s_ctx);
+        s_ctx.session = &s;
+        mon_end_program_user_break(&s_ctx);
+        mon_system()->serving = was;
+    }
+    check(s_ctx.halt_requested && s_ctx.user_break && strcmp(s.user, "RT") == 0,
+          "NUAB2: a program stopped by ESCAPE after a 241B leaves the session user RT (boot 761)");
+    check(mon_session_set_user(&s, "SYSTEM") == MON_PASSWORD_OK, "SYSTEM after NUAB2");
+    s.old_user[0] = '\0';
     /* logged in as RT (nd-lang lane2-commands/M2NUR.cmds, probe M2NU on lane 2): LANE2 and RT taken, SYSTEM 025B */
     check(mon_session_set_user(&s, "RT") == MON_PASSWORD_OK, "logged in as RT");
     s.old_user[0] = '\0';

@@ -121,7 +121,7 @@ ndmonlib today: [V] no entry in the ND-100 call table, so the call stops by name
 To do, only after a lane-2 run shows a program reaching it: measure the real answer (message, program ended or not),
 then the YAML, a failing test, and the handler.
 
-## M260 - A user switch kept after a program is stopped: sintranx leaves the terminal as the new user, real not measured (open, 2026-12-28)
+## M260 - A user switch kept after a program is stopped: real and ndmonlib keep the new user after a normal end and after ESCAPE; other stops not measured (open, 2026-12-28)
 
 **Seen** (app lane, sintranx m37 run ~/app-keep/sys-t15c-37; MON lane low read it): after UE-INSTALL-C01, the closing
 WHO-IS-ON shows terminal 36 as SCRATCH. [V] The installer's last program (UE-INSTALL-C-...-T36-9.LOG) made call #45,
@@ -131,8 +131,13 @@ mon_242B_OldUser.c puts it back). [V] This is not the SCRATCH- name rule (M257).
 - [V] A normal end (MON 0) with no OldUser keeps the new user on real SINTRAN: lane-2 boot 748 (row new-planc
   tools/image/lane2-commands/MLB-NUAB.cmds, SYSTEM, PMONUS key H = NewUser to RT, skip return A=1, then MON 0):
   WHO-IS-ON then gave "===> 1 RT" (~/mlow-keep/b748-transcript.txt). sintranx does the same.
-- [OPEN] A program stopped or ESCAPEd after a NewUser: not measured. Boot 748's second case ran as RT already (left so
-  by the first case), so its "1 RT" after ESCAPE (USER BREAK AT 4B) says nothing. sintranx keeps the new user here too.
+- [V] A program ESCAPEd after a NewUser keeps the new user on real SINTRAN too: lane-2 boot 761 (row new-planc
+  tools/image/lane2-commands/MLB-NUAB2.cmds, a fresh boot, SYSTEM on terminal 1, WSL ~/mlow-keep/b761-transcript.txt):
+  PMONUS key H (241B to RT) skip with A 1, key U (214B, T 0, A 0) P+1 with A 250B (214B answers by index, not by the
+  session user), ESCAPE: USER BREAK AT 4B, then WHO-IS-ON "===> 1 RT". ndmonlib does the same: the user break
+  (mon_end_program_user_break) does not touch the session user; test_sessions.c "NUAB2" proves it.
+- [OPEN] A program stopped by other means (a fatal error, a STOP by name, ABORT from another terminal) after a NewUser:
+  not measured.
 - [I] On real SINTRAN the installer would not have stopped at that 244B, so it would have run its own 242B; the 244B
   STOP is the first fault here.
 
