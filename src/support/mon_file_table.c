@@ -4937,7 +4937,18 @@ int mon_file_program_loaded(const char* host_path, char* why, size_t why_max) {
 #define HELD_MAX 256
 static char g_held[HELD_MAX][512];
 static size_t g_held_count;
-/* Why the last domain load could not be counted ("" when it was). */
+/* The files of a domain load that could not be counted, each with the reason. Only these files' open
+ * counts are unknown: a failed load says nothing about another domain's files (BUGS.md M258; before,
+ * one reason was kept for the life of the process and made every later :DOM, :PSEG, :DSEG and :DESC
+ * count unknown). */
+typedef struct {
+    char path[512];
+    char why[700];
+} UncountedFile;
+static UncountedFile g_uncounted[HELD_MAX];
+static size_t g_uncounted_count;
+static int g_uncounted_full;
+/* Why the domain load being counted failed ("" while it has not). */
 static char g_domain_count_why[700];
 
 int mon_file_held_by_nd500(const char* host_path) {
@@ -4974,17 +4985,51 @@ static int domain_file_loaded(const char* user, const char* name, const char* ty
     return 0;
 }
 
+/* Mark one file of a load that could not be counted as unknown, with g_domain_count_why. A file
+ * already marked keeps its first reason. A file with no host path is not marked: no walk can reach it. */
+static void domain_file_uncounted(const char* user, const char* name, const char* type) {
+    char spec[160], path[512];
+    snprintf(spec, sizeof spec, "(%s)%s", user, name);
+    if (mon_translate_path(spec, type, path, sizeof path) != 0) return;
+    for (size_t i = 0; i < g_uncounted_count; i++)
+        if (strcmp(g_uncounted[i].path, path) == 0) return;
+    if (g_uncounted_count >= HELD_MAX) {
+        /* No room to keep the mark: from now on no file's count is given as known, so a walk that
+         * needs one stops by this name rather than give a count that is not known. */
+        g_uncounted_full = 1;
+        return;
+    }
+    snprintf(g_uncounted[g_uncounted_count].path, sizeof g_uncounted[0].path, "%s", path);
+    snprintf(g_uncounted[g_uncounted_count].why, sizeof g_uncounted[0].why, "%s", g_domain_count_why);
+    g_uncounted_count++;
+}
+
+/* The reason a file's open count is not known (a load of it could not be counted), or NULL. */
+static const char* domain_file_uncounted_why(const char* host_path) {
+    if (g_uncounted_full) return "more than 256 files of domain loads that could not be counted";
+    for (size_t i = 0; host_path && i < g_uncounted_count; i++)
+        if (strcmp(g_uncounted[i].path, host_path) == 0) return g_uncounted[i].why;
+    return NULL;
+}
+
 void mon_file_domain_loaded(const struct MonDomainInfo* info) {
     if (!info || !info->known) return;
+    g_domain_count_why[0] = '\0';
     if (!info->old_format) {
-        (void)domain_file_loaded(info->owner, info->name, "DOM", 1);
+        if (domain_file_loaded(info->owner, info->name, "DOM", 1) != 0)
+            domain_file_uncounted(info->owner, info->name, "DOM");
         return;
     }
     /* ND LED-B03 on lane 2: DESCRIPTION-FILE:DESC of the domain's directory, LED-B03:PSEG and
-     * :DSEG, each 1 up. */
-    if (domain_file_loaded(info->owner, "DESCRIPTION-FILE", "DESC", 0) != 0) return;
-    if (domain_file_loaded(info->segment_owner, info->segment_name, "PSEG", 1) != 0) return;
-    (void)domain_file_loaded(info->segment_owner, info->segment_name, "DSEG", 1);
+     * :DSEG, each 1 up. When one cannot be counted, the counts of all three are not known: which of
+     * them SINTRAN III opened before it would have failed was not measured. */
+    if (domain_file_loaded(info->owner, "DESCRIPTION-FILE", "DESC", 0) != 0 ||
+        domain_file_loaded(info->segment_owner, info->segment_name, "PSEG", 1) != 0 ||
+        domain_file_loaded(info->segment_owner, info->segment_name, "DSEG", 1) != 0) {
+        domain_file_uncounted(info->owner, "DESCRIPTION-FILE", "DESC");
+        domain_file_uncounted(info->segment_owner, info->segment_name, "PSEG");
+        domain_file_uncounted(info->segment_owner, info->segment_name, "DSEG");
+    }
 }
 
 /* Cleanup handler for atexit */
@@ -6387,10 +6432,9 @@ static int file_info(const char* user, const char* name_type, int check_rights, 
      * their :PSEG and :DSEG went 1 up; BUGS.md M48), and neither mon_file_domain_loaded nor nd500x's domain
      * placing reads it, so its count is its real opens, as for any file. */
     {
-        static const char* const domain_types[] = {"DOM", "PSEG", "DSEG", "DESC"};
-        for (k = 0; g_domain_count_why[0] && k < sizeof domain_types / sizeof domain_types[0]; k++) {
-            if (strcasecmp(colon + 1, domain_types[k]) != 0) continue;
-            out->last_read = fact_unknown(g_domain_count_why);
+        const char* uncounted = domain_file_uncounted_why(path);
+        if (uncounted) {
+            out->last_read = fact_unknown(uncounted);
             out->times_opened = out->last_read;
         }
     }

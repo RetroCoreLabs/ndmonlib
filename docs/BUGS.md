@@ -8,6 +8,33 @@ VSX/500 L on the nd100x emulator with its ND-5000 (both emulators, no real ND ha
 written up in nd-lang `docs/measurements/moncalls-lane2-2026-11-30.md` and
 `docs/measurements/moncalls-lane2-break-2026-11-30.md`.
 
+## M258 - A domain load that could not be counted made every later domain file's count unknown (fixed 2026-12-28; the owner of a :PSEG/:DSEG standard domain stays open)
+
+**Found** (MON lane high) in sintranx m37 run sys-t13-m37, logged in as SYSTEM on a fresh test root. The session
+defined LINKAGE-LOADER as a standard domain from (DOMAIN-USER)LINKAGE-LOAD-H02, a :PSEG/:DSEG pair with no :DOM,
+and ran it. Later the 215B walk of the installer INST-BASY-I04 stopped at (SYSTEM)AUTOMAKE-500-C00:DOM with "the
+placed domain's file (SYSTEM)DESCRIPTION-FILE:DESC is not there". That file was not in the fresh root when
+LINKAGE-LOADER was placed. SET-DOMAIN "APPQM-N", inside the same LINKAGE-LOADER run, made it later ("The
+DESCRIPTION-FILE will now be initialized").
+
+**Cause, read in the code.** mon_file_domain_loaded (src/support/mon_file_table.c) kept the reason of a failed
+count in one string, g_domain_count_why, that was never cleared. Once it was set, file_info gave every :DOM, :PSEG,
+:DSEG and :DESC file's open count as unknown for the life of the process, including files the failed load never
+named. An "unknown" that outlives its cause is a wrong answer.
+
+**Fixed.** The failed load's own files (its :DOM, or its DESCRIPTION-FILE:DESC, :PSEG and :DSEG) are kept in a
+table with the reason, and only those counts are unknown. If more than 256 such files pile up, every count is
+unknown again, by name. Test: test_command_files "a domain count that fails makes only its own files unknown"
+(OTHX:DOM, which the failed load did not name, is known, 0; it failed 3 checks before the fix).
+
+**Open, not measured: which directory SINTRAN III counts a :PSEG/:DSEG standard domain through.** sintranx
+(src/subsys/nd500/nd500_domain.c, the standard-domain path with no :DOM) gives such a domain old format with the
+logged-in user as owner, so ndmonlib looks for (SYSTEM)DESCRIPTION-FILE:DESC, not (DOMAIN-USER)'s. Whether real
+reads the logged-in user's description file, the segment owner's, or none, and so whether real would have needed
+(SYSTEM)DESCRIPTION-FILE:DESC there at all, was never measured. A lane-2 row is needed: DEFINE-STANDARD-DOMAIN of
+a :PSEG/:DSEG domain owned by another user, run it, then read the open counts of both users' DESCRIPTION-FILE:DESC
+and of the :PSEG and :DSEG.
+
 ## M257 - Names that start SCRATCH-: four places still treat them apart, not measured (open, 2026-12-28)
 
 **SINTRAN III** (lane 2 boot 714, row MLB-SCRN, base8, user SYSTEM): CREATE-FILE SCRATCH-TEST:DATA,0 made

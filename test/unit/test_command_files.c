@@ -968,6 +968,52 @@ static void test_domain_load_counts(void) {
           "LEDX:LINK after LEDX was placed: its count is known, still 0");
 }
 
+/* A domain whose files cannot be counted makes only that load's files unknown (MON lane high, 2026-12-28).
+ * Before, the reason was kept for the life of the process and every later :DOM, :PSEG, :DSEG and :DESC
+ * count was unknown: sintranx m37 run sys-t13-m37 placed LINKAGE-LOADER (a :PSEG/:DSEG standard domain,
+ * owner the logged-in SYSTEM) while (SYSTEM)DESCRIPTION-FILE:DESC was not there yet, and later the 215B
+ * walk of INST-BASY-I04 stopped at (SYSTEM)AUTOMAKE-500-C00:DOM, a file that load never named (BUGS M258). */
+static void test_domain_count_failure_is_local(void) {
+    MonFileInfo fi;
+    MonDomainInfo d;
+    uint8_t w[64];
+    char why[300];
+    printf("== a domain count that fails makes only its own files unknown ==\n");
+    check(!exists("LANE2", "DESCRIPTION-FILE.DESC"), "set-up: LANE2 has no DESCRIPTION-FILE:DESC");
+    file("LANE2", "NODX.PSEG", "hello\r\n");
+    file("LANE2", "NODX.DSEG", "hello\r\n");
+    file("LANE2", "OTHX.DOM", "hello\r\n");
+    memset(&d, 0, sizeof d);
+    snprintf(d.owner, sizeof d.owner, "LANE2");
+    snprintf(d.name, sizeof d.name, "NODX");
+    snprintf(d.segment_owner, sizeof d.segment_owner, "LANE2");
+    snprintf(d.segment_name, sizeof d.segment_name, "NODX");
+    d.old_format = 1;
+    d.known = 1;
+    mon_config_set_domain(&d);
+    mon_config_set_domain(NULL);
+    check(mon_file_info("LANE2", "NODX:PSEG", &fi, why, sizeof why) == 0 &&
+              fi.times_opened.state == MON_FACT_UNKNOWN,
+          "NODX placed with no DESCRIPTION-FILE:DESC: NODX:PSEG's count is unknown");
+    check(mon_file_info("LANE2", "NODX:DSEG", &fi, why, sizeof why) == 0 &&
+              fi.times_opened.state == MON_FACT_UNKNOWN,
+          "and NODX:DSEG's");
+    check(mon_file_info("LANE2", "OTHX:DOM", &fi, why, sizeof why) == 0 &&
+              fi.times_opened.state == MON_FACT_KNOWN && fi.times_opened.value == 0,
+          "OTHX:DOM, which that load did not name: its count is known, 0");
+    check(mon_file_walk_entry("LANE2", "OTHX:DOM", w, why, sizeof why) == 0,
+          "OTHX:DOM's walk entry is given");
+    memset(&d, 0, sizeof d);
+    snprintf(d.owner, sizeof d.owner, "LANE2");
+    snprintf(d.name, sizeof d.name, "OTHX");
+    d.known = 1;
+    mon_config_set_domain(&d);
+    mon_config_set_domain(NULL);
+    check(mon_file_info("LANE2", "OTHX:DOM", &fi, why, sizeof why) == 0 &&
+              fi.times_opened.state == MON_FACT_KNOWN && fi.times_opened.value == 1,
+          "OTHX placed after it: OTHX:DOM opened 1 time");
+}
+
 static void test_program_snx(void) {
     char path[512], why[300];
     printf("== a bare name finds NAME:SNX after :PROG (sintranx addition) ==\n");
@@ -3631,6 +3677,7 @@ int main(void) {
     test_program_names();
     test_program_load_counts();
     test_domain_load_counts();
+    test_domain_count_failure_is_local();
     test_program_snx();
     test_program_dom();
     test_reentrant_subsystems();
