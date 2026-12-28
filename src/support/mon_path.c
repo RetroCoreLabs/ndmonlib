@@ -233,6 +233,23 @@ static void name_text(const char* sintran_name, char* out, size_t size) {
     out[n] = '\0';
 }
 
+/* A remote file name: <channel name>.<local file name> (ND-60.134.2 SINTRAN III Communication Guide page 31:
+ * "the syntax of a remote file name is: <channel name>.<local file name>", for example KANAL4.(SYS)FTNLIBR:BRF and
+ * CH-2."FILE-2"). Here: one or more name characters (A-Z, a-z, 0-9, '-') at the start, then '.', then anything.
+ * What SINTRAN III does with one (with a channel of that name, and without) is not measured, so every name check
+ * stops it by name with the same text (BUGS M264; remote access is parked until the network phase is decided). A
+ * name that starts with '.' is no channel name: "../X:DATA" keeps 021B (M70 case 27). */
+static const char REMOTE_NAME_WHY[] =
+    "a remote file name (<channel>.<file>): not measured, remote file access is not built";
+
+static bool is_remote_name(const char* spec, size_t len) {
+    size_t i = 0;
+    while (i < len && ((spec[i] >= 'A' && spec[i] <= 'Z') || (spec[i] >= 'a' && spec[i] <= 'z') ||
+                       (spec[i] >= '0' && spec[i] <= '9') || spec[i] == '-'))
+        i++;
+    return i > 0 && i + 1 < len && spec[i] == '.';
+}
+
 int mon_translate_path(const char* sintran_name, const char* sintran_type,
                        char* host_path, size_t max_len) {
     char shown[96];
@@ -243,6 +260,10 @@ int mon_translate_path(const char* sintran_name, const char* sintran_type,
         return -1;
     }
     name_text(sintran_name, shown, sizeof shown);
+    if (is_remote_name(sintran_name, mon_strlen_sintran(sintran_name))) {
+        snprintf(s_path_why, sizeof s_path_why, "%s", REMOTE_NAME_WHY);
+        return -1;
+    }
 
     char user[SINTRAN_MAX_USER + 1] = {0};
     char name[SINTRAN_MAX_NAME + 1] = {0};
@@ -555,6 +576,7 @@ static int check_name(const char* spec, SintranFileName* out, bool take_dir, cha
     p = spec;
     end = spec + mon_strlen_sintran(spec);
     if (p == end) return stop(why, why_max, "an empty file name (not measured)");
+    if (is_remote_name(p, (size_t)(end - p))) return stop(why, why_max, REMOTE_NAME_WHY);
 
     /* "()NAME" (no ':') takes the same SEPOB path: both parts empty (lane 2, wp1w as SYSTEM, MON lane low boot 16,
      * 2026-12-25: DELETE-FILE ()ZQD54:DATA deleted the own file; probe M54E's 54B on ()ZQE54:DATA took the skip and

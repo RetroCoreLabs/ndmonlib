@@ -168,6 +168,9 @@ size_t mon_path_owner(const char* host_path, char* owner, size_t size);
  *   - DELETE-FILE ../M70-K:DATA and DELETE-FILE M70\K:DATA printed ILLEGAL CHARACTER IN
  *     PARAMETER (021B). That '.', '/' and '\' each alone give 021B is an inference from
  *     those two cases.
+ *   - Except: a name that starts with one or more name characters and then '.' is a remote
+ *     file name, <channel name>.<local file name> (ND-60.134.2 page 31). Not measured, so
+ *     stopped by name (MON_NAME_NOT_MEASURED; BUGS M264).
  *   - ;1 and ;2 after the type were read as versions (cases 25, 26).
  * Not measured, so refused with MON_NAME_NOT_MEASURED and a reason: any other character
  * than A-Z, a-z, 0-9 and '-' in a part (a '*' matches any character in SINTRAN's name

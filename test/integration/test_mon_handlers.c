@@ -12949,6 +12949,39 @@ static MonResult call_54B(MonContext* ctx, const char* text) {
     ctx->mon_number = 44u;                       /* 54B */
     return mon_dispatch(ctx);
 }
+/* A remote file name, <channel name>.<local file name> (ND-60.134.2 SINTRAN III Communication Guide page 31,
+ * for example KANAL4.(SYS)FTNLIBR:BRF), is not measured: every file name check stops it by name, the same
+ * text through mon_check_sintran_name, mon_translate_path and the file layer (BUGS M264; found in
+ * (OTS-CRS-SOURC-1)LOAD-PICDISP-01:MODE, LOAD KARK.(OTS-CRS-BRF-1)HELP-PICD01). A name that starts with '.'
+ * is no channel name and keeps 021B (case 27). */
+static void test_remote_file_name_stops(void) {
+    SintranFileName fn;
+    char why[200];
+    char hp[512];
+    static const char* const remote[] = {"KARK.(OTS-CRS-BRF-1)HELP-PICD01", "KANAL4.(SYS)FTNLIBR:BRF",
+                                         "CH-2.\"FILE-2\"", "M70-K.DATA"};
+    size_t k;
+    for (k = 0; k < sizeof remote / sizeof remote[0]; k++) {
+        char what[160];
+        why[0] = '\0';
+        snprintf(what, sizeof what, "check %s: a remote name, stopped by name", remote[k]);
+        check(mon_check_sintran_name(remote[k], &fn, why, sizeof why) == MON_NAME_NOT_MEASURED &&
+                  strstr(why, "remote file name") != NULL, what);
+        why[0] = '\0';
+        snprintf(what, sizeof what, "check (dir) %s: a remote name, stopped by name", remote[k]);
+        check(mon_check_sintran_name_dir(remote[k], &fn, why, sizeof why) == MON_NAME_NOT_MEASURED &&
+                  strstr(why, "remote file name") != NULL, what);
+        snprintf(what, sizeof what, "translate %s: refused, the reason names a remote name", remote[k]);
+        check(mon_translate_path(remote[k], "BRF", hp, sizeof hp) != 0 &&
+                  strstr(mon_translate_path_why(), "remote file name") != NULL, what);
+    }
+    why[0] = '\0';
+    check(mon_file_host_path("KARK.(OTS-CRS-BRF-1)HELP-PICD01", "BRF", hp, sizeof hp, why, sizeof why) != 0 &&
+              strstr(why, "remote file name") != NULL,
+          "file layer KARK.(OTS-CRS-BRF-1)HELP-PICD01: refused, the reason names a remote name");
+    check(mon_check_sintran_name("../M70-K:DATA", &fn, why, sizeof why) == 17, "../M70-K:DATA still 021B (case 27)");
+}
+
 static void test_delete_file_70B_54B_as_sintran(void) {
     MonContext ctx;
     char outside[1024];
@@ -13045,7 +13078,6 @@ static void test_delete_file_70B_54B_as_sintran(void) {
             "DELETE-FILE (..)M70-K:DATA'",
             "DELETE-FILE (TESTUSER/..)M70-K:DATA'",
             "DELETE-FILE M70-K:../DATA'",
-            "DELETE-FILE M70-K.DATA'",
         };
         size_t k;
         for (k = 0; k < sizeof bad / sizeof bad[0]; k++) {
@@ -13060,6 +13092,9 @@ static void test_delete_file_70B_54B_as_sintran(void) {
 
     /* not measured: stopped by name, nothing deleted */
     expect_70B_stopped("DELETE-FILE M70-*:DATA'", "70B DELETE-FILE with '*': stopped");
+    /* NAME.REST is a remote file name, <channel name>.<local file name> (ND-60.134.2 page 31): not measured, so
+     * stopped by name (BUGS M264). Before, it gave 021B as an inference from cases 27 and 28. */
+    expect_70B_stopped("DELETE-FILE M70-K.DATA'", "70B DELETE-FILE M70-K.DATA (a remote name): stopped");
     /* (DIR:USER) names, looked up as every command looks a name up (mon_name_owner): lane 2, SYSTEM, nd-lang
      * docs/measurements/short-names-lane2-2026-12-19.md section 2 ((PACK-T:SYSTEM)X:DATA, (PACK-ONE:NOSUCH)X:DATA) */
     expect_70B_delete("DELETE-FILE (PACK-T:TESTUSER)M70-K:DATA'", "\r\nDIRECTORY NOT ENTERED\r\n",
@@ -17444,6 +17479,7 @@ int main(void) {
     test_callcommand_70B_set_permanent_open();
     test_callcommand_70B_record();
     test_delete_file_70B_54B_as_sintran();
+    test_remote_file_name_stops();
     test_nd100_54B();
     test_nd100_232B();
     test_nd100_m15();

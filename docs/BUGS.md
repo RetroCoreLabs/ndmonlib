@@ -8,7 +8,7 @@ VSX/500 L on the nd100x emulator with its ND-5000 (both emulators, no real ND ha
 written up in nd-lang `docs/measurements/moncalls-lane2-2026-11-30.md` and
 `docs/measurements/moncalls-lane2-break-2026-11-30.md`.
 
-## M264 - A remote file name (<channel>.<file>, for example KARK.(OTS-CRS-BRF-1)HELP-PICD01) is not handled; parked until the network phase is decided (open, 2026-12-28)
+## M264 - A remote file name (<channel>.<file>, for example KARK.(OTS-CRS-BRF-1)HELP-PICD01) stops by name; remote access is parked until the network phase is decided (open, 2026-12-28)
 
 Where it came from: the app lane ran (OTS-CRS-SOURC-1)LOAD-PICDISP-01:MODE on sintranx m37. RT-LOADER stopped at
 "LOAD KARK.(OTS-CRS-BRF-1)HELP-PICD01,,,,," with "LOAD with no file or more than three parameters (not measured)".
@@ -20,12 +20,18 @@ Read:
   level of remote connection. The file number from a remote open is the channel's logical device number.
 - [V] ND-60.051.8 (RT Loader) page 46: the loader's file names may be "in remote computer systems".
 - [V] ndmonlib's path code (src/support/mon_path.c) has no remote or channel handling.
-- [I] With three fields or fewer, the KARK. name would fail in the file step (mon_file_host_path); which text it
-  gives is not read.
 
-Decision: remote file access is network work, parked until Ronny decides the network phase (plan Phase 4). Nothing is
-built. To do then: a stop by name for a remote file name wherever a file name is taken, measured on lane 2 against
-a machine with and without the channel.
+Decision: remote file access is network work, parked until Ronny decides the network phase (plan Phase 4).
+
+Built (2026-12-28): the stop by name. One helper in src/support/mon_path.c, is_remote_name (one or more name
+characters at the start, then '.', then more), used by the two places every file name goes through: the name check
+(check_name, so mon_check_sintran_name, _dir and the file layer's lookups) and mon_translate_path. All give the
+same text, "a remote file name (<channel>.<file>): not measured, remote file access is not built". A name that
+starts with '.' is no channel name and keeps 021B (M70 case 27). Changed with it: DELETE-FILE M70-K.DATA was
+expected to give 021B, an inference from cases 27 and 28 (mon_path.h), not a measurement; it now stops by name.
+Test: test_mon_handlers test_remote_file_name_stops (failed before) and the DELETE-FILE list.
+Open: what real SINTRAN does with such a name, with a channel of that name and without; measure on lane 2 when the
+network phase is decided.
 The empty-field case (LOAD file,,) is a separate question, measured by the app lane's row MLA-PICD1.
 
 ## M263 - 370B from an ND-100 program: SINTRAN III L07 sends it to its error routine; ndmonlib has no entry and stops by name (open, 2026-12-28)
