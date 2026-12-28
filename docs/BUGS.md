@@ -8,6 +8,20 @@ VSX/500 L on the nd100x emulator with its ND-5000 (both emulators, no real ND ha
 written up in nd-lang `docs/measurements/moncalls-lane2-2026-11-30.md` and
 `docs/measurements/moncalls-lane2-break-2026-11-30.md`.
 
+## M265 - The user an RT program's session holds is not measured; RT's rights come from one helper (open, 2026-12-28)
+
+- [V] An RT program has user RT's rights for 44B: lane 2, NOTIS lane row new-planc
+  tools/image/lane2-commands/RT44.cmds (MON lane low boot 767, WSL ~/mlow-keep/b767-emulator.err), RT RT44 by SYSTEM:
+  44B of "SYSTEM'" and of "RT'" took the skip return with the entry, "NOSUCH'" P+1 with 047B. File opens from an RT
+  program are user RT's too (nd-lang probes MONDA, MONDB). Both now go through mon_session_rights_user (mon_session.h):
+  "RT" when rt_program is set, else the session's user. This is what the User Environment profile server UEXPS needed
+  (sintranx gave it 025B for "SYSTEM'").
+- [OPEN] What user an RT program's session holds on SINTRAN III is not measured. sintranx gives every RT session user
+  GUEST (its nd100 run library), a value nothing measured backs. A reader of the session's user (MonSession.user,
+  mon_config_get_current_user) that an RT session reaches, other than the rights helper, should stop by name rather
+  than answer as GUEST; that sweep is not done. Boot 767's 214B (T 0, A 0) gave P+1 250B, the same as a terminal
+  program in boot 748, so it says nothing about the RT session's user.
+
 ## M264 - A remote file name (<channel>.<file>, for example KARK.(OTS-CRS-BRF-1)HELP-PICD01) stops by name; remote access is parked until the network phase is decided (open, 2026-12-28)
 
 Where it came from: the app lane ran (OTS-CRS-SOURC-1)LOAD-PICDISP-01:MODE on sintranx m37. RT-LOADER stopped at

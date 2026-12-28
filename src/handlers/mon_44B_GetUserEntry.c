@@ -108,11 +108,16 @@ MonResult mon_work_44B_GetUserEntry(MonContext* ctx, MonArgs_44B* a) {
         mon_set_error(ctx, r);                       /* 045B, 047B */
         return MON_ERROR;
     }
-    if (strcmp(mon_session()->user, "RT") == 0) {
-        mon_request_halt(ctx, "GetUserEntry (44B) by user RT was not measured on SINTRAN III");
+    /* Whose rights: user RT's for an RT program (mon_session_rights_user; lane 2, NOTIS lane row RT44, MON lane low
+     * boot 767: an RT program's 44B of "SYSTEM'" and "RT'" both took the skip return with the entry). A terminal
+     * session logged in as RT was not measured and still stops. */
+    const char* rights = mon_session_rights_user(mon_session());
+    const bool rt_program = mon_session()->rt_program != NULL;
+    if (!rt_program && strcmp(rights, "RT") == 0) {
+        mon_request_halt(ctx, "GetUserEntry (44B) by user RT at a terminal was not measured on SINTRAN III");
         return MON_ERROR;
     }
-    if (strcmp(mon_session()->user, "SYSTEM") != 0 && strcasecmp(mon_session()->user, name) != 0) {
+    if (!rt_program && strcmp(rights, "SYSTEM") != 0 && strcasecmp(rights, name) != 0) {
         mon_set_error(ctx, MON_ERR_NOT_AUTHORIZED);  /* 025B */
         return MON_ERROR;
     }

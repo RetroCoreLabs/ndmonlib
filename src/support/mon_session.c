@@ -256,6 +256,11 @@ MonSystem* mon_system(void) {
     return &s_system;
 }
 
+const char* mon_session_rights_user(const MonSession* s) {
+    if (s == NULL) return "";
+    return s->rt_program != NULL ? "RT" : s->user;
+}
+
 MonSession* mon_session(void) {
     return mon_system()->serving;
 }

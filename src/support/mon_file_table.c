@@ -2887,7 +2887,8 @@ static int file_open(const char* filename, const char* filetype, uint8_t access_
          * moncall-220b-access-rt-2026-12-10.md), RT programs started by SYSTEM and by user RT gave
          * user RT's answers in every case, also with 50B on SYSTEM's files (own RW public N and
          * own N public R both 111B), where SYSTEM itself opened the first. */
-        const char* opener = mon_session()->rt_program != NULL ? "RT" : mon_config_get_current_user();
+        const char* opener = mon_session()->rt_program != NULL ? mon_session_rights_user(mon_session())
+                                                                : mon_config_get_current_user();
         const int rrc = owner_rights
             ? mon_rights_of_file(host_path, &word, owner, sizeof owner, why, sizeof why)
             : mon_rights_for_user(host_path, opener, &tier, why, sizeof why);

@@ -653,6 +653,28 @@ static void user_calls(void)
               strstr(s_ctx.halt_reason, "directory_index") != NULL && untouched(-1),
           "44B, a user with no indexes in USERS.JSON stops by name, the key named");
 
+    /* An RT program (lane 2, NOTIS lane row RT44, MON lane low boot 767, ~/mlow-keep/b767-emulator.err): RT RT44 by
+     * SYSTEM, its 44B of "SYSTEM'" and of "RT'" both took the skip return with the entry, "NOSUCH'" P+1 with 047B.
+     * An RT program has user RT's rights (mon_session_rights_user), whatever user its session holds (GUEST in
+     * sintranx). Here SYSTEM's entry stops by name (no indexes in this USERS.JSON): that is past the 025B check. */
+    {
+        MonRtProgram rt;
+        MonRtProgram *rt_before = s.rt_program;
+        memset(&rt, 0, sizeof rt);
+        s.rt_program = &rt;
+        check(strcmp(mon_session_rights_user(&s), "RT") == 0, "an RT session has user RT's rights");
+        call(&s, 044, "SYSTEM", 0300, 0);
+        check(s_ctx.halt_requested && strstr(s_ctx.halt_reason, "directory_index") != NULL,
+              "44B from an RT program (session user LANE2) of SYSTEM: no 025B, the entry is looked up");
+        call(&s, 044, "RT", 0300, 0);
+        check(s_ctx.halt_requested && strstr(s_ctx.halt_reason, "directory_index") != NULL,
+              "44B from an RT program of RT: the entry is looked up");
+        call(&s, 044, "NOSUCH", 0300, 0);
+        check(answered(0, 047) && untouched(-1), "44B from an RT program, no such user: 047B");
+        s.rt_program = rt_before;
+        check(strcmp(mon_session_rights_user(&s), "LANE2") == 0, "a terminal session has its own user's rights");
+    }
+
     call(&s, 0241, "LANE2", 0, 0200);
     check(answered(0, 025), "241B by LANE2: 025B");
     check(mon_session_set_user(&s, "SYSTEM") == MON_PASSWORD_OK, "SYSTEM");

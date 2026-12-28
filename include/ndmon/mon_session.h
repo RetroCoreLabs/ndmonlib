@@ -831,6 +831,12 @@ MonSystem* mon_system(void);
 /* The session whose call is being handled; outside a call, the console session. */
 MonSession* mon_session(void);
 
+/* The user whose rights session s has: "RT" for an RT program (MonSession.rt_program), whatever user the session
+ * holds, else the session's user. Lane 2: nd-lang probes MONDA and MONDB (an RT program opens files as user RT,
+ * docs/measurements/moncall-220b-access-rt-2026-12-10.md) and NOTIS lane row RT44 (MON lane low boot 767: 44B of
+ * SYSTEM's and RT's entries took the skip return). The user an RT session holds is not measured (BUGS.md M265). */
+const char* mon_session_rights_user(const MonSession* s);
+
 /* The program now running in the session being served. */
 MonProgram* mon_program(void);
 
