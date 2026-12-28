@@ -7848,6 +7848,19 @@ gives -1 in A for an invalid one, but cannot be told apart from the RT programs 
 
 ## M42 - 321B functions 1 and 2 from an ND-500 program did nothing (fixed 2026-12-02, parts open)
 
+**2026-12-28, function 7 in an ND-100 program started after an ND-500 program that ended with EXIT (MON lane high).**
+Measured on lane 2, boot 743 (new-planc row MHR-U7N6, NLL.IMG as SYSTEM; WSL ~/mlow-keep/b743-transcript.txt and
+b743-dbg.txt). PLANC-100-A-I01 alone, then ND LED-FORTRAN-A01 and its EXIT ("<Exit LED Editor>", @), then
+PLANC-100-A-I01 again. At the stop after the 321B at 177226B with A == 7:
+- run 1 (alone): the skip return, A=7 D=11 T=0 X=010036 B=010264 L=177253;
+- run 2 (after LED): the same skip return and the same registers.
+sintranx m38 (2487429, ndmonlib f9548e2), same steps on a root copy (WSL ~/mh-keep-u7m38): run 1 the same skip return
+and registers, writing 2 words 000000 000000 at 010036B; run 2 stops by name, "UEAdministrator (321B) function 7
+after a program that ended neither by 0B, 65B nor a user break: not measured", at P=177226.
+Open: the words real writes at X in each run. Boot 743 read X through the program page table (a plain address in the
+debugger), so its 045065 172777 005063 are program code, not the answer. Boot 758 (row MHR-U7N7) reads them through
+the data page table. Nothing is built until then.
+
 **2026-12-25, another user from an ND-500 program built (MON lane high).** The lane-2 answers already in this entry are now given: -1 gives 127B FILE NUMBER OUT OF RANGE; a number that is no terminal but a device ndmonlib knows (2 and 3, as measured) gives 311B THE SPECIFIED DEVICE IS NOT A TERMINAL, by the same rule as the ND-100 worker. Nothing is read or written. A terminal number as the user, and any other number, still stop by name: not measured from the ND-500. Test: test_mon_handlers "ND-500 321B for user 2 and 3 (function 1)".
 
 **2026-12-25, function 8 carved in the L07 bytes (MON lane high). This corrects the 2026-12-24 note.** That note
